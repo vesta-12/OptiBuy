@@ -1,0 +1,222 @@
+{
+  "project": "OptiBuy",
+  "artifact": "UI Lab selections",
+  "version": "0.2",
+  "exportedAt": "2026-10-28T12:18:50.338Z",
+  "brand": {
+    "palette": "Лагуна × груша",
+    "primary": "#006D77",
+    "accent": "#DFEDAD",
+    "fonts": [
+      "Onest",
+      "Unbounded"
+    ],
+    "logo": "Approved Brand Kit; unchanged"
+  },
+  "themePreview": "light",
+  "motionPreview": true,
+  "components": [
+    {
+      "id": "buttons",
+      "name": "Кнопки и действия",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "C",
+      "stories": "C-02 · C-10"
+    },
+    {
+      "id": "search",
+      "name": "Поиск и быстрые результаты",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "A",
+      "stories": "C-02 · C-03"
+    },
+    {
+      "id": "fields",
+      "name": "Поля, единицы и валидация",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "B",
+      "stories": "C-01 · C-06"
+    },
+    {
+      "id": "controls",
+      "name": "Выбор и переключатели",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "B",
+      "stories": "C-06 · C-08"
+    },
+    {
+      "id": "filters",
+      "name": "Фильтры и сегменты",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "A",
+      "stories": "C-02 · C-05"
+    },
+    {
+      "id": "disclosure",
+      "name": "Раскрытие деталей и подсказки",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "A",
+      "stories": "C-09 · C-07"
+    },
+    {
+      "id": "navigation",
+      "name": "Навигация и мобильная панель",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "B",
+      "stories": "OPEN-08"
+    },
+    {
+      "id": "product",
+      "name": "Карточка товара",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "A",
+      "stories": "C-02 · C-03"
+    },
+    {
+      "id": "supplier",
+      "name": "Карточка поставщика",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "A",
+      "stories": "C-09 · S-01"
+    },
+    {
+      "id": "quantity",
+      "name": "Количество, фасовка и цена",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "B",
+      "stories": "C-02 · C-08"
+    },
+    {
+      "id": "constraints",
+      "name": "Ограничения закупки",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "B",
+      "stories": "C-06"
+    },
+    {
+      "id": "comparison",
+      "name": "Сравнение допустимых вариантов",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "B",
+      "stories": "C-07 · T-06"
+    },
+    {
+      "id": "basket",
+      "name": "Итог закупки и неполные данные",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "A",
+      "stories": "C-07 · T-02"
+    },
+    {
+      "id": "statuses",
+      "name": "Статусы и источник сведений",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "B",
+      "stories": "C-09 · §7.3"
+    },
+    {
+      "id": "documents",
+      "name": "Документы и доступ",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "B",
+      "stories": "C-09 · S-04"
+    },
+    {
+      "id": "requests",
+      "name": "Запрос и внешние контакты",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "B",
+      "stories": "C-10"
+    },
+    {
+      "id": "history",
+      "name": "История и отмеченный результат",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "B",
+      "stories": "C-04 · C-11"
+    },
+    {
+      "id": "import",
+      "name": "Импорт и проверка прайса",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "B",
+      "stories": "S-02 · O-02"
+    },
+    {
+      "id": "table",
+      "name": "Рабочие таблицы и строки каталога",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "B",
+      "stories": "S-02 · O-02"
+    },
+    {
+      "id": "privacy",
+      "name": "Личный прайс и права доступа",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "B",
+      "stories": "C-05 · §10"
+    },
+    {
+      "id": "overlays",
+      "name": "Окна подтверждения и панели",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "A",
+      "stories": "C-08 · C-09"
+    },
+    {
+      "id": "feedback",
+      "name": "Уведомления и ошибки",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "B",
+      "stories": "§9"
+    },
+    {
+      "id": "empty",
+      "name": "Пустые, загрузочные и недоступные состояния",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "A",
+      "stories": "C-03 · §9"
+    },
+    {
+      "id": "assistant",
+      "name": "Помощник рядом с задачей",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "C",
+      "stories": "A-01…03 · P1"
+    },
+    {
+      "id": "icons",
+      "name": "Иконки и микродвижение",
+      "variant": "C",
+      "direction": "Expressive Flow",
+      "recommendation": "A",
+      "stories": "UI · MOTION"
+    }
+  ],
+  "notes": "мне нравится варианты С",
+  "scope": "UI proposals only. Follow OptiBuy MVP User Stories Contract v1.0. No payments, chat, star ratings, automatic sending or inferred unknown data."
+}

@@ -1,0 +1,67 @@
+/* Extracted from selected OptiBuy UI Lab v0.2. Not another theme. */
+:root,[data-theme="light"] {
+  --brand: #006D77;
+  --pear: #DFEDAD;
+  --bg: #F6F8F5;
+  --surface: #FFFFFF;
+  --mint: #E5F2EE;
+  --ink: #203331;
+  --muted: #61716C;
+  --line: #DFE7E4;
+  --line-strong: #7B938A;
+  --action: #006D77;
+  --on-action: #FFFFFF;
+  --hover: #005B63;
+  --tint: #E5F2EE;
+  --success: #276C4D;
+  --success-bg: #EAF5EE;
+  --warn: #805114;
+  --warn-bg: #FBF1DD;
+  --error: #AD3B3B;
+  --error-bg: #FBECEA;
+  --focus: #006D77;
+  --shadow: 0 6px 24px #17372f08;
+  --lift: 0 14px 32px #17372f10;
+  --darkbrand: #003F44;
+  --ui: 'Onest',Arial,sans-serif;
+  --display: 'Unbounded','Onest',Arial,sans-serif;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --bg: #101D1D;
+  --surface: #192B2A;
+  --mint: #223D3A;
+  --ink: #F2F8F4;
+  --muted: #B5C8C2;
+  --line: #32504C;
+  --line-strong: #71968C;
+  --action: #85CDD0;
+  --on-action: #142E30;
+  --hover: #A8DEE0;
+  --tint: #223D3A;
+  --success: #9BE0B3;
+  --success-bg: #203D2E;
+  --warn: #E9C689;
+  --warn-bg: #3C3224;
+  --error: #F6AAAA;
+  --error-bg: #422E2F;
+  --focus: #DFEDAD;
+  --shadow: 0 6px 24px #00000013;
+  --lift: 0 16px 36px #00000026;
+  color-scheme: dark;
+}
+
+:root {
+  --radius-control: 999px;
+  --radius-component: 26px 10px 26px 10px;
+  --radius-screen-card: 28px 12px 28px 12px;
+  --radius-panel: 30px;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-6: 24px; --space-8: 32px;
+  --motion-short: 160ms; --motion-panel: 220ms;
+  --font-ui: 'Onest', Arial, sans-serif;
+  --font-display: 'Unbounded', 'Onest', Arial, sans-serif;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

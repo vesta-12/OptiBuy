@@ -1,0 +1,245 @@
+{
+  "project": "OptiBuy",
+  "version": "1.0",
+  "createdDate": "2026-10-28",
+  "sourceInputs": [
+    {
+      "name": "OptiBuy_Approved_Brand_Kit.zip",
+      "bytes": 1564380,
+      "sha256": "cd3c482ea086c29937ea5ba7192f0ee11dfedf93a21efb20fa202f8093576673"
+    },
+    {
+      "name": "OptiBuy_UI_Selection.json",
+      "bytes": 6168,
+      "sha256": "e345629b68b6dacc5f041ea6ab1790f42bb274ce38b4d2ea844a52b55a5046fb"
+    },
+    {
+      "name": "OptiBuy_UI_Lab_v0.2.html",
+      "bytes": 216610,
+      "sha256": "831c6b8dbe9aba060908fb1d3e41a179ff9d306684ba30011c3df74e7aaf40ab"
+    },
+    {
+      "name": "OptiBuy_Screens_Part1_v0.1.html",
+      "bytes": 248005,
+      "sha256": "ada2690ed55c68d3a83a809ceb27acd0459c05be1455b92b6b9c06112fb27b18"
+    },
+    {
+      "name": "OptiBuy_MVP_User_Stories_Contract_v1.0.md",
+      "bytes": 59531,
+      "sha256": "b35474b7ccb6c42bad30c1cbaa9de382c7a1dc45d23e9f2bfa1c21d936ba39d2"
+    }
+  ],
+  "files": [
+    {
+      "path": ".gitignore",
+      "bytes": 233,
+      "sha256": "e75d498ec19024c3d6e7cffb45613274514c2fcf69c42fb61709934177ad043a"
+    },
+    {
+      "path": "AGENTS.md",
+      "bytes": 6264,
+      "sha256": "2efe3074edd382214dc1a166d84bf8e47951305da7225a776b4c68bdc8090390"
+    },
+    {
+      "path": "CODEX_BOOTSTRAP_PROMPT.md",
+      "bytes": 15260,
+      "sha256": "cbf67c62a2501bd50ae40bfb3218bd065b8173226c4baa28412d0d5364d48c5a"
+    },
+    {
+      "path": "README.md",
+      "bytes": 8564,
+      "sha256": "3c88cacbdc156d81f7ab2830e03b9343efcf3e740329718a9a1f50c0e6229927"
+    },
+    {
+      "path": "brand/Approved_Brandboard_Reference.png",
+      "bytes": 1522092,
+      "sha256": "e52d1edda35af72f4f11850e3875e5250715ea143028ee593a0b736c4e9b0bf7"
+    },
+    {
+      "path": "brand/ORIGINAL_README.md",
+      "bytes": 4768,
+      "sha256": "dfb2b1a82c388fc8841b6e02a0aecfa1e278cdd80a3f2b7f0172f460c85d4bfd"
+    },
+    {
+      "path": "brand/OptiBuy_App_Icon.png",
+      "bytes": 18294,
+      "sha256": "f52e1182ad13436988a7d8b0db31960331f5a8093bf7da9d5989c1bc0d8b6b8f"
+    },
+    {
+      "path": "brand/OptiBuy_App_Icon.svg",
+      "bytes": 3092,
+      "sha256": "1a300a476566bf4ca7816ca0db8ab2e694b1166b39c6f0f0c949f28c50894b58"
+    },
+    {
+      "path": "brand/OptiBuy_Icon_Dark.png",
+      "bytes": 11904,
+      "sha256": "a4745fb0de5fd54132a743b7b7189b669138deea76faaa2f8099031a94757ecb"
+    },
+    {
+      "path": "brand/OptiBuy_Icon_Dark.svg",
+      "bytes": 3255,
+      "sha256": "2636976259d6453dc7c107200bbb134c5f6667c5cee47d63b464f861e59ade42"
+    },
+    {
+      "path": "brand/OptiBuy_Icon_Light.png",
+      "bytes": 11372,
+      "sha256": "b70e978901a3c5fe4ed971fb91ecac19ec7ede8cc4d700b5124f1643707c3ad9"
+    },
+    {
+      "path": "brand/OptiBuy_Icon_Light.svg",
+      "bytes": 3257,
+      "sha256": "760de6e2868be637b0a4172ee34ee231d5f81bc6127db63c12bed5cc3be9a86e"
+    },
+    {
+      "path": "brand/OptiBuy_Logo_Dark.png",
+      "bytes": 39627,
+      "sha256": "9b251a261651891453d75f632cdd2e0c65b260ba2ac4feef8f548eb9ebb7e70e"
+    },
+    {
+      "path": "brand/OptiBuy_Logo_Dark.svg",
+      "bytes": 10129,
+      "sha256": "b4196cdc7e6c5b7c5df3256eaaa4b27459687d7d8ee4eb9b2260461d5589effe"
+    },
+    {
+      "path": "brand/OptiBuy_Logo_Light.png",
+      "bytes": 36452,
+      "sha256": "4847fbb9b66bc0c8b2f55bf1cba644454f9846fc5c345257527c2fc4820a75ea"
+    },
+    {
+      "path": "brand/OptiBuy_Logo_Light.svg",
+      "bytes": 10131,
+      "sha256": "3e37ab071ab589296a289cfc92c804ec314dcda6d1a585c246ba2fdbc2c0de9a"
+    },
+    {
+      "path": "brand/OptiBuy_Logo_Monochrome.png",
+      "bytes": 39688,
+      "sha256": "67394c4185b9a89ddeebd79e9a25bf82b5e6e3ab70499d4641e4606f1009f0c5"
+    },
+    {
+      "path": "brand/OptiBuy_Logo_Monochrome.svg",
+      "bytes": 10129,
+      "sha256": "613cf7b060547c762a4fa8788cd158fd69c28a586570c35d5120c566d8434d23"
+    },
+    {
+      "path": "brand/OptiBuy_Logo_White.png",
+      "bytes": 20412,
+      "sha256": "417b15178208290e89f17e670215e5faf769d5aa10b4d49d2b44bb34d6b0b744"
+    },
+    {
+      "path": "brand/OptiBuy_Logo_White.svg",
+      "bytes": 10131,
+      "sha256": "8e068649c0d14a61bb924fd2f0ab3510cd8b0e0b9f40bf32444b4da6366a3117"
+    },
+    {
+      "path": "brand/approved-colors.json",
+      "bytes": 508,
+      "sha256": "60292f1648e091a0724a51e72330f495bd890f61753c957178be5ae00a060ed3"
+    },
+    {
+      "path": "demo-data/README.md",
+      "bytes": 2375,
+      "sha256": "6578c3bd5510337a7fd1a6ba03c34ca5a79cedbaf8bd583785a68fdee5ced4b5"
+    },
+    {
+      "path": "demo-data/categories.json",
+      "bytes": 1146,
+      "sha256": "8042a2dd773490ea2b3c1cd829d4207aaeec02091f158f3e352ddb6231801f90"
+    },
+    {
+      "path": "demo-data/previousPurchases.json",
+      "bytes": 1006,
+      "sha256": "94d2220259c8105b1a4edae49f64267dced6a1a8ecd24332ec96a03cca3f4ee3"
+    },
+    {
+      "path": "demo-data/products.json",
+      "bytes": 14885,
+      "sha256": "cafe1fff5b0c92b39181f83e36c7d3d140cec708ff29a807c07e2f4d8e6d40ac"
+    },
+    {
+      "path": "demo-data/suppliers.json",
+      "bytes": 945,
+      "sha256": "379723c65caa4b39276d8c6050239a0ebc318c7bf1c36900c5b96e4f125444a7"
+    },
+    {
+      "path": "docs/ASSET_SOURCES.md",
+      "bytes": 3705,
+      "sha256": "1d3589359de5dadab2425debd9805d95c7be0da2111551b43370c51ab2f987be"
+    },
+    {
+      "path": "docs/FRONTEND_CHECKLIST.md",
+      "bytes": 2850,
+      "sha256": "3010c1cbe53a4060ea442d167cef06959854f25583013db87da0d866ea6f12a8"
+    },
+    {
+      "path": "docs/MVP_USER_STORIES_v1.0.md",
+      "bytes": 59531,
+      "sha256": "b35474b7ccb6c42bad30c1cbaa9de382c7a1dc45d23e9f2bfa1c21d936ba39d2"
+    },
+    {
+      "path": "docs/QA_REPORT.md",
+      "bytes": 3070,
+      "sha256": "c9593ef79f6fb2a9f5e11c9fe5b862fd3ed4889db795d9f631a8ef09cd0ac973"
+    },
+    {
+      "path": "docs/SCREENS_PART1.md",
+      "bytes": 3616,
+      "sha256": "f716ab8d6473d2e5650424a193147c58b6ce905821eff002bab98f8953305f74"
+    },
+    {
+      "path": "docs/UI_GUIDE.md",
+      "bytes": 8779,
+      "sha256": "df06caca7154a78bd90ed280a21795f2a6dbd5067f1659e0ac8c340a49666347"
+    },
+    {
+      "path": "docs/qa-results.json",
+      "bytes": 1345,
+      "sha256": "649113cb6a592813b5bcdb7e3e2fa5eba1f6961a318d28a4782931351b226805"
+    },
+    {
+      "path": "index.html",
+      "bytes": 5389,
+      "sha256": "daec2f1a20e4a5c864106cb99a867c15b227049594f3096d48be9c7a875b52d6"
+    },
+    {
+      "path": "references/screens-part1.html",
+      "bytes": 248005,
+      "sha256": "ada2690ed55c68d3a83a809ceb27acd0459c05be1455b92b6b9c06112fb27b18"
+    },
+    {
+      "path": "references/ui-selection.json",
+      "bytes": 6168,
+      "sha256": "e345629b68b6dacc5f041ea6ab1790f42bb274ce38b4d2ea844a52b55a5046fb"
+    },
+    {
+      "path": "ui-kit/components.json",
+      "bytes": 6150,
+      "sha256": "f89d85d36b7b5ef9cb25742abd20283633ddaf7d5a8140ac761cf11c1171fdd2"
+    },
+    {
+      "path": "ui-kit/icon-paths.json",
+      "bytes": 5521,
+      "sha256": "3ebb1590dc7c899cd7affa1e5e8b1c22d4872a3280ee59e0bdb5bc5f2774659e"
+    },
+    {
+      "path": "ui-kit/icons.svg",
+      "bytes": 13634,
+      "sha256": "1741f65d4b6d7f0812ef990d00ce5d7f8bb4e215ca46340f016d227e951e8912"
+    },
+    {
+      "path": "ui-kit/index.html",
+      "bytes": 210609,
+      "sha256": "b0b1960d87dc022b90b9907a79d627f1ac0cddc2d635459aad3c2c1caa13a769"
+    },
+    {
+      "path": "ui-kit/tokens.css",
+      "bytes": 1770,
+      "sha256": "c0664cf51dad5a58064195fb955bb556788fef8c8a7912d0680122dddfbeed72"
+    },
+    {
+      "path": "ui-kit/tokens.json",
+      "bytes": 1621,
+      "sha256": "2956158a38c576d2c4e4eebe8a214e6226aaea103d4a94fae15d2b3ecb9c0359"
+    }
+  ],
+  "note": "Integrity inventory, not a cryptographic signature. No remote repository was created in this packaging task."
+}

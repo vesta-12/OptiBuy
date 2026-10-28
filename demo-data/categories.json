@@ -1,0 +1,50 @@
+{
+  "demo": true,
+  "source": "OptiBuy_Screens_Part1_v0.1.html",
+  "capturedDemoDate": "2026-10-28",
+  "note": "Synthetic UI fixtures. Not live offers, customer interviews or an API contract.",
+  "items": [
+    {
+      "id": "dairy",
+      "name": "Молочные продукты",
+      "short": "Молочные",
+      "icon": "milk",
+      "art": "milk"
+    },
+    {
+      "id": "coffee",
+      "name": "Кофе и чай",
+      "short": "Кофе и чай",
+      "icon": "coffee",
+      "art": "coffee"
+    },
+    {
+      "id": "syrup",
+      "name": "Сиропы и напитки",
+      "short": "Сиропы",
+      "icon": "bottle",
+      "art": "syrup"
+    },
+    {
+      "id": "bakery",
+      "name": "Выпечка",
+      "short": "Выпечка",
+      "icon": "cookie",
+      "art": "pastry"
+    },
+    {
+      "id": "packaging",
+      "name": "Упаковка",
+      "short": "Упаковка",
+      "icon": "package",
+      "art": "cups"
+    },
+    {
+      "id": "cleaning",
+      "name": "Для чистоты",
+      "short": "Для чистоты",
+      "icon": "clean",
+      "art": "cleaner"
+    }
+  ]
+}

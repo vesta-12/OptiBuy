@@ -1,0 +1,72 @@
+[
+  {
+    "test": "25 groups / only C",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "test": "component search",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "test": "unknown delivery does not produce final total",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "test": "dialog / Escape / return focus",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "test": "theme switch light/dark/system",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "test": "no horizontal overflow",
+    "status": "PASS",
+    "detail": "390/768/1440px; two themes; fallback fonts"
+  },
+  {
+    "test": "reduced motion",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "test": "no JS runtime exceptions in kit",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "test": "screen reference: catalog / quantity input / add 20L",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "test": "screen reference: product / dark",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "test": "no JS runtime exceptions in first-screen checks",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "test": "all JSON parse",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "test": "three original sources byte-identical",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "test": "no font binaries",
+    "status": "PASS",
+    "detail": ""
+  }
+]

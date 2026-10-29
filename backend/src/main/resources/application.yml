@@ -1,0 +1,80 @@
+spring:
+  application:
+    name: optibuy-backend
+
+  # Secrets come only from the environment. Deliberately no defaults.
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  # The schema is changed only by Liquibase migrations (see db/changelog).
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+
+  session:
+    timeout: 12h
+    jdbc:
+      # Session tables are created by Liquibase changeset 001-spring-session.
+      initialize-schema: never
+
+  data:
+    web:
+      pageable:
+        default-page-size: 20
+        max-page-size: 100
+
+  # Fixed locale: validation messages do not depend on Accept-Language.
+  # Clients must rely on the stable `code`, not on message text.
+  web:
+    locale: en
+    locale-resolver: fixed
+
+server:
+  servlet:
+    session:
+      timeout: 12h
+      cookie:
+        name: OPTIBUY_SESSION
+        http-only: true
+        same-site: lax
+        secure: ${SESSION_COOKIE_SECURE:true}
+
+management:
+  server:
+    # Actuator lives on its own port and must not be published to the internet.
+    port: ${MANAGEMENT_PORT:8081}
+  endpoints:
+    access:
+      default: none
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      access: read-only
+      show-details: never
+      probes:
+        enabled: true
+
+optibuy:
+  security:
+    # Applies to both the session cookie and the XSRF-TOKEN cookie.
+    cookie-secure: ${SESSION_COOKIE_SECURE:true}
+    # Comma-separated list. Empty (default) means no cross-origin access.
+    cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+
+logging:
+  level:
+    # A lost race on a unique constraint is turned into a 409. Hibernate would additionally log the
+    # offending row, including the e-mail address (personal data), as a warning.
+    org.hibernate.orm.jdbc.error: error

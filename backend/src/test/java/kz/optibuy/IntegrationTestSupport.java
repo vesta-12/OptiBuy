@@ -1,0 +1,71 @@
+package kz.optibuy;
+
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+import com.jayway.jsonpath.JsonPath;
+
+import tools.jackson.databind.json.JsonMapper;
+
+/** Base class of the integration tests: creates users that are really registered and logged in. */
+@IntegrationTest
+public abstract class IntegrationTestSupport {
+
+    public static final String PASSWORD = "correct horse battery staple";
+
+    @Autowired
+    protected MockMvc mockMvc;
+
+    @Autowired
+    protected JsonMapper json;
+
+    protected ApiClient newClient() {
+        return new ApiClient(mockMvc, json);
+    }
+
+    protected static String uniqueEmail(String label) {
+        return label + "-" + UUID.randomUUID() + "@example.com";
+    }
+
+    /** Registers a new user and logs it in through the HTTP API, with its own cookie jar. */
+    protected TestUser registerAndLogin(String label) throws Exception {
+        ApiClient client = newClient();
+        String email = uniqueEmail(label);
+        ResultActions registered = client.post("/api/auth/register",
+                Map.of("email", email, "password", PASSWORD, "displayName", "User " + label));
+        registered.andExpect(status().isCreated());
+        UUID id = UUID.fromString(JsonPath.read(registered.andReturn().getResponse().getContentAsString(), "$.id"));
+        client.post("/api/auth/login", Map.of("email", email, "password", PASSWORD)).andExpect(status().isOk());
+        return new TestUser(client, id, email);
+    }
+
+    /** Creates an organization as the user and returns its id. */
+    protected UUID createOrganization(TestUser owner, String name, String type) throws Exception {
+        ResultActions created = owner.client().post("/api/organizations", Map.of("name", name, "type", type));
+        created.andExpect(status().isCreated());
+        return UUID.fromString(JsonPath.read(created.andReturn().getResponse().getContentAsString(), "$.id"));
+    }
+
+    /** Returns the membership id of the user in the organization, read through the members API. */
+    protected UUID membershipIdOf(TestUser viewer, UUID organizationId, UUID userId) throws Exception {
+        ResultActions members = viewer.client().get("/api/organizations/" + organizationId + "/members?size=100");
+        members.andExpect(status().isOk());
+        List<String> ids = JsonPath.read(members.andReturn().getResponse().getContentAsString(),
+                "$.items[?(@.userId=='" + userId + "')].membershipId");
+        return UUID.fromString(ids.get(0));
+    }
+
+    protected static String body(ResultActions result) throws Exception {
+        return result.andReturn().getResponse().getContentAsString();
+    }
+
+    public record TestUser(ApiClient client, UUID id, String email) {
+    }
+}

@@ -1,0 +1,31 @@
+package kz.optibuy.identity;
+
+import static kz.optibuy.identity.Permission.MEMBERS_MANAGE;
+import static kz.optibuy.identity.Permission.MEMBERS_READ;
+import static kz.optibuy.identity.Permission.ORGANIZATION_READ;
+import static kz.optibuy.identity.Permission.ORGANIZATION_UPDATE;
+
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.Set;
+
+/** The role of a user in one organization and the permissions it grants. */
+public enum MembershipRole {
+
+    OWNER(EnumSet.of(ORGANIZATION_READ, ORGANIZATION_UPDATE, MEMBERS_READ, MEMBERS_MANAGE)),
+    MEMBER(EnumSet.of(ORGANIZATION_READ, MEMBERS_READ));
+
+    private final Set<Permission> permissions;
+
+    MembershipRole(Set<Permission> permissions) {
+        this.permissions = Collections.unmodifiableSet(permissions);
+    }
+
+    public Set<Permission> permissions() {
+        return permissions;
+    }
+
+    public boolean grants(Permission permission) {
+        return permissions.contains(permission);
+    }
+}

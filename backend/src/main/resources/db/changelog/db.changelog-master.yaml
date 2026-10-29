@@ -1,0 +1,7 @@
+# Schema changes are made ONLY through numbered changesets included here.
+# Never edit a changeset that has been applied anywhere; add a new one instead.
+databaseChangeLog:
+  - include:
+      file: db/changelog/changes/001-spring-session.sql
+  - include:
+      file: db/changelog/changes/002-identity.sql

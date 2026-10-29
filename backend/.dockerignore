@@ -1,0 +1,27 @@
+# build output and tooling
+target/
+.mvn/wrapper/maven-wrapper.jar
+HELP.md
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+.sts4-cache/
+
+# VCS and local files
+.git/
+.gitignore
+.gitattributes
+.env
+.env.*
+*.log
+
+# not needed in the image
+Dockerfile
+.dockerignore
+README.md

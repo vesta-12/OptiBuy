@@ -1,0 +1,110 @@
+# Frontend — архитектура и конвенции
+
+**Статус:** каркас и UI-kit. Экраны кафе/поставщика ещё не реализованы (ждут согласования сценариев).
+**Источник дизайна:** ветка `design/ui-kit` (`ui-kit/index.html`, `ui-kit/tokens.css`, `docs/UI_GUIDE.md`, `references/screens-part1.html`).
+
+## Стек и версии
+
+| Что | Версия | Почему |
+|---|---|---|
+| Nuxt | 4.6.3 | SSR + файловый роутинг, папка `app/`. Требует Node `^22.22.3 \|\| ^24.15 \|\| >=26`. |
+| Vue | 3.5 | Из Nuxt. |
+| Tailwind CSS | 4.3 (`@tailwindcss/vite`) | Утилиты поверх **наших** токенов; стандартная палитра отключена. |
+| Reka UI | 2.11 | Headless-примитивы (Dialog, Select, Switch, NumberField, Combobox, Toast…): доступность и клавиатура без чужого визуального стиля — весь вид задаём токенами. Меняется дизайн → меняем классы, не библиотеку. |
+| tailwind-variants + tailwind-merge | 3.3 / 3.7 | Варианты компонентов (`tv`) и слияние классов (`cn`), настроены на наши радиусы/тени. |
+| TanStack Form (Vue) | 1.33 | Формы с точечными подписками: ввод в поле перерисовывает только это поле, а не всю форму. Валидация — Standard Schema. |
+| Zod | 4.6 | Схемы валидации (Standard Schema), общие для форм и API-типов. |
+| @nuxtjs/color-mode | 4.1 | Светлая/тёмная/системная тема через `data-theme` на `<html>`. |
+| @nuxt/fonts | 1.2 | Onest + Unbounded (Google) скачиваются при сборке и раздаются локально; файлы шрифтов не коммитим. |
+| @nuxtjs/i18n | 10.6 | Пока только `ru`; внутренние строки компонентов — через `$t`, чтобы локализация не требовала переписывания. |
+| Vitest + @nuxt/test-utils + happy-dom | 5.0 / 4.3 | Юнит- и компонентные тесты в Nuxt-окружении. |
+| ESLint (@nuxt/eslint, stylistic) | 10 | Линт + форматирование (2 пробела, одинарные кавычки, без `;`). |
+| TypeScript | 5.9 | `vue-tsc` пока не поддерживает TS 7 (нативный компилятор). |
+
+VeeValidate не выбран: последняя стабильная 4.15.1 (июнь 2025) не поддерживает Zod 4, v5 в бете.
+
+## Структура
+
+```
+frontend/
+  app/
+    assets/css/        tokens.css (значения из UI-kit) + main.css (Tailwind @theme)
+    components/
+      ui/              универсальные примитивы: OButton, OIcon, OInput, ODialog…
+      form/            поля, привязанные к форме: OForm, OFormInput, OFormSubmit…
+      domain/          композиты из UI-kit с продуктовой семантикой: OPrice, OProductCard…
+      layout/          каркас приложения: OAppShell, OSidebarNav, OBottomNav…
+      showcase/        секции витрины /dev/ui-kit (не используются в продукте)
+    composables/       useApi (клиент API с CSRF), useToast…
+    middleware/        dev-only (скрывает /dev/** вне dev и тест-стенда)
+    pages/             index, dev/ui-kit
+    utils/             icons (из UI-kit), variants (tv/cn), format (деньги/единицы/даты), forms, problem
+  i18n/locales/ru.json
+  server/routes/api/[...path].ts   прокси /api/** → backend
+  public/brand/        утверждённые логотипы
+  test/                Vitest (utils/, components/)
+```
+
+## Конвенции компонентов
+
+- **Имя файла = имя тега** с префиксом `O`: `components/ui/OButton.vue` → `<OButton>`. Автоимпорт без префикса пути (`pathPrefix: false`), поэтому имена уникальны во всём `components/`.
+- **Только токены.** Цвета — классы `bg-surface`, `text-ink`, `text-muted`, `border-line`, `bg-action text-on-action`, `bg-pear text-pear-ink`, `bg-success-bg text-success`, `bg-warn-bg text-warn`, `bg-error-bg text-error`, `bg-mint`, `bg-tint`, `bg-canvas`. Радиусы — `rounded-control` (капсула), `rounded-component` (26/10), `rounded-screen-card` (28/12), `rounded-panel`, `rounded-field` (12px). Тени — `shadow-soft`, `shadow-lift`. Шрифт акцентных заголовков — `font-display`. Длительности — `duration-short` (160мс), `duration-panel` (220мс). Hex в компонентах запрещён.
+- **Варианты через `tv()`** из `~/utils/variants` (пример — `OButton.vue`); пропсы `variant`/`size` типизируются через `VariantProps`. Внешний `class` сливается через `cn()`.
+- **Reka UI** — для любого интерактивного примитива со сложной доступностью (диалоги, селекты, переключатели, number field, combobox, tabs, tooltip, toast). Импорт явный: `import { DialogRoot } from 'reka-ui'`.
+- **Иконки** — только `<OIcon name="…">` из набора UI-kit (`utils/icons.ts`, 61 иконка). Декоративные — `aria-hidden`; смысловые — `label`. Кнопка только с иконкой обязана иметь `label`.
+- **Движение** короткое и по действию; бесконечная анимация — только для настоящей загрузки. `prefers-reduced-motion` глобально отключает анимации. Логотип не анимируется.
+- **Тексты** интерфейса — русские; внутренние строки компонентов (закрыть, загрузка, неизвестно…) — через `$t('common.*')`.
+- **Доступность:** видимый `:focus-visible` (токен `--focus`), Escape и возврат фокуса в оверлеях, связь label/hint/error через `id` + `aria-describedby`, `aria-invalid` у полей с ошибкой.
+- **Продуктовые инварианты в UI** (контракт §7–§8): неизвестная цена/доставка/наличие показываются явным состоянием, никогда как 0/«бесплатно»/«в наличии» (`formatMoney` возвращает `null`); цена за единицу и за упаковку подписаны; «Предоставлено» ≠ «Проверено»; открытие WhatsApp/почты не меняет статус запроса; нет звёзд, рейтингов, «Надёжный», выдуманной экономии.
+
+## Формы
+
+```vue
+<script setup lang="ts">
+import { useForm } from '@tanstack/vue-form'
+import { z } from 'zod'
+
+const schema = z.object({ email: z.email('Укажите почту'), password: z.string().min(12, 'Минимум 12 символов') })
+const form = useForm({
+  defaultValues: { email: '', password: '' },
+  validators: { onBlur: schema, onSubmit: schema },
+  // Обязательно: иначе после первого blur с ошибкой TanStack не запускает submit-валидацию
+  // и пользователь не увидит ошибки остальных полей. OFormSubmit не блокируется невалидностью.
+  canSubmitWhenInvalid: true,
+  onSubmit: async ({ value }) => { /* await api(...) ; ошибки сервера → applyServerErrors(form, problem) */ },
+})
+</script>
+
+<template>
+  <OForm :form="form">
+    <OFormInput name="email" label="Почта" type="email" autocomplete="email" />
+    <OFormInput name="password" label="Пароль" type="password" />
+    <OFormSubmit>Войти</OFormSubmit>
+  </OForm>
+</template>
+```
+
+`OForm` кладёт форму в `provide`; каждое `OForm*`-поле само вызывает `useField` и подписано только на своё состояние (тест `test/components/forms.test.ts` падает, если поле подписать на всю форму). Ошибки бэкенда (`problem+json` → `errors[]`) раскладываются по полям через `applyServerErrors` и снимаются при редактировании поля. Ошибка показывается после blur или попытки отправки. Компоненты: `OForm`, `OFormField` (произвольный контрол через слот), `OFormInput`, `OFormTextarea`, `OFormSelect`, `OFormCheckbox`, `OFormSwitch`, `OFormRadioGroup`, `OFormQuantity`, `OFormSubmit`.
+
+## API
+
+- Браузер ходит только на свой origin: `/api/**` проксируется Nitro на бэкенд (`NUXT_API_PROXY_TARGET`, по умолчанию `http://localhost:8080`). Сессионная cookie остаётся first-party, CORS не нужен.
+- `useApi()` — `$fetch` с `credentials: 'include'`; перед небезопасными методами берёт CSRF-токен из cookie `XSRF-TOKEN` (при отсутствии — `GET /api/auth/csrf`) и отправляет заголовок `X-XSRF-TOKEN`.
+- Ошибки — `Problem` (`utils/problem.ts`): `status`, стабильный `code`, `errors[]`.
+
+## Команды
+
+```bash
+npm ci                # установка (из frontend/)
+npm run dev           # http://localhost:3000 (в .claude/launch.json — порт 3001)
+npm run check         # lint + typecheck + test
+npm run build && node .output/server/index.mjs
+```
+
+Витрина компонентов: `/dev/ui-kit` — доступна в `nuxt dev` и при `NUXT_PUBLIC_DEV_PAGES=true` (тест-стенд). В продакшене скрыта.
+
+## Открытые вопросы
+
+- PWA (manifest + стратегия service worker) — не выбрана (UI guide: «стратегия service worker не выбрана»).
+- Финальная навигация и экраны — `OPEN-08`; `OAppShell` — только каркас из UI-kit.
+- Тёмная тема — рабочая адаптация; контраст проверить на реальных экранах.

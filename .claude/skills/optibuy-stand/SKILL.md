@@ -1,0 +1,39 @@
+---
+name: optibuy-stand
+description: Поднять, пересобрать, проверить или остановить локальный тест-стенд OptiBuy (docker compose: PostgreSQL + Spring Boot + Nuxt). Используй, когда нужно показать UI-kit/приложение, проверить интеграцию фронта и бэка или посмотреть логи стенда.
+---
+
+# Локальный стенд OptiBuy
+
+Стенд = `compose.yaml` в корне: `postgres` (18-alpine) → `backend` (Spring Boot, ждёт healthy БД) → `frontend` (Nuxt prod-сборка, ждёт healthy backend). Порты слушают только `127.0.0.1`.
+
+## Поднять / пересобрать
+
+1. Docker Desktop должен работать: `docker info --format '{{.ServerVersion}}'`. Если ошибка `dockerDesktopLinuxEngine` — запустить `"C:\Program Files\Docker\Docker\Docker Desktop.exe"` и подождать ~30–60 с.
+2. `.env` в корне: если нет — `cp .env.example .env` (пароль локальный; `.env` не коммитить).
+3. `docker compose up --build -d` (из корня репозитория; первая сборка 3–6 минут — запускать в фоне).
+4. Дождаться health: `docker compose ps` → все `healthy`/`running`.
+
+## Проверить
+
+- `curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/` → 200
+- `curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/dev/ui-kit` → 200 (при `NUXT_PUBLIC_DEV_PAGES=true`)
+- `curl -s http://localhost:3000/api/auth/csrf` → JSON с `token` (прокси Nuxt → backend работает)
+- `curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/organizations` → 401 (доступ закрыт без сессии)
+- Actuator наружу не опубликован: `curl http://localhost:8080/actuator/health` не должен отдавать статус.
+- Открыть в браузерной панели: `preview_start` с именем `stand` из `.claude/launch.json` (http://localhost:3000).
+
+Полный сценарий через прокси (регистрация → вход → организация → me → выход): получить cookie `XSRF-TOKEN` через `GET /api/auth/csrf`, затем слать JSON с заголовком `X-XSRF-TOKEN` и cookie-jar (`curl -b jar -c jar`). Ожидание: 201 → 200 → 201 → 200 (членство OWNER) → 204 → `me` 401. После входа токен перевыпускается — перечитать его из jar.
+
+## Логи и отладка
+
+- `ports are not available ... 5432` — на машине уже работает свой PostgreSQL: поставить в `.env` `POSTGRES_PORT=55432` (на этой машине так и сделано) и повторить `docker compose up -d`.
+- Кириллица в `curl -d '…'` из Git Bash на Windows приходит искажённой (сервер честно отвечает 400). Тело с кириллицей писать в файл и отправлять `--data-binary @file.json`.
+
+- `docker compose logs -f backend` / `frontend` / `postgres`
+- Миграции Liquibase падают → смотреть `docker compose logs backend | grep -i liquibase`.
+- Полный сброс данных БД: `docker compose down -v` (удаляет volume `pgdata` — только для локального стенда).
+
+## Остановить
+
+`docker compose down` (данные сохраняются).

@@ -1,0 +1,27 @@
+---
+name: optibuy-backend-module
+description: Реализовать бизнес-модуль бэкенда OptiBuy (catalog, delivery, procurement, relationships, optimization) или новый ресурс в существующем модуле — пакеты api/service/persistence, миграция Liquibase, проверка доступа через OrganizationAccess, DTO, ошибки, пагинация, тест изоляции организаций. Используй при любой новой серверной функциональности.
+---
+
+# Новый модуль / ресурс бэкенда
+
+Прочитать: `docs/architecture/backend.md` (границы и контракт модуля), user stories модуля в `docs/product/MVP_USER_STORIES_v1.0.md`. Образец — модуль `identity`.
+
+## Структура
+```
+kz.optibuy.<module>/            публичный контракт для других модулей (сервис-фасад, enum, record'ы)
+  package-info.java             @ApplicationModule(displayName = ...) + Javadoc границы
+  api/                          @RestController + request/response record'ы с Bean Validation
+  service/                      бизнес-логика, @Transactional, проверки доступа
+  persistence/                  JPA-сущности + Spring Data репозитории (видны только своему модулю)
+```
+Без пустых интерфейсов и «на будущее»-абстракций. Другой модуль — только через базовый пакет.
+
+## Шаги
+1. **Миграция:** новый файл `src/main/resources/db/changelog/changes/NNN-<module>.sql` (`--liquibase formatted sql`, `--changeset optibuy:NNN-...`, `--rollback`) + `include` в `db.changelog-master.yaml`. Применённые changeset'ы не редактировать. Внешние ключи на `organization(id)` для данных организации, CHECK для enum, индексы под выборки.
+2. **Сущности:** `@Version` для оптимистичной блокировки; деньги — `kz.optibuy.shared.money.Money` (BigDecimal + валюта); неизвестное значение — `null`, а не 0.
+3. **Доступ:** первая строка каждого метода сервиса — `organizationAccess.require(orgId, user.id(), Permission.X)`. Вложенный объект искать по `(id, organizationId)`. `organizationId` из тела/пути — не доказательство доступа. Новые права — в `identity.Permission` + маппинг ролей в `MembershipRole`.
+4. **API:** `@AuthenticationPrincipal AuthenticatedUser user`; ошибки — `ApiException.notFound/accessDenied/conflict(...)` (единый problem+json); списки — `Pageable` + `PageRequests.restrictSort(pageable, SORTABLE, DEFAULT_SORT)` → `PageResponse.of(page)`.
+5. **Транзакционность/идемпотентность** (procurement): оформление корзины в одной транзакции, уникальность `purchase(cart_id)`, заголовок `Idempotency-Key`, `@Version` на корзине; цены, доставку и ограничения пересчитывает сервер.
+6. **Тесты** (`@IntegrationTest`, `IntegrationTestSupport`): обязательно — пользователь чужой организации получает 404 на чтение/изменение/вложенные ресурсы, участник без права — 403; валидация → 400 `VALIDATION_FAILED`; основной сценарий.
+7. **Проверить** скиллом `optibuy-backend-verify` (включая `ModularityTests`), обновить `docs/architecture/backend.md` и `docs/PROJECT_MAP.md`.

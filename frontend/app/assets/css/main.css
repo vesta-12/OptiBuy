@@ -1,0 +1,97 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+/* Dark utilities follow the token theme switch (color-mode writes data-theme on <html>). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Tailwind sees only OptiBuy tokens: the default palette is removed so screens cannot
+ * drift to random colors. Utilities: bg-surface, text-ink, text-muted, border-line,
+ * bg-action text-on-action, bg-pear text-pear-ink, bg-success-bg text-success, rounded-component…
+ */
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-white: #FFFFFF;
+  --color-black: #000000;
+
+  --color-brand: var(--brand);
+  --color-darkbrand: var(--darkbrand);
+  --color-pear: var(--pear);
+  --color-pear-hover: var(--pear-hover);
+  --color-pear-ink: var(--pear-ink);
+  --color-canvas: var(--bg);
+  --color-surface: var(--surface);
+  --color-mint: var(--mint);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-action: var(--action);
+  --color-on-action: var(--on-action);
+  --color-hover: var(--hover);
+  --color-tint: var(--tint);
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-error: var(--error);
+  --color-error-bg: var(--error-bg);
+  --color-focus: var(--focus);
+
+  --shadow-soft: var(--shadow);
+  --shadow-lift: var(--lift);
+}
+
+/* Theme-independent tokens (emitted as CSS variables, usable in scoped styles too). */
+@theme {
+  --font-sans: 'Onest', Arial, sans-serif;
+  --font-display: 'Unbounded', 'Onest', Arial, sans-serif;
+
+  /* Two named card radii inside C — do not invent per-screen radii. */
+  --radius-control: 999px;
+  --radius-component: 26px 10px 26px 10px;
+  --radius-screen-card: 28px 12px 28px 12px;
+  --radius-panel: 30px;
+  --radius-field: 12px;
+
+  --duration-short: 160ms;
+  --duration-panel: 220ms;
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    min-height: 100dvh;
+    background: var(--bg);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background: var(--pear);
+    color: var(--pear-ink);
+  }
+}
+
+/* System reduced-motion always wins over component motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

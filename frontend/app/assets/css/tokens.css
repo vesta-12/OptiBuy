@@ -1,0 +1,61 @@
+/*
+ * OptiBuy design tokens — Expressive Flow (C), «Лагуна × груша».
+ * Source of truth: design/ui-kit branch → ui-kit/tokens.css (UI Lab v0.2).
+ * Change values only together with the UX/UI owner; components read tokens, never raw hex.
+ */
+:root,
+[data-theme="light"] {
+  --brand: #006D77;
+  --pear: #DFEDAD;
+  --pear-hover: #D3E79A;
+  --pear-ink: #203331;
+  --bg: #F6F8F5;
+  --surface: #FFFFFF;
+  --mint: #E5F2EE;
+  --ink: #203331;
+  --muted: #61716C;
+  --line: #DFE7E4;
+  --line-strong: #7B938A;
+  --action: #006D77;
+  --on-action: #FFFFFF;
+  --hover: #005B63;
+  --tint: #E5F2EE;
+  --success: #276C4D;
+  --success-bg: #EAF5EE;
+  --warn: #805114;
+  --warn-bg: #FBF1DD;
+  --error: #AD3B3B;
+  --error-bg: #FBECEA;
+  --focus: #006D77;
+  --shadow: 0 6px 24px #17372f08;
+  --lift: 0 14px 32px #17372f10;
+  --darkbrand: #003F44;
+  color-scheme: light;
+}
+
+/* Dark theme is a working adaptation (see UI guide): audit contrast in real components. */
+[data-theme="dark"] {
+  --bg: #101D1D;
+  --surface: #192B2A;
+  --mint: #223D3A;
+  --ink: #F2F8F4;
+  --muted: #B5C8C2;
+  --line: #32504C;
+  --line-strong: #71968C;
+  --action: #85CDD0;
+  --on-action: #142E30;
+  --hover: #A8DEE0;
+  --tint: #223D3A;
+  --success: #9BE0B3;
+  --success-bg: #203D2E;
+  --warn: #E9C689;
+  --warn-bg: #3C3224;
+  --error: #F6AAAA;
+  --error-bg: #422E2F;
+  --focus: #DFEDAD;
+  --shadow: 0 6px 24px #00000013;
+  --lift: 0 16px 36px #00000026;
+  color-scheme: dark;
+}
+
+/* Geometry, typography and motion tokens live in main.css @theme (they do not change per theme). */

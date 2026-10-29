@@ -1,0 +1,13 @@
+node_modules
+.nuxt
+.output
+.data
+.cache
+coverage
+test-results
+playwright-report
+*.log
+.env
+.env.*
+Dockerfile
+.dockerignore

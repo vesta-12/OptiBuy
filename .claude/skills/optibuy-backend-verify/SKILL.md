@@ -1,0 +1,42 @@
+---
+name: optibuy-backend-verify
+description: Собрать и протестировать бэкенд OptiBuy (Java 25, Maven wrapper, интеграционные тесты на PostgreSQL через Testcontainers) на Windows с Docker Desktop. Используй перед коммитом изменений в backend/ и при разборе падающих тестов.
+---
+
+# Сборка и тесты бэкенда
+
+## Окружение (Windows, Git Bash)
+
+```bash
+export JAVA_HOME="/c/Users/kyrlu/.jdks/openjdk-25.0.2"   # JDK 25 LTS; на другой машине — свой путь
+export PATH="$JAVA_HOME/bin:$PATH"
+docker info --format '{{.ServerVersion}}'                # Docker Desktop должен работать (Testcontainers)
+```
+
+Если Docker не отвечает (`dockerDesktopLinuxEngine`), запустить `"C:\Program Files\Docker\Docker\Docker Desktop.exe"` и подождать.
+
+## Команды (из `backend/`)
+
+| Задача | Команда |
+|---|---|
+| Все тесты + сборка | `./mvnw -B verify` (первый запуск качает зависимости и образ `postgres:18-alpine`, запускать в фоне) |
+| Один класс | `./mvnw -B test -Dtest=OrganizationIsolationTests` |
+| Только юнит-тесты денег | `./mvnw -B test -Dtest='Money*Tests'` |
+| Проверка границ модулей | `./mvnw -B test -Dtest=ModularityTests` |
+| Без тестов | `./mvnw -B -DskipTests package` |
+| Локальный запуск | `docker compose up -d postgres`, затем `DB_URL=jdbc:postgresql://localhost:5432/optibuy DB_USERNAME=optibuy DB_PASSWORD=<из .env> SESSION_COOKIE_SECURE=false ./mvnw spring-boot:run` |
+
+Итог смотреть в строке `Tests run: N, Failures: 0, Errors: 0, Skipped: 0` и `BUILD SUCCESS`; отчёты — `target/surefire-reports/`.
+
+## Как устроены тесты
+
+- `@IntegrationTest` (`src/test/java/kz/optibuy/IntegrationTest.java`) — полный контекст + MockMvc на настоящей цепочке фильтров + PostgreSQL 18 из Testcontainers + боевые миграции Liquibase. Один общий контекст на все классы.
+- `IntegrationTestSupport` / `ApiClient` — регистрация, логин с настоящей сессионной cookie и настоящим CSRF-токеном (без `@WithMockUser` и `csrf()`-подстановок).
+- `RealServerTests` — запуск на случайном порту: actuator доступен только на management-порту.
+- `ModularityTests` — Spring Modulith `verify()`: модули не лезут во внутренние пакеты друг друга.
+
+## Частые проблемы
+
+- `Could not find a valid Docker environment` — Docker Desktop не запущен.
+- `ddl-auto=validate` падает — сущность не совпадает с миграцией: менять схему новой миграцией, не правкой старой.
+- `ModularityTests` падает — обращение к `<module>.persistence`/`service` из другого модуля; использовать публичный API модуля (базовый пакет).

@@ -1,0 +1,37 @@
+# Карта скиллов и агентов
+
+Что использует Claude Code в этом репозитории и зачем. Обновлять, когда появляется новая повторяющаяся процедура (→ новый проектный скилл) или новый тип агента.
+
+## Проектные скиллы (`.claude/skills/`, в git)
+
+| Скилл | Когда использовать | Что внутри |
+|---|---|---|
+| [`optibuy-stand`](../.claude/skills/optibuy-stand/SKILL.md) | Поднять/пересобрать/проверить/остановить локальный стенд | docker compose, health-проверки, smoke-curl, логи, сброс БД |
+| [`optibuy-frontend-check`](../.claude/skills/optibuy-frontend-check/SKILL.md) | Перед коммитом во `frontend/`, приёмка компонентов | lint, typecheck, vitest, build, проверка витрины в обеих темах |
+| [`optibuy-ui-component`](../.claude/skills/optibuy-ui-component/SKILL.md) | Новый/изменённый компонент UI-kit | где искать образец в `design/ui-kit`, папки, токены, `tv()`, Reka, a11y, инварианты, тест, витрина |
+| [`optibuy-backend-verify`](../.claude/skills/optibuy-backend-verify/SKILL.md) | Сборка и тесты бэкенда | JDK 25, Maven wrapper, Testcontainers + Docker Desktop на Windows |
+| [`optibuy-backend-module`](../.claude/skills/optibuy-backend-module/SKILL.md) | Реализация бизнес-модуля (catalog, procurement…) | пакеты api/service/persistence, миграция, `OrganizationAccess`, тест изоляции, Modulith |
+| [`optibuy-delegate`](../.claude/skills/optibuy-delegate/SKILL.md) | Перед запуском сабагента | как резать работу, обязательные пункты брифа, проверка отчёта |
+
+## Агенты
+
+| Агент | Модель | Для чего применяли |
+|---|---|---|
+| Основной (оркестратор) | Opus | Архитектура и выбор версий, security-модель, эталонные файлы (токены, `OButton`, `OIcon`, утилиты, конфиги), инфраструктура, ревью и финальные проверки |
+| `general-purpose` | sonnet | Каркас бэкенда (identity, безопасность, ошибки, тесты), группы UI-компонентов фронтенда, доменные композиты |
+
+## Инструменты Claude Code, на которые опираются скиллы
+
+| Инструмент | Для чего |
+|---|---|
+| Browser pane (`preview_start`, `.claude/launch.json`) | Витрина `/dev/ui-kit` (`frontend-dev`, порт 3001) и стенд (`stand`, порт 3000): скриншоты, консоль, проверка тем и мобильной ширины |
+| `AskUserQuestion` | Решения, которые принадлежат команде (куда деплоить стенд, как вливать в `main`, что оставить в `docs/`) |
+| Память Claude (`~/.claude/projects/E--optibuy/memory`) | Предпочтения пользователя: оркестрация через дешёвых сабагентов, ведение карт проекта и скиллов |
+
+## Рекомендуемые встроенные скиллы для следующих задач
+
+| Скилл | Когда |
+|---|---|
+| `code-review` / `security-review` | Перед вливанием модулей с доступом к данным организаций |
+| `engineering:testing-strategy` | План тестов оптимизатора (T-01…T-06 из контракта) |
+| `engineering:architecture` | ADR при закрытии `OPEN-01…08` |

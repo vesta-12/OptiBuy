@@ -1,0 +1,151 @@
+<script setup lang="ts">
+import { useDemoCart } from '~/mocks/cart'
+import { DEMO_ROLES, homePathFor, roleDefinition, useDemoSession, type AccountKind } from '~/mocks/session'
+import type { MenuItem } from '~/utils/menu'
+import { cabinetNav } from '~/utils/navigation'
+
+/**
+ * App shell of one cabinet (cafe, supplier, OptiBuy staff) for the layouts.
+ * MOCKUP: the session, branches and draft come from `~/mocks` (demo data); the role switcher in
+ * the account menu exists only so reviewers can open every cabinet. Real data: `GET /api/auth/me`.
+ */
+const props = defineProps<{
+  kind: AccountKind
+}>()
+
+const { t, locale, locales, setLocale } = useI18n()
+const router = useRouter()
+const route = useRoute()
+const session = useDemoSession()
+const { cart, itemsCount } = useDemoCart()
+const mobileActions = useState('o-mobile-action-count', () => 0)
+
+const nav = computed(() => cabinetNav(props.kind, t, session.can))
+const secondaryLabel = computed(() => (props.kind === 'STAFF' ? t('shell.nav.serviceGroup') : t('shell.nav.organizationGroup')))
+
+const branchId = computed({
+  get: () => session.currentBranch.value?.id ?? null,
+  set: (id) => {
+    if (id) {
+      session.setBranch(id)
+    }
+  },
+})
+
+const search = ref(typeof route.query.q === 'string' ? route.query.q : '')
+const submitSearch = () => {
+  const q = search.value.trim()
+  router.push({ path: '/catalog', query: q ? { q } : {} })
+}
+
+const subtitle = computed(() => `${session.organization.value.name} · ${t(session.definition.value.labelKey)}`)
+
+const accountItems = computed<MenuItem[]>(() => [
+  { type: 'label', id: 'who', label: subtitle.value },
+  { id: 'account', label: t('shell.account.profile'), icon: 'user', to: '/account' },
+  { id: 'security', label: t('shell.account.security'), icon: 'lock', to: '/account/security' },
+  { type: 'separator', id: 'sep-lang' },
+  { type: 'label', id: 'lang', label: t('shell.account.language') },
+  ...locales.value.map((option): MenuItem => ({
+    id: `lang-${option.code}`,
+    label: option.name ?? option.code,
+    checked: locale.value === option.code,
+    onSelect: () => {
+      setLocale(option.code)
+    },
+  })),
+  { type: 'separator', id: 'sep-demo' },
+  { type: 'label', id: 'demo', label: t('shell.demo.roleSwitch') },
+  ...DEMO_ROLES.map((role): MenuItem => ({
+    id: `role-${role}`,
+    label: t(roleDefinition(role).labelKey),
+    checked: session.role.value === role,
+    onSelect: () => {
+      session.setRole(role)
+      router.push(homePathFor(roleDefinition(role).kind))
+    },
+  })),
+  { type: 'separator', id: 'sep-out' },
+  { id: 'logout', label: t('shell.account.logout'), icon: 'external', danger: true, to: '/auth/login' },
+])
+
+const draftLabel = computed(() => t('shell.draft.button', { count: itemsCount.value }))
+</script>
+
+<template>
+  <OAppShell
+    :items="nav.primary"
+    :secondary-items="nav.secondary"
+    :secondary-label="secondaryLabel"
+    :mobile-items="nav.mobile"
+    :hide-mobile-action="mobileActions === 0"
+  >
+    <template #header>
+      <OBranchSwitcher
+        v-if="props.kind === 'CAFE' && session.branches.value.length"
+        v-model="branchId"
+        :branches="session.branches.value"
+        :manage-to="session.can('BRANCHES_MANAGE') ? '/org/branches' : undefined"
+        class="max-w-64 shrink"
+      />
+      <form
+        v-if="props.kind === 'CAFE'"
+        role="search"
+        class="min-w-0 flex-1"
+        @submit.prevent="submitSearch"
+      >
+        <OInput
+          v-model="search"
+          type="search"
+          icon-left="search"
+          :placeholder="t('shell.search.placeholder')"
+          :label="t('shell.search.label')"
+          class="max-w-xl [&_label]:sr-only"
+        />
+      </form>
+      <div class="ms-auto flex shrink-0 items-center gap-2">
+        <OButton
+          v-if="props.kind === 'CAFE' && session.can('PURCHASES_READ')"
+          :to="`/carts/${cart.id}`"
+          variant="pear"
+          icon-left="clipboard"
+        >
+          {{ draftLabel }}
+        </OButton>
+        <OThemeToggle />
+        <OAccountMenu
+          :name="session.me.value.displayName"
+          :subtitle="subtitle"
+          :items="accountItems"
+        />
+      </div>
+    </template>
+
+    <template #mobile-header>
+      <OBranchSwitcher
+        v-if="props.kind === 'CAFE' && session.branches.value.length"
+        v-model="branchId"
+        :branches="session.branches.value"
+        :manage-to="session.can('BRANCHES_MANAGE') ? '/org/branches' : undefined"
+        compact
+        class="min-w-0 shrink"
+      />
+      <OAccountMenu
+        :name="session.me.value.displayName"
+        :subtitle="subtitle"
+        :items="accountItems"
+        compact
+      />
+    </template>
+
+    <template #mobile-action>
+      <div id="o-mobile-action" />
+    </template>
+
+    <slot />
+
+    <p class="mt-12 border-t border-line pt-4 text-xs text-muted">
+      {{ t('shell.demo.notice') }}
+    </p>
+  </OAppShell>
+</template>

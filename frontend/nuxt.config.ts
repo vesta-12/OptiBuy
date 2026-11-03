@@ -1,5 +1,10 @@
 import tailwindcss from '@tailwindcss/vite'
 
+const I18N_AREAS = [
+  'base', 'ui', 'shell', 'auth', 'account', 'org', 'home', 'catalog-pages',
+  'cart', 'purchases', 'my-suppliers', 'reports', 'supplier', 'admin',
+]
+
 export default defineNuxtConfig({
 
   modules: [
@@ -72,9 +77,16 @@ export default defineNuxtConfig({
     ],
   },
 
+  // One message file per area (i18n/locales/<locale>/<area>.json) so screens can be built in
+  // parallel without editing one shared file. Each file owns its own top-level keys.
+  // kk (D-17) falls back to ru until the translation lands (i18n.config.ts).
   i18n: {
     defaultLocale: 'ru',
     strategy: 'no_prefix',
-    locales: [{ code: 'ru', language: 'ru-RU', file: 'ru.json', name: 'Русский' }],
+    detectBrowserLanguage: { useCookie: true, cookieKey: 'optibuy-locale', redirectOn: 'root' },
+    locales: [
+      { code: 'ru', language: 'ru-RU', name: 'Русский', files: I18N_AREAS.map(area => `ru/${area}.json`) },
+      { code: 'kk', language: 'kk-KZ', name: 'Қазақша', files: I18N_AREAS.map(area => `kk/${area}.json`) },
+    ],
   },
 })

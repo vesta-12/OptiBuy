@@ -29,6 +29,14 @@ const mountCard = (props: { product?: Partial<ProductView>, offer?: OfferSummary
 const text = (wrapper: Awaited<ReturnType<typeof mountSuspended>>) => wrapper.text().replace(/\s+/g, ' ')
 
 describe('OProductCard', () => {
+  it('summary shows only the offers count: no price and no availability on a catalog card', async () => {
+    const wrapper = await mountSuspended(OProductCard, { props: { product, offer, summary: true } })
+    const content = text(wrapper)
+    expect(content).toContain('Цены и условия — внутри')
+    expect(content).not.toContain('₸')
+    expect(content).not.toContain('Наличие')
+  })
+
   it('labels price per unit and price per pack separately', async () => {
     const content = text(await mountCard())
     expect(content).toMatch(/600 ₸ ?за л/)

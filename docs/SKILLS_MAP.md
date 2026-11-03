@@ -8,6 +8,7 @@
 |---|---|---|
 | [`optibuy-stand`](../.claude/skills/optibuy-stand/SKILL.md) | Поднять/пересобрать/проверить/остановить локальный стенд | docker compose, health-проверки, smoke-curl, логи, сброс БД |
 | [`optibuy-frontend-check`](../.claude/skills/optibuy-frontend-check/SKILL.md) | Перед коммитом во `frontend/`, приёмка компонентов | lint, typecheck, vitest, build, проверка витрины в обеих темах |
+| [`optibuy-ui-audit`](../.claude/skills/optibuy-ui-audit/SKILL.md) | После работы над экранами, перед показом макетов | все маршруты под ролями, переполнение на телефоне, таблицы, i18n, формулировки, скриншоты в обеих темах |
 | [`optibuy-ui-component`](../.claude/skills/optibuy-ui-component/SKILL.md) | Новый/изменённый компонент UI-kit | где искать образец в `design/ui-kit`, папки, токены, `tv()`, Reka, a11y, инварианты, тест, витрина |
 | [`optibuy-backend-verify`](../.claude/skills/optibuy-backend-verify/SKILL.md) | Сборка и тесты бэкенда | JDK 25, Maven wrapper, Testcontainers + Docker Desktop на Windows |
 | [`optibuy-backend-module`](../.claude/skills/optibuy-backend-module/SKILL.md) | Реализация бизнес-модуля (catalog, procurement…) | пакеты api/service/persistence, миграция, `OrganizationAccess`, тест изоляции, Modulith |
@@ -18,7 +19,7 @@
 | Агент | Модель | Для чего применяли |
 |---|---|---|
 | Основной (оркестратор) | Opus | Архитектура и выбор версий, security-модель, эталонные файлы (токены, `OButton`, `OIcon`, утилиты, конфиги), инфраструктура, ревью и финальные проверки |
-| `general-purpose` | sonnet | Каркас бэкенда (identity, безопасность, ошибки, тесты), группы UI-компонентов фронтенда, доменные композиты |
+| `general-purpose` | sonnet | Каркас бэкенда (identity, безопасность, ошибки, тесты), группы UI-компонентов фронтенда, доменные композиты, макеты страниц по группам |
 
 ## Инструменты Claude Code, на которые опираются скиллы
 

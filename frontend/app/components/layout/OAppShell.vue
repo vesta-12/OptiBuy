@@ -16,12 +16,23 @@ import { defaultNavItems, type NavItem } from '~/utils/navigation'
 const props = withDefaults(defineProps<{
   /** Navigation items; defaults to Главная / Каталог / Поставщики / Закупки. */
   items?: NavItem[]
+  /** Sidebar-only second group (desktop). */
+  secondaryItems?: NavItem[]
+  secondaryLabel?: string
+  /** Bottom navigation items (mobile); defaults to `items`. Keep it at 5 or fewer. */
+  mobileItems?: NavItem[]
+  /** Keep the #mobile-action area in the DOM but hidden (teleport target while no page uses it). */
+  hideMobileAction?: boolean
   /** Fill a fixed-height parent and scroll `main` inside it instead of the whole page. */
   contained?: boolean
   /** Overrides the route when deciding which nav item is active (previews, tests). */
   activePath?: string
 }>(), {
   items: undefined,
+  secondaryItems: () => [],
+  secondaryLabel: undefined,
+  mobileItems: undefined,
+  hideMobileAction: false,
   contained: false,
   activePath: undefined,
 })
@@ -32,6 +43,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const navItems = computed(() => props.items ?? defaultNavItems(t))
+const bottomItems = computed(() => props.mobileItems ?? navItems.value)
 </script>
 
 <template>
@@ -49,6 +61,8 @@ const navItems = computed(() => props.items ?? defaultNavItems(t))
       >
         <OSidebarNav
           :items="navItems"
+          :secondary-items="props.secondaryItems"
+          :secondary-label="props.secondaryLabel"
           :active-path="props.activePath"
           class="h-full"
           @select="emit('select', $event)"
@@ -94,12 +108,13 @@ const navItems = computed(() => props.items ?? defaultNavItems(t))
         <div class="sticky bottom-0 z-20 border-t border-line bg-surface @3xl:hidden">
           <div
             v-if="$slots['mobile-action']"
+            v-show="!props.hideMobileAction"
             class="px-4 pt-3"
           >
             <slot name="mobile-action" />
           </div>
           <OBottomNav
-            :items="navItems"
+            :items="bottomItems"
             :active-path="props.activePath"
             @select="emit('select', $event)"
           />

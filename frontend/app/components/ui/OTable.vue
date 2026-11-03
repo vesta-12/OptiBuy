@@ -54,7 +54,7 @@ const isMissing = (value: unknown) => value === null || value === undefined || v
     class="overflow-x-auto rounded-component border border-line bg-surface"
   >
     <table
-      class="w-full min-w-max border-collapse text-sm"
+      class="w-full border-collapse text-sm"
       :aria-busy="props.loading ? 'true' : undefined"
     >
       <caption

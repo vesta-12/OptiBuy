@@ -195,6 +195,8 @@
 
 ## 3. Карта экранов фронтенда
 
+Макеты всех экранов на демоданных собраны во фронтенде, карта для просмотра — `/dev/pages`. Столбец «Статус» в разделе 2 описывает реальную реализацию с бэкендом, поэтому макет его не меняет.
+
 Обозначения прав — в [api/01-identity.md](../api/01-identity.md#права). Без нужного права экран не показывается в навигации. Прямой заход на такой URL даёт экран «нет доступа», а сервер всё равно отвечает 403 или 404.
 
 | Маршрут | Экран | Для кого | Право |
@@ -208,7 +210,7 @@
 | `/carts/:cartId` | Потребность и ограничения | кафе | `PURCHASES_READ` (правка — `PURCHASES_EDIT`) |
 | `/carts/:cartId/compare` | Сравнение вариантов | кафе | `PURCHASES_READ` |
 | `/purchases`, `/purchases/:id`, `/purchases/:id/requests/:subId` | Закупки, запросы, отметки | кафе | `PURCHASES_READ` / `PURCHASES_EDIT` |
-| `/my-suppliers`, `/my-suppliers/:id`, `/my-suppliers/:id/import` | Мои поставщики | кафе | `SUPPLIERS_READ` / `SUPPLIERS_MANAGE` |
+| `/my-suppliers`, `/my-suppliers/new`, `/my-suppliers/:id`, `/my-suppliers/:id/import` | Мои поставщики | кафе | `SUPPLIERS_READ` / `SUPPLIERS_MANAGE` |
 | `/reports` | Отчёты (P1) | кафе | `REPORTS_READ` |
 | `/supplier/profile`, `/supplier/verification`, `/supplier/claim` | Профиль и подтверждение | поставщик | `PROFILE_MANAGE` |
 | `/supplier/offers`, `/supplier/imports`, `/supplier/imports/:id` | Предложения и импорт | поставщик | `CATALOG_MANAGE` |

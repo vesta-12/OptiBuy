@@ -1,24 +1,553 @@
 <script setup lang="ts">
-const { devPages } = useRuntimeConfig().public
-const showDevLinks = import.meta.dev || devPages
+import { DEMO_CART_ID, useDemoCart } from '~/mocks/cart'
+import { demoCategories, demoProducts, productById } from '~/mocks/catalog'
+import { demoPreviousPurchases, useDemoDrafts, useDemoMySuppliers, type PreviousPurchase } from '~/mocks/discovery'
+import { useDemoSession } from '~/mocks/session'
+import { useDemoViewState } from '~/mocks/state'
+import { pluralForm } from '~/utils/catalog-view'
+import { formatDate, formatQuantity } from '~/utils/format'
+
+/**
+ * Cafe home (F-HIS-04; C-01, C-04, C-12). One job: continue the saved draft, start a new purchase
+ * or repeat a previous one. A returning user sees the draft ABOVE the brand banner. Repeating a
+ * purchase copies only the need — never old prices, availability or confirmations (C-04).
+ * `?state=empty` is the first visit, `?state=loading|error` preview the other states.
+ */
+definePageMeta({ layout: 'cafe' })
+
+const { t } = useI18n()
+const route = useRoute()
+const { toast } = useToast()
+const { can, currentBranch, organization } = useDemoSession()
+const { cart } = useDemoCart()
+const drafts = useDemoDrafts()
+const { mine: mySuppliers } = useDemoMySuppliers()
+const viewState = useDemoViewState()
+
+useHead({ title: () => t('home.meta.title') })
+
+const canEdit = computed(() => can('PURCHASES_EDIT'))
+const isFirstVisit = computed(() => viewState.value === 'empty')
+const hasDraft = computed(() => !isFirstVisit.value && cart.value.items.length > 0)
+const cartPath = `/carts/${DEMO_CART_ID}`
+
+const branchLabel = computed(() => {
+  const branch = currentBranch.value
+  if (!branch) {
+    return ''
+  }
+  return `${branch.name} · ${branch.zone ?? t('home.branch.noZone')}`
+})
+
+const categories = computed(() => demoCategories.map(category => ({
+  ...category,
+  count: demoProducts.filter(product => product.categoryId === category.id).length,
+})))
+
+const purchases = computed(() => demoPreviousPurchases.map(purchase => ({
+  ...purchase,
+  lines: purchase.items.flatMap(({ productId, quantity }) => {
+    const product = productById(productId)
+    return product ? [{ key: productId, name: product.name, quantity: formatQuantity(quantity, product.unit) }] : []
+  }),
+})))
+
+const onboarding = computed(() => [
+  {
+    id: 'branch',
+    icon: 'pin' as const,
+    to: '/org/branches',
+    allowed: can('BRANCHES_MANAGE'),
+  },
+  {
+    id: 'suppliers',
+    icon: 'bookmark' as const,
+    to: '/my-suppliers',
+    allowed: true,
+  },
+  {
+    id: 'catalog',
+    icon: 'grid' as const,
+    to: '/catalog',
+    allowed: true,
+  },
+])
+
+const repeatPurchase = async (purchase: PreviousPurchase) => {
+  drafts.start(purchase.name, purchase.items)
+  toast({
+    title: t('home.history.toast.title', { name: purchase.name }),
+    description: t('home.history.toast.description'),
+    tone: 'success',
+  })
+  await navigateTo(cartPath)
+}
+
+const startNewPurchase = async () => {
+  drafts.start(t('home.draft.newTitle'))
+  toast({
+    title: t('home.draft.toast.title'),
+    description: t('home.draft.toast.description'),
+    tone: 'info',
+  })
+  await navigateTo('/catalog')
+}
+
+const retry = () => navigateTo({ path: route.path, query: {} })
 </script>
 
 <template>
-  <main class="mx-auto flex min-h-dvh max-w-3xl flex-col justify-center gap-6 px-4 py-12">
-    <OLogo class="h-10 w-auto self-start" />
-    <h1 class="font-display text-3xl font-semibold text-ink">
-      Каркас OptiBuy
-    </h1>
-    <p class="text-muted">
-      Экраны кафе и поставщика ещё не реализованы. Здесь будет главная после согласования сценариев C-01 и C-12.
-    </p>
-    <OButton
-      v-if="showDevLinks"
-      to="/dev/ui-kit"
-      icon-right="arrow"
-      class="self-start"
+  <div>
+    <OPageHeader
+      :eyebrow="$t('home.eyebrow', { name: organization.name })"
+      :title="isFirstVisit ? $t('home.titleFirst') : $t('home.title')"
+      :description="isFirstVisit ? $t('home.leadFirst') : $t('home.lead')"
     >
-      Открыть UI-kit
-    </OButton>
-  </main>
+      <template
+        v-if="currentBranch"
+        #actions
+      >
+        <OButton
+          v-if="can('BRANCHES_MANAGE')"
+          to="/org/branches"
+          variant="secondary"
+          size="sm"
+          icon-left="pin"
+          :aria-label="$t('home.branch.aria', { branch: branchLabel })"
+        >
+          {{ branchLabel }}
+        </OButton>
+        <OBadge
+          v-else
+          icon="pin"
+        >
+          {{ branchLabel }}
+        </OBadge>
+      </template>
+    </OPageHeader>
+
+    <div class="flex flex-col gap-8 @3xl:gap-10">
+      <!-- loading -->
+      <div
+        v-if="viewState === 'loading'"
+        class="flex flex-col gap-8"
+        aria-busy="true"
+      >
+        <p
+          class="sr-only"
+          role="status"
+        >
+          {{ $t('common.loading') }}
+        </p>
+        <OSkeleton
+          shape="block"
+          height="7rem"
+        />
+        <OSkeleton
+          shape="block"
+          height="16rem"
+        />
+        <div class="grid grid-cols-2 gap-3 @3xl:grid-cols-3 @6xl:grid-cols-6">
+          <OSkeleton
+            v-for="n in 6"
+            :key="n"
+            shape="block"
+            height="8rem"
+          />
+        </div>
+      </div>
+
+      <!-- error -->
+      <OAlert
+        v-else-if="viewState === 'error'"
+        tone="error"
+        :title="$t('home.error.title')"
+      >
+        {{ $t('home.error.description') }}
+        <template #actions>
+          <OButton
+            size="sm"
+            variant="secondary"
+            icon-left="refresh"
+            @click="retry"
+          >
+            {{ $t('home.error.retry') }}
+          </OButton>
+        </template>
+      </OAlert>
+
+      <template v-else>
+        <!-- current draft (returning user) -->
+        <OCard
+          v-if="hasDraft"
+          as="section"
+          aria-labelledby="home-draft-title"
+        >
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-4">
+            <OIcon
+              name="basket"
+              tone="mint"
+              :size="24"
+            />
+            <div class="min-w-0 flex-1 basis-56">
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h2
+                  id="home-draft-title"
+                  class="text-base font-semibold wrap-break-word text-ink"
+                >
+                  {{ cart.title }}
+                </h2>
+                <ODataStatus
+                  kind="purchase"
+                  :value="cart.status"
+                />
+              </div>
+              <p class="mt-1 text-sm text-muted">
+                {{ $t(`home.draft.items.${pluralForm(cart.items.length)}`, { count: cart.items.length }) }}
+                · {{ $t('home.draft.updatedAt', { date: formatDate(cart.updatedAt) }) }}
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <OButton
+                :to="cartPath"
+                icon-right="arrow"
+                :aria-label="$t('home.draft.continueFor', { name: cart.title })"
+              >
+                {{ $t('home.draft.continue') }}
+              </OButton>
+              <OButton
+                v-if="canEdit"
+                variant="ghost"
+                icon-left="plus"
+                @click="startNewPurchase"
+              >
+                {{ $t('home.draft.new') }}
+              </OButton>
+            </div>
+          </div>
+        </OCard>
+
+        <!-- first visit: what to do first -->
+        <section
+          v-if="isFirstVisit"
+          aria-labelledby="home-onboarding-title"
+          class="flex flex-col gap-4"
+        >
+          <div>
+            <h2
+              id="home-onboarding-title"
+              class="text-lg font-semibold text-ink"
+            >
+              {{ $t('home.onboarding.title') }}
+            </h2>
+            <p class="mt-1 text-sm text-muted">
+              {{ $t('home.onboarding.lead') }}
+            </p>
+          </div>
+          <ol class="grid gap-3 @3xl:grid-cols-3">
+            <li
+              v-for="(step, index) in onboarding"
+              :key="step.id"
+            >
+              <OCard class="h-full">
+                <div class="flex items-center gap-3">
+                  <OIcon
+                    :name="step.icon"
+                    tone="mint"
+                    :size="20"
+                  />
+                  <span class="text-xs font-semibold tracking-widest text-muted uppercase">
+                    {{ $t('home.onboarding.step', { number: index + 1 }) }}
+                  </span>
+                </div>
+                <h3 class="text-base font-semibold text-ink">
+                  {{ $t(`home.onboarding.steps.${step.id}.title`) }}
+                </h3>
+                <p class="text-sm leading-relaxed text-muted">
+                  {{ $t(`home.onboarding.steps.${step.id}.description`) }}
+                </p>
+                <template #footer>
+                  <OButton
+                    v-if="step.allowed"
+                    :to="step.to"
+                    :variant="step.id === 'catalog' ? 'primary' : 'secondary'"
+                    size="sm"
+                    icon-right="arrow"
+                  >
+                    {{ $t(`home.onboarding.steps.${step.id}.action`) }}
+                  </OButton>
+                  <p
+                    v-else
+                    class="text-xs text-muted"
+                  >
+                    {{ $t('home.onboarding.ownerOnly') }}
+                  </p>
+                </template>
+              </OCard>
+            </li>
+          </ol>
+        </section>
+
+        <!-- brand banner -->
+        <section
+          aria-labelledby="home-banner-title"
+          class="relative isolate overflow-hidden rounded-screen-card bg-brand p-6 text-white @3xl:p-10"
+        >
+          <div class="relative z-10 flex max-w-xl flex-col items-start gap-4">
+            <p class="max-w-full rounded-control bg-pear px-3 py-1 text-[10px] font-semibold tracking-wide text-pear-ink uppercase @3xl:text-[11px] @3xl:tracking-widest">
+              {{ $t('home.banner.kicker') }}
+            </p>
+            <h2
+              id="home-banner-title"
+              class="font-display text-3xl leading-tight font-semibold text-balance @3xl:text-4xl"
+            >
+              {{ $t('home.banner.title') }}
+            </h2>
+            <p class="text-sm leading-relaxed text-pretty @3xl:text-base">
+              {{ $t('home.banner.text') }}
+            </p>
+            <OButton
+              to="/catalog"
+              variant="pear"
+              size="lg"
+              icon-right="arrow"
+            >
+              {{ canEdit ? $t('home.banner.cta') : $t('home.banner.ctaBrowse') }}
+            </OButton>
+          </div>
+          <div
+            aria-hidden="true"
+            class="pointer-events-none absolute inset-y-0 right-0 -z-0 hidden w-2/5 @3xl:block"
+          >
+            <span class="absolute -right-16 -bottom-20 size-72 rounded-full bg-pear/20" />
+            <span class="absolute top-10 right-40 grid size-24 place-items-center rounded-component bg-surface text-action shadow-lift">
+              <OIcon
+                name="milk"
+                :size="44"
+              />
+            </span>
+            <span class="absolute top-28 right-8 grid size-28 place-items-center rounded-component bg-pear text-pear-ink shadow-lift">
+              <OIcon
+                name="coffee"
+                :size="52"
+              />
+            </span>
+            <span class="absolute right-44 bottom-20 grid size-20 place-items-center rounded-component bg-mint text-action shadow-lift">
+              <OIcon
+                name="package"
+                :size="36"
+              />
+            </span>
+            <span class="absolute right-6 bottom-6 inline-flex items-center gap-2 rounded-control bg-pear px-3 py-2 text-xs font-semibold text-pear-ink">
+              <OIcon
+                name="compare"
+                :size="14"
+              />
+              {{ $t('home.banner.sticker') }}
+            </span>
+          </div>
+        </section>
+
+        <!-- categories -->
+        <section
+          aria-labelledby="home-categories-title"
+          class="flex flex-col gap-4"
+        >
+          <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+            <div>
+              <h2
+                id="home-categories-title"
+                class="text-lg font-semibold text-ink"
+              >
+                {{ $t('home.categories.title') }}
+              </h2>
+              <p class="mt-1 text-sm text-muted">
+                {{ $t('home.categories.lead') }}
+              </p>
+            </div>
+            <OButton
+              to="/catalog"
+              variant="ghost"
+              size="sm"
+              icon-right="arrow"
+            >
+              {{ $t('home.categories.all') }}
+            </OButton>
+          </div>
+          <ul class="grid grid-cols-2 gap-3 @3xl:grid-cols-3 @6xl:grid-cols-6">
+            <li
+              v-for="category in categories"
+              :key="category.id"
+            >
+              <NuxtLink
+                :to="{ path: '/catalog', query: { category: category.id } }"
+                class="flex h-full min-w-0 flex-col items-start gap-3 rounded-component border border-line bg-surface p-4 text-ink no-underline shadow-soft transition-[box-shadow,translate] duration-short hover:-translate-y-0.5 hover:shadow-lift active:translate-y-0"
+              >
+                <OIcon
+                  :name="category.icon"
+                  tone="mint"
+                  :size="22"
+                />
+                <span class="text-sm font-semibold wrap-break-word">{{ category.name }}</span>
+                <span class="text-xs text-muted">
+                  {{ $t(`home.categories.products.${pluralForm(category.count)}`, { count: category.count }) }}
+                </span>
+              </NuxtLink>
+            </li>
+          </ul>
+        </section>
+
+        <!-- repeat a previous purchase (returning user) -->
+        <section
+          v-if="!isFirstVisit"
+          aria-labelledby="home-history-title"
+          class="flex flex-col gap-4"
+        >
+          <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+            <div>
+              <h2
+                id="home-history-title"
+                class="text-lg font-semibold text-ink"
+              >
+                {{ $t('home.history.title') }}
+              </h2>
+              <p class="mt-1 text-sm text-muted">
+                {{ $t('home.history.lead') }}
+              </p>
+            </div>
+            <OButton
+              to="/purchases"
+              variant="ghost"
+              size="sm"
+              icon-right="arrow"
+            >
+              {{ $t('home.history.all') }}
+            </OButton>
+          </div>
+          <ul class="grid gap-4 @3xl:grid-cols-2">
+            <li
+              v-for="purchase in purchases"
+              :key="purchase.id"
+            >
+              <OCard
+                as="article"
+                class="h-full"
+                :aria-labelledby="`home-history-${purchase.id}`"
+              >
+                <template #header>
+                  <div class="min-w-0">
+                    <h3
+                      :id="`home-history-${purchase.id}`"
+                      class="text-base font-semibold wrap-break-word text-ink"
+                    >
+                      {{ purchase.name }}
+                    </h3>
+                    <p class="mt-0.5 text-xs text-muted">
+                      {{ $t('home.history.label', { date: formatDate(purchase.date) }) }}
+                    </p>
+                  </div>
+                  <OBadge>
+                    {{ $t(`home.draft.items.${pluralForm(purchase.items.length)}`, { count: purchase.items.length }) }}
+                  </OBadge>
+                </template>
+                <ul class="flex flex-col gap-1 text-sm">
+                  <li
+                    v-for="line in purchase.lines"
+                    :key="line.key"
+                    class="flex items-baseline justify-between gap-4"
+                  >
+                    <span class="min-w-0 truncate text-ink">{{ line.name }}</span>
+                    <span class="shrink-0 text-muted tabular-nums">{{ line.quantity }}</span>
+                  </li>
+                </ul>
+                <template #footer>
+                  <p class="min-w-0 flex-1 basis-40 text-xs text-muted">
+                    {{ $t('home.history.note') }}
+                  </p>
+                  <OButton
+                    v-if="canEdit"
+                    variant="secondary"
+                    size="sm"
+                    icon-left="repeat"
+                    :aria-label="$t('home.history.repeatFor', { name: purchase.name })"
+                    @click="repeatPurchase(purchase)"
+                  >
+                    {{ $t('home.history.repeat') }}
+                  </OButton>
+                </template>
+              </OCard>
+            </li>
+          </ul>
+        </section>
+
+        <!-- my suppliers teaser -->
+        <section
+          aria-labelledby="home-suppliers-title"
+          class="flex flex-col gap-4"
+        >
+          <OCard variant="mint">
+            <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+              <div class="min-w-0 flex-1 basis-64">
+                <h2
+                  id="home-suppliers-title"
+                  class="text-lg font-semibold text-ink"
+                >
+                  {{ $t('home.suppliers.title') }}
+                </h2>
+                <p class="mt-1 text-sm text-pretty text-muted">
+                  {{ isFirstVisit || mySuppliers.length === 0 ? $t('home.suppliers.leadEmpty') : $t('home.suppliers.lead') }}
+                </p>
+                <ul
+                  v-if="!isFirstVisit && mySuppliers.length"
+                  class="mt-4 flex flex-wrap gap-2"
+                >
+                  <li
+                    v-for="supplier in mySuppliers"
+                    :key="supplier.id"
+                  >
+                    <NuxtLink
+                      :to="`/suppliers/${supplier.id}`"
+                      class="inline-flex min-h-11 items-center gap-2 rounded-control bg-surface py-1 pr-4 pl-1.5 text-sm font-medium text-ink no-underline hover:bg-canvas"
+                    >
+                      <OAvatar
+                        :name="supplier.letter"
+                        size="sm"
+                      />
+                      {{ supplier.name }}
+                    </NuxtLink>
+                  </li>
+                </ul>
+              </div>
+              <OButton
+                to="/my-suppliers"
+                variant="secondary"
+                icon-right="arrow"
+              >
+                {{ $t('home.suppliers.cta') }}
+              </OButton>
+            </div>
+          </OCard>
+        </section>
+      </template>
+    </div>
+
+    <OMobileAction v-if="viewState === 'ready' || viewState === 'empty'">
+      <OButton
+        v-if="hasDraft"
+        block
+        :to="cartPath"
+        icon-right="arrow"
+      >
+        {{ $t('home.draft.continue') }}
+      </OButton>
+      <OButton
+        v-else
+        block
+        to="/catalog"
+        icon-right="arrow"
+      >
+        {{ canEdit ? $t('home.banner.cta') : $t('home.banner.ctaBrowse') }}
+      </OButton>
+    </OMobileAction>
+  </div>
 </template>

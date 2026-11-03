@@ -11,11 +11,11 @@
 ## Статус по зонам
 | Зона | Состояние | Проверки |
 |---|---|---|
-| UI-kit на Nuxt | 31 примитив, 10 компонентов форм, 15 доменных композитов, 4 компонента каркаса; витрина `/dev/ui-kit` (27 секций) | lint 0, typecheck 0, vitest 256/256 (29 файлов) |
+| UI-kit на Nuxt | 37 примитивов, 10 компонентов форм, 16 доменных композитов, 9 компонентов каркаса; витрина `/dev/ui-kit` (28 секций) | lint 0, typecheck 0, vitest 320/320 (37 файлов) |
 | Backend: каркас, безопасность, ошибки, пагинация, деньги | реализовано | `mvnw verify`: 104/104 |
 | Backend: identity (регистрация, вход/выход, me, организации, участники) | реализовано минимально (OPEN-01 открыт) | интеграционные тесты, включая изоляцию организаций |
 | Backend: catalog, delivery, procurement, relationships, optimization | только границы (`package-info.java`) и контракты в `docs/architecture/backend.md` | `ModularityTests` |
-| Экраны кафе/поставщика | не начаты (ждут согласования сценариев) | — |
+| Макеты всех страниц | 48 страниц кафе, поставщика, оператора, входа и организации на компонентах UI-kit и **демоданных**; бэкенд не подключён. Карта экранов — `/dev/pages`. Ждут доработки с командой | lint 0, typecheck 0, vitest 320/320, build; все маршруты 200; нет переполнения на 360 px |
 | Стенд | `compose.yaml`: postgres 18 → backend → frontend (prod-сборка) | скилл `optibuy-stand` |
 
 ## Где что лежит
@@ -36,10 +36,14 @@
 | Путь | Что |
 |---|---|
 | `app/assets/css/tokens.css`, `main.css` | Цвета светлой/тёмной темы; Tailwind `@theme` (радиусы C, тени, шрифты, длительности); палитра Tailwind отключена |
-| `app/components/ui/` | OAccordion, OAlert, OBadge, OButton, OCard, OCheckbox, OChip, ODialog, OEmptyState, OFieldShell, OIcon, OInput, OLogo, OPagination, OPopover, OProgress, OQuantityInput, ORadioGroup, OSearchField, OSegmented, OSelect, OSheet, OSkeleton, OSpinner, OStatusTile, OSwitch, OTable, OTabs, OTextarea, OToaster, OTooltip |
+| `app/components/ui/` | OAccordion, OAlert, OAvatar, OBadge, OButton, OCard, OCheckbox, OChip, ODescriptionList, ODialog, ODropdownMenu, OEmptyState, OFieldShell, OFileUpload, OIcon, OInput, OLogo, OPagination, OPopover, OProgress, OQuantityInput, ORadioGroup, OSearchField, OSegmented, OSelect, OSheet, OSkeleton, OSpinner, OStatCard, OStatusTile, OStepper, OSwitch, OTable, OTabs, OTextarea, OToaster, OTooltip |
 | `app/components/form/` | OForm, OFormField, OFormInput, OFormTextarea, OFormSelect, OFormCheckbox, OFormSwitch, OFormRadioGroup, OFormQuantity, OFormSubmit (TanStack Form + Zod) |
-| `app/components/domain/` | OPrice, ODataStatus, OPackInfo, OProductCard, OSupplierCard, OConstraintList, ODocumentItem, OPrivacyNote, OComparisonOption, OInfeasibleResult, OBasketSummary, ORequestCard, OHistoryItem, OImportPreview, OAssistantPanel (P1) |
-| `app/components/layout/` | OAppShell, OSidebarNav, OBottomNav, OThemeToggle |
+| `app/components/domain/` | OPrice, ODataStatus, OPackInfo, OProductCard, OSupplierCard, OConstraintList, ODocumentItem, OPrivacyNote, OComparisonOption, OInfeasibleResult, OBasketSummary, ORequestCard, OHistoryItem, OImportPreview, OPriceImportFlow (импорт поставщика и личный прайс кафе), OAssistantPanel (P1) |
+| `app/components/layout/` | OAppShell, OSidebarNav, OBottomNav, OThemeToggle, OCabinetShell (шапка кабинета), OPageHeader, OMobileAction, OBranchSwitcher, OAccountMenu |
+| `app/layouts/` | `cafe`, `supplier`, `admin`, `auth`, `default` (витрины) |
+| `app/pages/` | Макеты: `/`, `catalog`, `suppliers`, `carts`, `purchases`, `my-suppliers`, `reports`, `org`, `account`, `auth`, `invite`, `onboarding`, `supplier/**`, `admin/**`; служебные `dev/ui-kit`, `dev/pages` |
+| `app/mocks/` | **Демоданные макетов, не API-контракт**: `session` (роль, права, филиалы), `catalog`, `cart`, `state` (`?state=`), `discovery`, `procurement`, `relationships`, `org`, `supplier`, `imports`, `admin`. Заменяются вызовами `useApi` по `docs/api/` |
+| `i18n/locales/{ru,kk}/<область>.json` | Тексты по областям; `kk` пока пуст и показывает `ru` |
 | `app/components/showcase/` | Секции витрины (только для `/dev/ui-kit`) |
 | `app/utils/` | `icons` (61 иконка UI-kit), `variants` (tv/cn), `format` (деньги/единицы/даты), `status` (словарь статусов §7), `forms`, `problem`, `navigation`, `catalog-view`, `purchase-view` (view-модели — не API-контракт) |
 | `app/composables/` | `useApi` (CSRF, same-origin), `useToast` |
@@ -70,3 +74,4 @@
 - Ждут команды: рейтинг поставщика против контракта (`K-1`), порядок способов входа и бюджет (`K-3`), хостинг пилота (`K-4`), модель аккаунтов (`K-5`), выбор S3 (`K-6`), подтверждение Java для оптимизатора (`D-05`).
 - Ждут данных: формат импорта по реальным накладным (`D-20`).
 - Прочее: приглашения в организацию, rate limiting входа, PWA, финальная навигация (`OPEN-08`), аудит контраста тёмной темы.
+- Перед настоящим запуском убрать демо-слой: `app/mocks/`, переключатель ролей в меню аккаунта, `?demoRole=`, плашку «Макет», демо-переключатели исхода расчёта.

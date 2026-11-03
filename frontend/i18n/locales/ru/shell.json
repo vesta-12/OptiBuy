@@ -1,0 +1,65 @@
+{
+  "shell": {
+    "nav": {
+      "mySuppliers": "Мои поставщики",
+      "reports": "Отчёты",
+      "branches": "Филиалы",
+      "members": "Участники",
+      "organization": "Организация",
+      "organizationGroup": "Организация",
+      "serviceGroup": "Служебное",
+      "overview": "Обзор",
+      "offers": "Предложения",
+      "imports": "Импорт прайсов",
+      "delivery": "Доставка",
+      "documents": "Документы",
+      "profile": "Профиль компании",
+      "verification": "Подтверждение",
+      "adminCatalog": "Каталог",
+      "adminSuppliers": "Поставщики",
+      "adminVerifications": "Заявки",
+      "adminDocuments": "Документы",
+      "adminMatching": "Сопоставления",
+      "adminAudit": "Журнал действий",
+      "more": "Ещё"
+    },
+    "branch": {
+      "choose": "Куда доставить",
+      "current": "Адрес доставки: {name}. Изменить",
+      "noZone": "зона не указана",
+      "manage": "Управлять филиалами"
+    },
+    "search": {
+      "label": "Поиск по каталогу",
+      "placeholder": "Найти товар или поставщика"
+    },
+    "draft": {
+      "button": "Закупка · {count} поз."
+    },
+    "account": {
+      "menu": "Меню аккаунта",
+      "open": "{name}: меню аккаунта",
+      "profile": "Профиль",
+      "security": "Вход и безопасность",
+      "language": "Язык интерфейса",
+      "logout": "Выйти"
+    },
+    "roles": {
+      "cafeOwner": "Владелец кафе",
+      "cafePurchaser": "Закупщик",
+      "cafeAnalyst": "Аналитик кафе",
+      "supplierOwner": "Владелец · поставщик",
+      "supplierCatalogManager": "Менеджер каталога",
+      "operator": "Оператор OptiBuy"
+    },
+    "demo": {
+      "roleSwitch": "Макет: посмотреть как",
+      "notice": "Макет. Все товары, цены, поставщики и люди — демонстрационные; это не реальные предложения и не рыночные данные."
+    },
+    "more": {
+      "title": "Ещё",
+      "sections": "Разделы",
+      "account": "Аккаунт"
+    }
+  }
+}

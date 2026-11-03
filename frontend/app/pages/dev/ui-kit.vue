@@ -23,6 +23,7 @@ const sections = [
   { id: 'surfaces', title: 'Карточки' },
   { id: 'feedback', title: 'Обратная связь' },
   { id: 'empty', title: 'Пустые состояния' },
+  { id: 'primitives', title: 'Новые примитивы' },
   { id: 'product', title: 'Товар' },
   { id: 'supplier', title: 'Поставщик' },
   { id: 'quantity', title: 'Количество' },
@@ -52,7 +53,16 @@ const sections = [
           Все переиспользуемые компоненты Expressive Flow (C) на Nuxt. Проверяйте обе темы, клавиатуру и мобильную ширину.
         </p>
       </div>
-      <OThemeToggle />
+      <div class="flex items-center gap-2">
+        <OButton
+          to="/dev/pages"
+          variant="secondary"
+          icon-right="arrow"
+        >
+          Макеты страниц
+        </OButton>
+        <OThemeToggle />
+      </div>
     </header>
 
     <nav
@@ -89,6 +99,7 @@ const sections = [
     <ShowcaseSurfaces />
     <ShowcaseFeedback />
     <ShowcaseEmpty />
+    <ShowcasePrimitives />
     <!-- Domain composites (purchase flow) -->
     <ShowcaseProduct />
     <ShowcaseSupplier />

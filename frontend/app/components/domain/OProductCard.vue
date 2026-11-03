@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatPack, pluralForm, type OfferSummary, type ProductView } from '~/utils/catalog-view'
 import { isKnownAmount } from '~/utils/format'
-import { tv } from '~/utils/variants'
+import { cn, tv } from '~/utils/variants'
 
 /**
  * Catalog product (C-02, C-03). Shows what is known and says so when it is not:
@@ -9,7 +9,8 @@ import { tv } from '~/utils/variants'
  * explicit warning, never «0 ₸»; availability is its own fact (unknown ≠ in stock).
  * The packshot is a product picture, not an ad — there are no discounts, ratings or «лучшая цена».
  * `custom` is a user-created position without an offer: marked as not closed (C-03).
- * `grid` suits a catalog grid, `row` a dense list.
+ * `grid` suits a catalog grid, `row` a dense list. `summary` is for the catalog list: it shows only
+ * the number of offers, because prices and terms are compared on the product page (approved screens).
  */
 const card = tv({
   slots: {
@@ -40,11 +41,14 @@ const props = withDefaults(defineProps<{
   product: ProductView
   offer?: OfferSummary | null
   layout?: 'grid' | 'row'
+  /** Offers count only: no price and no availability on the card. */
+  summary?: boolean
   /** Heading level inside lists/sections; the card title is a real heading for screen readers. */
   headingTag?: 'h2' | 'h3' | 'h4'
 }>(), {
   offer: null,
   layout: 'grid',
+  summary: false,
   headingTag: 'h3',
 })
 
@@ -73,7 +77,7 @@ const availability = computed(() => props.offer?.availability ?? 'unknown')
   >
     <div :class="slots.body()">
       <div
-        :class="slots.media()"
+        :class="cn(slots.media(), props.summary && props.layout === 'grid' && 'aspect-video')"
         aria-hidden="true"
       >
         <img
@@ -142,7 +146,24 @@ const availability = computed(() => props.offer?.availability ?? 'unknown')
       </div>
 
       <div
-        v-if="!isCustom"
+        v-if="!isCustom && props.summary"
+        :class="slots.aside()"
+      >
+        <div>
+          <p
+            class="text-sm"
+            :class="hasOffers ? 'font-medium text-ink' : 'text-muted'"
+          >
+            {{ hasOffers ? $t(`catalog.product.offers.${pluralForm(offersCount)}`, { count: offersCount }) : $t('catalog.product.noOffers') }}
+          </p>
+          <p class="text-xs text-muted">
+            {{ hasOffers ? $t('catalog.product.termsInside') : $t('catalog.product.canSaveNeed') }}
+          </p>
+        </div>
+      </div>
+
+      <div
+        v-else-if="!isCustom"
         :class="slots.aside()"
       >
         <div class="flex flex-col gap-1">

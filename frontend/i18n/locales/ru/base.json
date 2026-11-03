@@ -60,7 +60,9 @@
         "few": "{count} предложения",
         "many": "{count} предложений"
       },
-      "packLine": "Упаковка {pack}"
+      "packLine": "Упаковка {pack}",
+      "termsInside": "Цены и условия — внутри",
+      "canSaveNeed": "Можно сохранить потребность"
     },
     "supplier": {
       "mine": "Мой поставщик",

@@ -1,0 +1,20 @@
+{
+  "ui": {
+    "stepper": {
+      "label": "Шаги",
+      "stepOf": "Шаг {n} из {total}",
+      "completed": "пройден"
+    },
+    "fileUpload": {
+      "choose": "Выбрать файл",
+      "chooseMultiple": "Выбрать файлы",
+      "limits": "Форматы: {types}. До {max} МБ на файл.",
+      "rejectedTitle": "Эти файлы не добавлены",
+      "rejectedType": "«{name}» — этот тип файла не подходит. Допустимо: {types}.",
+      "rejectedSize": "«{name}» — файл больше {max} МБ."
+    },
+    "stat": {
+      "unknown": "Значение неизвестно"
+    }
+  }
+}

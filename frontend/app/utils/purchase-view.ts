@@ -355,7 +355,7 @@ const questionsFor = (part: SupplierPart): string[] => {
 export const buildRequestText = (part: SupplierPart, purchase: PurchaseContext = {}): string => {
   const lines: string[] = ['Здравствуйте!']
   if (purchase.cafeName) {
-    lines.push(`Пишем от кафе «${purchase.cafeName}».`)
+    lines.push(`Пишем от кафе ${purchase.cafeName}.`)
   }
   lines.push('', 'Хотим заказать у вас:', ...part.lines.map(lineText))
   if (purchase.desiredDate) {

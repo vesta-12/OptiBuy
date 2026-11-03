@@ -108,3 +108,6 @@ npm run build && node .output/server/index.mjs
 - PWA (manifest + стратегия service worker) — не выбрана (UI guide: «стратегия service worker не выбрана»).
 - Финальная навигация и экраны — `OPEN-08`; `OAppShell` — только каркас из UI-kit.
 - Тёмная тема — рабочая адаптация; контраст проверить на реальных экранах.
+
+## Контракты API
+Типы и эндпоинты — `docs/api/`. Значения перечислений в API — `UPPER_SNAKE`; ключи в `app/utils/status.ts` и единицы в `app/utils/format.ts` нужно выровнять с ними (`docs/api/README.md`, `02-reference.md`). Пока эндпоинта нет — мок по тому же типу.

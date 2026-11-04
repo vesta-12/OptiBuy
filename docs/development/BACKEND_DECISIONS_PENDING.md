@@ -48,7 +48,7 @@
 | `K-3` | Порядок способов входа и бюджет | `OPEN` | команда | SMS-провайдер — до `B2-11` | B2-11 | [DECISIONS.md](../product/DECISIONS.md) |
 | `K-4` | Хостинг пилота и закон РК о персональных данных | `OPEN` | команда | до первых реальных персональных данных | B4-06, B4-07 | [DECISIONS.md](../product/DECISIONS.md) |
 | `K-5` | Модель аккаунтов | `PROPOSED` | команда | до `B1-02` | B1-02, B1-08, B2-14 | [DECISIONS.md](../product/DECISIONS.md) |
-| `K-6` | Выбор S3-хранилища | `OPEN` | команда | до `B0-11` | B0-11 | [DECISIONS.md](../product/DECISIONS.md) |
+| `K-6` | Выбор S3-хранилища | `OPEN` | команда | до `B0-11` | B0-11, B4-06 | [DECISIONS.md](../product/DECISIONS.md) |
 | `D-05` | Язык оптимизатора и импорта | `ACCEPTED_BY_DEFAULT` | Даша | подтверждается итогом `B2-01`, до `B2-02` | B2-02 | [DECISIONS.md](../product/DECISIONS.md) |
 | `D-14` | Роли: принцип принят, матрица ролей — предложение | `PARTIAL` | команда | до `B1-01` | B1-01, B1-11 (часть) | [DECISIONS.md](../product/DECISIONS.md) |
 | `D-18` | Flyway вместо Liquibase | `ACCEPTED` | команда | выполняется в `B0-01` | B0-01 | [DECISIONS.md](../product/DECISIONS.md) |

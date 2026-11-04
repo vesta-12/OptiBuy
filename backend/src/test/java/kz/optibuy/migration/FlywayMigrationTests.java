@@ -28,7 +28,7 @@ import org.springframework.core.io.ClassPathResource;
  * these checks about V001 and V002 true when later migrations change the same tables.
  * <p>
  * {@code schema-baseline-v002.txt} is the output of {@code schema-catalog.sql} on a database that
- * Liquibase created from changesets 001 and 002, captured before the migrations moved to Flyway.
+ * Liquibase created from changesets 001 and 002, using a build of the code before the move to Flyway.
  */
 class FlywayMigrationTests {
 

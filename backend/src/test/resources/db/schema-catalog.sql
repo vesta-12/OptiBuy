@@ -3,16 +3,16 @@
 -- created from changesets 001 and 002: psql -At -v ON_ERROR_STOP=1 < schema-catalog.sql
 -- Owners and privileges are left out on purpose: they depend on the role that ran the migrations.
 SELECT line FROM (
-    SELECT 'relation ' || c.relname || ' kind=' || c.relkind || ' persistence=' || c.relpersistence
-        || ' rls=' || c.relrowsecurity AS line
+    SELECT 'relation ' || c.relname || ' kind=' || c.relkind::text || ' persistence=' || c.relpersistence::text
+        || ' rls=' || c.relrowsecurity::text AS line
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
     UNION ALL
     SELECT 'column ' || c.relname || '.' || a.attname || ' #' || a.attnum || ' ' || format_type(a.atttypid, a.atttypmod)
         || CASE WHEN a.attnotnull THEN ' not null' ELSE ' null' END
         || COALESCE(' default ' || pg_get_expr(d.adbin, d.adrelid), '')
-        || CASE WHEN a.attidentity <> '' THEN ' identity=' || a.attidentity ELSE '' END
-        || CASE WHEN a.attgenerated <> '' THEN ' generated=' || a.attgenerated ELSE '' END
+        || CASE WHEN a.attidentity <> '' THEN ' identity=' || a.attidentity::text ELSE '' END
+        || CASE WHEN a.attgenerated <> '' THEN ' generated=' || a.attgenerated::text ELSE '' END
         || COALESCE(' collate ' || coll.collname, '')
     FROM pg_attribute a
     JOIN pg_class c ON c.oid = a.attrelid
@@ -47,7 +47,7 @@ SELECT line FROM (
     FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'public'
     UNION ALL
-    SELECT 'type ' || ty.typname || ' kind=' || ty.typtype
+    SELECT 'type ' || ty.typname || ' kind=' || ty.typtype::text
     FROM pg_type ty
     JOIN pg_namespace n ON n.oid = ty.typnamespace
     LEFT JOIN pg_class c ON c.oid = ty.typrelid

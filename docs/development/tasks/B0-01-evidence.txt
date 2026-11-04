@@ -1,0 +1,94 @@
+# B0-01 evidence
+2026-11-04T18:44:13Z
+commit: 2bac26d623f1b5cce87c0e9831b3f7f919a9aa17
+openjdk version "25.0.2" 2026-01-20
+
+## 1. ./mvnw -B clean verify
+exit=0
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.CorsAllowListTests
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.CorsDisabledByDefaultTests
+Tests run: 21, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.AuthFlowTests
+Tests run: 11, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.MembershipTests
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.OrganizationIsolationTests
+Tests run: 9, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.ValidationAndPaginationTests
+Tests run: 23, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.migration.FlywayMigrationTests
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.migration.FlywayStartupTests
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.migration.MigrationFilesTests
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.ModularityTests
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.OptiBuyApplicationTests
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.RealServerTests
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.ApiExceptionHandlerTests
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.PagingTests
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.money.MoneyPersistenceTests
+Tests run: 19, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.money.MoneyTests
+Tests run: 136, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS
+jar: 0 liquibase entries
+  BOOT-INF/classes/db/migration/V001__spring_session.sql
+  BOOT-INF/classes/db/migration/V002__identity.sql
+  BOOT-INF/lib/flyway-core-12.4.0.jar
+  BOOT-INF/lib/flyway-database-postgresql-12.4.0.jar
+  BOOT-INF/lib/spring-boot-flyway-4.1.2.jar
+
+## 2. Flyway jar on a fresh postgres:18-alpine: first start
+org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55841/t (PostgreSQL 18.6)
+o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.040s)
+o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "001 - spring session"
+o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "002 - identity"
+o.f.core.internal.command.DbMigrate      : Successfully applied 2 migrations to schema "public", now at version v002 (execution ti
+kz.optibuy.OptiBuyApplication            : Started OptiBuyApplication in 11.471 seconds (process running for 12.218)
+PostgreSQL 18.6 on x86_64-pc-linux-musl,
+1|001|V001__spring_session.sql|56553958|t|2026-11-04 23:45:57.083418
+2|002|V002__identity.sql|-1747393772|t|2026-11-04 23:45:57.175724
+
+## 3. Restart on the same database
+o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.058s)
+o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+kz.optibuy.OptiBuyApplication            : Started OptiBuyApplication in 9.738 seconds (process running for 10.249)
+flyway_schema_history identical after restart
+
+## 4. Schema against the Liquibase baseline
+catalog identical: 58 lines
+pg_dump object names that differ (Liquibase dump vs Flyway dump):
+< databasechangelog
+< databasechangeloglock
+< databasechangeloglock databasechangeloglock_pkey
+> flyway_schema_history
+> flyway_schema_history flyway_schema_history_pk
+> flyway_schema_history_s_idx
+
+## 5. Flyway jar on a database created by the Liquibase jar
+liquibase.util                           : Run:                          4
+kz.optibuy.OptiBuyApplication            : Started OptiBuyApplication in 12.524 seconds (process running for 13.215)
+databasechangelog rows: 4
+Found non-empty schema(s) "public" but no schema history table
+started: 0
+schema unchanged by the refused start
+flyway_schema_history tables: 0
+
+## 6. check-migration-immutability.sh in a throwaway clone
+new migration: exit=0
+edited: exit=1
+deleted newest: exit=1
+renamed: exit=1
+unknown base ref: exit=128
+
+## 7. docker compose, project optibuy-b001 with its own env file
+up exit=0
+backend optibuy-b001-backend Up 17 seconds (healthy)
+postgres postgres:18-alpine Up 23 seconds (healthy)
+org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://postgres:5432/b001 (PostgreSQL 18.6)
+o.f.core.internal.command.DbMigrate      : Successfully applied 2 migrations to schema "public", now at version v002 (execution ti
+kz.optibuy.OptiBuyApplication            : Started OptiBuyApplication in 12.297 seconds (process running for 13.107)
+GET csrf 200
+POST register 201
+POST login 200
+POST organization 201
+POST organization without CSRF 403
+after restart: Up 13 seconds (healthy)
+o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+GET me with the old cookie after restart 200
+down -v (project optibuy-b001 only) exit=0
+volumes left: optibuy_pgdata
+
+# end

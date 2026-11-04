@@ -66,14 +66,6 @@ class FlywayMigrationTests {
                 .containsExactlyElementsOf(resource("db/schema-baseline-v002.txt").lines().toList());
     }
 
-    @Test
-    void noLiquibaseTablesAreCreated() throws SQLException {
-        database.flyway().load().migrate();
-
-        assertThat(database.tableExists("databasechangelog")).isFalse();
-        assertThat(database.tableExists("databasechangeloglock")).isFalse();
-    }
-
     // ---------------------------------------------------------------- repeating and validating
 
     @Test
@@ -126,18 +118,6 @@ class FlywayMigrationTests {
         assertThatThrownBy(database.flyway().locations("filesystem:" + dir).load()::migrate)
                 .isInstanceOf(FlywayException.class).hasMessageContaining("more than one migration");
         assertThat(database.tableExists("collision")).isFalse();
-    }
-
-    /** A database left by the Liquibase era must be recreated knowingly, not silently adopted. */
-    @Test
-    void aDatabaseWithTablesButNoFlywayHistoryIsRefused() throws SQLException {
-        database.execute("CREATE TABLE databasechangelog (id varchar(255))");
-        database.execute("CREATE TABLE user_account (id uuid PRIMARY KEY)");
-
-        assertThatThrownBy(database.flyway().load()::migrate)
-                .isInstanceOf(FlywayException.class).hasMessageContaining("non-empty schema");
-        assertThat(database.tableExists("flyway_schema_history")).isFalse();
-        assertThat(database.tableExists("organization")).isFalse();
     }
 
     // ---------------------------------------------------------------- constraints

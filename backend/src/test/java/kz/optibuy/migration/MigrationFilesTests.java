@@ -18,9 +18,10 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.util.ClassUtils;
 
 /**
- * The naming policy of {@code db/migration}. CI runs these on the merge result of a pull request,
- * so two branches that took the same version number collide here before they reach {@code main}.
- * No database needed.
+ * The naming policy of {@code db/migration}. No database needed. CI runs these on the merge result
+ * of a pull request, so a branch that took a version number already on {@code main} fails here. A
+ * pull request is not re-checked when {@code main} moves after its last run; then the push build
+ * of {@code main} is what fails.
  */
 class MigrationFilesTests {
 
@@ -73,7 +74,7 @@ class MigrationFilesTests {
         for (Resource migration : migrations()) {
             String sql = migration.getContentAsString(StandardCharsets.UTF_8);
 
-            assertThat(sql).as(migration.getFilename()).doesNotContain("--liquibase", "--changeset", "--rollback", "--comment:");
+            assertThat(sql).as(migration.getFilename()).doesNotContainPattern("(?im)^\\s*--\\s*(liquibase|changeset|rollback|comment:)");
         }
     }
 

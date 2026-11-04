@@ -1,6 +1,7 @@
 package kz.optibuy.migration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -10,6 +11,7 @@ import java.sql.SQLException;
 import java.util.List;
 
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.MigrationState;
 import org.flywaydb.core.api.configuration.Configuration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +32,7 @@ import kz.optibuy.OptiBuyApplication;
 class FlywayStartupTests {
 
     private static final String HISTORY = "SELECT * FROM flyway_schema_history ORDER BY installed_rank";
+    private static final String TABLES = "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY 1";
 
     private FreshDatabase database;
 
@@ -67,15 +70,32 @@ class FlywayStartupTests {
         }
     }
 
+    /** A database left by the Liquibase era must be recreated knowingly, not silently adopted. */
+    @Test
+    void theApplicationRefusesADatabaseWithTablesButNoFlywayHistory() throws Exception {
+        database.execute("CREATE TABLE databasechangelog (id varchar(255))");
+        database.execute("CREATE TABLE user_account (id uuid PRIMARY KEY)");
+        List<String> tables = database.query(TABLES);
+
+        assertThatThrownBy(this::start).hasStackTraceContaining("non-empty schema");
+
+        assertThat(database.query(TABLES)).isEqualTo(tables);
+    }
+
     @Test
     void theApplicationDoesNotRelaxTheMigrationRules() throws Exception {
         try (ServletWebServerApplicationContext context = start()) {
             Configuration flyway = context.getBean(Flyway.class).getConfiguration();
 
+            assertThat(flyway.getLocations()).extracting(Object::toString).containsExactly("classpath:db/migration");
             assertThat(flyway.isValidateOnMigrate()).isTrue();
             assertThat(flyway.isBaselineOnMigrate()).isFalse();
             assertThat(flyway.isOutOfOrder()).isFalse();
             assertThat(flyway.isCleanDisabled()).isTrue();
+            // Only a newer database may be ignored (an older build after a rollback), nothing else.
+            assertThat(flyway.getIgnoreMigrationPatterns()).hasSize(1);
+            assertThat(flyway.getIgnoreMigrationPatterns()[0].matchesMigration(true, MigrationState.FUTURE_SUCCESS)).isTrue();
+            assertThat(flyway.getIgnoreMigrationPatterns()[0].matchesMigration(true, MigrationState.MISSING_SUCCESS)).isFalse();
         }
     }
 

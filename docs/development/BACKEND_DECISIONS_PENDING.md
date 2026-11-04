@@ -18,7 +18,7 @@
 | `A-2` | Единый идентификатор поставщика `supplier_profile.id` | `PROPOSED` | команда | до `B1-13` | B1-13, B3-02 | [план §3.2](../architecture/backend-plan.md#32-предложения-этого-плана); подтверждения нет |
 | `A-3` | `optimization` зависит только от `shared` | `PROPOSED` | команда | до `B0-02` | B0-02 | [план §3.2](../architecture/backend-plan.md#32-предложения-этого-плана); подтверждения нет |
 | `A-4` | Перенос четырёх блоков на более ранние этапы | `PROPOSED` | команда | до этапа 1 | B1-11, B1-16, B1-18, B2-06 | [план §3.2](../architecture/backend-plan.md#32-предложения-этого-плана); подтверждения нет |
-| `A-5` | Лимиты, идемпотентность и очередь в PostgreSQL, без новой инфраструктуры | `PROPOSED` | команда | до `B0-07` | B0-07, B0-08, B0-09 | [план §3.2](../architecture/backend-plan.md#32-предложения-этого-плана); подтверждения нет |
+| `A-5` | Лимиты, идемпотентность и очередь в PostgreSQL. Совпадает с запретом новой инфраструктуры в `AGENTS.md`, поэтому старт задач не блокирует | `PROPOSED` | команда | до этапа 1 | — | [план §3.2](../architecture/backend-plan.md#32-предложения-этого-плана); подтверждения нет |
 | `A-6` | Поиск на PostgreSQL (`pg_trgm`) | `PROPOSED` | команда | до `B1-14` | B1-14 | [план §3.2](../architecture/backend-plan.md#32-предложения-этого-плана); подтверждения нет |
 
 ## Пробелы контрактов G
@@ -43,16 +43,16 @@
 
 | ID | Что | Статус | Кто | Срок | Зависимые задачи | Запись |
 |---|---|---|---|---|---|---|
-| `K-1` | Рейтинг поставщика против контракта | `OPEN` | команда | до `B3-07` | B3-07 | [DECISIONS.md](../product/DECISIONS.md) |
-| `K-2` | Казахский язык: формулировка контракта и кто переводит | `OPEN` | команда | до этапа 4 | — | [DECISIONS.md](../product/DECISIONS.md) |
+| `K-1` | Рейтинг поставщика против контракта | `OPEN` | команда | до `B3-07` | B3-07 (часть) | [DECISIONS.md](../product/DECISIONS.md) |
+| `K-2` | Казахский язык: формулировка контракта и кто переводит | `OPEN` | команда | до этапа 4 | B0-04 (часть) | [DECISIONS.md](../product/DECISIONS.md) |
 | `K-3` | Порядок способов входа и бюджет | `OPEN` | команда | SMS-провайдер — до `B2-11` | B2-11 | [DECISIONS.md](../product/DECISIONS.md) |
 | `K-4` | Хостинг пилота и закон РК о персональных данных | `OPEN` | команда | до первых реальных персональных данных | B4-06, B4-07 | [DECISIONS.md](../product/DECISIONS.md) |
 | `K-5` | Модель аккаунтов | `PROPOSED` | команда | до `B1-02` | B1-02, B1-08, B2-14 | [DECISIONS.md](../product/DECISIONS.md) |
-| `K-6` | Выбор S3-хранилища | `OPEN` | команда | до `B0-11` | B0-11, B4-06 | [DECISIONS.md](../product/DECISIONS.md) |
-| `D-05` | Язык оптимизатора и импорта | `ACCEPTED_BY_DEFAULT` | Даша | подтверждается итогом `B2-01`, до `B2-02` | B2-01, B2-02 | [DECISIONS.md](../product/DECISIONS.md) |
-| `D-14` | Роли: принцип принят, матрица ролей — предложение | `PARTIAL` | команда | до `B1-01` | B1-01, B1-11 | [DECISIONS.md](../product/DECISIONS.md) |
+| `K-6` | Выбор S3-хранилища | `OPEN` | команда | до `B0-11` | B0-11 | [DECISIONS.md](../product/DECISIONS.md) |
+| `D-05` | Язык оптимизатора и импорта | `ACCEPTED_BY_DEFAULT` | Даша | подтверждается итогом `B2-01`, до `B2-02` | B2-02 | [DECISIONS.md](../product/DECISIONS.md) |
+| `D-14` | Роли: принцип принят, матрица ролей — предложение | `PARTIAL` | команда | до `B1-01` | B1-01, B1-11 (часть) | [DECISIONS.md](../product/DECISIONS.md) |
 | `D-18` | Flyway вместо Liquibase | `ACCEPTED` | команда | выполняется в `B0-01` | B0-01 | [DECISIONS.md](../product/DECISIONS.md) |
-| `D-20` | Формат импорта по реальным накладным | `WAITING_FOR_DATA` | Женя | начало этапа 1 | B1-18 | [DECISIONS.md](../product/DECISIONS.md) |
+| `D-20` | Формат импорта по реальным накладным | `WAITING_FOR_DATA` | Женя | начало этапа 1 | B1-18 (часть) | [DECISIONS.md](../product/DECISIONS.md) |
 
 ## Открытые вопросы OPEN
 
@@ -63,8 +63,8 @@
 | `OPEN-03` | Формат стартового Excel/CSV и категории | `WAITING_FOR_DATA` | Женя | начало этапа 1 | `D-20` в [DECISIONS.md](../product/DECISIONS.md) |
 | `OPEN-04` | Устаревание цен и наличия | `ACCEPTED` | команда | до `B1-15` | `D-09` в [DECISIONS.md](../product/DECISIONS.md) |
 | `OPEN-05` | Правила доставки и минимального заказа | `ACCEPTED` | команда | до `B1-16` | `D-09` в [DECISIONS.md](../product/DECISIONS.md) |
-| `OPEN-06` | Проверка документов и файлы: антивирус открыт | `PARTIAL` | команда | до `B3-06` | `D-11` в [DECISIONS.md](../product/DECISIONS.md) |
-| `OPEN-07` | Объём P1 | `PARTIAL` | команда | после P0 | `D-12` в [DECISIONS.md](../product/DECISIONS.md) |
+| `OPEN-06` | Проверка документов и файлы: процедура решена, антивирус открыт | `PARTIAL` | команда | до `B3-06` | `D-11` в [DECISIONS.md](../product/DECISIONS.md) |
+| `OPEN-07` | Объём P1: порядок решён, состав нет | `PARTIAL` | команда | после P0 | `D-12` в [DECISIONS.md](../product/DECISIONS.md) |
 | `OPEN-08` | Стек, API, схема данных, финальная навигация | `OPEN` | команда | контракты — до этапа 1 | нет в [DECISIONS.md](../product/DECISIONS.md) |
 
 ## Прочие решения из плана

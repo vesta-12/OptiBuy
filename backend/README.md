@@ -99,13 +99,13 @@ Only through Flyway migrations in `src/main/resources/db/migration`. Flyway runs
 |---|---|
 | Name format, numbering without gaps or duplicates, no undo and repeatable files | `MigrationFilesTests` |
 | A merged migration is never edited, renamed or deleted | `.github/scripts/check-migration-immutability.sh` in CI, on pull requests |
-| An applied file still has the same checksum; an applied older file still exists | Flyway validation on every start (`validate-on-migrate`) |
+| An applied file still has the same checksum; an applied file older than the newest still exists | Flyway validation on every start (`validate-on-migrate`) |
 | No `baseline-on-migrate`, `out-of-order` or `clean` | `application.yml`, pinned by `FlywayStartupTests` |
 | V001 and V002 keep the schema Liquibase created | `FlywayMigrationTests` against `src/test/resources/db/schema-baseline-v002.txt` |
 
 Flyway does not notice a deleted *newest* migration: it treats that as a newer database, which lets an older build run after a rollback. The CI check covers this case.
 
-**Two branches took the same number.** The second pull request fails `MigrationFilesTests` on the merge result. Rename the file in the unmerged branch to the next free number. Never edit `flyway_schema_history` to hide a problem.
+**Two branches took the same number.** CI runs `MigrationFilesTests` on the merge result, so a branch that took a number already on `main` fails. A pull request is not re-checked when `main` moves after its last run: update the branch before merging, otherwise the push build of `main` is what fails. Rename the file in the unmerged branch to the next free number. Never edit `flyway_schema_history` to hide a problem.
 
 **A fresh database** needs nothing: start the application, or `docker compose up --build -d`. Tested on `postgres:18-alpine`.
 

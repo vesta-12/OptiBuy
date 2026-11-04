@@ -1,9 +1,6 @@
---liquibase formatted sql
-
---changeset optibuy:001-spring-session
---comment: Spring Session JDBC schema, copied verbatim from
---comment: org/springframework/session/jdbc/schema-postgresql.sql (spring-session-jdbc 4.1.1).
---comment: spring.session.jdbc.initialize-schema=never, so this is the only place the tables are created.
+-- Spring Session JDBC schema, copied verbatim from
+-- org/springframework/session/jdbc/schema-postgresql.sql (spring-session-jdbc 4.1.1).
+-- spring.session.jdbc.initialize-schema=never, so this is the only place the tables are created.
 CREATE TABLE SPRING_SESSION (
 	PRIMARY_ID CHAR(36) NOT NULL,
 	SESSION_ID CHAR(36) NOT NULL,
@@ -26,5 +23,3 @@ CREATE TABLE SPRING_SESSION_ATTRIBUTES (
 	CONSTRAINT SPRING_SESSION_ATTRIBUTES_PK PRIMARY KEY (SESSION_PRIMARY_ID, ATTRIBUTE_NAME),
 	CONSTRAINT SPRING_SESSION_ATTRIBUTES_FK FOREIGN KEY (SESSION_PRIMARY_ID) REFERENCES SPRING_SESSION(PRIMARY_ID) ON DELETE CASCADE
 );
---rollback DROP TABLE SPRING_SESSION_ATTRIBUTES;
---rollback DROP TABLE SPRING_SESSION;

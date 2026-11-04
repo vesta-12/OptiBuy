@@ -35,6 +35,13 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # the immutability check compares with the base branch
+      - name: Merged migrations are immutable
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: bash ../.github/scripts/check-migration-immutability.sh "origin/${BASE_REF}"
       - uses: actions/setup-java@v5
         with:
           distribution: temurin

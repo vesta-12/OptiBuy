@@ -42,6 +42,16 @@ class ArchitectureRulesEffectivenessTests {
         assertThat(engineRuleFindsViolationIn("archfixture.engine." + allowed)).as(allowed).isFalse();
     }
 
+    @Test
+    void theEngineMayUseTheSolverBasePackageButNotItsSubPackages() {
+        JavaClasses solver = classesIn("archfixture.solver");
+
+        assertThat(ArchitectureRules.enginePurity("archfixture.solver.engine", "archfixture.solver", "kz.optibuy.shared")
+                .evaluate(solver).hasViolation()).isFalse();
+        assertThat(ArchitectureRules.enginePurity("archfixture.solver.leakyengine", "archfixture.solver", "kz.optibuy.shared")
+                .evaluate(solver).hasViolation()).isTrue();
+    }
+
     // ---------------------------------------------------------------- Spring Modulith
 
     @Test

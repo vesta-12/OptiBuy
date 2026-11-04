@@ -1,8 +1,9 @@
 /**
  * Optimization: the solver that calculates feasible purchase variants.
  * <p>
- * <b>Exposes</b> (this package only, from {@code B2-01}): immutable input and output records of the
- * solver and one entry point to call it. Spring Modulith shows other modules nothing but this package.
+ * <b>Exposes</b> (this package only): immutable input and output records of the solver, from
+ * {@code B2-01}, and one entry point to call it, from {@code B2-02}. Spring Modulith shows other modules
+ * nothing but this package.
  * <p>
  * <b>Internal:</b> {@code optimization.engine}, the algorithm. It is plain Java without Spring and
  * persistence, which {@code ArchitectureRulesTests} enforces.

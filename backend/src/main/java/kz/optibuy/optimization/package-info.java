@@ -1,20 +1,19 @@
 /**
- * Optimization: calculation of feasible purchase variants.
+ * Optimization: the solver that calculates feasible purchase variants.
  * <p>
- * <b>Owns:</b> calculation runs and their stored results (variants, explanation of the known total
- * cost, packs, constraints, unverified data, reasons why no feasible option exists).
+ * <b>Exposes</b> (this package only, from {@code B2-01}): immutable input and output records of the
+ * solver. Spring Modulith shows other modules nothing but this package.
  * <p>
- * <b>Exposes</b> (base package only): a calculation request/result contract. The result is
- * immutable and records the offers and conditions used, so a later price change never rewrites
- * a past calculation.
+ * <b>Internal:</b> {@code optimization.engine}, the algorithm. It is plain Java without Spring and
+ * persistence, which {@code ArchitectureRulesTests} enforces.
  * <p>
- * <b>May depend on:</b> {@code catalog} (offers), {@code delivery} (conditions),
- * {@code relationships} (allowed suppliers), {@code shared}. It must not depend on
- * {@code procurement}: the cart is passed in as input data.
+ * <b>May depend on:</b> {@code shared} only. {@code procurement} assembles the input and calls the solver;
+ * this module knows nothing about carts, catalog or delivery ({@code A-3}). Where stored calculations
+ * live is decided in {@code B2-05}.
  * <p>
  * Not implemented yet. The detailed contract is in {@code docs/architecture/backend.md}.
  */
-@ApplicationModule(displayName = "Optimization", allowedDependencies = {"catalog", "delivery", "relationships", "shared"})
+@ApplicationModule(displayName = "Optimization", allowedDependencies = "shared")
 package kz.optibuy.optimization;
 
 import org.springframework.modulith.ApplicationModule;

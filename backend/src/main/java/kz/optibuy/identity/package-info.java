@@ -1,8 +1,10 @@
 /**
  * Identity: users, organizations, membership and permissions.
  * <p>
- * <b>Owns:</b> user accounts and credentials, organizations (café or supplier), membership of a
- * user in an organization with a role, and the mapping role -&gt; permissions.
+ * <b>Owns:</b> user accounts and credentials, sessions, organizations (café or supplier), branches of a
+ * café, membership of a user in an organization with a role, the mapping role -&gt; permissions,
+ * invitations and staff access. Branches, invitations and staff access are not implemented yet.
+ * An organization is not a physical location: a café has several branches ({@code D-13}).
  * <p>
  * <b>Public contract</b> (this package): {@link kz.optibuy.identity.AuthenticatedUser} (the session
  * principal), {@link kz.optibuy.identity.Permission}, {@link kz.optibuy.identity.MembershipRole},
@@ -10,9 +12,9 @@
  * &mdash; the only way for other modules to check access to an organization's data.
  * Sub-packages ({@code api}, {@code service}, {@code persistence}) are internal.
  * <p>
- * <b>May depend on:</b> {@code shared} only.
+ * <b>May depend on:</b> {@code reference} (the delivery zone of a branch), {@code shared}.
  */
-@ApplicationModule(displayName = "Identity", allowedDependencies = "shared")
+@ApplicationModule(displayName = "Identity", allowedDependencies = {"reference", "shared"})
 package kz.optibuy.identity;
 
 import org.springframework.modulith.ApplicationModule;

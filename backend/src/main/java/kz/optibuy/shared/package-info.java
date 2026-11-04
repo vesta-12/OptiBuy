@@ -1,7 +1,8 @@
 /**
  * Cross-cutting building blocks shared by all business modules: the unified error format
  * ({@code shared.api}), pagination, the {@link kz.optibuy.shared.money.Money} value type and the
- * security configuration ({@code shared.security}).
+ * security configuration ({@code shared.security}). Units of measure and internationalization come
+ * with {@code B0-05} and {@code B0-04}.
  * <p>
  * This is an <em>open</em> module: every business module may use its types. In return it must stay
  * free of business knowledge and must never depend on another module (no allowed dependencies).

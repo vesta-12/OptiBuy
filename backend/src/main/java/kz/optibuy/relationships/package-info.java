@@ -1,20 +1,19 @@
 /**
- * Relationships: favorites, cooperation, proposals and messages between cafés and suppliers.
+ * Relationships: the "My suppliers" list of a café.
  * <p>
- * <b>Owns:</b> favorite suppliers of a café, cooperation records and terms agreed outside the
- * platform, proposals, contact channels of a supplier relationship.
+ * <b>Owns:</b> a café's suppliers, private contacts and café-specific terms, and the history of
+ * cooperation with them ({@code D-15}).
  * <p>
- * <b>Exposes</b> (base package only): whether a supplier is a "my supplier" of a café, used by
- * {@code optimization} to restrict the allowed suppliers.
+ * <b>Extension point for later</b> ({@code B4-02}): {@code PurchaseFacts} lives in this package and
+ * provides facts such as {@code lastPurchaseAt}. {@code procurement} implements it, so this module never
+ * depends on {@code procurement}.
  * <p>
- * The product contract (section 11) excludes a built-in chat from the MVP. Whether "messages" in
- * this module means anything beyond external-channel request records is an open question.
- * <p>
- * <b>May depend on:</b> {@code identity} (organization access), {@code catalog}, {@code shared}.
+ * <b>May depend on:</b> {@code identity}, {@code supplier}, {@code catalog}, {@code delivery},
+ * {@code reference}, {@code shared}.
  * <p>
  * Not implemented yet. The detailed contract is in {@code docs/architecture/backend.md}.
  */
-@ApplicationModule(displayName = "Relationships", allowedDependencies = {"identity", "catalog", "shared"})
+@ApplicationModule(displayName = "Relationships", allowedDependencies = {"identity", "supplier", "catalog", "delivery", "reference", "shared"})
 package kz.optibuy.relationships;
 
 import org.springframework.modulith.ApplicationModule;

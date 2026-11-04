@@ -1,6 +1,6 @@
 # 07 · Файлы
 
-Модуль BE: `shared` (files), хранилище — S3-совместимое (`D-11`, `K-6`). Функции: F-FIL-*.
+Модуль BE: `files`, хранилище — S3-совместимое (`D-11`, `K-6`). Функции: F-FIL-*.
 
 ```ts
 type FilePurpose = 'DOCUMENT' | 'VERIFICATION' | 'PRICE_LIST' | 'LOGO'

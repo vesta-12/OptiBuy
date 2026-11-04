@@ -1,0 +1,85 @@
+# B0-02 evidence
+2026-11-04T20:03:47Z
+commit: 1f070f586bad0dc7361861fc636f52d6ac972382
+base:   5405c6b5d8a19ae574cf52eeceba7d3c3250221e
+openjdk version "25.0.2" 2026-01-20
+
+## 1. ./mvnw -B clean verify
+exit=0
+Tests run: 21, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.architecture.ArchitectureRulesEffectivenessTests
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.architecture.ArchitectureRulesTests
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.architecture.ModuleMapTests
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.CorsAllowListTests
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.CorsDisabledByDefaultTests
+Tests run: 21, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.AuthFlowTests
+Tests run: 11, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.MembershipTests
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.OrganizationIsolationTests
+Tests run: 9, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.ValidationAndPaginationTests
+Tests run: 23, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.migration.FlywayMigrationTests
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.migration.FlywayStartupTests
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.migration.MigrationFilesTests
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.ModularityTests
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.OptiBuyApplicationTests
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.RealServerTests
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.ApiExceptionHandlerTests
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.PagingTests
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.money.MoneyPersistenceTests
+Tests run: 19, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.money.MoneyTests
+Tests run: 171, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS
+BUILD FAILURE lines: 0
+
+## 2. Module packages in the build; ModularityTests.theExpectedModulesExist checks that Spring Modulith detects these
+catalog delivery files identity optimization procurement reference relationships shared supplier 
+
+## 3. Declared allowedDependencies
+catalog        {"identity", "supplier", "delivery", "reference", "files", "shared"}
+delivery       {"identity", "supplier", "reference", "shared"}
+files          {"identity", "shared"}
+identity       {"reference", "shared"}
+optimization   "shared"
+procurement    {"identity", "supplier", "catalog", "delivery", "relationships", "reference", "optimization", "shared"}
+reference      "shared"
+relationships  {"identity", "supplier", "catalog", "delivery", "reference", "shared"}
+shared         {}
+supplier       {"identity", "reference", "files", "shared"}
+
+## 4. Actual imports between modules in main code (importing module -> imported module: count)
+      9 identity -> shared
+
+## 5. What changed against the base
+main code other than package-info: 0
+migrations, resources, pom, Dockerfile, CI: 0
+migration versions: V001__spring_session.sql V002__identity.sql 
+docs/api lines changed (only module attribution):
+  1+ 1- docs/api/02-reference.md
+  1+ 1- docs/api/03-catalog.md
+  1+ 1- docs/api/06-supplier.md
+  1+ 1- docs/api/07-files.md
+  4+ 4- docs/api/README.md
+-Модули BE: `catalog` (категории, единицы, документы), `delivery` (зоны). Функц�
++Модули BE: `reference` (категории, зоны, типы документов), `shared` (единицы). 
+-Модули BE: `catalog`, `delivery`, `relationships` (только флаг «мой поставщик»). Функ
++Модули BE: `catalog`, `supplier`, `delivery`, `relationships` (только флаг «мой поставщик�
+-Модули BE: `identity` (организация, верификация), `catalog` (предложения, имп
++Модули BE: `identity` (организация), `supplier` (профиль, верификация), `catalog` (�
+-Модуль BE: `shared` (files), хранилище — S3-совместимое (`D-11`, `K-6`). Функции: F-
++Модуль BE: `files`, хранилище — S3-совместимое (`D-11`, `K-6`). Функции: F-FIL-*.
+-| [02-reference.md](02-reference.md) | Справочники: категории, единицы, зоны, типы �
+-| [03-catalog.md](03-catalog.md) | Каталог и поставщики со стороны кафе | `catalog`, `de
++| [02-reference.md](02-reference.md) | Справочники: категории, единицы, зоны, типы �
++| [03-catalog.md](03-catalog.md) | Каталог и поставщики со стороны кафе | `catalog`, `su
+-| [06-supplier.md](06-supplier.md) | Кабинет поставщика: профиль, верификация, пр�
+-| [07-files.md](07-files.md) | Загрузка и скачивание файлов | `shared` (files) |
++| [06-supplier.md](06-supplier.md) | Кабинет поставщика: профиль, верификация, пр�
++| [07-files.md](07-files.md) | Загрузка и скачивание файлов | `files` |
+
+## 6. archfixture and architecture tests are not in the jar
+entries: 0
+
+## 7. Forbidden settings
+allow-circular-references in main: 0
+@Lazy in main: 0
+@Disabled in tests: 0
+
+# end

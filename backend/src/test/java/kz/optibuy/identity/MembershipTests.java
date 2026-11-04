@@ -170,13 +170,33 @@ class MembershipTests extends IntegrationTestSupport {
                 () -> second.client().delete("/api/organizations/" + orgId + "/members/" + firstMembership)
                         .andReturn().getResponse().getStatus());
 
-        assertThat(statuses).containsExactlyInAnyOrder(204, 409);
+        // Exactly one wins. The loser gets 409 if it passed the access check before the winner committed,
+        // and 404 if it arrived after that: by then it is no longer a member.
+        assertThat(statuses).containsOnlyOnce(204).hasSize(2);
+        assertThat(statuses).anyMatch(status -> status == 409 || status == 404);
         // whoever won is still an owner
         UUID survivor = statuses.getFirst() == 204 ? first.id() : second.id();
         TestUser survivorUser = survivor.equals(first.id()) ? first : second;
         survivorUser.client().get("/api/organizations/" + orgId + "/members")
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.items[0].role").value("OWNER"));
+    }
+
+    @Test
+    void anOwnerWhoWasRemovedCanNoLongerRemoveAnyone() throws Exception {
+        TestUser first = registerAndLogin("gone1");
+        TestUser second = registerAndLogin("gone2");
+        UUID orgId = createOrganization(first, "Gone", "CAFE");
+        first.client().post("/api/organizations/" + orgId + "/members",
+                Map.of("email", second.email(), "role", "OWNER")).andExpect(status().isCreated());
+        UUID firstMembership = membershipIdOf(first, orgId, first.id());
+        UUID secondMembership = membershipIdOf(first, orgId, second.id());
+
+        first.client().delete("/api/organizations/" + orgId + "/members/" + secondMembership)
+                .andExpect(status().isNoContent());
+
+        second.client().delete("/api/organizations/" + orgId + "/members/" + firstMembership)
+                .andExpect(status().isNotFound());
     }
 
     @Test

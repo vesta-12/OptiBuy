@@ -11,7 +11,7 @@
 | Путь | Что внутри |
 |---|---|
 | [`frontend/`](frontend) | Nuxt 4 + Tailwind 4 + Reka UI, UI-kit компонентов, формы на TanStack Form + Zod. |
-| [`backend/`](backend) | Java 25 + Spring Boot 4.1 модульный монолит: PostgreSQL, Liquibase, Spring Security (сессии), Spring Modulith-проверка границ. |
+| [`backend/`](backend) | Java 25 + Spring Boot 4.1 модульный монолит: PostgreSQL, Flyway, Spring Security (сессии), Spring Modulith-проверка границ. |
 | [`docs/product/`](docs/product) | Продуктовые контракты: user stories v1.0, функциональный scope v1.1. |
 | [`docs/architecture/`](docs/architecture) | Архитектура фронтенда и бэкенда, контракты модулей. |
 | [`docs/PROJECT_MAP.md`](docs/PROJECT_MAP.md) | Карта проекта: что где лежит и в каком состоянии. |

@@ -1,6 +1,6 @@
 ---
 name: optibuy-backend-module
-description: Реализовать бизнес-модуль бэкенда OptiBuy (catalog, delivery, procurement, relationships, optimization) или новый ресурс в существующем модуле — пакеты api/service/persistence, миграция Liquibase, проверка доступа через OrganizationAccess, DTO, ошибки, пагинация, тест изоляции организаций. Используй при любой новой серверной функциональности.
+description: Реализовать бизнес-модуль бэкенда OptiBuy (catalog, delivery, procurement, relationships, optimization) или новый ресурс в существующем модуле — пакеты api/service/persistence, миграция Flyway, проверка доступа через OrganizationAccess, DTO, ошибки, пагинация, тест изоляции организаций. Используй при любой новой серверной функциональности.
 ---
 
 # Новый модуль / ресурс бэкенда
@@ -18,7 +18,7 @@ kz.optibuy.<module>/            публичный контракт для др�
 Без пустых интерфейсов и «на будущее»-абстракций. Другой модуль — только через базовый пакет.
 
 ## Шаги
-1. **Миграция:** новый файл `src/main/resources/db/changelog/changes/NNN-<module>.sql` (`--liquibase formatted sql`, `--changeset optibuy:NNN-...`, `--rollback`) + `include` в `db.changelog-master.yaml`. Применённые changeset'ы не редактировать. Внешние ключи на `organization(id)` для данных организации, CHECK для enum, индексы под выборки.
+1. **Миграция:** новый файл `src/main/resources/db/migration/V<NNN>__<module>_<what>.sql`, следующий номер без пропусков, обычный SQL, undo-миграций нет. Влитые миграции не редактировать, не переименовывать и не удалять (проверяют `MigrationFilesTests` и CI; правила — `backend/README.md`). Внешние ключи на `organization(id)` для данных организации, CHECK для enum, индексы под выборки.
 2. **Сущности:** `@Version` для оптимистичной блокировки; деньги — `kz.optibuy.shared.money.Money` (BigDecimal + валюта); неизвестное значение — `null`, а не 0.
 3. **Доступ:** первая строка каждого метода сервиса — `organizationAccess.require(orgId, user.id(), Permission.X)`. Вложенный объект искать по `(id, organizationId)`. `organizationId` из тела/пути — не доказательство доступа. Новые права — в `identity.Permission` + маппинг ролей в `MembershipRole`.
 4. **API:** `@AuthenticationPrincipal AuthenticatedUser user`; ошибки — `ApiException.notFound/accessDenied/conflict(...)` (единый problem+json); списки — `Pageable` + `PageRequests.restrictSort(pageable, SORTABLE, DEFAULT_SORT)` → `PageResponse.of(page)`.

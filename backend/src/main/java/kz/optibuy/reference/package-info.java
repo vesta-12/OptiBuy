@@ -8,7 +8,7 @@
  * <p>
  * <b>May depend on:</b> {@code shared} only.
  * <p>
- * Not implemented yet. The detailed contract is in {@code docs/architecture/backend.md}.
+ * Not implemented yet. See {@code docs/architecture/backend-plan.md} (section 3.2) and {@code docs/api/}.
  */
 @ApplicationModule(displayName = "Reference data", allowedDependencies = "shared")
 package kz.optibuy.reference;

@@ -11,7 +11,7 @@
  * <p>
  * <b>May depend on:</b> {@code identity} (permissions), {@code shared}.
  * <p>
- * Not implemented yet. The detailed contract is in {@code docs/architecture/backend.md}.
+ * Not implemented yet. See {@code docs/architecture/backend-plan.md} (section 3.2) and {@code docs/api/}.
  */
 @ApplicationModule(displayName = "Files", allowedDependencies = {"identity", "shared"})
 package kz.optibuy.files;

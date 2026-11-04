@@ -14,6 +14,8 @@ import org.springframework.modulith.core.Violations;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 
+import archfixture.beans.SetterCycleA;
+import archfixture.beans.SetterCycleB;
 import archfixture.modulith.reverse.lower.Facade;
 import archfixture.modulith.reverse.lower.ReadService;
 import archfixture.modulith.reverse.upper.Adapter;
@@ -29,20 +31,15 @@ class ArchitectureRulesEffectivenessTests {
     // ---------------------------------------------------------------- the solver engine rule
 
     @ParameterizedTest
-    @ValueSource(strings = {"spring", "springdata", "jpa", "hibernate", "jdbc", "http", "appmodule", "sharedapi"})
+    @ValueSource(strings = {"spring", "springdata", "jpa", "hibernate", "jdbc", "http", "httpclient", "appmodule", "sharedapi"})
     void theEngineRuleCatches(String violation) {
-        String engine = "archfixture.engine." + violation;
-
-        assertThat(ArchitectureRules.enginePurity(engine, "kz.optibuy").evaluate(classesIn(engine)).hasViolation())
-                .as(violation).isTrue();
+        assertThat(engineRuleFindsViolationIn("archfixture.engine." + violation)).as(violation).isTrue();
     }
 
-    @Test
-    void theEngineRuleAcceptsPlainJava() {
-        String engine = "archfixture.engine.pure";
-
-        assertThat(ArchitectureRules.enginePurity(engine, "kz.optibuy").evaluate(classesIn(engine)).hasViolation())
-                .isFalse();
+    @ParameterizedTest
+    @ValueSource(strings = {"pure", "sharedmoney"})
+    void theEngineRuleAccepts(String allowed) {
+        assertThat(engineRuleFindsViolationIn("archfixture.engine." + allowed)).as(allowed).isFalse();
     }
 
     // ---------------------------------------------------------------- Spring Modulith
@@ -55,7 +52,8 @@ class ArchitectureRulesEffectivenessTests {
 
     @Test
     void modulithCatchesADependencyTheModuleDidNotDeclare() {
-        assertThat(violationsOf(archfixture.modulith.forbidden.App.class).hasViolations()).isTrue();
+        assertThat(violationsOf(archfixture.modulith.forbidden.App.class).getMessages())
+                .anyMatch(message -> message.contains("Allowed targets"));
     }
 
     @Test
@@ -66,7 +64,8 @@ class ArchitectureRulesEffectivenessTests {
 
     @Test
     void anOpenModuleLikeSharedIsStillCheckedForWhatItDependsOn() {
-        assertThat(violationsOf(archfixture.modulith.open.App.class).hasViolations()).isTrue();
+        assertThat(violationsOf(archfixture.modulith.open.App.class).getMessages())
+                .anyMatch(message -> message.contains("Allowed targets"));
 
         assertThat(ArchitectureRules.mustNotDependOn("archfixture.modulith.open.common..",
                 "archfixture.modulith.open.business..")
@@ -106,7 +105,28 @@ class ArchitectureRulesEffectivenessTests {
         }
     }
 
+    /** The flag matters for cycles through setters and fields: constructors fail either way. */
+    @Test
+    void forbiddingCircularReferencesIsWhatStopsASetterCycle() {
+        try (AnnotationConfigApplicationContext context = strictContext()) {
+            context.register(SetterCycleA.class, SetterCycleB.class);
+
+            assertThatThrownBy(context::refresh).hasRootCauseInstanceOf(BeanCurrentlyInCreationException.class);
+        }
+        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
+            context.setAllowCircularReferences(true);
+            context.register(SetterCycleA.class, SetterCycleB.class);
+            context.refresh();
+
+            assertThat(context.getBean(SetterCycleA.class).b).isNotNull();
+        }
+    }
+
     // ---------------------------------------------------------------- helpers
+
+    private static boolean engineRuleFindsViolationIn(String engine) {
+        return ArchitectureRules.enginePurity(engine, engine, "kz.optibuy.shared").evaluate(classesIn(engine)).hasViolation();
+    }
 
     private static AnnotationConfigApplicationContext strictContext() {
         AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();

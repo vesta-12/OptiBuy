@@ -1,5 +1,6 @@
 package kz.optibuy.architecture;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 import com.tngtech.archunit.lang.ArchRule;
@@ -13,30 +14,22 @@ final class ArchitectureRules {
     private ArchitectureRules() {
     }
 
-    /** Plain Java only: what the solver algorithm may not touch ({@code A-3}). */
-    static ArchRule enginePurity(String enginePackage, String moduleRoot) {
-        return noClasses().that().resideInAPackage(enginePackage + "..")
-                .should().dependOnClassesThat().resideInAnyPackage(
-                        "org.springframework..",
-                        "jakarta.persistence..",
-                        "jakarta.transaction..",
-                        "jakarta.servlet..",
-                        "org.hibernate..",
-                        "java.sql..",
-                        "javax.sql..",
-                        "org.postgresql..",
-                        "org.flywaydb..",
-                        "com.zaxxer..",
-                        moduleRoot + ".identity..",
-                        moduleRoot + ".reference..",
-                        moduleRoot + ".files..",
-                        moduleRoot + ".supplier..",
-                        moduleRoot + ".delivery..",
-                        moduleRoot + ".catalog..",
-                        moduleRoot + ".relationships..",
-                        moduleRoot + ".procurement..",
-                        moduleRoot + ".shared.api..",
-                        moduleRoot + ".shared.security..")
+    /**
+     * Plain Java only ({@code A-3}). An allow list, because a list of forbidden things would miss
+     * whatever nobody thought of. A solver library joins it when {@code D-05} chooses one. It sees direct
+     * dependencies only: {@code Money} itself carries JPA and Jackson annotations.
+     */
+    static ArchRule enginePurity(String enginePackage, String solverPackage, String sharedPackage) {
+        return classes().that().resideInAPackage(enginePackage + "..")
+                .should().onlyDependOnClassesThat().resideInAnyPackage(
+                        "java.lang..",
+                        "java.util..",
+                        "java.math..",
+                        "java.time..",
+                        enginePackage + "..",
+                        solverPackage,
+                        sharedPackage + ".money..",
+                        sharedPackage + ".measure..")
                 .because("the solver is a pure function of its input (A-3)");
     }
 
@@ -46,7 +39,10 @@ final class ArchitectureRules {
                 .should().dependOnClassesThat().resideInAnyPackage(forbidden);
     }
 
-    /** {@code @Lazy} is how a cycle between beans gets hidden instead of fixed. */
+    /**
+     * {@code @Lazy} is how a cycle between beans gets hidden instead of fixed. A use with a real reason
+     * is added here as a named exception, so that it is a visible decision.
+     */
     static ArchRule noLazy(String root) {
         return noClasses().that().resideInAPackage(root)
                 .should().dependOnClassesThat()

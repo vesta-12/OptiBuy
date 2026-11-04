@@ -12,9 +12,10 @@ import com.tngtech.archunit.core.importer.ImportOption;
 /**
  * The rules applied to the production code.
  * <p>
- * {@code optimization.engine} has no classes yet, so the engine rule has nothing to inspect there
- * until {@code B2-02}. {@code ArchitectureRulesEffectivenessTests} shows that the rule works; here it
- * starts to bite as soon as the first class appears. Everything else inspects real classes today.
+ * {@code optimization.engine} holds only its generated {@code package-info} until {@code B2-02}, so
+ * the engine rule has nothing real to inspect there yet. {@code ArchitectureRulesEffectivenessTests}
+ * shows that the rule works; here it starts to bite as soon as the first class appears. The same goes
+ * for the rule on {@code optimization}.
  */
 class ArchitectureRulesTests {
 
@@ -33,8 +34,8 @@ class ArchitectureRulesTests {
                 .contains("kz.optibuy.shared.money.Money",
                         "kz.optibuy.shared.security.SecurityConfig",
                         "kz.optibuy.identity.OrganizationAccess",
-                        "kz.optibuy.optimization.package-info")
-                .noneMatch(name -> name.startsWith("archfixture"));
+                        "kz.optibuy.optimization.package-info",
+                        "kz.optibuy.optimization.engine.package-info");
     }
 
     @Test
@@ -54,9 +55,7 @@ class ArchitectureRulesTests {
 
     @Test
     void theSolverEngineIsPlainJava() {
-        // allowEmptyShould: see the class comment.
-        ArchitectureRules.enginePurity("kz.optibuy.optimization.engine", "kz.optibuy")
-                .allowEmptyShould(true)
+        ArchitectureRules.enginePurity("kz.optibuy.optimization.engine", "kz.optibuy.optimization", "kz.optibuy.shared")
                 .check(PRODUCTION);
     }
 

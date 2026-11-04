@@ -51,6 +51,17 @@ class ModuleMapTests {
         }
     }
 
+    /** An open module escapes the cycle check and has no internal packages, so it has to stay the exception. */
+    @Test
+    void onlySharedIsOpen() throws ClassNotFoundException {
+        for (String module : ALLOWED.keySet()) {
+            ApplicationModule.Type type = Class.forName("kz.optibuy." + module + ".package-info")
+                    .getAnnotation(ApplicationModule.class).type();
+
+            assertThat(type).as(module).isEqualTo("shared".equals(module) ? ApplicationModule.Type.OPEN : ApplicationModule.Type.CLOSED);
+        }
+    }
+
     @Test
     void theDeclaredMapHasNoCycles() {
         for (String module : ALLOWED.keySet()) {

@@ -1,18 +1,18 @@
 # B0-02 evidence
-2026-11-04T20:03:47Z
-commit: 1f070f586bad0dc7361861fc636f52d6ac972382
+2026-11-04T20:15:07Z
+commit: 514e4d03419854ce0fa9e214bb1e10b43becfa0f
 base:   5405c6b5d8a19ae574cf52eeceba7d3c3250221e
 openjdk version "25.0.2" 2026-01-20
 
 ## 1. ./mvnw -B clean verify
 exit=0
-Tests run: 21, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.architecture.ArchitectureRulesEffectivenessTests
+Tests run: 22, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.architecture.ArchitectureRulesEffectivenessTests
 Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.architecture.ArchitectureRulesTests
 Tests run: 8, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.architecture.ModuleMapTests
 Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.CorsAllowListTests
 Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.CorsDisabledByDefaultTests
 Tests run: 21, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.AuthFlowTests
-Tests run: 11, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.MembershipTests
+Tests run: 12, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.MembershipTests
 Tests run: 10, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.OrganizationIsolationTests
 Tests run: 9, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.ValidationAndPaginationTests
 Tests run: 23, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.migration.FlywayMigrationTests
@@ -25,7 +25,7 @@ Tests run: 10, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.ApiExcep
 Tests run: 6, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.PagingTests
 Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.money.MoneyPersistenceTests
 Tests run: 19, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.money.MoneyTests
-Tests run: 171, Failures: 0, Errors: 0, Skipped: 0
+Tests run: 173, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS
 BUILD FAILURE lines: 0
 
@@ -57,21 +57,21 @@ docs/api lines changed (only module attribution):
   1+ 1- docs/api/06-supplier.md
   1+ 1- docs/api/07-files.md
   4+ 4- docs/api/README.md
--Модули BE: `catalog` (категории, единицы, документы), `delivery` (зоны). Функц�
-+Модули BE: `reference` (категории, зоны, типы документов), `shared` (единицы). 
--Модули BE: `catalog`, `delivery`, `relationships` (только флаг «мой поставщик»). Функ
-+Модули BE: `catalog`, `supplier`, `delivery`, `relationships` (только флаг «мой поставщик�
--Модули BE: `identity` (организация, верификация), `catalog` (предложения, имп
-+Модули BE: `identity` (организация), `supplier` (профиль, верификация), `catalog` (�
--Модуль BE: `shared` (files), хранилище — S3-совместимое (`D-11`, `K-6`). Функции: F-
+-Модули BE: `catalog` (категории, единицы, документы), `delivery` (зоны). Функции: F-REF-*. Решения: `D-08`, `D-16`, `D-17`.
++Модули BE: `reference` (категории, зоны, типы документов), `shared` (единицы). Функции: F-REF-*. Решения: `D-08`, `D-16`, `D-17`.
+-Модули BE: `catalog`, `delivery`, `relationships` (только флаг «мой поставщик»). Функции: F-CAT-*. Истории: `C-02`, `C-03`, `C-05`, `C-08`, `C-09`. Решения: `D-08`, `D-09`, `K-1`.
++Модули BE: `catalog`, `supplier`, `delivery`, `relationships` (только флаг «мой поставщик», через `SupplierRelationLookup`). Функции: F-CAT-*. Истории: `C-02`, `C-03`, `C-05`, `C-08`, `C-09`. Решения: `D-08`, `D-09`, `K-1`.
+-Модули BE: `identity` (организация, верификация), `catalog` (предложения, импорт, документы), `delivery` (условия). Функции: F-SUP-*. Истории: `S-01`…`S-04`. Решения: `D-07`, `D-08`, `D-09`, `D-11`, `D-20`, `K-1`.
++Модули BE: `identity` (организация), `supplier` (профиль, верификация), `catalog` (предложения, импорт, документы), `delivery` (условия). Функции: F-SUP-*. Истории: `S-01`…`S-04`. Решения: `D-07`, `D-08`, `D-09`, `D-11`, `D-20`, `K-1`.
+-Модуль BE: `shared` (files), хранилище — S3-совместимое (`D-11`, `K-6`). Функции: F-FIL-*.
 +Модуль BE: `files`, хранилище — S3-совместимое (`D-11`, `K-6`). Функции: F-FIL-*.
--| [02-reference.md](02-reference.md) | Справочники: категории, единицы, зоны, типы �
--| [03-catalog.md](03-catalog.md) | Каталог и поставщики со стороны кафе | `catalog`, `de
-+| [02-reference.md](02-reference.md) | Справочники: категории, единицы, зоны, типы �
-+| [03-catalog.md](03-catalog.md) | Каталог и поставщики со стороны кафе | `catalog`, `su
--| [06-supplier.md](06-supplier.md) | Кабинет поставщика: профиль, верификация, пр�
+-| [02-reference.md](02-reference.md) | Справочники: категории, единицы, зоны, типы документов | `catalog`, `delivery` |
+-| [03-catalog.md](03-catalog.md) | Каталог и поставщики со стороны кафе | `catalog`, `delivery` |
++| [02-reference.md](02-reference.md) | Справочники: категории, единицы, зоны, типы документов | `reference`, `shared` |
++| [03-catalog.md](03-catalog.md) | Каталог и поставщики со стороны кафе | `catalog`, `supplier`, `delivery` |
+-| [06-supplier.md](06-supplier.md) | Кабинет поставщика: профиль, верификация, предложения, импорт, доставка, документы | `identity`, `catalog`, `delivery` |
 -| [07-files.md](07-files.md) | Загрузка и скачивание файлов | `shared` (files) |
-+| [06-supplier.md](06-supplier.md) | Кабинет поставщика: профиль, верификация, пр�
++| [06-supplier.md](06-supplier.md) | Кабинет поставщика: профиль, верификация, предложения, импорт, доставка, документы | `identity`, `supplier`, `catalog`, `delivery` |
 +| [07-files.md](07-files.md) | Загрузка и скачивание файлов | `files` |
 
 ## 6. archfixture and architecture tests are not in the jar
@@ -81,5 +81,20 @@ entries: 0
 allow-circular-references in main: 0
 @Lazy in main: 0
 @Disabled in tests: 0
+
+## 8. docker compose, project optibuy-b002 with its own env file
+up exit=0
+backend optibuy-b002-backend Up 24 seconds (healthy)
+postgres postgres:18-alpine Up 30 seconds (healthy)
+o.f.core.internal.command.DbMigrate      : Successfully applied 2 migrations to schema "public", now
+kz.optibuy.OptiBuyApplication            : Started OptiBuyApplication in 16.571 seconds (process run
+GET csrf 200
+POST register 201
+POST login 200
+POST organization 201
+POST organization without CSRF 403
+GET me 200
+down -v (project optibuy-b002 only) exit=0
+volumes left: optibuy_pgdata
 
 # end

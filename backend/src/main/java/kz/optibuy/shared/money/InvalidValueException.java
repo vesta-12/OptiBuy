@@ -1,0 +1,20 @@
+package kz.optibuy.shared.money;
+
+/**
+ * A value that breaks a rule of its type, such as a negative price. {@code field} is its name in JSON,
+ * so that a request body with such a value can be answered {@code VALIDATION_FAILED} with the path of
+ * the field. The message is for the log and can hold the value: it does not go to the client.
+ */
+public final class InvalidValueException extends IllegalArgumentException {
+
+    private final String field;
+
+    public InvalidValueException(String field, String message) {
+        super(message);
+        this.field = field;
+    }
+
+    public String field() {
+        return field;
+    }
+}

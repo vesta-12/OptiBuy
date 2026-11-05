@@ -32,6 +32,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import org.springframework.context.i18n.LocaleContextHolder;
 
 import kz.optibuy.shared.i18n.ApiMessages;
+import kz.optibuy.shared.money.InvalidValueException;
+import tools.jackson.core.JacksonException;
 
 /**
  * The only place that turns exceptions of controllers into responses. Every response is an
@@ -121,6 +123,19 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return validationFailed(ex, errors, headers, request);
     }
 
+    /** The path the contract shows: {@code items[2].quantity.value}. */
+    private static String fieldPath(JacksonException problem, String field) {
+        StringBuilder path = new StringBuilder();
+        for (JacksonException.Reference reference : problem.getPath()) {
+            if (reference.getPropertyName() != null) {
+                path.append(path.isEmpty() ? "" : ".").append(reference.getPropertyName());
+            } else {
+                path.append('[').append(reference.getIndex()).append(']');
+            }
+        }
+        return path.append(path.isEmpty() ? "" : ".").append(field).toString();
+    }
+
     @Override
     protected ResponseEntity<Object> handleHandlerMethodValidationException(HandlerMethodValidationException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
@@ -151,10 +166,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return validationFailed(ex, errors, headers, request);
     }
 
-    /** The body could not be parsed. The parser message is not echoed: it can name internal classes. */
+    /**
+     * The body could not be read. The parser message is not echoed: it can name internal classes. A value
+     * of the right type that breaks a rule of a shared type is a problem with a field, not with the body.
+     */
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (ex.getCause() instanceof JacksonException problem && problem.getCause() instanceof InvalidValueException invalid) {
+            List<ApiFieldError> errors = List.of(new ApiFieldError(fieldPath(problem, invalid.field()),
+                    text(ApiMessages.INVALID_VALUE).text()));
+            return validationFailed(ex, errors, headers, request);
+        }
         ApiMessages.Localized detail = text(ErrorCodes.MALFORMED_REQUEST);
         ProblemDetail problem = ApiProblems.of(HttpStatus.BAD_REQUEST, ErrorCodes.MALFORMED_REQUEST, detail.text());
         HttpHeaders responseHeaders = new HttpHeaders();

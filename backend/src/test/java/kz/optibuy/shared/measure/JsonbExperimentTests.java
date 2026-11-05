@@ -18,7 +18,7 @@ import org.hibernate.type.format.jackson.Jackson3JsonFormatMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -109,6 +109,8 @@ class JsonbExperimentTests extends IntegrationTestSupport {
                 .getSessionFactoryOptions().getJsonFormatMapper();
 
         assertThat(application).isInstanceOf(Jackson3JsonFormatMapper.class);
+        // the class alone would not show a mapper configured in the application: then this experiment would not apply
+        assertThat(applicationEntityManagerFactory.getProperties()).doesNotContainKey(AvailableSettings.JSON_FORMAT_MAPPER);
         try (SessionFactory here = open("create")) {
             assertThat(((SessionFactoryImplementor) here).getSessionFactoryOptions().getJsonFormatMapper())
                     .hasSameClassAs(application);
@@ -261,29 +263,40 @@ class JsonbExperimentTests extends IntegrationTestSupport {
 
     // ---------------------------------------------------------------- what is already in the table
 
-    @Test
-    void aStoredValueOutsideTheRulesFailsOnLoadAndDoesNotBecomeSomethingElse() {
+    /** The cause is checked too: any failure at all would pass otherwise, even a misspelled field in the test. */
+    @ParameterizedTest(name = "{1}")
+    @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
+        "{\"need\":{\"value\":1.5,\"unit\":\"L\"}}          | A decimal must be a JSON string",
+        "{\"need\":{\"value\":\"abc\",\"unit\":\"L\"}}    | Not a plain decimal number",
+        "{\"need\":{\"value\":\"1\",\"unit\":\"LITRE\"}}  | No enum constant",
+        "{\"need\":{\"value\":\"1\",\"unit\":0}}            | No enum constant",
+        "{\"coverage\":\"MAYBE\"}                               | No enum constant",
+        "{\"knownPrice\":{\"amount\":\"0\",\"per\":\"L\"}} | Money",
+        "{\"knownPrice\":{\"per\":\"L\"}}                     | Missing required creator property",
+        "{\"knownPrice\":{\"amount\":{\"amount\":\"-1\",\"currency\":\"KZT\"},\"per\":\"L\"}} | A price cannot be negative",
+        "{\"crate\":{\"kind\":\"BOX\",\"innerCount\":6.5,\"content\":{\"value\":\"1\",\"unit\":\"L\"},\"label\":null}} | innerCount must be a whole JSON number",
+    })
+    void aStoredValueOutsideTheRulesFailsOnLoadAndDoesNotBecomeSomethingElse(String json, String cause) {
         try (SessionFactory factory = open("create")) {
-            storeRaw("{\"schemaVersion\":1,\"need\":{\"value\":1.5,\"unit\":\"L\"}}");
-            assertThatThrownBy(() -> factory.fromTransaction(session -> session.find(SnapshotThing.class, 1L)))
-                    .isInstanceOf(Exception.class);
+            storeRaw(json);
+
+            assertThatThrownBy(() -> load(factory)).hasStackTraceContaining(cause);
         }
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {
-        "{\"need\":{\"value\":\"1\",\"unit\":\"LITRE\"}}",
-        "{\"need\":{\"value\":\"1\",\"unit\":0}}",
-        "{\"coverage\":\"MAYBE\"}",
-        "{\"knownPrice\":{\"amount\":\"0\",\"per\":\"L\"}}",
-        "{\"knownPrice\":{\"per\":\"L\"}}",
-        "{\"crate\":{\"kind\":\"BOX\",\"innerCount\":6.5,\"content\":{\"value\":\"1\",\"unit\":\"L\"},\"label\":null}}",
-    })
-    void otherStoredValuesOutsideTheRulesFailToo(String json) {
-        try (SessionFactory factory = open("create")) {
-            storeRaw(json);
-            assertThatThrownBy(() -> factory.fromTransaction(session -> session.find(SnapshotThing.class, 1L)))
-                    .isInstanceOf(Exception.class);
+    /**
+     * Production tables come from Flyway, and {@code ddl-auto: validate} checks them. So: a column made by
+     * plain SQL, as a migration would, must pass the validation and work.
+     */
+    @Test
+    void aColumnMadeByAMigrationPassesValidationAndWorks() {
+        jdbc.execute("create table " + TABLE + " (id bigint primary key, payload jsonb)");
+
+        try (SessionFactory factory = open("validate")) {
+            factory.inTransaction(session -> session.persist(new SnapshotThing(1L, snapshot())));
+
+            assertThat(load(factory)).isEqualTo(snapshot());
+            assertThat(jsonType("need,value")).isEqualTo("string");
         }
     }
 
@@ -302,12 +315,27 @@ class JsonbExperimentTests extends IntegrationTestSupport {
         }
     }
 
+    /** The shared types ignore fields they do not know, so adding one to them survives a rollback. */
+    @Test
+    void anUnknownFieldInsideASharedTypeIsIgnored() {
+        try (SessionFactory factory = open("create")) {
+            storeRaw("{\"schemaVersion\":7,\"need\":{\"value\":\"1\",\"unit\":\"L\",\"addedLater\":1},"
+                    + "\"knownPrice\":{\"amount\":{\"amount\":\"1\",\"currency\":\"KZT\",\"addedLater\":1},\"per\":\"L\",\"addedLater\":1}}");
+
+            MeasureSnapshot loaded = load(factory);
+
+            assertThat(loaded.need()).isEqualTo(Quantity.of("1", MeasureUnit.L));
+            assertThat(loaded.knownPrice()).isEqualTo(Price.known(Money.of("1", "KZT"), PriceBasis.L));
+        }
+    }
+
     /**
-     * Hibernate builds its own mapper with the Jackson 2 defaults, not the mapper of the application. So a
-     * row with a field this code does not know (a removed field, or a rollback) does not load.
+     * Hibernate builds its own mapper with the Jackson 2 defaults, not the mapper of the application. So at
+     * the root of a type without the annotation, a field this code does not know (a removed field, or a
+     * rollback) stops the row from loading.
      */
     @Test
-    void anUnknownFieldFailsTheLoad() {
+    void anUnknownFieldAtTheRootFailsTheLoad() {
         try (SessionFactory factory = open("create")) {
             storeRaw("{\"schemaVersion\":7,\"addedLater\":{\"x\":1}}");
 
@@ -327,10 +355,16 @@ class JsonbExperimentTests extends IntegrationTestSupport {
             jdbc.update("insert into jsonb_check_lenient (id, payload) values (2, cast(? as jsonb))",
                     "{\"need\":{\"value\":\"1\",\"unit\":\"L\"}}");
 
+            jdbc.update("insert into jsonb_check_lenient (id, payload) values (3, cast(? as jsonb))", "{\"schemaVersion\":null}");
+            jdbc.update("insert into jsonb_check_lenient (id, payload) values (4, cast(? as jsonb))", "{\"schemaVersion\":7.9}");
+            jdbc.update("insert into jsonb_check_lenient (id, payload) values (5, cast(? as jsonb))", "{\"schemaVersion\":\"7\"}");
+
             LenientThing.Snapshot loaded = factory.fromTransaction(session -> session.find(LenientThing.class, 1L)).payload();
             assertThat(loaded).isEqualTo(new LenientThing.Snapshot(7, Quantity.of("1", MeasureUnit.L)));
-            assertThatThrownBy(() -> factory.fromTransaction(session -> session.find(LenientThing.class, 2L)))
-                    .hasStackTraceContaining("schemaVersion");
+            for (long id : new long[] {2, 3, 4, 5}) {
+                assertThatThrownBy(() -> factory.fromTransaction(session -> session.find(LenientThing.class, id)))
+                        .as("row %d", id).hasStackTraceContaining("schemaVersion must be a whole number");
+            }
         } finally {
             jdbc.execute("drop table if exists jsonb_check_lenient");
         }

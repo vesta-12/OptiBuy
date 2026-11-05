@@ -14,19 +14,21 @@ import jakarta.persistence.Table;
 
 import kz.optibuy.shared.measure.Quantity;
 
-/** Test-only: how the experiment of {@code B0-05} advises a snapshot to be written. See {@link SnapshotThing}. */
+/** Test-only: how the experiment of {@code B0-05} advises the root of a snapshot to be written. See {@link SnapshotThing}. */
 @Entity
 @Table(name = "jsonb_check_lenient")
 public class LenientThing {
 
-    /** Tolerates fields of a newer code; a missing version is an error, not a zero. */
+    /** Tolerates fields of a newer code. The version is a whole number or an error: an int alone would read null as 0 and 7.9 as 7. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Snapshot(int schemaVersion, Quantity need) {
 
         @JsonCreator
-        static Snapshot fromJson(@JsonProperty(value = "schemaVersion", required = true) int schemaVersion,
-                @JsonProperty("need") Quantity need) {
-            return new Snapshot(schemaVersion, need);
+        static Snapshot fromJson(@JsonProperty("schemaVersion") Object schemaVersion, @JsonProperty("need") Quantity need) {
+            if (!(schemaVersion instanceof Integer version)) {
+                throw new IllegalArgumentException("schemaVersion must be a whole number");
+            }
+            return new Snapshot(version, need);
         }
     }
 

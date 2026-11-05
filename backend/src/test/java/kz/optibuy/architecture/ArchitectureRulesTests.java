@@ -11,6 +11,7 @@ import com.tngtech.archunit.core.importer.ImportOption;
 
 import kz.optibuy.shared.i18n.ApiLanguages;
 import kz.optibuy.shared.money.DecimalText;
+import kz.optibuy.shared.money.InvalidValueException;
 import kz.optibuy.shared.money.Money;
 
 /**
@@ -51,10 +52,10 @@ class ArchitectureRulesTests {
                 .check(PRODUCTION);
     }
 
-    /** Values anyone can use, including the solver: no Spring, no JPA, no web. */
+    /** Values anyone can use, including the solver. Direct dependencies only: Money itself carries JPA annotations. */
     @Test
     void sharedMeasureDependsOnPlainJavaAndItsOwnRelatives() {
-        ArchitectureRules.plainValues("kz.optibuy.shared.measure", Money.class, DecimalText.class, ApiLanguages.class)
+        ArchitectureRules.plainValues("kz.optibuy.shared.measure", Money.class, DecimalText.class, InvalidValueException.class, ApiLanguages.class)
                 .check(PRODUCTION);
     }
 

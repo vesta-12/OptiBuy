@@ -252,6 +252,14 @@ class PriceTests {
         assertThat(per("0", PriceBasis.PACK).forPacks(BAG_25_KG, 2, EXACT)).contains(kzt("0.00"));
     }
 
+    /** A mistake in the call shows on every price, and not only on the ones that happen to be known. */
+    @Test
+    void aRoundingModeIsRequiredEvenWhenThePriceIsUnknown() {
+        assertThatThrownBy(() -> Price.unknown(PriceBasis.L).forQuantity(Quantity.of("1", MeasureUnit.L), null)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> Price.unknown(PriceBasis.L).forPacks(CRATE_6_L, 1, null)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> Price.unknown(PriceBasis.L).perUnit(MeasureUnit.L, CRATE_6_L, null)).isInstanceOf(NullPointerException.class);
+    }
+
     // ---------------------------------------------------------------- currencies and large values
 
     @Test

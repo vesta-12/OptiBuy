@@ -2,7 +2,10 @@ package kz.optibuy.shared.measure;
 
 import java.util.Locale;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 import kz.optibuy.shared.i18n.ApiLanguages;
+import kz.optibuy.shared.money.InvalidValueException;
 
 /**
  * A text in Russian and, if it has been translated, in Kazakh ({@code D-17}). Russian is required.
@@ -10,14 +13,15 @@ import kz.optibuy.shared.i18n.ApiLanguages;
  * <p>
  * The language of a request is chosen in {@code shared.i18n}; this type only answers for a given one.
  */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record LocalizedText(String ru, String kk) {
 
     public LocalizedText {
         if (ru == null || ru.isBlank()) {
-            throw new IllegalArgumentException("A text must have a Russian version");
+            throw new InvalidValueException("ru", "A text must have a Russian version");
         }
         if (kk != null && kk.isBlank()) {
-            throw new IllegalArgumentException("A missing translation is null, not an empty string");
+            throw new InvalidValueException("kk", "A missing translation is null, not an empty string");
         }
     }
 

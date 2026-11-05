@@ -1,7 +1,12 @@
 package kz.optibuy.shared.measure;
 
+import java.math.BigInteger;
+
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+
+import kz.optibuy.shared.money.InvalidValueException;
 
 /**
  * What one package holds: {@code innerCount} items of {@code content} each. A crate of 6 × 1 L is
@@ -11,20 +16,21 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * Packages are bought whole, so {@link #totalOf} takes a whole number of them. The {@code label} is text
  * for people and nothing is read from it.
  */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record PackSpec(PackKind kind, int innerCount, Quantity content, String label) {
 
     public PackSpec {
         if (kind == null) {
-            throw new IllegalArgumentException("A package must have a kind");
+            throw new InvalidValueException("kind", "A package must have a kind");
         }
         if (innerCount < 1) {
-            throw new IllegalArgumentException("A package holds at least one item, got " + innerCount);
+            throw new InvalidValueException("innerCount", "A package holds at least one item, got " + innerCount);
         }
         if (content == null || !content.isPositive()) {
-            throw new IllegalArgumentException("A package must hold a positive quantity, got " + content);
+            throw new InvalidValueException("content", "A package must hold a positive quantity, got " + content);
         }
         if (label != null && label.isBlank()) {
-            throw new IllegalArgumentException("An unknown label is null, not an empty string");
+            throw new InvalidValueException("label", "An unknown label is null, not an empty string");
         }
         // a package whose total is out of the limits of Quantity must not exist at all
         content.multiply(innerCount);
@@ -38,10 +44,13 @@ public record PackSpec(PackKind kind, int innerCount, Quantity content, String l
     @JsonCreator
     private static PackSpec fromJson(@JsonProperty("kind") PackKind kind, @JsonProperty("innerCount") Object innerCount,
             @JsonProperty("content") Quantity content, @JsonProperty("label") String label) {
-        if (!(innerCount instanceof Integer count)) {
-            throw new IllegalArgumentException("innerCount must be a whole JSON number");
+        if (innerCount instanceof Integer count) {
+            return new PackSpec(kind, count, content, label);
         }
-        return new PackSpec(kind, count, content, label);
+        if (innerCount == null || innerCount instanceof Long || innerCount instanceof BigInteger) {
+            throw new InvalidValueException("innerCount", "A package must say how many items it holds, within an int");
+        }
+        throw new IllegalArgumentException("innerCount must be a whole JSON number");
     }
 
     /** The quantity in one package. */

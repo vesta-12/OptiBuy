@@ -5,9 +5,11 @@ import java.math.BigDecimal;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import kz.optibuy.shared.money.DecimalText;
+import kz.optibuy.shared.money.InvalidValueException;
 
 /**
  * An exact amount in a unit. Equal amounts in one unit are equal objects: {@code 20} and {@code 20.00}
@@ -20,7 +22,11 @@ import kz.optibuy.shared.money.DecimalText;
  * Nothing is ever rounded: a value out of the limits is rejected. Both limits are ours, not the
  * contract's. With {@link #MAX_SCALE} at 6, {@link BigDecimal#toString} never switches to exponent
  * form, so the JSON string stays plain. Together they fit a {@code numeric(18,6)} column.
+ * <p>
+ * Unknown JSON fields are ignored on every shared type. HTTP does that anyway, and Hibernate's own mapper
+ * does not, so a stored snapshot would stop loading after a rollback. See {@code tasks/B0-05.md}.
  */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record Quantity(@JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal value, MeasureUnit unit) {
 
     public static final int MAX_INTEGER_DIGITS = 12;
@@ -28,21 +34,21 @@ public record Quantity(@JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal v
 
     public Quantity {
         if (value == null) {
-            throw new IllegalArgumentException("A quantity must have a value");
+            throw new InvalidValueException("value", "A quantity must have a value");
         }
         if (unit == null) {
-            throw new IllegalArgumentException("A quantity must have a unit");
+            throw new InvalidValueException("unit", "A quantity must have a unit");
         }
         value = normalized(value);
     }
 
     public static Quantity of(String value, MeasureUnit unit) {
-        return new Quantity(DecimalText.parse(value), unit);
+        return new Quantity(DecimalText.parse("value", value), unit);
     }
 
     @JsonCreator
     private static Quantity fromJson(@JsonProperty("value") Object value, @JsonProperty("unit") MeasureUnit unit) {
-        return new Quantity(DecimalText.fromJson(value), unit);
+        return new Quantity(DecimalText.fromJson("value", value), unit);
     }
 
     /** The same amount in another unit of the same base. */
@@ -106,14 +112,14 @@ public record Quantity(@JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal v
         if (value.signum() == 0) {
             return BigDecimal.ZERO;
         }
-        // before anything else: for a value like 1E+1000000 any other step would build all its digits
+        // before setScale, which would spell out all the digits of a value like 1E+1000000
         // long, because an int overflows on the scale of 1E+2147483647 and the check would let it through
         if ((long) value.precision() - value.scale() > MAX_INTEGER_DIGITS) {
-            throw new IllegalArgumentException("A quantity can have at most " + MAX_INTEGER_DIGITS + " integer digits");
+            throw new InvalidValueException("value", "A quantity can have at most " + MAX_INTEGER_DIGITS + " integer digits");
         }
         BigDecimal stripped = value.stripTrailingZeros();
         if (stripped.scale() > MAX_SCALE) {
-            throw new IllegalArgumentException("A quantity can have at most " + MAX_SCALE + " fraction digits");
+            throw new InvalidValueException("value", "A quantity can have at most " + MAX_SCALE + " fraction digits");
         }
         return stripped.scale() < 0 ? stripped.setScale(0) : stripped;
     }

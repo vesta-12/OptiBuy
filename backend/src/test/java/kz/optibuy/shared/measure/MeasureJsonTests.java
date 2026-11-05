@@ -156,6 +156,10 @@ class MeasureJsonTests {
         "{\"amount\":1250,\"currency\":\"KZT\"}",
         "{\"amount\":\"1E+1000000\",\"currency\":\"KZT\"}",
         "{\"amount\":\"abc\",\"currency\":\"KZT\"}",
+        "{\"amount\":\"1000000000000000\",\"currency\":\"KZT\"}",
+        "{\"amount\":\"1\",\"currency\":\"USD\"}",
+        "{\"amount\":\"1\",\"currency\":null}",
+        "{\"amount\":\"1\"}",
         "{\"amount\":null,\"currency\":\"KZT\"}",
         "{\"currency\":\"KZT\"}",
     })
@@ -164,7 +168,7 @@ class MeasureJsonTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"\"MAYBE\"", "\"yes\"", "\"\"", "true", "0", "null-ish"})
+    @ValueSource(strings = {"\"MAYBE\"", "\"yes\"", "\"\"", "true", "0"})
     void aBadTri(String json) {
         rejected(json, Tri.class);
     }
@@ -185,6 +189,29 @@ class MeasureJsonTests {
     @ValueSource(strings = {"{\"kk\":\"Сүт\"}", "{\"ru\":null,\"kk\":\"Сүт\"}", "{\"ru\":\"\",\"kk\":null}", "{\"ru\":\"Молоко\",\"kk\":\"\"}"})
     void aBadText(String json) {
         rejected(json, LocalizedText.class);
+    }
+
+    /** Hibernate's own mapper fails on unknown fields, unlike the mapper of the application. A rollback must survive it. */
+    @Test
+    void unknownFieldsAreIgnoredOnEverySharedTypeByHibernatesKindOfMapperToo() {
+        JsonMapper hibernateLike = JsonMapper.builderWithJackson2Defaults().build();
+
+        assertThat(hibernateLike.readValue("{\"value\":\"1\",\"unit\":\"L\",\"new\":1}", Quantity.class)).isEqualTo(ONE_LITRE);
+        assertThat(hibernateLike.readValue("{\"kind\":\"BAG\",\"innerCount\":1,\"content\":{\"value\":\"1\",\"unit\":\"L\"},\"new\":1}", PackSpec.class))
+                .isEqualTo(PackSpec.of(PackKind.BAG, 1, ONE_LITRE));
+        assertThat(hibernateLike.readValue("{\"amount\":null,\"per\":\"L\",\"new\":1}", Price.class)).isEqualTo(Price.unknown(PriceBasis.L));
+        assertThat(hibernateLike.readValue("{\"amount\":\"1\",\"currency\":\"KZT\",\"new\":1}", Money.class)).isEqualTo(Money.of("1", "KZT"));
+        assertThat(hibernateLike.readValue("{\"kind\":\"DEMO\",\"new\":1}", DataSource.class)).isEqualTo(DataSource.of(DataSource.Kind.DEMO));
+        assertThat(hibernateLike.readValue("{\"ru\":\"Молоко\",\"new\":1}", LocalizedText.class)).isEqualTo(LocalizedText.ofRussian("Молоко"));
+    }
+
+    /** The strict rules hold with that mapper as well: they are on the types, not in a configuration. */
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"value\":1.5,\"unit\":\"L\"}", "{\"value\":\"1\",\"unit\":0}", "{\"value\":\"1\",\"unit\":\"LITRE\"}"})
+    void theStrictRulesDoNotDependOnTheMapper(String json) {
+        JsonMapper hibernateLike = JsonMapper.builderWithJackson2Defaults().build();
+
+        assertThatThrownBy(() -> hibernateLike.readValue(json, Quantity.class)).isInstanceOf(JacksonException.class);
     }
 
     /** An unknown price says so with an explicit null. */

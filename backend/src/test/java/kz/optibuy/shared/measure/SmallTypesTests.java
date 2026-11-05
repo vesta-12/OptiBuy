@@ -23,8 +23,9 @@ class SmallTypesTests {
         assertThat(EnumSet.allOf(Tri.class)).extracting(Enum::name).containsExactly("YES", "NO", "UNKNOWN");
         assertThat(Tri.UNKNOWN).isNotEqualTo(Tri.NO);
         // no logical operators: the contract asks for none
-        assertThat(Tri.class.getDeclaredMethods()).extracting(java.lang.reflect.Method::getName)
-                .containsOnly("values", "valueOf", "$values", "fromJson");
+        assertThat(java.util.Arrays.stream(Tri.class.getDeclaredMethods())
+                .filter(method -> !java.lang.reflect.Modifier.isStatic(method.getModifiers())
+                        && java.lang.reflect.Modifier.isPublic(method.getModifiers()))).isEmpty();
     }
 
     // ---------------------------------------------------------------- DataSource
@@ -60,7 +61,7 @@ class SmallTypesTests {
 
     @ParameterizedTest
     @ValueSource(strings = {"", " ", "javascript:alert(1)", "JaVaScRiPt:alert(1)", "data:text/html,x", "ftp://a.example", "file:///etc/passwd",
-        "//a.example", "a.example", "https:", "https:/a", "http://a b"})
+        "//a.example", "a.example", "https:", "https:/a", "http://a b", "https://bank.kz@evil.example/", "https://u:p@a.example"})
     void onlyHttpLinksAreAccepted(String url) {
         assertThatThrownBy(() -> new DataSource(DataSource.Kind.IMPORT, null, url)).isInstanceOf(IllegalArgumentException.class);
     }

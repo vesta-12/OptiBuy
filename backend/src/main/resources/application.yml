@@ -39,12 +39,6 @@ spring:
         default-page-size: 20
         max-page-size: 100
 
-  # Fixed locale: validation messages do not depend on Accept-Language.
-  # Clients must rely on the stable `code`, not on message text.
-  web:
-    locale: en
-    locale-resolver: fixed
-
 server:
   servlet:
     session:

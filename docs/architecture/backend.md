@@ -49,7 +49,7 @@ kz.optibuy
 2. **Чужие репозитории и сущности использовать нельзя.** Между модулями — только типы из базового пакета, идентификаторы (`UUID`) и неизменяемые записи. JPA-связей (`@ManyToOne`) между модулями нет; допустим столбец `uuid` и внешний ключ на уровне БД.
 3. **Слои внутри модуля:** `api` → `service` → `persistence`. Контроллеры не обращаются к репозиториям. Бизнес-логика и проверка доступа — в `service`.
 4. **Зависимости** записаны в `@ApplicationModule(allowedDependencies = …)`. Изменить их — правка `package-info.java`, таблицы ниже и `ModuleMapTests`.
-5. Ни один класс не создаётся «на будущее»: пустых интерфейсов и заглушек нет. Новые модули пока состоят из описания границы.
+5. Ни один класс не создаётся «на будущее»: пустых интерфейсов и заглушек нет. Новые модули пока состоят из описания границы. Исключение одно: `ProfileLocaleProvider` (`B0-04`), его разрешило поручение, реализация — `B1-02`.
 
 ### Карта модулей
 
@@ -185,7 +185,7 @@ curl -c jar -b jar -X POST http://localhost:8080/api/auth/login \
 
 ### Секреты и конфигурация
 
-Секреты — только из окружения: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` без значений по умолчанию в `application.yml`. `spring.jpa.hibernate.ddl-auto=validate`, `open-in-view=false`. Язык сообщений фиксирован (`spring.web.locale=en`): клиенты ориентируются на `code`, текст `detail` — для разработчиков.
+Секреты — только из окружения: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` без значений по умолчанию в `application.yml`. `spring.jpa.hibernate.ddl-auto=validate`, `open-in-view=false`. Язык ответа выбирается для каждого запроса, см. [«Язык ответа»](#язык-ответа).
 
 | Переменная | По умолчанию | Назначение |
 |---|---|---|
@@ -203,15 +203,15 @@ curl -c jar -b jar -X POST http://localhost:8080/api/auth/login \
 
 ```json
 {
-  "detail": "Request validation failed",
+  "detail": "Запрос не прошёл проверку",
   "instance": "/api/auth/register",
   "status": 400,
   "title": "Bad Request",
   "code": "VALIDATION_FAILED",
   "errors": [
-    { "field": "displayName", "message": "must not be blank" },
-    { "field": "email", "message": "must be a well-formed email address" },
-    { "field": "password", "message": "size must be between 12 and 2147483647" }
+    { "field": "displayName", "message": "Поле не должно быть пустым" },
+    { "field": "email", "message": "Неверный формат e-mail" },
+    { "field": "password", "message": "Пароль должен содержать не менее 12 символов" }
   ]
 }
 ```
@@ -254,13 +254,15 @@ curl -c jar -b jar -X POST http://localhost:8080/api/auth/login \
 ### Как поднять ошибку
 
 ```java
-throw ApiException.conflict("LAST_OWNER", "The last owner of an organization cannot be removed");
+throw ApiException.conflict("LAST_OWNER", "The last owner of an organization cannot be removed");   // текст клиенту — ключ LAST_OWNER
+throw ApiException.notFound("Membership not found").withMessage("NOT_FOUND.membership");             // другой текст того же кода
 throw ApiException.of(HttpStatus.FORBIDDEN, "EMAIL_NOT_VERIFIED", "Confirm your e-mail first");
 throw ApiException.gone("INVITATION_EXPIRED", "The invitation has expired");
 throw ApiException.conflict("CART_CHECKED_OUT", "Already checked out").withProperty("purchaseId", purchaseId);
 throw ApiException.rateLimited(Duration.ofSeconds(30));   // заголовок Retry-After: 30
 ```
 
+* Строка в фабрике — для разработчика и лога, клиенту она не уходит. Клиент получает текст из бандлов по коду или по ключу из `withMessage`.
 * `of` принимает статусы 4xx и 5xx, кроме 500, и код в `UPPER_SNAKE`. Непредвиденный сбой не оборачивают: он сам станет общим `500 INTERNAL_ERROR` с подробностями в логе. Другие 5xx через `ApiException` пишутся в лог. Код модуля объявляет сам модуль; `ErrorCodes` хранит только общие.
 * `withProperty` добавляет поле, описанное в контракте кода. Значение — строка, `int` или `long`, логическое, UUID, enum (уходит его имя) или коллекция из них. Дробных чисел нет: деньги в API — строки. Строка уходит как есть, поэтому она должна быть безопасна для клиента, как и сообщение. Стандартные поля (`type`, `title`, `status`, `detail`, `instance`, `code`, `errors`) заменить нельзя.
 * `null` не принимается. Если значение необязательное, сначала проверить его и не вызывать `withProperty`, иначе вместо бизнес-ошибки получится 500.
@@ -269,7 +271,27 @@ throw ApiException.rateLimited(Duration.ofSeconds(30));   // заголовок 
 * `rateLimited` требует задержку, потому что контракт требует `Retry-After`: целые секунды с округлением вверх, `0` допустим.
 * Ограничение: статус, выставленный не через `ApiException` (`sendError`, `ResponseStatusException`), получает код из `ErrorCodes.defaultFor`. Для 429 это `RATE_LIMITED`, но без `Retry-After`, поэтому `B0-08` должна поднимать `rateLimited`. Для 410 и 422 общего кода нет, там будет `BAD_REQUEST`: эти статусы поднимают только через `ApiException`.
 
-**Что есть сейчас.** Это только представление ошибок. `idempotencyKeyReused()` и `rateLimited()` пока никто не вызывает: логика появится в `B0-07` и `B0-08`. Бизнес-ошибки `410` и поля вроде `purchaseId` появятся с модулями. Тексты пока на английском и зашиты в коде: локализация — `B0-04`. Ошибки фильтров безопасности через `ApiException` не проходят, их пишет `ProblemSecurityHandlers`.
+**Что есть сейчас.** Это только представление ошибок. `idempotencyKeyReused()` и `rateLimited()` пока никто не вызывает: логика появится в `B0-07` и `B0-08`. Бизнес-ошибки `410` и поля вроде `purchaseId` появятся с модулями. Ошибки фильтров безопасности через `ApiException` не проходят, их пишет `ProblemSecurityHandlers`.
+
+### Язык ответа
+
+Языки — русский и казахский (`D-17`), английский не выбирается (единственное исключение — `title`, см. раздел об ошибках в `docs/api/README.md`). `ApiLocaleResolver` выбирает язык так:
+
+1. Лучший поддерживаемый язык из `Accept-Language`: по весу `q`, при равном весе — по порядку. Регион отбрасывается (`kk-KZ` → `kk`).
+2. Язык профиля через `ProfileLocaleProvider`. **Сейчас реализации нет:** сохранённый язык появится в `B1-02`, до этого шаг пропускается.
+3. Русский.
+
+Исключённый через `q=0` язык не выбирается, пока есть другой, даже если указан его регион: `ru;q=0` и `ru-RU,ru;q=0` дают `kk`. Если исключено всё, ответ на русском, 406 не отправляется. `*` языка не выбирает. Неверный или пустой элемент заголовка пропускается, остальные работают, читаются первые 32 элемента. Выбор заголовка или профиля хранится на время запроса; «в профиле ничего нет» не хранится: тот же запрос может выполнить вход.
+
+На ошибках стоят `Content-Language` (язык, на котором реально пришёл `detail`) и `Vary: Accept-Language`. Переводятся `detail` и `errors[].message`. `code`, значения полей и `title` (стандартная фраза HTTP) не переводятся.
+
+**Тексты:** `messages_ru.properties`, `messages_kk.properties`, UTF-8. Ключ — код ошибки или `КОД.вариант`. Для полей — имя ограничения (`NotBlank`) или `Ограничение.поле` (`Size.password`). `Size` говорит о максимуме, поэтому поле с `@Size(min)` требует своего ключа на обоих языках: это проверяет тест для полей запросов, параметры методов он не видит. Текст с аргументами проходит через `MessageFormat`: числа пишутся как `{1,number,#}`. Апострофов в текстах нет: это проверяет тест. Код в вызове фабрики — литерал или константа с именем, равным значению; ключ `withMessage` — только литерал. Другое тест не пропустит, потому что не увидит значения. Он же сверяет число аргументов `withMessage` с текстом.
+
+**Если текста нет.** Нет на казахском — ответ на русском. Нет на русском — это ошибка: `MessageBundleTests` находит коды, ключи и ограничения прямо в коде и валит сборку. Если такой случай или текст, который не форматируется, всё же дойдёт до клиента, он получит общий текст с верным статусом, а в логе будет запись. Ключ и английский текст клиенту не уходят.
+
+**Новая ошибка:** добавить код, строку в `messages_ru.properties`, по возможности в `messages_kk.properties`. Если казахского текста пока нет, добавить ключ в `NOT_TRANSLATED_TO_KAZAKH` в `MessageBundleTests`.
+
+**Перевод на казахский — черновик,** его не проверял носитель языка, утверждения нет (`K-2`). Клиент с `kk` в заголовке получает его уже сейчас, поэтому до production перевод нужно утвердить.
 
 ## Пагинация
 
@@ -436,6 +458,7 @@ throw ApiException.rateLimited(Duration.ofSeconds(30));   // заголовок 
 | `CorsDisabledByDefaultTests`, `CorsAllowListTests` | CORS выключен по умолчанию; точный список origin, ограниченные методы и заголовки, отказ в формате problem+json |
 | `ApiExceptionHandlerTests`, `PagingTests`, `MoneyTests`, `MoneyPersistenceTests` | формат ошибок без утечек, пагинация, `Money` и его маппинг в Hibernate |
 | `ApiExceptionTests`, `ApiErrorResponseTests`, `ApiErrorRealServerTests`, `ApiErrorCompatibilityTests` | фабрики и защита `ApiException`; новые ошибки через настоящую цепочку фильтров на контроллере из теста, `429` и дополнительные поля также на настоящем Tomcat; полные ответы 400, 401, 403, 404, 409 на настоящих эндпоинтах |
+| `ApiLocaleResolverTests`, `ApiMessagesTests`, `MessageBundleTests`, `LocalizedErrorResponseTests`, `ProfileLocaleStepTests` | выбор языка; тексты и запасные варианты; полнота бандлов; язык ошибок через настоящую цепочку фильтров; шаг профиля с тестовой заменой провайдера |
 | `ModularityTests` | границы модулей Modulith (нарушение межмодульного доступа валит сборку), состав из 10 модулей |
 | `ModuleMapTests` | объявленные `allowedDependencies` равны карте модулей, в объявлениях нет циклов, обратные вызовы идут по карте |
 | `ArchitectureRulesTests` | правила ArchUnit на реальном коде: `shared` и `optimization` не зависят от других модулей, чистота `optimization.engine`, нет `@Lazy` |

@@ -44,6 +44,7 @@ public final class ApiClient {
     private final MockMvc mockMvc;
     private final JsonMapper json;
     private final Map<String, String> cookies = new LinkedHashMap<>();
+    private final Map<String, String> headers = new LinkedHashMap<>();
 
     public ApiClient(MockMvc mockMvc, JsonMapper json) {
         this.mockMvc = mockMvc;
@@ -81,6 +82,12 @@ public final class ApiClient {
     /** A request with an exact raw body and no CSRF handling beyond the automatic header. */
     public ResultActions postRaw(String uri, String rawBody) throws Exception {
         return send(HttpMethod.POST, uri, rawBody, CsrfMode.AUTOMATIC, null);
+    }
+
+    /** A header sent with every request of this client from now on. Replaces an earlier value. */
+    public ApiClient withHeader(String name, String value) {
+        headers.put(name, value);
+        return this;
     }
 
     public String cookie(String name) {
@@ -151,6 +158,7 @@ public final class ApiClient {
 
     private ResultActions perform(MockHttpServletRequestBuilder request) throws Exception {
         cookies.forEach((name, value) -> request.cookie(new Cookie(name, value)));
+        headers.forEach(request::header);
         ResultActions result = mockMvc.perform(request);
         remember(result.andReturn().getResponse());
         return result;

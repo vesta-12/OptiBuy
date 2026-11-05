@@ -16,8 +16,12 @@ import org.springframework.http.HttpStatus;
 
 /**
  * The single exception for expected business and access errors. It carries the HTTP status, the
- * stable {@link ErrorCodes code} and a client-safe message; the {@link ApiExceptionHandler} turns it
- * into an RFC 9457 problem response. Use the static factories.
+ * stable {@link ErrorCodes code} and a message; the {@link ApiExceptionHandler} turns it into an RFC
+ * 9457 problem response. Use the static factories.
+ * <p>
+ * The client reads the text of {@code messages_ru} and {@code messages_kk} under the code, or under
+ * the key given with {@link #withMessage}. The message passed to a factory is for developers and the
+ * log, and is never sent.
  * <p>
  * A code documented with extra fields adds them with {@link #withProperty}. There is no way to send
  * {@code null}: a value that is not there is simply not added, and the field is absent. Passing
@@ -30,6 +34,7 @@ public final class ApiException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
     private static final Pattern CODE = Pattern.compile("[A-Z][A-Z0-9_]*");
+    private static final Pattern MESSAGE_KEY = Pattern.compile("[A-Z][A-Z0-9_]*(\\.[a-z][a-zA-Z0-9]*)?");
     private static final Pattern PROPERTY_NAME = Pattern.compile("[a-z][a-zA-Z0-9]*");
     /**
      * The headers an error may set, with the form of their value. An allow list, because many headers
@@ -43,14 +48,18 @@ public final class ApiException extends RuntimeException {
     private final String code;
     private final Map<String, Object> properties;
     private final Map<String, String> headers;
+    private final String messageKey;
+    private final Object[] messageArgs;
 
     private ApiException(HttpStatus status, String code, String message, Map<String, Object> properties,
-            Map<String, String> headers) {
+            Map<String, String> headers, String messageKey, Object[] messageArgs) {
         super(message, null, false, false);
         this.status = status;
         this.code = code;
         this.properties = properties;
         this.headers = headers;
+        this.messageKey = messageKey;
+        this.messageArgs = messageArgs;
     }
 
     public HttpStatus getStatus() {
@@ -69,6 +78,15 @@ public final class ApiException extends RuntimeException {
     /** The extra headers of the response. Read-only. */
     public Map<String, String> getHeaders() {
         return headers;
+    }
+
+    /** The key of the text for the client. The code, unless {@link #withMessage} chose another. */
+    public String getMessageKey() {
+        return messageKey;
+    }
+
+    public Object[] getMessageArgs() {
+        return messageArgs.clone();
     }
 
     /**
@@ -90,7 +108,7 @@ public final class ApiException extends RuntimeException {
         if (message == null || message.isBlank()) {
             throw new IllegalArgumentException("Error message must not be blank");
         }
-        return new ApiException(status, code, message, Map.of(), Map.of());
+        return new ApiException(status, code, message, Map.of(), Map.of(), code, new Object[0]);
     }
 
     public static ApiException badRequest(String code, String message) {
@@ -168,7 +186,28 @@ public final class ApiException extends RuntimeException {
         }
         Map<String, Object> copy = new LinkedHashMap<>(properties);
         copy.put(name, checkedValue(name, value));
-        return new ApiException(status, code, getMessage(), Collections.unmodifiableMap(copy), headers);
+        return new ApiException(status, code, getMessage(), Collections.unmodifiableMap(copy), headers, messageKey, messageArgs);
+    }
+
+    /**
+     * The same error with another text for the client, when one code has several texts:
+     * {@code notFound("...").withMessage("NOT_FOUND.organization")}. The key is a constant from the code
+     * and has to be in the bundles. Arguments go into the text as they are, so they must be safe to show.
+     *
+     * @throws IllegalArgumentException if the key is not {@code CODE} or {@code CODE.variant}, which is
+     *         what keeps text from a request or an exception out of it, or an argument is not a string,
+     *         {@code int} or {@code long}
+     */
+    public ApiException withMessage(String key, Object... args) {
+        if (key == null || !MESSAGE_KEY.matcher(key).matches()) {
+            throw new IllegalArgumentException("Message key must be CODE or CODE.variant");
+        }
+        for (Object arg : args) {
+            if (!(arg instanceof String || arg instanceof Integer || arg instanceof Long)) {
+                throw new IllegalArgumentException("Message argument cannot be sent");
+            }
+        }
+        return new ApiException(status, code, getMessage(), properties, headers, key, args.clone());
     }
 
     /**
@@ -188,7 +227,7 @@ public final class ApiException extends RuntimeException {
         Map<String, String> copy = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         copy.putAll(headers);
         copy.put(name, value);
-        return new ApiException(status, code, getMessage(), properties, Collections.unmodifiableMap(copy));
+        return new ApiException(status, code, getMessage(), properties, Collections.unmodifiableMap(copy), messageKey, messageArgs);
     }
 
     private static Object checkedValue(String name, Object value) {

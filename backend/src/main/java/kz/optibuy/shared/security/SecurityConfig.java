@@ -39,7 +39,9 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.CorsFilter;
+import org.springframework.web.servlet.LocaleResolver;
 
+import kz.optibuy.shared.i18n.ApiMessages;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -122,8 +124,8 @@ class SecurityConfig {
     }
 
     @Bean
-    ProblemSecurityHandlers problemSecurityHandlers(JsonMapper jsonMapper) {
-        return new ProblemSecurityHandlers(jsonMapper);
+    ProblemSecurityHandlers problemSecurityHandlers(JsonMapper jsonMapper, ApiMessages messages, LocaleResolver localeResolver) {
+        return new ProblemSecurityHandlers(jsonMapper, messages, localeResolver);
     }
 
     /** Actuator (management port): only the health endpoint is reachable, anonymously and without details. */
@@ -146,10 +148,10 @@ class SecurityConfig {
     @Order(2)
     SecurityFilterChain apiFilterChain(HttpSecurity http, SecurityContextRepository securityContextRepository,
             CsrfTokenRepository csrfTokenRepository, SecurityProperties properties, JsonMapper jsonMapper,
-            ProblemSecurityHandlers problems) throws Exception {
+            ProblemSecurityHandlers problems, ApiMessages messages, LocaleResolver localeResolver) throws Exception {
         // Not http.cors(): that filter cannot be given the processor that writes the problem+json rejection.
         CorsFilter corsFilter = new CorsFilter(corsConfigurationSource(properties));
-        corsFilter.setCorsProcessor(new ProblemCorsProcessor(jsonMapper));
+        corsFilter.setCorsProcessor(new ProblemCorsProcessor(jsonMapper, messages, localeResolver));
         http
                 .addFilterBefore(corsFilter, CsrfFilter.class)
                 // spa() = SPA token handler (the header carries the raw cookie value); the repository

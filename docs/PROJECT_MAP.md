@@ -12,7 +12,7 @@
 | Зона | Состояние | Проверки |
 |---|---|---|
 | UI-kit на Nuxt | 37 примитивов, 10 компонентов форм, 16 доменных композитов, 9 компонентов каркаса; витрина `/dev/ui-kit` (28 секций) | lint 0, typecheck 0, vitest 320/320 (37 файлов) |
-| Backend: каркас, безопасность, ошибки, пагинация, деньги, миграции Flyway | реализовано | `mvnw clean verify`: 340/340 запусков |
+| Backend: каркас, безопасность, ошибки, пагинация, деньги, миграции Flyway | реализовано | `mvnw clean verify`: 514/514 запусков |
 | Backend: identity (регистрация, вход/выход, me, организации, участники) | реализовано минимально (вход по `D-06` ещё не реализован) | интеграционные тесты, включая изоляцию организаций |
 | Backend: reference, files, supplier, delivery, catalog, relationships, optimization, procurement | только границы (`package-info.java`) и контракты в `docs/architecture/backend.md` | `ModularityTests`, `ModuleMapTests`, `ArchitectureRulesTests` |
 | Макеты всех страниц | 48 страниц кафе, поставщика, оператора, входа и организации на компонентах UI-kit и **демоданных**; бэкенд не подключён. Карта экранов — `/dev/pages`. Ждут доработки с командой | lint 0, typecheck 0, vitest 320/320, build; все маршруты 200; нет переполнения на 360 px |
@@ -56,7 +56,8 @@
 ### Backend (`backend/`)
 | Путь | Что |
 |---|---|
-| `src/main/java/kz/optibuy/shared/` | `api` (единый problem+json, `ApiException` с полями и заголовками, PageResponse, сортировка по белому списку), `money/Money`, `security` (SecurityConfig, CORS, обработчики 401/403) |
+| `src/main/resources/messages_{ru,kk}.properties` | Тексты ошибок API. Перевод на казахский — черновик (`K-2`) |
+| `src/main/java/kz/optibuy/shared/` | `i18n` (выбор языка, тексты), `api` (единый problem+json, `ApiException` с полями и заголовками, PageResponse, сортировка по белому списку), `money/Money`, `security` (SecurityConfig, CORS, обработчики 401/403) |
 | `src/main/java/kz/optibuy/identity/` | Публичный контракт: `OrganizationAccess`, `AuthenticatedUser`, `Permission`, `MembershipRole`, `OrganizationType`; внутри — `api/`, `service/`, `persistence/` |
 | `src/main/java/kz/optibuy/{reference,files,supplier,delivery,catalog,relationships,optimization,procurement}/` | `package-info.java` с границей модуля и разрешёнными зависимостями; `optimization/engine` — будущий алгоритм решателя |
 | `src/main/resources/application.yml` | Конфигурация; секреты только из окружения |

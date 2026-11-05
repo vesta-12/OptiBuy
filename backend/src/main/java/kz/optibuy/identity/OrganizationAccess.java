@@ -38,7 +38,7 @@ public class OrganizationAccess {
     @Transactional(readOnly = true)
     public MembershipRole require(UUID organizationId, UUID userId, Permission permission) {
         MembershipRole role = memberships.findRole(organizationId, userId)
-                .orElseThrow(() -> ApiException.notFound(ORGANIZATION_NOT_FOUND));
+                .orElseThrow(() -> ApiException.notFound(ORGANIZATION_NOT_FOUND).withMessage("NOT_FOUND.organization"));
         if (!role.grants(permission)) {
             throw ApiException.accessDenied();
         }

@@ -30,6 +30,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import kz.optibuy.shared.i18n.ApiMessages;
+import kz.optibuy.shared.i18n.LocalizationConfig;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -45,7 +48,7 @@ class ApiExceptionHandlerTests {
                 .andExpect(status().isConflict())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.code").value("SOME_CONFLICT"))
-                .andExpect(jsonPath("$.detail").value("Something clashes"))
+                .andExpect(jsonPath("$.detail").value("Не удалось выполнить запрос"))
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.title").value("Conflict"))
                 .andExpect(jsonPath("$.instance").value("/fail/conflict"));
@@ -70,7 +73,7 @@ class ApiExceptionHandlerTests {
                 .andExpect(status().isInternalServerError())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
-                .andExpect(jsonPath("$.detail").value("Internal server error"))
+                .andExpect(jsonPath("$.detail").value("Внутренняя ошибка сервера"))
                 .andExpect(content().string(not(containsString("select"))))
                 .andExpect(content().string(not(containsString("IllegalState"))))
                 .andExpect(content().string(not(containsString("stackTrace"))))
@@ -82,7 +85,7 @@ class ApiExceptionHandlerTests {
         mvc.perform(get("/fail/sort"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_SORT"))
-                .andExpect(jsonPath("$.detail").value("Sorting by 'secret' is not supported"))
+                .andExpect(jsonPath("$.detail").value("Сортировка по полю «secret» не поддерживается"))
                 .andExpect(content().string(not(containsString("String"))));
     }
 
@@ -129,7 +132,8 @@ class ApiExceptionHandlerTests {
         mvc.perform(get("/search"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.errors[0].field").value("q"));
+                .andExpect(jsonPath("$.errors[0].field").value("q"))
+                .andExpect(jsonPath("$.errors[0].message").value("Обязательный параметр"));
     }
 
     @Test
@@ -158,7 +162,7 @@ class ApiExceptionHandlerTests {
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
         return MockMvcBuilders.standaloneSetup(new FaultyController())
-                .setControllerAdvice(new ApiExceptionHandler())
+                .setControllerAdvice(new ApiExceptionHandler(new ApiMessages(LocalizationConfig.messageSource())))
                 .setValidator(validator)
                 .build();
     }

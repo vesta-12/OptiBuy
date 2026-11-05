@@ -23,6 +23,7 @@ docker info --format '{{.ServerVersion}}'                # Docker Desktop дол
 | Один класс | `./mvnw -B test -Dtest=OrganizationIsolationTests` |
 | Только юнит-тесты денег | `./mvnw -B test -Dtest='Money*Tests'` |
 | Проверка границ модулей | `./mvnw -B test -Dtest='ModularityTests,ModuleMapTests,ArchitectureRules*Tests'` |
+| Только язык и тексты | `./mvnw -B test -Dtest='ApiLocaleResolverTests,ApiMessagesTests,MessageBundleTests,LocalizedErrorResponseTests,ProfileLocaleStepTests'` |
 | Только миграции | `./mvnw -B test -Dtest='*Migration*,FlywayStartupTests'` |
 | Без тестов | `./mvnw -B -DskipTests package` |
 | Локальный запуск | `docker compose up -d postgres`, затем `DB_URL=jdbc:postgresql://localhost:5432/optibuy DB_USERNAME=optibuy DB_PASSWORD=<из .env> SESSION_COOKIE_SECURE=false ./mvnw spring-boot:run` |
@@ -44,5 +45,6 @@ docker info --format '{{.ServerVersion}}'                # Docker Desktop дол
 - `liquibaseIsGone` падает — в `target/` остался старый changelog: `./mvnw clean verify`.
 - `Found non-empty schema(s)` на старте — база создана до перехода на Flyway: см. `backend/README.md`, раздел «Database changes».
 - `ddl-auto=validate` падает — сущность не совпадает с миграцией: менять схему новой миграцией, не правкой старой.
+- `MessageBundleTests` падает — у кода, ключа `withMessage` или ограничения нет текста в `messages_ru.properties`, либо список ключей без казахского текста устарел.
 - `ModuleMapTests` падает — изменён `allowedDependencies`: правка карты требует правки `backend.md` и теста вместе.
 - `ModularityTests` падает — обращение к `<module>.persistence`/`service` из другого модуля; использовать публичный API модуля (базовый пакет).

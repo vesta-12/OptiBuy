@@ -70,7 +70,7 @@ public class MembershipService {
         access.require(organizationId, actorId, MEMBERS_MANAGE);
         Organization organization = lockOrganization(organizationId);
         UserAccount user = users.findByEmail(UserAccount.normalizeEmail(email))
-                .orElseThrow(() -> ApiException.notFound("No registered user with this e-mail"));
+                .orElseThrow(() -> ApiException.notFound("No registered user with this e-mail").withMessage("NOT_FOUND.user"));
         if (memberships.existsByOrganization_IdAndUser_Id(organizationId, user.getId())) {
             throw ApiException.conflict(ALREADY_MEMBER, "The user is already a member of this organization");
         }
@@ -86,7 +86,7 @@ public class MembershipService {
         access.require(organizationId, actorId, MEMBERS_MANAGE);
         lockOrganization(organizationId);
         OrganizationMembership target = memberships.findByIdAndOrganization_Id(membershipId, organizationId)
-                .orElseThrow(() -> ApiException.notFound("Membership not found"));
+                .orElseThrow(() -> ApiException.notFound("Membership not found").withMessage("NOT_FOUND.membership"));
         if (target.getRole() == MembershipRole.OWNER
                 && memberships.countByOrganization_IdAndRole(organizationId, MembershipRole.OWNER) <= 1) {
             throw ApiException.conflict(LAST_OWNER, "The last owner of an organization cannot be removed");
@@ -97,6 +97,6 @@ public class MembershipService {
     /** Serializes membership changes of one organization (see the repository method). */
     private Organization lockOrganization(UUID organizationId) {
         return organizations.findByIdForUpdate(organizationId)
-                .orElseThrow(() -> ApiException.notFound("Organization not found"));
+                .orElseThrow(() -> ApiException.notFound("Organization not found").withMessage("NOT_FOUND.organization"));
     }
 }

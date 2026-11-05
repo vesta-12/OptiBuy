@@ -19,9 +19,10 @@ import kz.optibuy.IntegrationTestSupport;
 
 /**
  * Pins the error responses of real endpoints, through the real security chain, field by field. These
- * tests passed on the code before {@code ApiException} was extended ({@code B0-03}) and must not need
- * changes because of it. Every request here is valid (session, CSRF token, existing object), so that
- * a 403 or 404 is about access and nothing else.
+ * tests passed on the code before {@code ApiException} was extended ({@code B0-03}). The only change
+ * since then is the language of {@code detail}, which {@code D-17} changes on purpose ({@code B0-04}):
+ * statuses, codes and fields are as they were. Every request here is valid (session, CSRF token,
+ * existing object), so that a 403 or 404 is about access and nothing else.
  */
 class ApiErrorCompatibilityTests extends IntegrationTestSupport {
 
@@ -34,7 +35,7 @@ class ApiErrorCompatibilityTests extends IntegrationTestSupport {
 
         result.andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.detail").value("Request validation failed"))
+                .andExpect(jsonPath("$.detail").value("Запрос не прошёл проверку"))
                 .andExpect(jsonPath("$.title").value("Bad Request"))
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.instance").value("/api/auth/register"))
@@ -59,7 +60,7 @@ class ApiErrorCompatibilityTests extends IntegrationTestSupport {
 
         result.andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
-                .andExpect(jsonPath("$.detail").value("Authentication is required"));
+                .andExpect(jsonPath("$.detail").value("Требуется вход"));
         assertProblem(result, "title", "status", "detail", "instance", "code");
     }
 
@@ -72,7 +73,7 @@ class ApiErrorCompatibilityTests extends IntegrationTestSupport {
 
         result.andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"))
-                .andExpect(jsonPath("$.detail").value("Invalid e-mail or password"));
+                .andExpect(jsonPath("$.detail").value("Неверный e-mail или пароль"));
         assertProblem(result, "title", "status", "detail", "instance", "code");
     }
 
@@ -87,7 +88,7 @@ class ApiErrorCompatibilityTests extends IntegrationTestSupport {
 
         result.andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("CSRF_INVALID"))
-                .andExpect(jsonPath("$.detail").value("CSRF token is missing or invalid"));
+                .andExpect(jsonPath("$.detail").value("CSRF-токен отсутствует или неверен"));
         assertProblem(result, "title", "status", "detail", "instance", "code");
     }
 
@@ -115,7 +116,7 @@ class ApiErrorCompatibilityTests extends IntegrationTestSupport {
 
         result.andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("ACCESS_DENIED"))
-                .andExpect(jsonPath("$.detail").value("Access is denied"));
+                .andExpect(jsonPath("$.detail").value("Доступ запрещён"));
         assertProblem(result, "title", "status", "detail", "instance", "code");
         owner.client().delete(target).andExpect(status().isNoContent());
     }
@@ -135,7 +136,7 @@ class ApiErrorCompatibilityTests extends IntegrationTestSupport {
 
         foreign.andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"))
-                .andExpect(jsonPath("$.detail").value("Organization not found"));
+                .andExpect(jsonPath("$.detail").value("Организация не найдена"));
         assertProblem(foreign, "title", "status", "detail", "instance", "code");
         missing.andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NOT_FOUND"));
         assertThat(JsonPath.<String>read(body(foreign), "$.detail")).isEqualTo(JsonPath.<String>read(body(missing), "$.detail"));
@@ -153,7 +154,7 @@ class ApiErrorCompatibilityTests extends IntegrationTestSupport {
 
         result.andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("EMAIL_TAKEN"))
-                .andExpect(jsonPath("$.detail").value("An account with this e-mail already exists"));
+                .andExpect(jsonPath("$.detail").value("Аккаунт с таким e-mail уже существует"));
         assertProblem(result, "title", "status", "detail", "instance", "code");
     }
 
@@ -167,7 +168,7 @@ class ApiErrorCompatibilityTests extends IntegrationTestSupport {
 
         result.andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("LAST_OWNER"))
-                .andExpect(jsonPath("$.detail").value("The last owner of an organization cannot be removed"));
+                .andExpect(jsonPath("$.detail").value("Нельзя исключить последнего владельца организации"));
         assertProblem(result, "title", "status", "detail", "instance", "code");
     }
 

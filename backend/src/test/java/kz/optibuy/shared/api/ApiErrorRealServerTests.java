@@ -13,6 +13,8 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
@@ -59,6 +61,51 @@ class ApiErrorRealServerTests {
         assertThat((Integer) JsonPath.read(response.body(), "$.attemptsLeft")).isZero();
         assertThat((Boolean) JsonPath.read(response.body(), "$.flag")).isFalse();
         assertThat(response.body()).contains("\"changedOfferIds\":[]");
+    }
+
+    /** Real bytes through real Tomcat: Kazakh letters must survive the way from the bundle to the client. */
+    @Test
+    void kazakhOverRealHttp() throws Exception {
+        HttpResponse<String> response = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/auth/me"))
+                .header("Accept-Language", "kk-KZ,ru;q=0.8").GET().build(), HttpResponse.BodyHandlers.ofString());
+
+        assertThat(response.statusCode()).isEqualTo(401);
+        assertThat((String) JsonPath.read(response.body(), "$.detail")).isEqualTo("Жүйеге кіру қажет");
+        assertThat(response.headers().firstValue("Content-Language")).hasValue("kk");
+        assertThat(response.headers().allValues("Vary").toString()).contains("Accept-Language");
+    }
+
+    /**
+     * Found on the whole stack: the Nitro proxy sends {@code *} when the browser sends no language, and
+     * Tomcat turns this and other odd values into a locale we have no bundle for. Spring Security asks our
+     * message source with that locale before our handler runs, so this does not show in MockMvc.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "*      | Требуется вход",
+        "!!!    | Требуется вход",
+        "x-foo  | Требуется вход",
+        "123456789 | Требуется вход",
+        "en     | Требуется вход",
+        "*,kk   | Жүйеге кіру қажет",
+        "kk-v0000001 | Жүйеге кіру қажет",
+    })
+    void oddLanguageValuesAreStillA401(String acceptLanguage, String detail) throws Exception {
+        HttpResponse<String> response = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/auth/me"))
+                .header("Accept-Language", acceptLanguage).GET().build(), HttpResponse.BodyHandlers.ofString());
+
+        assertThat(response.statusCode()).isEqualTo(401);
+        assertThat((String) JsonPath.read(response.body(), "$.detail")).isEqualTo(detail);
+    }
+
+    /** Rejected before any controller and rendered on the ERROR dispatch. */
+    @Test
+    void aRequestRefusedByTheFirewallIsLocalizedToo() throws Exception {
+        HttpResponse<String> response = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/organizations;x=y"))
+                .header("Accept-Language", "kk").GET().build(), HttpResponse.BodyHandlers.ofString());
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat((String) JsonPath.read(response.body(), "$.detail")).isEqualTo("Сұрау дұрыс емес");
     }
 
     private void logIn() throws IOException, InterruptedException {

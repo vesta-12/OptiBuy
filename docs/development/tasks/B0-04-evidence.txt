@@ -1,0 +1,93 @@
+# B0-04 evidence
+2026-11-05T13:29:08Z
+commit: cee077ffde1d2094faba1b353486b9ed03cd8b66
+base:   5ae60f3711c95d5d0d187a71a65c93e856698d6f
+ M docs/PROJECT_MAP.md
+ M docs/development/BACKEND_PROGRESS.md
+ M docs/development/BACKEND_ROADMAP.md
+openjdk version "25.0.2" 2026-01-20
+
+## 1. ./mvnw -B clean verify
+exit=0
+Tests run: 22, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.architecture.ArchitectureRulesEffectivenessTests
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.architecture.ArchitectureRulesTests
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.architecture.ModuleMapTests
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.CorsAllowListTests
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.CorsDisabledByDefaultTests
+Tests run: 21, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.AuthFlowTests
+Tests run: 12, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.MembershipTests
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.OrganizationIsolationTests
+Tests run: 9, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.ValidationAndPaginationTests
+Tests run: 23, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.migration.FlywayMigrationTests
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.migration.FlywayStartupTests
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.migration.MigrationFilesTests
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.ModularityTests
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.OptiBuyApplicationTests
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.RealServerTests
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.ApiErrorCompatibilityTests
+Tests run: 11, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.ApiErrorRealServerTests
+Tests run: 14, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.ApiErrorResponseTests
+Tests run: 11, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.ApiExceptionHandlerTests
+Tests run: 152, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.ApiExceptionTests
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.PagingTests
+Tests run: 75, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.i18n.ApiLocaleResolverTests
+Tests run: 15, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.i18n.ApiMessagesTests
+Tests run: 40, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.i18n.LocalizedErrorResponseTests
+Tests run: 18, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.i18n.MessageBundleTests
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.i18n.ProfileLocaleStepTests
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.money.MoneyPersistenceTests
+Tests run: 19, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.money.MoneyTests
+Tests run: 514, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS
+BUILD FAILURE lines: 0
+
+## 2. What changed against the base
+.../kz/optibuy/identity/OrganizationAccess.java    |   2 +-
+.../identity/service/MembershipService.java        |   6 +-
+.../identity/service/OrganizationService.java      |   2 +-
+.../kz/optibuy/shared/api/ApiErrorController.java  |  19 ++-
+.../java/kz/optibuy/shared/api/ApiException.java   |  51 +++++++-
+.../kz/optibuy/shared/api/ApiExceptionHandler.java |  74 ++++++++---
+.../java/kz/optibuy/shared/api/PageRequests.java   |   5 +-
+.../java/kz/optibuy/shared/i18n/ApiLanguages.java  |  24 ++++
+.../kz/optibuy/shared/i18n/ApiLocaleResolver.java  | 141 +++++++++++++++++++++
+.../kz/optibuy/shared/i18n/ApiMessageSource.java   |  28 ++++
+.../java/kz/optibuy/shared/i18n/ApiMessages.java   |  87 +++++++++++++
+.../kz/optibuy/shared/i18n/LocalizationConfig.java |  23 ++++
+.../optibuy/shared/i18n/ProfileLocaleProvider.java |  22 ++++
+.../main/java/kz/optibuy/shared/package-info.java  |   4 +-
+.../shared/security/ProblemCorsProcessor.java      |  21 ++-
+.../shared/security/ProblemSecurityHandlers.java   |  30 +++--
+.../kz/optibuy/shared/security/SecurityConfig.java |  10 +-
+backend/src/main/resources/application.yml         |   6 -
+backend/src/main/resources/messages_kk.properties  |  44 +++++++
+backend/src/main/resources/messages_ru.properties  |  47 +++++++
+20 files changed, 584 insertions(+), 62 deletions(-)
+migrations, pom, Dockerfile, CI, frontend: 0
+fixed locale left in configuration: 0
+@Disabled in tests: 0
+
+## 3. The whole stack: browser -> Nitro proxy -> backend
+up exit=0
+backend Up 12 seconds (healthy)
+frontend Up 1 second
+postgres Up 18 seconds (healthy)
+--- through the proxy (frontend, port 13189)
+[ru] 401 | content-language: ru | vary: Accept-Language  | Требуется вход
+[kk] 401 | content-language: kk | vary: Accept-Language  | Жүйеге кіру қажет
+[ru-RU] 401 | content-language: ru | vary: Accept-Language  | Требуется вход
+[kk-KZ] 401 | content-language: kk | vary: Accept-Language  | Жүйеге кіру қажет
+[kk-KZ,ru;q=0.8] 401 | content-language: kk | vary: Accept-Language  | Жүйеге кіру қажет
+[ru;q=0.5,kk;q=0.9] 401 | content-language: kk | vary: Accept-Language  | Жүйеге кіру қажет
+[en] 401 | content-language: ru | vary: Accept-Language  | Требуется вход
+[*] 401 | content-language: ru | vary: Accept-Language  | Требуется вход
+[no header] 401 | content-language: ru | vary: Accept-Language  | Требуется вход
+--- directly (backend, port 18189)
+[ru] 401 | Content-Language: ru | Vary: Accept-Language  | Требуется вход
+[kk] 401 | Content-Language: kk | Vary: Accept-Language  | Жүйеге кіру қажет
+[*] 401 | Content-Language: ru | Vary: Accept-Language  | Требуется вход
+[no header] 401 | Content-Language: ru | Vary: Accept-Language  | Требуется вход
+down -v (project optibuy-b004 only) exit=0
+volumes left: optibuy_pgdata
+
+# end

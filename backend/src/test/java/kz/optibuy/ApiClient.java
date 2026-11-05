@@ -71,6 +71,14 @@ public final class ApiClient {
         return send(method, uri, body, CsrfMode.AUTOMATIC, null);
     }
 
+    public ResultActions sendWithoutCsrf(HttpMethod method, String uri, Object body) throws Exception {
+        return send(method, uri, body, CsrfMode.NONE, null);
+    }
+
+    public ResultActions sendWithCsrfToken(HttpMethod method, String uri, Object body, String token) throws Exception {
+        return send(method, uri, body, CsrfMode.EXPLICIT, token);
+    }
+
     public ResultActions postWithoutCsrf(String uri, Object body) throws Exception {
         return send(HttpMethod.POST, uri, body, CsrfMode.NONE, null);
     }

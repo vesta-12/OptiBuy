@@ -22,7 +22,7 @@ docker info --format '{{.ServerVersion}}'                # Docker Desktop дол
 | Все тесты + сборка | `./mvnw -B clean verify` (первый запуск качает зависимости и образ `postgres:18-alpine`, запускать в фоне) |
 | Один класс | `./mvnw -B test -Dtest=OrganizationIsolationTests` |
 | Только юнит-тесты денег | `./mvnw -B test -Dtest='Money*Tests'` |
-| Проверка границ модулей | `./mvnw -B test -Dtest=ModularityTests` |
+| Проверка границ модулей | `./mvnw -B test -Dtest='ModularityTests,ModuleMapTests,ArchitectureRules*Tests'` |
 | Только миграции | `./mvnw -B test -Dtest='*Migration*,FlywayStartupTests'` |
 | Без тестов | `./mvnw -B -DskipTests package` |
 | Локальный запуск | `docker compose up -d postgres`, затем `DB_URL=jdbc:postgresql://localhost:5432/optibuy DB_USERNAME=optibuy DB_PASSWORD=<из .env> SESSION_COOKIE_SECURE=false ./mvnw spring-boot:run` |
@@ -35,6 +35,7 @@ docker info --format '{{.ServerVersion}}'                # Docker Desktop дол
 - `IntegrationTestSupport` / `ApiClient` — регистрация, логин с настоящей сессионной cookie и настоящим CSRF-токеном (без `@WithMockUser` и `csrf()`-подстановок).
 - `RealServerTests` — запуск на случайном порту: actuator доступен только на management-порту.
 - `ModularityTests` — Spring Modulith `verify()`: модули не лезут во внутренние пакеты друг друга.
+- `architecture/` — `ModuleMapTests` (объявленные зависимости равны карте), `ArchitectureRulesTests` (правила ArchUnit), `ArchitectureRulesEffectivenessTests` (те же проверки обязаны сработать на неверном коде из `archfixture`).
 - `migration/` — миграции на отдельной пустой базе: порядок, совпадение схемы с эталоном, ограничения, запуск и перезапуск приложения, имена файлов.
 
 ## Частые проблемы
@@ -43,4 +44,5 @@ docker info --format '{{.ServerVersion}}'                # Docker Desktop дол
 - `liquibaseIsGone` падает — в `target/` остался старый changelog: `./mvnw clean verify`.
 - `Found non-empty schema(s)` на старте — база создана до перехода на Flyway: см. `backend/README.md`, раздел «Database changes».
 - `ddl-auto=validate` падает — сущность не совпадает с миграцией: менять схему новой миграцией, не правкой старой.
+- `ModuleMapTests` падает — изменён `allowedDependencies`: правка карты требует правки `backend.md` и теста вместе.
 - `ModularityTests` падает — обращение к `<module>.persistence`/`service` из другого модуля; использовать публичный API модуля (базовый пакет).

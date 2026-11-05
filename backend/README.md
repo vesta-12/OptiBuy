@@ -70,7 +70,7 @@ Passwords: at least 12 characters, at most 72 bytes in UTF-8 (bcrypt limit).
 ```bash
 ./mvnw clean verify                    # everything (Docker must be running)
 ./mvnw test -Dtest=AuthFlowTests       # one class
-./mvnw test -Dtest=ModularityTests     # module boundaries only (no Docker needed)
+./mvnw test -Dtest='ModularityTests,ModuleMapTests,ArchitectureRules*Tests'   # architecture only (no Docker needed)
 ./mvnw test -Dtest='*Migration*,FlywayStartupTests'   # migrations only
 ```
 

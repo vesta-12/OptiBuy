@@ -15,9 +15,9 @@
 
 ## Архитектура (зафиксирована)
 - `frontend/` — Nuxt 4, Tailwind 4 на токенах, Reka UI, TanStack Form + Zod. Компоненты с префиксом `O` в `app/components/{ui,form,domain,layout}`; витрина `/dev/ui-kit`.
-- `backend/` — Java 25, Spring Boot 4.1, модульный монолит (`identity`, `catalog`, `delivery`, `procurement`, `relationships`, `optimization` + `shared`), PostgreSQL, Flyway (`D-18`), Spring Security с серверными сессиями.
+- `backend/` — Java 25, Spring Boot 4.1, модульный монолит (`shared`, `reference`, `identity`, `files`, `supplier`, `delivery`, `catalog`, `relationships`, `optimization`, `procurement`; карта зависимостей — `docs/architecture/backend.md`, `A-1` ждёт подтверждения команды), PostgreSQL, Flyway (`D-18`), Spring Security с серверными сессиями.
 - Не добавлять микросервисы, Kafka, Kubernetes, Redis, WebFlux без обоснования и решения команды.
-- Схема БД меняется только миграциями Flyway (`backend/src/main/resources/db/migration`, правила — `backend/README.md`). Влитая миграция не меняется. Модули не обращаются к репозиториям/сущностям друг друга (проверяет `ModularityTests`).
+- Схема БД меняется только миграциями Flyway (`backend/src/main/resources/db/migration`, правила — `backend/README.md`). Влитая миграция не меняется. Модули не обращаются к репозиториям/сущностям друг друга (проверяет `ModularityTests`); новая зависимость между модулями — правка `package-info.java`, карты в `backend.md` и `ModuleMapTests`. `allow-circular-references` и `@Lazy` не использовать, чтобы скрыть цикл.
 - Доступ к данным организации проверяется на сервере через членство (`OrganizationAccess`); `organizationId` из запроса — не доказательство доступа.
 
 ## Внешний вид

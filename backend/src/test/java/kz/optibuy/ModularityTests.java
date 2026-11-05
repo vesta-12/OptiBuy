@@ -26,6 +26,7 @@ class ModularityTests {
         List<String> names = MODULES.stream().map(module -> module.getIdentifier().toString()).toList();
 
         assertThat(names).containsExactlyInAnyOrder(
-                "shared", "identity", "catalog", "delivery", "procurement", "relationships", "optimization");
+                "shared", "reference", "identity", "files", "supplier", "delivery", "catalog", "relationships",
+                "optimization", "procurement");
     }
 }

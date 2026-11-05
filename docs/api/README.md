@@ -9,12 +9,12 @@
 | Файл | Область | Модуль BE |
 |---|---|---|
 | [01-identity.md](01-identity.md) | Вход, аккаунт, сессии, организации, филиалы, участники, приглашения, права | `identity` |
-| [02-reference.md](02-reference.md) | Справочники: категории, единицы, зоны, типы документов | `catalog`, `delivery` |
-| [03-catalog.md](03-catalog.md) | Каталог и поставщики со стороны кафе | `catalog`, `delivery` |
+| [02-reference.md](02-reference.md) | Справочники: категории, единицы, зоны, типы документов | `reference`, `shared` |
+| [03-catalog.md](03-catalog.md) | Каталог и поставщики со стороны кафе | `catalog`, `supplier`, `delivery` |
 | [04-procurement.md](04-procurement.md) | Потребность, ограничения, расчёт, оформление, запросы, отметки, история, повтор | `procurement`, `optimization` |
 | [05-relationships.md](05-relationships.md) | Мои поставщики, личные условия, личные прайсы | `relationships`, `catalog` |
-| [06-supplier.md](06-supplier.md) | Кабинет поставщика: профиль, верификация, предложения, импорт, доставка, документы | `identity`, `catalog`, `delivery` |
-| [07-files.md](07-files.md) | Загрузка и скачивание файлов | `shared` (files) |
+| [06-supplier.md](06-supplier.md) | Кабинет поставщика: профиль, верификация, предложения, импорт, доставка, документы | `identity`, `supplier`, `catalog`, `delivery` |
+| [07-files.md](07-files.md) | Загрузка и скачивание файлов | `files` |
 | [08-admin.md](08-admin.md) | Служебный интерфейс оператора | все модули |
 | [09-reports.md](09-reports.md) | Отчёты аналитика (P1) | `procurement` |
 

@@ -65,6 +65,8 @@ curl -s -b jar $B/api/auth/me
 
 Passwords: at least 12 characters, at most 72 bytes in UTF-8 (bcrypt limit).
 
+Every API route must be in `RouteRegistry` (tests), or the build fails: see "Реестр маршрутов" in `docs/architecture/backend.md`.
+
 Quantities, packages and prices are in `shared.measure`: see `docs/architecture/backend.md`. Never `double`, and an unknown price is empty, not zero.
 
 Errors come in Russian or Kazakh (an unreviewed draft) by `Accept-Language`, Russian by default: `curl -H 'Accept-Language: kk' $B/api/auth/me`. How languages and texts work: [`docs/architecture/backend.md`](../docs/architecture/backend.md), section «Язык ответа».

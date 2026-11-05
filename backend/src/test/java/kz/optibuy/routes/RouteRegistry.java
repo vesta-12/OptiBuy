@@ -35,7 +35,7 @@ public final class RouteRegistry {
             RouteEntry.authenticated(GET, "/api/auth/me", 200, w -> RouteRequest.of("/api/auth/me")),
             RouteEntry.authenticated(POST, "/api/organizations", 201, w -> RouteRequest.of("/api/organizations",
                     Map.of("name", "Route Check " + UUID.randomUUID(), "type", "CAFE"))),
-            RouteEntry.authenticated(GET, "/api/organizations", 200, w -> RouteRequest.of("/api/organizations?page=0&size=20")),
+            RouteEntry.authenticated(GET, "/api/organizations", 200, w -> RouteRequest.of("/api/organizations?page=0&size=20&sort=createdAt,desc")),
 
             // ------------------------------------------------------------ one organization
             RouteEntry.organization(GET, ORGANIZATION, Permission.ORGANIZATION_READ, 200,
@@ -44,7 +44,7 @@ public final class RouteRegistry {
                     w -> RouteRequest.of("/api/organizations/" + w.organization,
                             Map.of("name", "Renamed " + UUID.randomUUID(), "version", w.organizationVersion()))),
             RouteEntry.organization(GET, ORGANIZATION + "/members", Permission.MEMBERS_READ, 200,
-                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/members?page=0&size=20")),
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/members?page=0&size=20&sort=joinedAt,desc")),
             RouteEntry.organization(POST, ORGANIZATION + "/members", Permission.MEMBERS_MANAGE, 201,
                     w -> RouteRequest.of("/api/organizations/" + w.organization + "/members",
                             Map.of("email", w.registeredEmail, "role", "MEMBER"))),

@@ -26,7 +26,6 @@ public final class RouteCoverage {
     private static final Map<String, String> FRAMEWORK_ROUTES = Map.of("/error", "kz.optibuy.shared.api.ApiErrorController");
 
     private static final Pattern VARIABLE = Pattern.compile("\\{\\*?([^}/:]+)[^}/]*}");
-    private static final Set<String> ORGANIZATION_VARIABLES = Set.of("organizationId", "orgId");
 
     private RouteCoverage() {
     }
@@ -93,7 +92,7 @@ public final class RouteCoverage {
         String template = entry.template();
         List<String> variables = VARIABLE.matcher(template).results().map(match -> match.group(1)).toList();
         boolean underOrganization = template.startsWith("/api/organizations/{");
-        boolean namesOrganization = variables.stream().anyMatch(ORGANIZATION_VARIABLES::contains);
+        boolean namesOrganization = variables.stream().anyMatch(RouteEntry.ORGANIZATION_VARIABLES::contains);
 
         if (!template.startsWith("/api/")) {
             problems.add("outside /api, where the security rules say deny: " + entry);
@@ -110,7 +109,7 @@ public final class RouteCoverage {
         if ((underOrganization || namesOrganization) && entry.access() != RouteAccess.ORGANIZATION) {
             problems.add("has an organization in its path, so it must be ORGANIZATION: " + entry + " is " + entry.access());
         }
-        if (underOrganization && !ORGANIZATION_VARIABLES.contains(variables.getFirst())) {
+        if (underOrganization && !RouteEntry.ORGANIZATION_VARIABLES.contains(variables.getFirst())) {
             problems.add("name the organization organizationId or orgId, so the checks can tell it from a nested object: " + entry);
         }
         if (entry.access() == RouteAccess.ORGANIZATION && !namesOrganization) {
@@ -122,9 +121,21 @@ public final class RouteCoverage {
         if (entry.access() != RouteAccess.ORGANIZATION && entry.permission() != null) {
             problems.add("a permission only means something inside an organization: " + entry);
         }
-        if ((entry.access() == RouteAccess.PUBLIC || entry.access() == RouteAccess.AUTHENTICATED) && !variables.isEmpty()) {
-            problems.add("an object in the path outside an organization: nothing checks whose it is yet. "
+        List<String> objects = variables.stream().filter(variable -> !RouteEntry.ORGANIZATION_VARIABLES.contains(variable))
+                .filter(variable -> !entry.sharedObjects().contains(variable)).toList();
+        if ((entry.access() == RouteAccess.PUBLIC || entry.access() == RouteAccess.AUTHENTICATED) && !objects.isEmpty()) {
+            problems.add("an object in the path outside an organization: nothing checks whose it is yet. Write that check in "
+                    + "RouteChecks with this route, or mark it sharedObject() if it belongs to nobody: " + entry);
+        }
+        if (entry.access() == RouteAccess.ORGANIZATION && objects.size() > 1) {
+            problems.add("two nested objects: the check stops at the outer one and would not see the inner one. "
                     + "Write that check in RouteChecks with this route: " + entry);
+        }
+        if (variables.stream().filter(RouteEntry.ORGANIZATION_VARIABLES::contains).count() > 1) {
+            problems.add("two organizations in one path: " + entry);
+        }
+        if (!variables.containsAll(entry.sharedObjects())) {
+            problems.add("sharedObject() names a variable the path does not have: " + entry);
         }
         if (entry.request() == null) {
             problems.add("no valid request: " + entry);

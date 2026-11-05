@@ -5,14 +5,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
+import org.springframework.security.web.FilterChainProxy;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.function.RouterFunction;
 import org.springframework.web.servlet.handler.BeanNameUrlHandlerMapping;
+import org.springframework.web.servlet.handler.SimpleUrlHandlerMapping;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 import com.tngtech.archunit.core.domain.JavaClass;
@@ -23,6 +27,11 @@ import kz.optibuy.IntegrationTestSupport;
 
 /** The check that fails the build when a new route is not in the registry. */
 class RouteRegistryCoverageTests extends IntegrationTestSupport {
+
+    private static final String[] SECURITY_FILTERS = {
+        "DisableEncodeUrlFilter", "WebAsyncManagerIntegrationFilter", "SecurityContextHolderFilter", "HeaderWriterFilter",
+        "CorsFilter", "CsrfFilter", "LogoutFilter", "RequestCacheAwareFilter", "SecurityContextHolderAwareRequestFilter",
+        "AnonymousAuthenticationFilter", "SessionManagementFilter", "ExceptionTranslationFilter", "AuthorizationFilter"};
 
     @Autowired
     ApplicationContext context;
@@ -51,6 +60,18 @@ class RouteRegistryCoverageTests extends IntegrationTestSupport {
                 "requestMappingHandlerMapping", "beanNameHandlerMapping", "routerFunctionMapping", "resourceHandlerMapping",
                 "welcomePageHandlerMapping", "welcomePageNotAcceptableHandlerMapping", "healthEndpointWebMvcHandlerMapping");
         assertThat(context.getBean(BeanNameUrlHandlerMapping.class).getHandlerMap()).isEmpty();
+        assertThat(context.getBean("resourceHandlerMapping", SimpleUrlHandlerMapping.class).getHandlerMap().keySet())
+                .noneMatch(path -> path.startsWith("/api"));
+    }
+
+    /** A filter added inside the security chain is not registered with the server, and it could answer by itself. */
+    @Test
+    void noRoutesHideInTheSecurityFilters() {
+        Set<String> filters = context.getBean(FilterChainProxy.class).getFilterChains().stream()
+                .flatMap(chain -> chain.getFilters().stream()).map(filter -> filter.getClass().getSimpleName())
+                .collect(Collectors.toSet());
+
+        assertThat(filters).containsExactlyInAnyOrder(SECURITY_FILTERS);
     }
 
     /** A controller present in production but not here would not be compared with anything. */

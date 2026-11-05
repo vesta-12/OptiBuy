@@ -1,6 +1,7 @@
 package kz.optibuy.routes;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
@@ -179,15 +180,48 @@ class RouteRegistryEffectivenessTests {
     })
     void aRouteCannotBeRegisteredAsSomethingEasier(RouteAccess access, String template) {
         Permission permission = access == RouteAccess.ORGANIZATION ? Permission.ORGANIZATION_READ : null;
-        RouteEntry wrong = new RouteEntry(GET, template, access, permission, 200, w -> RouteRequest.of(template), false, false, false);
+        RouteEntry wrong = new RouteEntry(GET, template, access, permission, 200, w -> RouteRequest.of(template), false, false, false, Set.of(), "version");
 
         assertThat(RouteCoverage.problems(new RouteCoverage.Discovery(Set.of(new RouteKey(GET, template)), List.of()), List.of(wrong))).isNotEmpty();
+    }
+
+    /** An inner object would hide behind the outer one, which is refused first. */
+    @Test
+    void twoNestedObjectsAreFound() {
+        RouteEntry entry = RouteEntry.organization(GET, "/api/organizations/{orgId}/carts/{cartId}/items/{itemId}", Permission.ORGANIZATION_READ, 200, w -> RouteRequest.of("/x"));
+
+        assertThat(RouteCoverage.problems(new RouteCoverage.Discovery(Set.of(entry.key()), List.of()), List.of(entry)))
+                .singleElement().asString().startsWith("two nested objects");
+    }
+
+    @Test
+    void twoOrganizationsInOnePathAreFound() {
+        RouteEntry entry = RouteEntry.organization(GET, "/api/organizations/{organizationId}/links/{orgId}", Permission.ORGANIZATION_READ, 200, w -> RouteRequest.of("/x"));
+
+        assertThat(RouteCoverage.problems(new RouteCoverage.Discovery(Set.of(entry.key()), List.of()), List.of(entry)))
+                .singleElement().asString().startsWith("two organizations in one path");
+    }
+
+    /** A product of the common catalog belongs to nobody, and that is said out loud. */
+    @Test
+    void aSharedObjectIsAllowedOnlyByName() {
+        RouteEntry reference = RouteEntry.authenticated(GET, "/api/reference/categories/{categoryId}", 200, w -> RouteRequest.of("/x")).sharedObject("categoryId");
+        RouteEntry otherName = RouteEntry.authenticated(GET, "/api/reference/categories/{categoryId}", 200, w -> RouteRequest.of("/x")).sharedObject("productId");
+        RouteCoverage.Discovery served = new RouteCoverage.Discovery(Set.of(reference.key()), List.of());
+
+        assertThat(RouteCoverage.problems(served, List.of(reference))).isEmpty();
+        assertThat(RouteCoverage.problems(served, List.of(otherName))).isNotEmpty();
+    }
+
+    @Test
+    void aRouteWithoutAVersionHasToSayWhy() {
+        assertThatThrownBy(() -> authenticated(HttpMethod.PATCH, "/api/x").withoutVersion(" ")).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void theRightClassPasses() {
         RouteEntry nested = new RouteEntry(DELETE, "/api/organizations/{orgId}/invitations/{id}", RouteAccess.ORGANIZATION,
-                Permission.MEMBERS_MANAGE, 204, w -> RouteRequest.of("/x"), false, false, false);
+                Permission.MEMBERS_MANAGE, 204, w -> RouteRequest.of("/x"), false, false, false, Set.of(), "version");
 
         assertThat(RouteCoverage.problems(new RouteCoverage.Discovery(Set.of(nested.key()), List.of()), List.of(nested))).isEmpty();
     }
@@ -196,8 +230,8 @@ class RouteRegistryEffectivenessTests {
     void anEntryWithoutARequestOrWithAMisplacedPermissionIsFound() {
         RouteCoverage.Discovery served = new RouteCoverage.Discovery(Set.of(new RouteKey(GET, "/api/open")), List.of());
         RouteEntry noRequest = RouteEntry.authenticated(GET, "/api/open", 200, null);
-        RouteEntry noPermission = new RouteEntry(GET, "/api/organizations/{orgId}", RouteAccess.ORGANIZATION, null, 200, w -> RouteRequest.of("/x"), true, false, false);
-        RouteEntry publicWithPermission = new RouteEntry(GET, "/api/open", RouteAccess.PUBLIC, Permission.ORGANIZATION_READ, 200, w -> RouteRequest.of("/x"), false, false, false);
+        RouteEntry noPermission = new RouteEntry(GET, "/api/organizations/{orgId}", RouteAccess.ORGANIZATION, null, 200, w -> RouteRequest.of("/x"), true, false, false, Set.of(), "version");
+        RouteEntry publicWithPermission = new RouteEntry(GET, "/api/open", RouteAccess.PUBLIC, Permission.ORGANIZATION_READ, 200, w -> RouteRequest.of("/x"), false, false, false, Set.of(), "version");
 
         assertThat(RouteCoverage.problems(served, List.of(noRequest))).containsExactly("no valid request: GET /api/open");
         assertThat(RouteCoverage.problems(served, List.of(noPermission))).anyMatch(problem -> problem.startsWith("ORGANIZATION without a permission"));

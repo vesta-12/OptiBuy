@@ -1,6 +1,7 @@
 package kz.optibuy.routes;
 
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -22,6 +23,13 @@ public final class RouteWorld {
 
     public static final String PASSWORD = "correct horse battery staple";
 
+    private record Person(String email, String displayName, String id) {
+
+        Set<String> markers() {
+            return Set.of(email, displayName, id);
+        }
+    }
+
     /** A member of the organization, with their session. */
     record Member(Session session, UUID membershipId) {
     }
@@ -41,22 +49,22 @@ public final class RouteWorld {
     private final Map<MembershipRole, Session> roles = new EnumMap<>(MembershipRole.class);
     private final String organizationName = "Route Org " + UUID.randomUUID();
     private final String outsiderOrganizationName = "Route Outsider Org " + UUID.randomUUID();
-    private final String ownerEmail;
-    private final String removableEmail;
-    private final String outsiderEmail;
+    private final Person ownerPerson;
+    private final Person removablePerson;
+    private final Person outsiderPerson;
 
     public RouteWorld(RouteTransport transport) {
         this.transport = transport;
-        ownerEmail = register();
-        owner = logIn(ownerEmail);
+        ownerPerson = register();
+        owner = logIn(ownerPerson.email());
         organization = createOrganization(owner, organizationName);
         roles.put(MembershipRole.OWNER, owner);
-        removableEmail = register();
-        removableMembership = addMember(removableEmail, MembershipRole.MEMBER);
-        outsiderEmail = register();
-        outsider = logIn(outsiderEmail);
+        removablePerson = register();
+        removableMembership = addMember(removablePerson.email(), MembershipRole.MEMBER);
+        outsiderPerson = register();
+        outsider = logIn(outsiderPerson.email());
         outsiderOrganization = createOrganization(outsider, outsiderOrganizationName);
-        registeredEmail = register();
+        registeredEmail = register().email();
     }
 
     public static String uniqueEmail() {
@@ -73,7 +81,7 @@ public final class RouteWorld {
     }
 
     Member newMember(MembershipRole role) {
-        String email = register();
+        String email = register().email();
         UUID membership = addMember(email, role);
         return new Member(logIn(email), membership);
     }
@@ -82,19 +90,30 @@ public final class RouteWorld {
         require(owner.call(HttpMethod.DELETE, "/api/organizations/" + organization + "/members/" + member.membershipId(), null, Csrf.VALID), 204);
     }
 
-    /** What an outsider must not see. */
+    /**
+     * What an outsider must not see. These are only what is unique to this world: a number of members or anything
+     * derived from them cannot be searched for like this.
+     */
     Set<String> victimMarkers() {
-        return Set.of(organization.toString(), organizationName, ownerEmail, removableEmail);
+        Set<String> markers = new HashSet<>(victimNames());
+        markers.add(organization.toString());
+        markers.add(removableMembership.toString());
+        return markers;
     }
 
-    /** The same, for an answer that echoes the path it was asked about: everything but the id. */
+    /** The same, for an answer that echoes the path it was asked about: everything but the ids in the path. */
     Set<String> victimNames() {
-        return Set.of(organizationName, ownerEmail, removableEmail);
+        Set<String> markers = new HashSet<>(Set.of(organizationName));
+        markers.addAll(ownerPerson.markers());
+        markers.addAll(removablePerson.markers());
+        return markers;
     }
 
     /** What a member of the organization under test must not see. */
     Set<String> outsiderMarkers() {
-        return Set.of(outsiderOrganization.toString(), outsiderOrganizationName, outsiderEmail);
+        Set<String> markers = new HashSet<>(Set.of(outsiderOrganization.toString(), outsiderOrganizationName));
+        markers.addAll(outsiderPerson.markers());
+        return markers;
     }
 
     /** The version a real client would have read. Asked each time, so that a fixture never holds a stale one. */
@@ -103,11 +122,12 @@ public final class RouteWorld {
         return ((Number) JsonPath.read(answer.body(), "$.version")).longValue();
     }
 
-    private String register() {
+    private Person register() {
         String email = uniqueEmail();
-        require(transport.newSession().call(HttpMethod.POST, "/api/auth/register",
-                Map.of("email", email, "password", PASSWORD, "displayName", "Route Check"), Csrf.VALID), 201);
-        return email;
+        String name = "Route Person " + UUID.randomUUID();
+        Answer registered = require(transport.newSession().call(HttpMethod.POST, "/api/auth/register",
+                Map.of("email", email, "password", PASSWORD, "displayName", name), Csrf.VALID), 201);
+        return new Person(email, name, JsonPath.read(registered.body(), "$.id"));
     }
 
     private Session logIn(String email) {

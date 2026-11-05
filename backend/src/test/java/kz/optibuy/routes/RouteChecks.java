@@ -1,12 +1,14 @@
 package kz.optibuy.routes;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.http.server.PathContainer;
+import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
 
@@ -30,11 +32,10 @@ import kz.optibuy.routes.RouteTransport.Session;
  *   <li>500 fails everywhere.</li>
  * </ul>
  * It sees only what the request of the entry holds: an id of another organization in a body or a query needs a
- * test of its own, see "Реестр маршрутов" in {@code docs/architecture/backend.md}.
+ * test of its own, and so does a route that remembers something after its first use. See "Реестр маршрутов" in
+ * {@code docs/architecture/backend.md}.
  */
 public final class RouteChecks {
-
-    private static final Set<String> ORGANIZATION_VARIABLES = Set.of("organizationId", "orgId");
 
     private final RouteEntry entry;
     private final RouteTransport transport;
@@ -117,7 +118,7 @@ public final class RouteChecks {
         }
 
         Answer outsider = refused("outsider", world.outsider, request, Csrf.VALID, 404, "NOT_FOUND", true, world);
-        Answer missing = refused("missing organization", world.outsider, elsewhere(request, world.organization.toString(), UUID.randomUUID().toString()),
+        Answer missing = refused("missing organization", world.outsider, withVariables(request, Map.of(), UUID.randomUUID()),
                 Csrf.VALID, 404, "NOT_FOUND", true, world);
         sameDetail("a foreign organization can be told from a missing one", outsider, missing);
 
@@ -136,17 +137,15 @@ public final class RouteChecks {
      * the fixture, not written by hand, so it always aims at the real object of the positive control.
      */
     private void foreignObjects(RouteWorld world, RouteRequest request) {
-        PathPattern.PathMatchInfo match = pattern().matchAndExtract(PathContainer.parsePath(request.path()));
-        for (Map.Entry<String, String> variable : match.getUriVariables().entrySet()) {
-            if (ORGANIZATION_VARIABLES.contains(variable.getKey())) {
+        for (String variable : variables(request).keySet()) {
+            if (RouteEntry.ORGANIZATION_VARIABLES.contains(variable) || entry.sharedObjects().contains(variable)) {
                 continue;
             }
-            RouteRequest foreign = elsewhere(request, world.organization.toString(), world.outsiderOrganization.toString());
-            Answer real = refused("foreign " + variable.getKey() + " through the outsider's own organization", world.outsider, foreign,
-                    Csrf.VALID, 404, "NOT_FOUND", true, world);
-            Answer absent = refused("missing " + variable.getKey() + " through the outsider's own organization", world.outsider,
-                    elsewhere(foreign, variable.getValue(), UUID.randomUUID().toString()), Csrf.VALID, 404, "NOT_FOUND", true, world);
-            sameDetail("a foreign " + variable.getKey() + " can be told from a missing one", real, absent);
+            Answer real = refused("foreign " + variable + " through the outsider's own organization", world.outsider,
+                    withVariables(request, Map.of(), world.outsiderOrganization), Csrf.VALID, 404, "NOT_FOUND", true, world);
+            Answer absent = refused("missing " + variable + " through the outsider's own organization", world.outsider,
+                    withVariables(request, Map.of(variable, UUID.randomUUID().toString()), world.outsiderOrganization), Csrf.VALID, 404, "NOT_FOUND", true, world);
+            sameDetail("a foreign " + variable + " can be told from a missing one", real, absent);
         }
     }
 
@@ -182,6 +181,10 @@ public final class RouteChecks {
         if (!pattern().matches(PathContainer.parsePath(request.path()))) {
             throw new AssertionError(entry + ": the fixture goes to " + request.uri() + ", which is another route");
         }
+        // the search for data of other organizations sees the first page only, and the database of the tests is big
+        if (request.uri().contains("page=") && !request.uri().contains(",desc")) {
+            throw new AssertionError(entry + ": a list in a fixture must sort the newest first, or the objects of this check are not on its page: " + request.uri());
+        }
         return request;
     }
 
@@ -189,8 +192,19 @@ public final class RouteChecks {
         return PathPatternParser.defaultInstance.parse(entry.template());
     }
 
-    private static RouteRequest elsewhere(RouteRequest request, String from, String to) {
-        return new RouteRequest(request.uri().replace(from, to), request.body());
+    private Map<String, String> variables(RouteRequest request) {
+        return pattern().matchAndExtract(PathContainer.parsePath(request.path())).getUriVariables();
+    }
+
+    /** The same request with other values, by the name of the variable: a text replace could hit the wrong part. */
+    private RouteRequest withVariables(RouteRequest request, Map<String, String> changed, UUID organization) {
+        Map<String, String> values = new HashMap<>(variables(request));
+        values.putAll(changed);
+        values.keySet().stream().filter(RouteEntry.ORGANIZATION_VARIABLES::contains).toList()
+                .forEach(variable -> values.put(variable, organization.toString()));
+        String path = UriComponentsBuilder.fromPath(entry.template()).buildAndExpand(values).encode().toUriString();
+        int query = request.uri().indexOf('?');
+        return new RouteRequest(query < 0 ? path : path + request.uri().substring(query), request.body());
     }
 
     private void succeeds(String scenario, Session session, RouteRequest request, RouteWorld world, Set<String> notTheirs) {
@@ -217,11 +231,14 @@ public final class RouteChecks {
 
     /** The version of the fixture is stale now that it has been used. This is the bug {@code VersionCheck} is for. */
     private void staleVersionReplayed(String scenario, Session session, RouteRequest request, RouteWorld world) {
-        if (!(request.body() instanceof Map<?, ?> body) || !body.containsKey("version")) {
-            throw new AssertionError(entry + ": the contract asks for a version on PATCH and PUT, and this request has none. "
-                    + "If this route really has no version, say so with withoutVersion()");
+        if (!(request.body() instanceof Map<?, ?> body) || !(body.get(entry.versionField()) instanceof Number version)) {
+            throw new AssertionError(entry + ": the contract asks for a version on PATCH and PUT, and this request has no "
+                    + entry.versionField() + ". If it is named otherwise, use withVersionField(). If this route really has none, say why with withoutVersion()");
         }
         refused(scenario + ", the same request again with a stale version", session, request, Csrf.VALID, 409, "CONCURRENT_MODIFICATION", true, world);
+        Map<Object, Object> ahead = new HashMap<>(body);
+        ahead.put(entry.versionField(), version.longValue() + 100);
+        refused(scenario + ", a version from the future", session, new RouteRequest(request.uri(), ahead), Csrf.VALID, 409, "CONCURRENT_MODIFICATION", true, world);
     }
 
     private Answer refused(String scenario, Session session, RouteRequest request, Csrf csrf, int status, String code, boolean reachesRoute, RouteWorld world) {

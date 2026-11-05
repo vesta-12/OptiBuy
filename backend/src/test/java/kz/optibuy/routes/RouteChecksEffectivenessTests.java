@@ -189,6 +189,53 @@ class RouteChecksEffectivenessTests extends IntegrationTestSupport {
         caught(probeWithoutVersion(), "asks for a version on PATCH and PUT");
     }
 
+    @Test
+    void aVersionFromTheFutureThatIsAcceptedIsCaught() {
+        caught(versioned("accepts-a-higher-version"), "a version from the future: expected 409 CONCURRENT_MODIFICATION, got 200");
+    }
+
+    /** {@code cartVersion} of the contract: the same check under its own name. */
+    @Test
+    void aVersionUnderAnotherNameIsChecked() {
+        RouteEntry named = RouteEntry.organization(PATCH, BASE + "correct-named-version", Permission.ORGANIZATION_UPDATE, 200,
+                w -> RouteRequest.of("/api/test-routes/" + w.organization + "/correct-named-version", Map.of("cartVersion", w.organizationVersion())))
+                .withVersionField("cartVersion");
+
+        assertThatCode(() -> check(named)).doesNotThrowAnyException();
+    }
+
+    /** A list that shows everything to everyone, as it would on a big database: the fixture must find it on the first page. */
+    @Test
+    void aListInAFixtureMustSortTheNewestFirst() {
+        RouteEntry unsorted = RouteEntry.authenticated(GET, "/api/organizations", 200, w -> RouteRequest.of("/api/organizations?page=0&size=20"));
+
+        caught(unsorted, "must sort the newest first");
+    }
+
+    @Test
+    void anAnswerWithTheDisplayNamesOfOtherPeopleIsCaught() {
+        RouteEntry leak = RouteEntry.authenticated(GET, "/api/test-routes-open/all-people", 200, w -> RouteRequest.of("/api/test-routes-open/all-people"));
+
+        caught(leak, "holds data of another organization");
+    }
+
+    @Test
+    void aMembershipIdOfAnotherOrganizationInAnAnswerIsCaught() {
+        RouteEntry leak = RouteEntry.authenticated(GET, "/api/test-routes-open/all-memberships", 200, w -> RouteRequest.of("/api/test-routes-open/all-memberships"));
+
+        caught(leak, "holds data of another organization");
+    }
+
+    /** The common catalog: another organization reaching it is right, and the check is skipped by name only. */
+    @Test
+    void aSharedObjectIsNotTreatedAsForeign() {
+        RouteEntry shared = RouteEntry.organization(GET, BASE + "products/{productId}", Permission.ORGANIZATION_READ, 200,
+                w -> RouteRequest.of("/api/test-routes/" + w.organization + "/products/" + UUID.randomUUID()));
+
+        caught(shared, "foreign productId through the outsider's own organization: expected 404 NOT_FOUND, got 200");
+        assertThatCode(() -> check(shared.sharedObject("productId"))).doesNotThrowAnyException();
+    }
+
     private static RouteEntry probeWithoutVersion() {
         return RouteEntry.organization(PATCH, BASE + "patch-without-version", Permission.ORGANIZATION_UPDATE, 200,
                 w -> RouteRequest.of("/api/test-routes/" + w.organization + "/patch-without-version", Map.of("text", "ok")));
@@ -312,6 +359,16 @@ class RouteChecksEffectivenessTests extends IntegrationTestSupport {
 
         OpenProbeController(JdbcTemplate jdbc) {
             this.jdbc = jdbc;
+        }
+
+        @GetMapping("/all-people")
+        List<String> allPeople() {
+            return jdbc.queryForList("select display_name from user_account order by created_at desc limit 50", String.class);
+        }
+
+        @GetMapping("/all-memberships")
+        List<String> allMemberships() {
+            return jdbc.queryForList("select id::text from organization_membership order by created_at desc limit 50", String.class);
         }
 
         @GetMapping("/all-organizations")
@@ -455,6 +512,27 @@ class RouteChecksEffectivenessTests extends IntegrationTestSupport {
                 access.require(organizationId, user.id(), Permission.ORGANIZATION_READ);
                 remembered.add(user.id() + "/" + organizationId);
             }
+        }
+
+        @PatchMapping("/accepts-a-higher-version")
+        void acceptsAHigherVersion(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID organizationId, @RequestBody Text body) {
+            update(user, organizationId);
+            if (body.version() < jdbc.queryForObject("select version from organization where id = ?", Long.class, organizationId)) {
+                throw ApiException.conflict("CONCURRENT_MODIFICATION", "Stale");
+            }
+            write(organizationId);
+        }
+
+        @PatchMapping("/correct-named-version")
+        void correctNamedVersion(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID organizationId, @RequestBody Map<String, Long> body) {
+            update(user, organizationId);
+            VersionCheck.require(body.get("cartVersion"), jdbc.queryForObject("select version from organization where id = ?", Long.class, organizationId));
+            write(organizationId);
+        }
+
+        @GetMapping("/products/{productId}")
+        void product(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID organizationId, @PathVariable UUID productId) {
+            access.require(organizationId, user.id(), Permission.ORGANIZATION_READ);
         }
 
         @PatchMapping("/ignores-version")

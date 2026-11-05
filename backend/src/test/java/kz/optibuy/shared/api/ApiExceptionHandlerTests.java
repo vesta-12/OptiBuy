@@ -16,6 +16,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.data.core.TypeInformation;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -144,6 +146,14 @@ class ApiExceptionHandlerTests {
                 .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
     }
 
+    /** Something other than ApiException asked for a 429. It must not read as BAD_REQUEST. */
+    @Test
+    void aFrameworkTooManyRequestsGetsItsCode() throws Exception {
+        mvc.perform(get("/fail/framework-429"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+    }
+
     private static MockMvc buildMockMvc() {
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
@@ -172,6 +182,11 @@ class ApiExceptionHandlerTests {
         @GetMapping("/fail/denied")
         void denied() {
             throw new AccessDeniedException("internal reason");
+        }
+
+        @GetMapping("/fail/framework-429")
+        void framework429() {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
         }
 
         @GetMapping("/fail/boom")

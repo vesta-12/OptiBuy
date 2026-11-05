@@ -28,6 +28,8 @@ public final class ErrorCodes {
     public static final String PAYLOAD_TOO_LARGE = "PAYLOAD_TOO_LARGE";
     public static final String CONFLICT = "CONFLICT";
     public static final String CONCURRENT_MODIFICATION = "CONCURRENT_MODIFICATION";
+    public static final String IDEMPOTENCY_KEY_REUSED = "IDEMPOTENCY_KEY_REUSED";
+    public static final String RATE_LIMITED = "RATE_LIMITED";
     public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
 
     private ErrorCodes() {
@@ -51,6 +53,7 @@ public final class ErrorCodes {
             case CONFLICT -> CONFLICT;
             case CONTENT_TOO_LARGE -> PAYLOAD_TOO_LARGE;
             case UNSUPPORTED_MEDIA_TYPE -> UNSUPPORTED_MEDIA_TYPE;
+            case TOO_MANY_REQUESTS -> RATE_LIMITED;
             default -> BAD_REQUEST;
         };
     }

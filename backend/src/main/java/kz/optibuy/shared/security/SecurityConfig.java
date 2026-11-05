@@ -11,6 +11,7 @@ import org.springframework.boot.security.autoconfigure.actuate.web.servlet.Endpo
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -111,6 +112,8 @@ class SecurityConfig {
             configuration.setAllowedOrigins(properties.corsAllowedOrigins());
             configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
             configuration.setAllowedHeaders(List.of("Content-Type", "X-XSRF-TOKEN"));
+            // not on the browser's short list of headers a cross-origin script may read
+            configuration.setExposedHeaders(List.of(HttpHeaders.RETRY_AFTER));
             configuration.setAllowCredentials(true);
             configuration.setMaxAge(Duration.ofHours(1));
             source.registerCorsConfiguration("/api/**", configuration);

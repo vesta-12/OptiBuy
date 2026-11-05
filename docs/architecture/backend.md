@@ -173,7 +173,7 @@ curl -c jar -b jar -X POST http://localhost:8080/api/auth/login \
 
 ### CORS
 
-По умолчанию кросс-доменный доступ выключен: фронтенд ходит через same-origin прокси (`/api/**`), ни один ответ не содержит `Access-Control-*`. Если нужен прямой вызов из браузера — `CORS_ALLOWED_ORIGINS=https://app.example.kz,https://…` (точные origin; `*` запрещён, приложение не стартует). Для `/api/**` разрешены: `GET, POST, PUT, PATCH, DELETE`, заголовки `Content-Type` и `X-XSRF-TOKEN`, credentials, `Max-Age` 1 час. Запрос с другого origin, заголовка или метода вне списка получает `403 ACCESS_DENIED` в формате problem+json (`ProblemCorsProcessor`; стандартный текст Spring «Invalid CORS request» заменён). Новый заголовок (например, `Idempotency-Key` в `procurement`) добавляется в `SecurityConfig.corsConfigurationSource`. Cookie `SameSite=Lax` не отправляются при запросах с другого *сайта* (не origin), поэтому работает схема «одно семейство доменов» либо прокси.
+По умолчанию кросс-доменный доступ выключен: фронтенд ходит через same-origin прокси (`/api/**`), ни один ответ не содержит `Access-Control-*`. Если нужен прямой вызов из браузера — `CORS_ALLOWED_ORIGINS=https://app.example.kz,https://…` (точные origin; `*` запрещён, приложение не стартует). Для `/api/**` разрешены: `GET, POST, PUT, PATCH, DELETE`, заголовки `Content-Type` и `X-XSRF-TOKEN`, credentials, `Max-Age` 1 час. Скриптам открыт `Retry-After` (`Access-Control-Expose-Headers`). Запрос с другого origin, заголовка или метода вне списка получает `403 ACCESS_DENIED` в формате problem+json (`ProblemCorsProcessor`; стандартный текст Spring «Invalid CORS request» заменён). Новый заголовок (например, `Idempotency-Key` в `procurement`) добавляется в `SecurityConfig.corsConfigurationSource`. Cookie `SameSite=Lax` не отправляются при запросах с другого *сайта* (не origin), поэтому работает схема «одно семейство доменов» либо прокси.
 
 ### Actuator
 
@@ -199,7 +199,7 @@ curl -c jar -b jar -X POST http://localhost:8080/api/auth/login \
 
 ## Формат ошибок
 
-Любая ошибка — RFC 9457 `application/problem+json` с дополнительными полями `code` (стабильная строка UPPER_SNAKE) и, для валидации, `errors: [{field, message}]`. Один `@RestControllerAdvice` (`ApiExceptionHandler`, наследует `ResponseEntityExceptionHandler`), одно исключение `ApiException` (статус + код + сообщение, статические фабрики), для ошибок фильтров — `ProblemSecurityHandlers`, для ошибок контейнера и отклонённых firewall запросов — `ApiErrorController`. Стек, SQL и тексты исключений клиенту не уходят: 500 — общее сообщение, подробности в логе сервера. `Content-Type: application/problem+json` независимо от `Accept`.
+Любая ошибка — RFC 9457 `application/problem+json` с дополнительными полями `code` (стабильная строка UPPER_SNAKE) и, для валидации, `errors: [{field, message}]`. Один `@RestControllerAdvice` (`ApiExceptionHandler`, наследует `ResponseEntityExceptionHandler`), одно исключение `ApiException` (статус + код + сообщение, статические фабрики, необязательные поля и заголовки), для ошибок фильтров — `ProblemSecurityHandlers`, для ошибок контейнера и отклонённых firewall запросов — `ApiErrorController`. Стек, SQL и тексты исключений клиенту не уходят: 500 — общее сообщение, подробности в логе сервера. `Content-Type: application/problem+json` независимо от `Accept`.
 
 ```json
 {
@@ -245,9 +245,31 @@ curl -c jar -b jar -X POST http://localhost:8080/api/auth/login \
 | `LAST_OWNER` | 409 | нельзя исключить последнего владельца |
 | `CONCURRENT_MODIFICATION` | 409 | оптимистическая блокировка (`@Version`): объект изменили параллельно |
 | `CONFLICT` | 409 | нарушение ограничения БД, которое никто не обработал явно (без деталей) |
+| `IDEMPOTENCY_KEY_REUSED` | 422 | тот же `Idempotency-Key` с другим запросом; пока никто не поднимает (`B0-07`) |
+| `RATE_LIMITED` | 429 | слишком часто, заголовок `Retry-After`; пока никто не поднимает (`B0-08`) |
 | `INTERNAL_ERROR` | 500 | непредвиденная ошибка |
 
 Модульные коды (`EMAIL_TAKEN`, …) определяет модуль, который их выбрасывает; новый код добавляется сюда. Существующий код не меняет смысл.
+
+### Как поднять ошибку
+
+```java
+throw ApiException.conflict("LAST_OWNER", "The last owner of an organization cannot be removed");
+throw ApiException.of(HttpStatus.FORBIDDEN, "EMAIL_NOT_VERIFIED", "Confirm your e-mail first");
+throw ApiException.gone("INVITATION_EXPIRED", "The invitation has expired");
+throw ApiException.conflict("CART_CHECKED_OUT", "Already checked out").withProperty("purchaseId", purchaseId);
+throw ApiException.rateLimited(Duration.ofSeconds(30));   // заголовок Retry-After: 30
+```
+
+* `of` принимает статусы 4xx и 5xx, кроме 500, и код в `UPPER_SNAKE`. Непредвиденный сбой не оборачивают: он сам станет общим `500 INTERNAL_ERROR` с подробностями в логе. Другие 5xx через `ApiException` пишутся в лог. Код модуля объявляет сам модуль; `ErrorCodes` хранит только общие.
+* `withProperty` добавляет поле, описанное в контракте кода. Значение — строка, `int` или `long`, логическое, UUID, enum (уходит его имя) или коллекция из них. Дробных чисел нет: деньги в API — строки. Строка уходит как есть, поэтому она должна быть безопасна для клиента, как и сообщение. Стандартные поля (`type`, `title`, `status`, `detail`, `instance`, `code`, `errors`) заменить нельзя.
+* `null` не принимается. Если значение необязательное, сначала проверить его и не вызывать `withProperty`, иначе вместо бизнес-ошибки получится 500.
+* `withHeader` работает по разрешающему списку, сейчас в нём только `Retry-After` с целым числом. Причина: многие заголовки меняют больше, чем кажется. Например, при `Pragma` или `Expires` Spring Security не ставит `no-store`.
+* Ошибка в этих аргументах — это ошибка программиста: `IllegalArgumentException` и общий `500 INTERNAL_ERROR`.
+* `rateLimited` требует задержку, потому что контракт требует `Retry-After`: целые секунды с округлением вверх, `0` допустим.
+* Ограничение: статус, выставленный не через `ApiException` (`sendError`, `ResponseStatusException`), получает код из `ErrorCodes.defaultFor`. Для 429 это `RATE_LIMITED`, но без `Retry-After`, поэтому `B0-08` должна поднимать `rateLimited`. Для 410 и 422 общего кода нет, там будет `BAD_REQUEST`: эти статусы поднимают только через `ApiException`.
+
+**Что есть сейчас.** Это только представление ошибок. `idempotencyKeyReused()` и `rateLimited()` пока никто не вызывает: логика появится в `B0-07` и `B0-08`. Бизнес-ошибки `410` и поля вроде `purchaseId` появятся с модулями. Тексты пока на английском и зашиты в коде: локализация — `B0-04`. Ошибки фильтров безопасности через `ApiException` не проходят, их пишет `ProblemSecurityHandlers`.
 
 ## Пагинация
 
@@ -413,6 +435,7 @@ curl -c jar -b jar -X POST http://localhost:8080/api/auth/login \
 | `RealServerTests` (реальный Tomcat) | имя и атрибуты cookie, полный сценарий по HTTP, actuator только на порту управления, ошибки firewall в problem+json |
 | `CorsDisabledByDefaultTests`, `CorsAllowListTests` | CORS выключен по умолчанию; точный список origin, ограниченные методы и заголовки, отказ в формате problem+json |
 | `ApiExceptionHandlerTests`, `PagingTests`, `MoneyTests`, `MoneyPersistenceTests` | формат ошибок без утечек, пагинация, `Money` и его маппинг в Hibernate |
+| `ApiExceptionTests`, `ApiErrorResponseTests`, `ApiErrorRealServerTests`, `ApiErrorCompatibilityTests` | фабрики и защита `ApiException`; новые ошибки через настоящую цепочку фильтров на контроллере из теста, `429` и дополнительные поля также на настоящем Tomcat; полные ответы 400, 401, 403, 404, 409 на настоящих эндпоинтах |
 | `ModularityTests` | границы модулей Modulith (нарушение межмодульного доступа валит сборку), состав из 10 модулей |
 | `ModuleMapTests` | объявленные `allowedDependencies` равны карте модулей, в объявлениях нет циклов, обратные вызовы идут по карте |
 | `ArchitectureRulesTests` | правила ArchUnit на реальном коде: `shared` и `optimization` не зависят от других модулей, чистота `optimization.engine`, нет `@Lazy` |

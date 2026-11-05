@@ -23,6 +23,7 @@ import kz.optibuy.identity.persistence.OrganizationRepository;
 import kz.optibuy.identity.persistence.UserAccountRepository;
 import kz.optibuy.shared.api.ApiException;
 import kz.optibuy.shared.api.PageRequests;
+import kz.optibuy.shared.api.VersionCheck;
 
 /**
  * Organizations as seen by one user. Every method returns the user's <em>membership</em>, which
@@ -77,10 +78,12 @@ public class OrganizationService {
         return ownMembership(organizationId, userId);
     }
 
+    /** {@code clientVersion} is the version the user saw. Access comes first, so an outsider learns nothing from it. */
     @Transactional
-    public OrganizationMembership rename(UUID organizationId, UUID userId, String name) {
+    public OrganizationMembership rename(UUID organizationId, UUID userId, String name, long clientVersion) {
         access.require(organizationId, userId, ORGANIZATION_UPDATE);
         OrganizationMembership membership = ownMembership(organizationId, userId);
+        VersionCheck.require(clientVersion, membership.getOrganization().getVersion());
         membership.getOrganization().rename(name);
         organizations.saveAndFlush(membership.getOrganization());
         return membership;

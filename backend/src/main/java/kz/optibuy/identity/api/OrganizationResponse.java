@@ -10,11 +10,11 @@ import kz.optibuy.identity.persistence.OrganizationMembership;
 
 /** An organization together with the role the current user has in it. */
 public record OrganizationResponse(UUID id, String name, OrganizationType type, MembershipRole myRole,
-        Instant createdAt, Instant updatedAt) {
+        Instant createdAt, Instant updatedAt, long version) {
 
     static OrganizationResponse from(OrganizationMembership membership) {
         Organization organization = membership.getOrganization();
         return new OrganizationResponse(organization.getId(), organization.getName(), organization.getType(),
-                membership.getRole(), organization.getCreatedAt(), organization.getUpdatedAt());
+                membership.getRole(), organization.getCreatedAt(), organization.getUpdatedAt(), organization.getVersion());
     }
 }

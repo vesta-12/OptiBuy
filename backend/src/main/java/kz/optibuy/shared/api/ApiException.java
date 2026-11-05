@@ -4,11 +4,9 @@ import java.time.Duration;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -22,7 +20,8 @@ import org.springframework.http.HttpStatus;
  * into an RFC 9457 problem response. Use the static factories.
  * <p>
  * A code documented with extra fields adds them with {@link #withProperty}. There is no way to send
- * {@code null}: a value that is not there is simply not added, and the field is absent.
+ * {@code null}: a value that is not there is simply not added, and the field is absent. Passing
+ * {@code null} is a programming error and ends in a 500, so check an optional value first.
  * <p>
  * It has no stack trace on purpose: these are normal outcomes, not bugs.
  */
@@ -32,11 +31,13 @@ public final class ApiException extends RuntimeException {
 
     private static final Pattern CODE = Pattern.compile("[A-Z][A-Z0-9_]*");
     private static final Pattern PROPERTY_NAME = Pattern.compile("[a-z][a-zA-Z0-9]*");
-    private static final Pattern HEADER_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9-]*");
-    private static final Pattern HEADER_VALUE = Pattern.compile("[\\x20-\\x7E]+");
-    /** The response framing and cookies are not for an error to decide. */
-    private static final Set<String> FORBIDDEN_HEADERS =
-            Set.of("content-type", "content-length", "transfer-encoding", "set-cookie");
+    /**
+     * The headers an error may set, with the form of their value. An allow list, because many headers
+     * change more than they seem to: Spring Security, for one, skips {@code no-store} when it sees
+     * {@code Pragma} or {@code Expires}. A contract that needs another header adds it here.
+     */
+    private static final Map<String, Pattern> ALLOWED_HEADERS = Map.of(
+            HttpHeaders.RETRY_AFTER.toLowerCase(Locale.ROOT), Pattern.compile("[0-9]+"));
 
     private final HttpStatus status;
     private final String code;
@@ -71,15 +72,17 @@ public final class ApiException extends RuntimeException {
     }
 
     /**
-     * Any error with its own code, for example a module's {@code 403 EMAIL_NOT_VERIFIED}.
+     * Any error with its own code, for example a module's {@code 403 EMAIL_NOT_VERIFIED}. Not for 500:
+     * an unexpected failure is thrown as it is and becomes the generic {@code INTERNAL_ERROR}, with the
+     * details in the log.
      *
-     * @throws IllegalArgumentException if the status is not 4xx or 5xx, the code is not UPPER_SNAKE or
-     *         the message is blank
+     * @throws IllegalArgumentException if the status is not 4xx or 5xx or is 500, the code is not
+     *         UPPER_SNAKE or the message is blank
      */
     public static ApiException of(HttpStatus status, String code, String message) {
         Objects.requireNonNull(status, "status");
-        if (!status.isError()) {
-            throw new IllegalArgumentException("Not an error status: " + status);
+        if (!status.isError() || status == HttpStatus.INTERNAL_SERVER_ERROR) {
+            throw new IllegalArgumentException("Not a status for this exception: " + status);
         }
         if (code == null || !CODE.matcher(code).matches()) {
             throw new IllegalArgumentException("Error code must be UPPER_SNAKE: " + code);
@@ -130,25 +133,28 @@ public final class ApiException extends RuntimeException {
     /**
      * Too many requests. The delay is required because the contract requires {@code Retry-After}, and
      * comes from the caller because the policy is not this class's to decide. The header is in whole
-     * seconds, rounded up so that a client following it is not rejected again.
+     * seconds, rounded up so that a fraction of a second never shortens the wait.
      *
      * @throws IllegalArgumentException if the delay is negative
+     * @throws ArithmeticException if the delay in seconds does not fit in a {@code long}
      */
     public static ApiException rateLimited(Duration retryAfter) {
         Objects.requireNonNull(retryAfter, "retryAfter");
         if (retryAfter.isNegative()) {
             throw new IllegalArgumentException("Retry delay must not be negative: " + retryAfter);
         }
-        long seconds = retryAfter.toSeconds() + (retryAfter.getNano() > 0 ? 1 : 0);
+        long seconds = Math.addExact(retryAfter.toSeconds(), retryAfter.getNano() > 0 ? 1 : 0);
         return of(HttpStatus.TOO_MANY_REQUESTS, ErrorCodes.RATE_LIMITED, "Too many requests. Try again later")
                 .withHeader(HttpHeaders.RETRY_AFTER, Long.toString(seconds));
     }
 
     /**
      * The same error with one more field in the response, for the fields documented with a code
-     * ({@code purchaseId}, {@code attemptsLeft}, {@code changedOfferIds}…). A value can be a string, a
-     * number, a boolean, a UUID, an enum or a collection of those: nothing else is safe to serialize
-     * into a response.
+     * ({@code purchaseId}, {@code attemptsLeft}, {@code changedOfferIds}…). A value can be a string, an
+     * {@code int} or {@code long}, a boolean, a UUID, an enum (sent as its name, whatever its
+     * {@code toString} says) or a collection of those. These have one stable form in JSON, and this rule
+     * keeps out exceptions and objects with internals. A string is sent as it is: it must be safe to
+     * show to the client, like the message.
      *
      * @throws IllegalArgumentException if the name is not lowerCamelCase, is one of the
      *         {@linkplain ApiProblems#RESERVED_PROPERTIES standard fields}, or the value is not allowed
@@ -168,17 +174,15 @@ public final class ApiException extends RuntimeException {
     /**
      * The same error with one more response header.
      *
-     * @throws IllegalArgumentException if the name or value is malformed (this is what stops header
-     *         injection) or the header controls framing or cookies
+     * @throws IllegalArgumentException if an error may not set this header or the value does not have
+     *         its form
      */
     public ApiException withHeader(String name, String value) {
-        if (name == null || !HEADER_NAME.matcher(name).matches()) {
-            throw new IllegalArgumentException("Malformed header name: " + name);
+        Pattern form = name == null ? null : ALLOWED_HEADERS.get(name.toLowerCase(Locale.ROOT));
+        if (form == null) {
+            throw new IllegalArgumentException("An error cannot set this header");
         }
-        if (FORBIDDEN_HEADERS.contains(name.toLowerCase(Locale.ROOT))) {
-            throw new IllegalArgumentException("Header cannot be set by an error: " + name);
-        }
-        if (value == null || !HEADER_VALUE.matcher(value).matches()) {
+        if (value == null || !form.matcher(value).matches()) {
             throw new IllegalArgumentException("Malformed value of header " + name);
         }
         Map<String, String> copy = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
@@ -189,21 +193,19 @@ public final class ApiException extends RuntimeException {
 
     private static Object checkedValue(String name, Object value) {
         if (value instanceof Collection<?> collection) {
-            for (Object element : collection) {
-                if (!isSimple(element)) {
-                    throw new IllegalArgumentException("Property " + name + " has an element that cannot be sent");
-                }
-            }
-            return List.copyOf(collection);
+            return collection.stream().map(element -> simpleValue(name, element)).toList();
         }
-        if (!isSimple(value)) {
-            throw new IllegalArgumentException("Property " + name + " has a value that cannot be sent");
-        }
-        return value;
+        return simpleValue(name, value);
     }
 
-    private static boolean isSimple(Object value) {
-        return value instanceof String || value instanceof Number || value instanceof Boolean
-                || value instanceof UUID || value instanceof Enum<?>;
+    private static Object simpleValue(String name, Object value) {
+        if (value instanceof Enum<?> constant) {
+            return constant.name();
+        }
+        if (value instanceof String || value instanceof Integer || value instanceof Long
+                || value instanceof Boolean || value instanceof UUID) {
+            return value;
+        }
+        throw new IllegalArgumentException("Property " + name + " has a value that cannot be sent");
     }
 }

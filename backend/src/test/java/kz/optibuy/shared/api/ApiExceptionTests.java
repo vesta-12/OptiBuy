@@ -4,12 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -51,8 +53,8 @@ class ApiExceptionTests {
 
     @ParameterizedTest
     @EnumSource(HttpStatus.class)
-    void anyErrorStatusIsAcceptedAndNothingElse(HttpStatus status) {
-        if (status.isError()) {
+    void anyErrorStatusExcept500IsAcceptedAndNothingElse(HttpStatus status) {
+        if (status.isError() && status != HttpStatus.INTERNAL_SERVER_ERROR) {
             assertThat(ApiException.of(status, "SOME_CODE", "m").getStatus()).isEqualTo(status);
         } else {
             assertThatIllegalArgumentException().isThrownBy(() -> ApiException.of(status, "SOME_CODE", "m"));
@@ -97,9 +99,22 @@ class ApiExceptionTests {
         assertThatIllegalArgumentException().isThrownBy(() -> ApiException.rateLimited(Duration.ofSeconds(-1)));
     }
 
+    @Test
+    void aDelayThatDoesNotFitIsRefusedInsteadOfWrappingAround() {
+        assertThatThrownBy(() -> ApiException.rateLimited(Duration.ofSeconds(Long.MAX_VALUE, 1)))
+                .isInstanceOf(ArithmeticException.class);
+    }
+
     // ---------------------------------------------------------------- properties
 
-    enum Missing { BRANCH, ITEMS }
+    enum Missing {
+        BRANCH, ITEMS;
+
+        @Override
+        public String toString() {
+            return "shown to people as " + name();
+        }
+    }
 
     @Test
     void propertiesOfTheContractKeepTheirTypes() {
@@ -115,7 +130,7 @@ class ApiExceptionTests {
 
         assertThat(exception.getProperties()).containsOnlyKeys("attemptsLeft", "purchaseId", "missing", "changedOfferIds", "itemId", "id");
         assertThat(exception.getProperties().get("attemptsLeft")).isEqualTo(0);
-        assertThat(exception.getProperties().get("missing")).isEqualTo(List.of(Missing.BRANCH, Missing.ITEMS));
+        assertThat(exception.getProperties().get("missing")).as("the name, not toString").isEqualTo(List.of("BRANCH", "ITEMS"));
     }
 
     @Test
@@ -135,7 +150,7 @@ class ApiExceptionTests {
     @Test
     void propertiesAndHeadersCannotBeChangedFromOutside() {
         List<UUID> ids = new ArrayList<>(List.of(UUID.randomUUID()));
-        ApiException exception = ApiException.conflict("SOME_CODE", "m").withProperty("changedOfferIds", ids).withHeader("X-Some", "1");
+        ApiException exception = ApiException.conflict("SOME_CODE", "m").withProperty("changedOfferIds", ids).withHeader("Retry-After", "1");
 
         ids.add(UUID.randomUUID());
 
@@ -161,6 +176,7 @@ class ApiExceptionTests {
     static Stream<Object> unsafeValues() {
         return Stream.of(new IllegalStateException("secret"), new Object(), Map.of("a", "b"),
                 new org.springframework.http.ResponseEntity<>(org.springframework.http.HttpStatus.OK),
+                new BigDecimal("1.50"), Double.NaN, 1.5d, new AtomicInteger(1),
                 List.of(new Object()), List.of(List.of("nested")), Arrays.asList("a", null));
     }
 
@@ -178,22 +194,18 @@ class ApiExceptionTests {
 
     // ---------------------------------------------------------------- headers
 
+    /** Each of these could change the framing, the cookies or the caching of the response. */
     @ParameterizedTest
-    @ValueSource(strings = {"Content-Type", "content-length", "TRANSFER-ENCODING", "Set-Cookie"})
-    void framingAndCookieHeadersAreRefused(String name) {
-        assertThatIllegalArgumentException().isThrownBy(() -> ApiException.conflict("SOME_CODE", "m").withHeader(name, "x"));
+    @ValueSource(strings = {"Content-Type", "content-length", "TRANSFER-ENCODING", "Set-Cookie", "Cache-Control",
+        "Pragma", "Expires", "Location", "WWW-Authenticate", "Access-Control-Allow-Origin", "X-Some", "", "X-Some\r\nSet-Cookie: a=b"})
+    void onlyAllowedHeadersCanBeSet(String name) {
+        assertThatIllegalArgumentException().isThrownBy(() -> ApiException.conflict("SOME_CODE", "m").withHeader(name, "1"));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"X-Some\r\nSet-Cookie: a=b", "X Some", ""})
-    void aHeaderNameCannotBeInjected(String name) {
-        assertThatIllegalArgumentException().isThrownBy(() -> ApiException.conflict("SOME_CODE", "m").withHeader(name, "value"));
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"", "a\r\nSet-Cookie: x=y", "a\nb", "кириллица"})
-    void aHeaderValueCannotBeInjected(String value) {
-        assertThatIllegalArgumentException().isThrownBy(() -> ApiException.conflict("SOME_CODE", "m").withHeader("X-Some", value));
+    @ValueSource(strings = {"", "abc", "-1", "1.5", "1\r\nSet-Cookie: x=y", "1\n"})
+    void aHeaderValueMustHaveItsForm(String value) {
+        assertThatIllegalArgumentException().isThrownBy(() -> ApiException.conflict("SOME_CODE", "m").withHeader("Retry-After", value));
     }
 
     @Test

@@ -53,6 +53,7 @@ public final class ErrorCodes {
             case CONFLICT -> CONFLICT;
             case CONTENT_TOO_LARGE -> PAYLOAD_TOO_LARGE;
             case UNSUPPORTED_MEDIA_TYPE -> UNSUPPORTED_MEDIA_TYPE;
+            case TOO_MANY_REQUESTS -> RATE_LIMITED;
             default -> BAD_REQUEST;
         };
     }

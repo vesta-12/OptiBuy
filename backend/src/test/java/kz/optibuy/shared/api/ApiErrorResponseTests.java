@@ -62,6 +62,7 @@ class ApiErrorResponseTests extends IntegrationTestSupport {
 
         result.andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.status").value(422))
+                .andExpect(jsonPath("$.title").value("Unprocessable Content"))
                 .andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REUSED"))
                 .andExpect(jsonPath("$.detail").value("This Idempotency-Key was already used with a different request"));
         assertProblem(result, "title", "status", "detail", "instance", "code");
@@ -74,6 +75,7 @@ class ApiErrorResponseTests extends IntegrationTestSupport {
         result.andExpect(status().isTooManyRequests())
                 .andExpect(header().string("Retry-After", "30"))
                 .andExpect(jsonPath("$.status").value(429))
+                .andExpect(jsonPath("$.title").value("Too Many Requests"))
                 .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
         assertProblem(result, "title", "status", "detail", "instance", "code");
     }
@@ -177,13 +179,25 @@ class ApiErrorResponseTests extends IntegrationTestSupport {
         assertProblem(result, "title", "status", "detail", "instance", "code");
     }
 
+    @Test
+    void aServerErrorWithItsOwnCodeKeepsIt() throws Exception {
+        ResultActions result = probe("/unavailable");
+
+        result.andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("MAIL_UNAVAILABLE"));
+        assertProblem(result, "title", "status", "detail", "instance", "code");
+    }
+
     /** A programming mistake while building the error is a generic 500, not whatever was being attempted. */
     @Test
     void aBadPropertyBecomesAGeneric500() throws Exception {
         ResultActions result = probe("/reserved-property");
 
         result.andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"));
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+                .andExpect(jsonPath("$.detail").value("Internal server error"))
+                .andExpect(content().string(not(containsString("is reserved"))))
+                .andExpect(content().string(not(containsString("HACKED"))));
         assertProblem(result, "title", "status", "detail", "instance", "code");
     }
 
@@ -260,6 +274,11 @@ class ApiErrorResponseTests extends IntegrationTestSupport {
         @GetMapping("/boom")
         void boom() {
             throw new IllegalStateException("select password_hash from user_account");
+        }
+
+        @GetMapping("/unavailable")
+        void unavailable() {
+            throw ApiException.of(HttpStatus.SERVICE_UNAVAILABLE, "MAIL_UNAVAILABLE", "Try again later");
         }
 
         @GetMapping("/reserved-property")

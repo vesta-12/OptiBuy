@@ -137,6 +137,7 @@ class ApiErrorCompatibilityTests extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"))
                 .andExpect(jsonPath("$.detail").value("Organization not found"));
         assertProblem(foreign, "title", "status", "detail", "instance", "code");
+        missing.andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NOT_FOUND"));
         assertThat(JsonPath.<String>read(body(foreign), "$.detail")).isEqualTo(JsonPath.<String>read(body(missing), "$.detail"));
         owner.client().get(path).andExpect(status().isOk());
     }

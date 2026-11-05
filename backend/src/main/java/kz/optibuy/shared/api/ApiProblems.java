@@ -15,7 +15,7 @@ public final class ApiProblems {
     /** Property holding the list of {@link ApiFieldError}. */
     public static final String ERRORS = "errors";
     /** Fields with a fixed meaning in every problem response; an error cannot replace them. */
-    public static final Set<String> RESERVED_PROPERTIES =
+    static final Set<String> RESERVED_PROPERTIES =
             Set.of("type", "title", "status", "detail", "instance", CODE, ERRORS);
 
     private ApiProblems() {

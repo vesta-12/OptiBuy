@@ -45,6 +45,10 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<Object> handleApiException(ApiException ex, WebRequest request) {
+        if (ex.getStatus().is5xxServerError()) {
+            log.error("{} {} while processing {}: {}", ex.getStatus().value(), ex.getCode(),
+                    request.getDescription(false), ex.getMessage());
+        }
         ProblemDetail problem = ApiProblems.of(ex.getStatus(), ex.getCode(), ex.getMessage());
         ex.getProperties().forEach(problem::setProperty);
         HttpHeaders headers = new HttpHeaders();

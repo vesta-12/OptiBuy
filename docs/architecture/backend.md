@@ -435,7 +435,7 @@ throw ApiException.rateLimited(Duration.ofSeconds(30));   // заголовок 
 | `RealServerTests` (реальный Tomcat) | имя и атрибуты cookie, полный сценарий по HTTP, actuator только на порту управления, ошибки firewall в problem+json |
 | `CorsDisabledByDefaultTests`, `CorsAllowListTests` | CORS выключен по умолчанию; точный список origin, ограниченные методы и заголовки, отказ в формате problem+json |
 | `ApiExceptionHandlerTests`, `PagingTests`, `MoneyTests`, `MoneyPersistenceTests` | формат ошибок без утечек, пагинация, `Money` и его маппинг в Hibernate |
-| `ApiExceptionTests`, `ApiErrorResponseTests`, `ApiErrorRealServerTests`, `ApiErrorCompatibilityTests` | фабрики и защита `ApiException`; новые ошибки через настоящую цепочку фильтров и настоящий Tomcat на контроллере из теста; полные ответы 400, 401, 403, 404, 409 на настоящих эндпоинтах |
+| `ApiExceptionTests`, `ApiErrorResponseTests`, `ApiErrorRealServerTests`, `ApiErrorCompatibilityTests` | фабрики и защита `ApiException`; новые ошибки через настоящую цепочку фильтров на контроллере из теста, `429` и дополнительные поля также на настоящем Tomcat; полные ответы 400, 401, 403, 404, 409 на настоящих эндпоинтах |
 | `ModularityTests` | границы модулей Modulith (нарушение межмодульного доступа валит сборку), состав из 10 модулей |
 | `ModuleMapTests` | объявленные `allowedDependencies` равны карте модулей, в объявлениях нет циклов, обратные вызовы идут по карте |
 | `ArchitectureRulesTests` | правила ArchUnit на реальном коде: `shared` и `optimization` не зависят от других модулей, чистота `optimization.engine`, нет `@Lazy` |

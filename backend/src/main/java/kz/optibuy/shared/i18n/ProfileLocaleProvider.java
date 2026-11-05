@@ -9,6 +9,10 @@ import java.util.Optional;
  * <p>
  * Nothing implements it yet: accounts get a language in {@code B1-02}. Until then the step is skipped
  * and the fallback is Russian.
+ * <p>
+ * The resolver keeps a language it got for the rest of the request, so a change of the language in the
+ * same request does not show until the next one. An empty answer is not kept and may be asked for many
+ * times in a request, so it has to stay cheap: no query for an anonymous request.
  */
 public interface ProfileLocaleProvider {
 

@@ -65,7 +65,7 @@ public class ApiMessages {
             return found;
         }
         if (expectedKey != null) {
-            log.warn("No Russian text for message key {}", expectedKey);
+            log.warn("No usable text for message key {}", expectedKey);
         }
         Localized fallback = find(new DefaultMessageSourceResolvable(otherwise), language);
         return fallback != null ? fallback : new Localized(LAST_RESORT, ApiLanguages.DEFAULT);
@@ -79,8 +79,7 @@ public class ApiMessages {
             } catch (NoSuchMessageException missing) {
                 // try the next language
             } catch (IllegalArgumentException broken) {
-                log.error("A text cannot be formatted: {}", Arrays.toString(message.getCodes()));
-                return null;
+                log.error("A text in {} cannot be formatted: {}", candidate, Arrays.toString(message.getCodes()));
             }
         }
         return null;

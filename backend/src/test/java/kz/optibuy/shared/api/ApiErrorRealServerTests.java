@@ -77,7 +77,7 @@ class ApiErrorRealServerTests {
 
     /**
      * Found on the whole stack: the Nitro proxy sends {@code *} when the browser sends no language, and
-     * Tomcat turns this and other odd values into a locale without a language. Spring Security asks our
+     * Tomcat turns this and other odd values into a locale we have no bundle for. Spring Security asks our
      * message source with that locale before our handler runs, so this does not show in MockMvc.
      */
     @ParameterizedTest
@@ -88,6 +88,7 @@ class ApiErrorRealServerTests {
         "123456789 | Требуется вход",
         "en     | Требуется вход",
         "*,kk   | Жүйеге кіру қажет",
+        "kk-v0000001 | Жүйеге кіру қажет",
     })
     void oddLanguageValuesAreStillA401(String acceptLanguage, String detail) throws Exception {
         HttpResponse<String> response = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/auth/me"))

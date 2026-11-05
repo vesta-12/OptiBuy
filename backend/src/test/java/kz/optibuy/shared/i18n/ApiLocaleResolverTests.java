@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -78,6 +79,8 @@ class ApiLocaleResolverTests {
         // a bare q=0 rules out the language, even with a region of it listed
         "ru-RU,ru;q=0                        | kk",
         "kk-KZ,kk;q=0                        | ru",
+        // the header contradicts itself: the exclusion wins
+        "ru,ru;q=0                           | kk",
         // a malformed or empty element costs only itself
         "kk,,ru                              | kk",
         ",kk                                 | kk",
@@ -109,6 +112,19 @@ class ApiLocaleResolverTests {
     @Test
     void severalHeaderLinesAreOneList() {
         assertThat(resolver(null).resolveLocale(request("en;q=0.9", "kk;q=0.8"))).isEqualTo(ApiLanguages.KK);
+    }
+
+    @Test
+    void aTabIsWhitespace() {
+        assertThat(resolver(null).resolveLocale(request("\tkk,ru"))).isEqualTo(ApiLanguages.KK);
+        assertThat(resolver(null).resolveLocale(request("ru;q=0.5,\tkk;q=0.9"))).isEqualTo(ApiLanguages.KK);
+    }
+
+    @Test
+    void onlyTheStartOfALongHeaderIsRead() {
+        assertThat(resolver(null).resolveLocale(request("en,".repeat(31) + "kk"))).isEqualTo(ApiLanguages.KK);
+        assertThat(resolver(null).resolveLocale(request("en,".repeat(32) + "kk"))).isEqualTo(ApiLanguages.RU);
+        assertThat(resolver(null).resolveLocale(request("_,".repeat(4000) + "kk"))).isEqualTo(ApiLanguages.RU);
     }
 
     @Test
@@ -188,6 +204,19 @@ class ApiLocaleResolverTests {
         resolver.resolveLocale(request);
 
         assertThat(reads).hasValue(1);
+    }
+
+    /** The request that logs the user in: nothing in the profile before, a language after. */
+    @Test
+    void anEmptyProfileIsNotKeptForTheRequest() {
+        AtomicReference<Optional<Locale>> saved = new AtomicReference<>(Optional.empty());
+        ApiLocaleResolver resolver = resolver(saved::get);
+        MockHttpServletRequest request = request();
+
+        assertThat(resolver.resolveLocale(request)).isEqualTo(ApiLanguages.RU);
+        saved.set(Optional.of(ApiLanguages.KK));
+
+        assertThat(resolver.resolveLocale(request)).isEqualTo(ApiLanguages.KK);
     }
 
     @Test

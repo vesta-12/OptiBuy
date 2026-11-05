@@ -37,7 +37,7 @@ class CorsAllowListTests extends IntegrationTestSupport {
                 .andExpect(header().string("Access-Control-Max-Age", "3600"));
     }
 
-    /** The rejection happens before everything else, and adding to Vary must not lose what CORS put there. */
+    /** The rejection comes from the CORS filter, and adding to Vary must not lose what CORS put there. */
     @Test
     void aRejectedOriginIsAnsweredInTheLanguageOfTheRequest() throws Exception {
         mockMvc.perform(get("/api/auth/csrf").header("Origin", "https://evil.test").header("Accept-Language", "kk"))
@@ -48,11 +48,19 @@ class CorsAllowListTests extends IntegrationTestSupport {
                 .andExpect(header().stringValues("Vary", org.hamcrest.Matchers.hasItems("Origin", "Accept-Language")));
     }
 
-    /** The error goes through the advice on an allowed origin: Vary must keep both. */
+    /** An error of the security filters and one of the advice write their headers differently. Both must keep Vary. */
     @Test
     void anErrorForAnAllowedOriginKeepsBothVaryValues() throws Exception {
         mockMvc.perform(get("/api/auth/me").header("Origin", "https://app.optibuy.test").header("Accept-Language", "kk"))
                 .andExpect(status().isUnauthorized())
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://app.optibuy.test"))
+                .andExpect(header().string("Content-Language", "kk"))
+                .andExpect(header().stringValues("Vary", org.hamcrest.Matchers.hasItems("Origin", "Accept-Language")));
+
+        registerAndLogin("cors-vary").client().withHeader("Origin", "https://app.optibuy.test").withHeader("Accept-Language", "kk")
+                .get("/api/does-not-exist")
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"))
                 .andExpect(header().string("Access-Control-Allow-Origin", "https://app.optibuy.test"))
                 .andExpect(header().string("Content-Language", "kk"))
                 .andExpect(header().stringValues("Vary", org.hamcrest.Matchers.hasItems("Origin", "Accept-Language")));

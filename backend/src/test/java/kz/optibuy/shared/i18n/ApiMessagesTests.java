@@ -3,6 +3,7 @@ package kz.optibuy.shared.i18n;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Locale;
+import java.util.ResourceBundle;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.DefaultMessageSourceResolvable;
@@ -68,10 +69,32 @@ class ApiMessagesTests {
         }
     }
 
+    /** Every value a client can send must end in one of our bundles, or the JDK caches it for good. */
+    @Test
+    void everyLocaleOpensOneOfTheTwoBundles() {
+        ApiMessageSource source = new ApiMessageSource();
+        ResourceBundle russian = source.getResourceBundle("messages", ApiLanguages.RU);
+        ResourceBundle kazakh = source.getResourceBundle("messages", ApiLanguages.KK);
+
+        assertThat(russian).isNotSameAs(kazakh);
+        assertThat(source.getResourceBundle("messages", Locale.of("kk", "KZ", "v0000001"))).isSameAs(kazakh);
+        for (Locale locale : new Locale[] {Locale.ROOT, Locale.ENGLISH, Locale.of("*"), Locale.of("ru", "", "v0000002"), Locale.of("x", "", "v0000003")}) {
+            assertThat(source.getResourceBundle("messages", locale)).isSameAs(russian);
+        }
+    }
+
     /** A wrong argument for a text must not lose the status of the error being reported. */
     @Test
+    void aBrokenKazakhTextFallsBackToRussian() {
+        source.addMessage("KEY", ApiLanguages.KK, "мән {0,number,#}");
+        source.addMessage("KEY", ApiLanguages.RU, "значение {0}");
+
+        assertThat(messages.text("KEY", new Object[] {"not a number"}, ApiLanguages.KK))
+                .isEqualTo(new ApiMessages.Localized("значение not a number", ApiLanguages.RU));
+    }
+
+    @Test
     void aTextThatCannotBeFormattedGivesTheGenericText() {
-        source.setAlwaysUseMessageFormat(true);
         source.addMessage("KEY", ApiLanguages.RU, "значение {0,number,#}");
         source.addMessage("GENERIC_ERROR", ApiLanguages.RU, "общий текст");
 

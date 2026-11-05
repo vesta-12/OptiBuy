@@ -45,6 +45,14 @@ class MessageBundleTests {
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\d+)[^}]*}");
 
+    /** The code argument of a factory call, whatever it is: a literal, a constant, a variable. */
+    private static final Pattern FACTORY_CODE = Pattern.compile("ApiException\\s*\\.\\s*(?:badRequest|conflict|gone)\\(\\s*([^,)\\s]+)"
+            + "|ApiException\\s*\\.\\s*of\\(\\s*[^,]+,\\s*([^,)\\s]+)");
+
+    private static final Pattern MESSAGE_KEY = Pattern.compile("[.\\s]withMessage\\(\\s*\"([^\"]+)\"\\s*[,)]");
+
+    private static final Pattern NOT_A_LITERAL_KEY = Pattern.compile("[.\\s]withMessage\\(\\s*(?!\"[^\"]*\"\\s*[,)])");
+
     private final Properties ru = load("messages_ru.properties");
     private final Properties kk = load("messages_kk.properties");
 
@@ -99,41 +107,87 @@ class MessageBundleTests {
         assertThat(ru.stringPropertyNames()).containsAll(keys);
     }
 
-    /** A code can also be written straight into the call, as {@code backend.md} shows. */
+    /**
+     * A code goes into a factory call as a literal or as a constant named after its value. Anything else
+     * (a variable, a constant with another name) fails here, because no check could see its value.
+     */
     @Test
-    void everyCodeWrittenIntoAFactoryCallHasARussianText() throws IOException {
-        Pattern literal = Pattern.compile("ApiException\\.(?:badRequest|conflict|gone)\\(\\s*\"([^\"]+)\""
-                + "|ApiException\\.of\\(\\s*[^,]+,\\s*\"([^\"]+)\"");
+    void everyCodeInAFactoryCallHasARussianText() throws IOException {
+        Set<String> codes = new TreeSet<>();
         for (String source : mainSources()) {
-            Matcher matcher = literal.matcher(source);
-            while (matcher.find()) {
-                assertThat(ru).containsKey(matcher.group(1) != null ? matcher.group(1) : matcher.group(2));
-            }
+            codes.addAll(factoryCodes(source));
         }
+
+        assertThat(codes).contains("EMAIL_TAKEN", "INVALID_SORT");
+        assertThat(ru.stringPropertyNames()).containsAll(codes);
     }
 
-    /** A key in a variable could not be checked above, so that is not allowed. */
+    @Test
+    void theSearchFindsACodeHoweverItIsWritten() {
+        assertThat(factoryCodes("ApiException.conflict(\"A_CODE\", \"text\")")).containsExactly("A_CODE");
+        assertThat(factoryCodes("ApiException.of(HttpStatus.GONE,\n    \"A_CODE\", \"text\")")).containsExactly("A_CODE");
+        assertThat(factoryCodes("ApiException\n    .gone(ErrorCodes.A_CODE, \"text\")")).containsExactly("A_CODE");
+        assertThat(factoryCodes("ApiException.badRequest(someVariable, \"text\")")).containsExactly("someVariable");
+        assertThat(factoryCodes("ApiException.notFound(\"text\")")).isEmpty();
+    }
+
+    /** A key in a variable could not be checked in the tests here, so that is not allowed. */
     @Test
     void aMessageKeyIsAlwaysALiteral() throws IOException {
-        Pattern variable = Pattern.compile("[.\\s]withMessage\\(\\s*[^\"\\s]");
         for (String source : mainSources()) {
             if (!source.contains("final class ApiException")) {
-                assertThat(variable.matcher(source).find()).as(source.lines().findFirst().orElse("")).isFalse();
+                assertThat(NOT_A_LITERAL_KEY.matcher(source).find()).as(source.lines().findFirst().orElse("")).isFalse();
             }
         }
     }
 
-    /** {@code Size} says "at most". A minimum reads wrong with it, so that field needs its own text. */
+    @Test
+    void theSearchFindsAKeyThatIsNotALiteral() {
+        assertThat(NOT_A_LITERAL_KEY.matcher(".withMessage(\"KEY.a\")").find()).isFalse();
+        assertThat(NOT_A_LITERAL_KEY.matcher(".withMessage(\n    \"KEY.a\", value)").find()).isFalse();
+        assertThat(NOT_A_LITERAL_KEY.matcher(".withMessage(KEY)").find()).isTrue();
+        assertThat(NOT_A_LITERAL_KEY.matcher(".withMessage(\"KEY.\" + suffix)").find()).isTrue();
+    }
+
+    /** With too few arguments the client would see the {0} of the template. */
+    @Test
+    void everyMessageKeyGetsTheArgumentsItsTextUses() throws IOException {
+        Set<String> checked = new TreeSet<>();
+        for (String source : mainSources()) {
+            Matcher matcher = MESSAGE_KEY.matcher(source);
+            while (matcher.find()) {
+                String key = matcher.group(1);
+                assertThat(argumentsAfterTheKey(source, matcher.start(1) - 1)).as(key).isEqualTo(argumentCount(ru.getProperty(key)));
+                checked.add(key);
+            }
+        }
+
+        assertThat(checked).contains("NOT_FOUND.organization", "INVALID_SORT.allowed");
+    }
+
+    @Test
+    void theArgumentsOfACallAreCounted() {
+        assertThat(argumentsAfterTheKey("\"K\")", 0)).isZero();
+        assertThat(argumentsAfterTheKey("\"K\", a, f(b, \"x,y)\"), new int[] {1, 2}) rest", 0)).isEqualTo(3);
+    }
+
+    /**
+     * {@code Size} says "at most". A minimum reads wrong with it, so a field with a minimum needs its own
+     * text in both languages, and with a maximum alone it uses the common one.
+     */
     @Test
     void aSizeTextFitsTheConstraint() {
         for (JavaClass javaClass : PRODUCTION) {
             for (Field field : javaClass.reflect().getDeclaredFields()) {
                 Size size = field.getAnnotation(Size.class);
-                if (size != null && size.min() > 0) {
-                    assertThat(ru).as("%s.%s", javaClass.getSimpleName(), field.getName()).containsKey("Size." + field.getName());
-                }
-                if (size != null && size.max() != Integer.MAX_VALUE) {
-                    assertThat(ru).as("%s.%s", javaClass.getSimpleName(), field.getName()).doesNotContainKey("Size." + field.getName());
+                if (size != null) {
+                    String key = "Size." + field.getName();
+                    if (size.min() > 0) {
+                        assertThat(ru).as("%s.%s", javaClass.getSimpleName(), field.getName()).containsKey(key);
+                        assertThat(kk).as("%s.%s", javaClass.getSimpleName(), field.getName()).containsKey(key);
+                    } else {
+                        assertThat(ru).as("%s.%s", javaClass.getSimpleName(), field.getName()).doesNotContainKey(key);
+                    }
                 }
             }
         }
@@ -180,7 +234,7 @@ class MessageBundleTests {
         }
     }
 
-    /** All texts go through MessageFormat, where a lone apostrophe swallows what follows. */
+    /** In a text with arguments a lone apostrophe swallows what follows, and in one without it does not. */
     @Test
     void noTextHasAnApostrophe() {
         for (Properties bundle : List.of(ru, kk)) {
@@ -216,6 +270,49 @@ class MessageBundleTests {
                 .isEqualTo("Қол жеткізуге тыйым салынған");
         assertThat(LocalizationConfig.messageSource().getMessage("ACCESS_DENIED", null, ApiLanguages.RU))
                 .isEqualTo("Доступ запрещён");
+    }
+
+    private static List<String> factoryCodes(String source) {
+        List<String> codes = new java.util.ArrayList<>();
+        Matcher matcher = FACTORY_CODE.matcher(source);
+        while (matcher.find()) {
+            String argument = (matcher.group(1) != null ? matcher.group(1) : matcher.group(2)).replace("\"", "");
+            codes.add(argument.substring(argument.lastIndexOf('.') + 1));
+        }
+        return codes;
+    }
+
+    /** {@code from} is where the key starts, right after the opening bracket of the call. */
+    private static int argumentsAfterTheKey(String source, int from) {
+        int depth = 0;
+        int commas = 0;
+        boolean quoted = false;
+        for (int i = from; ; i++) {
+            char c = source.charAt(i);
+            if (quoted && c == '\\') {
+                i++;
+            } else if (c == '"') {
+                quoted = !quoted;
+            } else if (!quoted && "([{".indexOf(c) >= 0) {
+                depth++;
+            } else if (!quoted && ")]}".indexOf(c) >= 0) {
+                if (depth == 0) {
+                    return commas;
+                }
+                depth--;
+            } else if (!quoted && c == ',' && depth == 0) {
+                commas++;
+            }
+        }
+    }
+
+    private static int argumentCount(String text) {
+        Matcher matcher = PLACEHOLDER.matcher(text);
+        int count = 0;
+        while (matcher.find()) {
+            count = Math.max(count, Integer.parseInt(matcher.group(1)) + 1);
+        }
+        return count;
     }
 
     private static List<String> mainSources() throws IOException {

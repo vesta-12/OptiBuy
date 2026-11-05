@@ -22,9 +22,12 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.jayway.jsonpath.JsonPath;
+
+import jakarta.validation.constraints.Size;
 
 import kz.optibuy.IntegrationTestSupport;
 
@@ -221,6 +224,10 @@ public class ApiErrorResponseTests extends IntegrationTestSupport {
     @RestController
     @RequestMapping(PROBE)
     static class ProbeController {
+
+        @GetMapping("/method-validation")
+        void methodValidation(@RequestParam @Size(max = 3) String q) {
+        }
 
         @GetMapping("/gone")
         void gone() {

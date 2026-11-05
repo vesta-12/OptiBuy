@@ -1,6 +1,7 @@
 package kz.optibuy.shared.i18n;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -27,14 +28,18 @@ import org.springframework.web.servlet.LocaleResolver;
  * of it is listed: {@code ru-RU,ru;q=0} rules out Russian. If the client excludes everything we have,
  * the answer is still in Russian: a readable error beats a 406.
  * <p>
- * The result is kept for the request: {@code DispatcherServlet} asks every time the locale is read, and
- * the profile step may cost a database query.
+ * A decision of the header or the profile is kept for the request: {@code DispatcherServlet} asks every
+ * time the locale is read, and the profile step may cost a database query. "No language in the profile"
+ * is not kept, because the same request may log the user in a moment later.
  */
 public final class ApiLocaleResolver implements LocaleResolver {
 
     private static final Logger log = LoggerFactory.getLogger(ApiLocaleResolver.class);
 
-    private static final String RESOLVED = ApiLocaleResolver.class.getName() + ".RESOLVED";
+    private static final String DECIDED = ApiLocaleResolver.class.getName() + ".DECIDED";
+
+    /** More says nothing useful, and a request without a session must not make us parse 8 KB of ranges. */
+    private static final int MAX_ELEMENTS = 32;
 
     private final ObjectProvider<ProfileLocaleProvider> profile;
 
@@ -44,24 +49,26 @@ public final class ApiLocaleResolver implements LocaleResolver {
 
     @Override
     public Locale resolveLocale(HttpServletRequest request) {
-        if (request.getAttribute(RESOLVED) instanceof Locale resolved) {
-            return resolved;
+        if (request.getAttribute(DECIDED) instanceof Locale decided) {
+            return decided;
         }
-        Locale resolved = resolve(request);
-        request.setAttribute(RESOLVED, resolved);
-        return resolved;
-    }
-
-    private Locale resolve(HttpServletRequest request) {
         List<Locale.LanguageRange> ranges = parse(Collections.list(request.getHeaders(HttpHeaders.ACCEPT_LANGUAGE)));
         Set<Locale> excluded = excluded(ranges);
+        Optional<Locale> decided = fromHeader(ranges, excluded)
+                .or(() -> profileLanguage().filter(language -> !excluded.contains(language)));
+        decided.ifPresent(language -> request.setAttribute(DECIDED, language));
+        return decided.orElseGet(() -> ApiLanguages.ALL.stream().filter(language -> !excluded.contains(language))
+                .findFirst().orElse(ApiLanguages.DEFAULT));
+    }
+
+    private static Optional<Locale> fromHeader(List<Locale.LanguageRange> ranges, Set<Locale> excluded) {
         for (Locale.LanguageRange range : ranges) {
             Optional<Locale> language = ApiLanguages.of(primarySubtag(range));
             if (range.getWeight() > 0 && language.isPresent() && !excluded.contains(language.get())) {
-                return language.get();
+                return language;
             }
         }
-        return fallback(excluded);
+        return Optional.empty();
     }
 
     /** Not supported: the language comes from the request and the profile, not from a setting of the response. */
@@ -72,19 +79,18 @@ public final class ApiLocaleResolver implements LocaleResolver {
 
     /**
      * Element by element, because empty and malformed elements should not cost the good ones (RFC 9110,
-     * section 5.6.1). The sort is stable, so equal weights keep the order of the header.
+     * section 5.6.1). The JDK does not treat a tab as whitespace, the RFC does. The sort is stable, so
+     * equal weights keep the order of the header.
      */
     private static List<Locale.LanguageRange> parse(List<String> headerLines) {
         List<Locale.LanguageRange> ranges = new ArrayList<>();
-        for (String line : headerLines) {
-            for (String element : line.split(",")) {
-                if (!element.isBlank()) {
-                    try {
-                        ranges.addAll(Locale.LanguageRange.parse(element));
-                    } catch (IllegalArgumentException malformed) {
-                        // says nothing, so it counts as absent
-                    }
-                }
+        List<String> elements = headerLines.stream().flatMap(line -> Arrays.stream(line.split(",")))
+                .filter(element -> !element.isBlank()).limit(MAX_ELEMENTS).toList();
+        for (String element : elements) {
+            try {
+                ranges.addAll(Locale.LanguageRange.parse(element.replace('\t', ' ')));
+            } catch (IllegalArgumentException malformed) {
+                // says nothing, so it counts as absent
             }
         }
         ranges.sort(Comparator.comparingDouble(Locale.LanguageRange::getWeight).reversed());
@@ -100,14 +106,6 @@ public final class ApiLocaleResolver implements LocaleResolver {
             }
         }
         return excluded;
-    }
-
-    private Locale fallback(Set<Locale> excluded) {
-        List<Locale> candidates = new ArrayList<>();
-        profileLanguage().ifPresent(candidates::add);
-        candidates.addAll(ApiLanguages.ALL);
-        return candidates.stream().filter(language -> !excluded.contains(language)).findFirst()
-                .orElse(ApiLanguages.DEFAULT);
     }
 
     /** Choosing a language must never be the reason an error response fails. */

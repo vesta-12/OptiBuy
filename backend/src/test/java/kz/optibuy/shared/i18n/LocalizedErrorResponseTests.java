@@ -268,6 +268,21 @@ class LocalizedErrorResponseTests extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.detail").value("Этот Idempotency-Key уже использован с другим запросом"));
     }
 
+    /** A constraint on a parameter of a controller method takes another way through Spring. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "ru | Длина не должна превышать 3",
+        "kk | Ұзындығы 3 таңбадан аспауы керек",
+    })
+    void aConstraintOnAMethodParameter(String language, String message) throws Exception {
+        probe(language, "/method-validation?q=long")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.errors[0].field").value("q"))
+                .andExpect(jsonPath("$.errors[0].message").value(message))
+                .andExpect(header().string("Content-Language", language));
+    }
+
     /** This key has no Kazakh text yet: the answer is in Russian, and the header says it is. */
     @Test
     void aMissingKazakhTextIsAnsweredInRussianAndMarkedAsSuch() throws Exception {

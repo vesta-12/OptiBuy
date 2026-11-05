@@ -9,6 +9,11 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 
+import kz.optibuy.shared.i18n.ApiLanguages;
+import kz.optibuy.shared.money.DecimalText;
+import kz.optibuy.shared.money.InvalidValueException;
+import kz.optibuy.shared.money.Money;
+
 /**
  * The rules applied to the production code.
  * <p>
@@ -45,6 +50,26 @@ class ArchitectureRulesTests {
                 "kz.optibuy.delivery..", "kz.optibuy.catalog..", "kz.optibuy.relationships..",
                 "kz.optibuy.optimization..", "kz.optibuy.procurement..")
                 .check(PRODUCTION);
+    }
+
+    /** Values anyone can use, including the solver. Direct dependencies only: Money itself carries JPA annotations. */
+    @Test
+    void sharedMeasureDependsOnPlainJavaAndItsOwnRelatives() {
+        ArchitectureRules.plainValues("kz.optibuy.shared.measure", Money.class, DecimalText.class, InvalidValueException.class, ApiLanguages.class)
+                .check(PRODUCTION);
+    }
+
+    @Test
+    void sharedMeasureHoldsOnlyImmutableValues() {
+        assertThat(PRODUCTION.stream().filter(c -> c.getPackageName().equals("kz.optibuy.shared.measure")).map(JavaClass::getSimpleName))
+                .contains("MeasureUnit", "Quantity", "PackKind", "PackSpec", "Price", "PriceBasis", "Tri", "DataSource", "LocalizedText");
+        ArchitectureRules.onlyRecordsAndEnums("kz.optibuy.shared.measure").check(PRODUCTION);
+    }
+
+    @Test
+    void noFloatingPointInMoneyAndMeasure() {
+        ArchitectureRules.noFloatingPointFields("kz.optibuy.shared.measure", "kz.optibuy.shared.money").check(PRODUCTION);
+        ArchitectureRules.noFloatingPointSignatures("kz.optibuy.shared.measure", "kz.optibuy.shared.money").check(PRODUCTION);
     }
 
     @Test

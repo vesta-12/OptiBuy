@@ -35,6 +35,7 @@ docker info --format '{{.ServerVersion}}'                # Docker Desktop дол
 - `@IntegrationTest` (`src/test/java/kz/optibuy/IntegrationTest.java`) — полный контекст + MockMvc на настоящей цепочке фильтров + PostgreSQL 18 из Testcontainers + боевые миграции Flyway. Один общий контекст на все классы.
 - `IntegrationTestSupport` / `ApiClient` — регистрация, логин с настоящей сессионной cookie и настоящим CSRF-токеном (без `@WithMockUser` и `csrf()`-подстановок).
 - `RealServerTests` — запуск на случайном порту: actuator доступен только на management-порту.
+- `JsonbExperimentTests` — опыт с JSONB (`B0-05`): настоящие Hibernate и PostgreSQL, таблица живёт только во время теста. Тестовые сущности — в пакете `persistencecheck`, вне сканирования приложения.
 - `ModularityTests` — Spring Modulith `verify()`: модули не лезут во внутренние пакеты друг друга.
 - `architecture/` — `ModuleMapTests` (объявленные зависимости равны карте), `ArchitectureRulesTests` (правила ArchUnit), `ArchitectureRulesEffectivenessTests` (те же проверки обязаны сработать на неверном коде из `archfixture`).
 - `migration/` — миграции на отдельной пустой базе: порядок, совпадение схемы с эталоном, ограничения, запуск и перезапуск приложения, имена файлов.

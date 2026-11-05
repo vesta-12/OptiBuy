@@ -1,0 +1,81 @@
+# B0-05 evidence
+2026-11-05T14:42:04Z
+commit: 96e3a080a0745fc7d14f515e677ac87845f7841b
+base:   9f1f676e037ba1822606b47fbc938121ea087cf0
+openjdk version "25.0.2" 2026-01-20
+
+## 1. ./mvnw -B clean verify
+exit=0
+Tests run: 24, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.architecture.ArchitectureRulesEffectivenessTests
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.architecture.ArchitectureRulesTests
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.architecture.ModuleMapTests
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.CorsAllowListTests
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.CorsDisabledByDefaultTests
+Tests run: 21, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.AuthFlowTests
+Tests run: 12, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.MembershipTests
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.OrganizationIsolationTests
+Tests run: 9, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.ValidationAndPaginationTests
+Tests run: 23, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.migration.FlywayMigrationTests
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.migration.FlywayStartupTests
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.migration.MigrationFilesTests
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.ModularityTests
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.OptiBuyApplicationTests
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.RealServerTests
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.ApiErrorCompatibilityTests
+Tests run: 11, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.ApiErrorRealServerTests
+Tests run: 14, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.ApiErrorResponseTests
+Tests run: 11, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.ApiExceptionHandlerTests
+Tests run: 152, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.ApiExceptionTests
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.PagingTests
+Tests run: 75, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.i18n.ApiLocaleResolverTests
+Tests run: 15, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.i18n.ApiMessagesTests
+Tests run: 40, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.i18n.LocalizedErrorResponseTests
+Tests run: 18, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.i18n.MessageBundleTests
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.i18n.ProfileLocaleStepTests
+Tests run: 26, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.measure.JsonbExperimentTests
+Tests run: 34, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.measure.MeasureHttpTests
+Tests run: 97, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.measure.MeasureJsonTests
+Tests run: 17, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.measure.MeasureUnitTests
+Tests run: 28, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.measure.PackSpecTests
+Tests run: 61, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.measure.PriceTests
+Tests run: 74, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.measure.QuantityTests
+Tests run: 30, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.measure.SmallTypesTests
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.money.MoneyPersistenceTests
+Tests run: 35, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.money.MoneyTests
+Tests run: 902, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS
+BUILD FAILURE lines: 0
+
+## 2. Versions
+2026-11-05T19:42:34.335+05:00  INFO 16560 --- [optibuy-backend] [           main] tc.postgres:18-alpine                 
+com.fasterxml.jackson.core:jackson-annotations:jar:2.21:compile
+org.flywaydb:flyway-database-postgresql:jar:12.4.0:compile
+org.hibernate.orm:hibernate-core:jar:7.4.13.Final:compile
+org.postgresql:postgresql:jar:42.7.14:runtime
+org.springframework.boot:spring-boot:jar:4.1.2:compile
+tools.jackson.core:jackson-core:jar:3.1.7:compile
+tools.jackson.core:jackson-databind:jar:3.1.7:compile
+19:            new PostgreSQLContainer(DockerImageName.parse("postgres:18-alpine"));
+
+## 3. What changed against the base
+.../kz/optibuy/shared/api/ApiExceptionHandler.java |  25 +++-
+.../java/kz/optibuy/shared/measure/DataSource.java |  64 +++++++++++
+.../kz/optibuy/shared/measure/LocalizedText.java   |  36 ++++++
+.../kz/optibuy/shared/measure/MeasureUnit.java     |  65 +++++++++++
+.../java/kz/optibuy/shared/measure/PackKind.java   |  17 +++
+.../java/kz/optibuy/shared/measure/PackSpec.java   |  73 ++++++++++++
+.../main/java/kz/optibuy/shared/measure/Price.java | 104 +++++++++++++++++
+.../java/kz/optibuy/shared/measure/PriceBasis.java |  39 +++++++
+.../java/kz/optibuy/shared/measure/Quantity.java   | 126 +++++++++++++++++++++
+.../main/java/kz/optibuy/shared/measure/Tri.java   |  14 +++
+.../kz/optibuy/shared/measure/package-info.java    |   7 ++
+.../java/kz/optibuy/shared/money/DecimalText.java  |  41 +++++++
+.../shared/money/InvalidValueException.java        |  20 ++++
+.../main/java/kz/optibuy/shared/money/Money.java   |  77 ++++++++++---
+.../main/java/kz/optibuy/shared/package-info.java  |   2 +-
+15 files changed, 694 insertions(+), 16 deletions(-)
+migrations, pom, Dockerfile, CI, frontend: 0
+@Disabled in tests: 0
+float or double in code of shared.measure, shared.money (comment lines excluded): 0
+
+# end

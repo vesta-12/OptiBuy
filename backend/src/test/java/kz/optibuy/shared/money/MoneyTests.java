@@ -2,9 +2,11 @@ package kz.optibuy.shared.money;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -93,6 +95,55 @@ class MoneyTests {
         assertThat(Money.zero("KZT").isZero()).isTrue();
         assertThat(Money.of("-0.01", "KZT").isNegative()).isTrue();
         assertThat(Money.of("0.01", "KZT").isPositive()).isTrue();
+    }
+
+    @Test
+    void anAmountOutOfTheColumnIsRejected() {
+        assertThat(Money.of("999999999999999.99", "KZT").amount().toPlainString()).isEqualTo("999999999999999.99");
+        assertThatThrownBy(() -> Money.of("1000000000000000", "KZT")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Money.of("-1000000000000000", "KZT")).isInstanceOf(IllegalArgumentException.class);
+
+        Money largest = Money.of("999999999999999.99", "KZT");
+        assertThatThrownBy(() -> largest.add(Money.of("1", "KZT"))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> largest.multiply(2)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> largest.multiply(new BigDecimal("1.1"), RoundingMode.HALF_UP)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Money.ofRounded(new BigDecimal("1000000000000000.5"), "KZT")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1E+3", "1e3", " 1", "+1", ".5", "abc", ""})
+    void onlyAPlainDecimalIsReadFromText(String text) {
+        assertThatThrownBy(() -> Money.of(text, "KZT")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    /** These gave an OutOfMemoryError or took half a minute. */
+    @ParameterizedTest
+    @ValueSource(strings = {"1E+2147483647", "-1E+2147483647", "1E-2147483647", "1E+1000000000", "1E+100000000", "1E-100000000"})
+    void hugeExponentsAreRefusedQuickly(String value) {
+        BigDecimal huge = new BigDecimal(value);
+
+        assertTimeoutPreemptively(Duration.ofSeconds(2), () -> {
+            assertThatThrownBy(() -> Money.of(huge, "KZT")).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> Money.ofRounded(huge, "KZT")).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> Money.of("1", "KZT").multiply(huge, RoundingMode.HALF_UP)).isInstanceOf(Exception.class);
+        });
+    }
+
+    /** Zeros after the point do not count as digits to round. */
+    @Test
+    void aFactorWithManyTrailingZerosIsJustThatNumber() {
+        BigDecimal one = new BigDecimal("1." + "0".repeat(200));
+
+        assertThat(Money.of("10", "KZT").multiply(one, RoundingMode.UNNECESSARY)).isEqualTo(Money.of("10", "KZT"));
+        assertThat(Money.ofRounded(one, "KZT")).isEqualTo(Money.of("1", "KZT"));
+    }
+
+    @Test
+    void zeroInAnyFormIsPlainZero() {
+        assertThat(Money.of(new BigDecimal("0E+2147483647"), "KZT")).isEqualTo(Money.zero("KZT"));
+        assertThat(Money.of(new BigDecimal("0E-2147483647"), "KZT")).isEqualTo(Money.zero("KZT"));
+        assertThat(Money.of(new BigDecimal("-0.00"), "KZT").isNegative()).isFalse();
+        assertThat(Money.zero("KZT").multiply(new BigDecimal("1E+1000000"), RoundingMode.HALF_UP)).isEqualTo(Money.zero("KZT"));
     }
 
     @Test

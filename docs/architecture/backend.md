@@ -32,7 +32,8 @@ kz.optibuy
 ├─ shared/                    @ApplicationModule(type = OPEN): все модули могут им пользоваться; сам не зависит ни от кого
 │   ├─ api/                   ApiException, ApiExceptionHandler, ApiErrorController, ErrorCodes, ApiProblems,
 │   │                         PageResponse, PageRequests
-│   ├─ money/                 Money
+│   ├─ money/                 Money, разбор десятичных строк
+│   ├─ measure/               единицы, количество, фасовка, цена, Tri, источник данных, тексты
 │   └─ security/              SecurityConfig, SecurityProperties, ProblemSecurityHandlers, ProblemCorsProcessor
 ├─ identity/                  реализован минимально
 │   ├─ (база)                 публичный контракт: AuthenticatedUser, Permission, MembershipRole, OrganizationType, OrganizationAccess
@@ -57,7 +58,7 @@ kz.optibuy
 
 | Модуль | Владеет | Публичная граница (базовый пакет) | Может зависеть от |
 |---|---|---|---|
-| `shared` | ошибки, деньги, единицы, i18n, технические средства | `api`, `money`, `security` открыты всем | ничего |
+| `shared` | ошибки, деньги, единицы, i18n, технические средства | `api`, `money`, `measure`, `security` открыты всем | ничего |
 | `reference` | категории, характеристики, зоны доставки, типы документов | чтение справочников | `shared` |
 | `identity` | пользователи, сессии, организации, филиалы, участники, приглашения, служебный доступ | `OrganizationAccess`, `AuthenticatedUser`, `Permission`, роли | `reference`, `shared` |
 | `files` | метаданные файлов, S3, загрузка и скачивание | `FileAccessPolicy` и ссылки на файлы | `identity`, `shared` |
@@ -307,9 +308,30 @@ throw ApiException.rateLimited(Duration.ofSeconds(30));   // заголовок 
 * Округление — только явное: `Money.ofRounded(...)` (HALF_UP) и `multiply(BigDecimal, RoundingMode)`.
 * Сложение, вычитание и сравнение — только в одной валюте, иначе `IllegalArgumentException`.
 * В JSON `amount` — строка: `{"amount":"1250.00","currency":"KZT"}`. В БД: `amount numeric(19,4)`, `currency varchar(3)`; при нескольких полях `Money` в одной сущности столбцы переименовываются `@AttributeOverride`.
-* «Неизвестная цена» — это **отсутствие** `Money` (`null`/пустое состояние), а не `Money.zero(...)`.
+* «Неизвестная цена» — это **отсутствие** `Money` (`null`/пустое состояние), а не `Money.zero(...)`. У цены с основой это `Price.unknown(...)`.
+* Не больше 15 целых знаков, столько держит `numeric(19,4)`. Это проверяется и на результатах арифметики.
+* Из JSON читается только строка и только `KZT`, единственная валюта контракта. В коде другие валюты работают, но обратно из JSON не читаются.
 
 Пока `Money` в сущностях не используется (`identity` денег не знает); покрыт модульными тестами и тестом круга «Hibernate ↔ PostgreSQL».
+
+## Единицы, фасовка, цена
+
+`shared.measure` — значения из `docs/api/README.md`: `MeasureUnit`, `Quantity`, `PackKind`, `PackSpec`, `Price` с `PriceBasis`, `Tri`, `DataSource`, `LocalizedText`. Это record и enum без Spring и JPA, таблиц за ними нет. Подробности и опыт с JSONB — [B0-05](../development/tasks/B0-05.md).
+
+**Пересчёт.** Только `L` ↔ `ML` и `KG` ↔ `G`, всегда точно. Всё остальное, в том числе `L` ↔ `KG` и `PCS` ↔ `BUNCH`, — `IllegalArgumentException`. `dimension()` говорит, что измеряется, `isConvertibleTo()` — что пересчитывается: это разные вопросы.
+
+**Как пользоваться.**
+- Потребность — `Quantity`, а не фасовка: `Quantity.of("20", MeasureUnit.L)`. Строкой или `BigDecimal`, `double` нет.
+- `Quantity` допускает ноль и минус, потому что так выглядит разность. Положительность проверяет место использования: `isPositive()`. Значения вне 12 целых и 6 дробных знаков отвергаются, ничего не округляется. Колонка в базе — `numeric(18,6)`.
+- Равенство: `20` и `20.00` — равные объекты; `1 KG` и `1000 G` — нет, для них `isSameAmountAs`.
+- Фасовка: `PackSpec.of(PackKind.CRATE, 6, Quantity.of("1", MeasureUnit.L))`, объём — `total()`, объём целых упаковок — `totalOf(n)`. Из `label` ничего не читается.
+- Цена: `Price.known(money, PriceBasis.PACK)` или `Price.unknown(basis)`. Расчёты `forPacks`, `forQuantity`, `perUnit` возвращают `Optional`: **неизвестная цена даёт пустой результат, а не ноль**. Режим округления всегда передаёт вызывающий.
+- Текст: `LocalizedText.in(locale)`, язык берётся из `shared.i18n`.
+- Новый тип с теми же правилами: инварианты в компактном конструкторе, `InvalidValueException` с именем поля, `@JsonCreator` для строгого чтения.
+
+**Нарушение правила и ответ API.** Значение нужного типа, но вне правил, даёт `InvalidValueException`, а `ApiExceptionHandler` отвечает `VALIDATION_FAILED` с путём вроде `items[1].quantity.value`. Неверный тип или значение перечисления — `MALFORMED_REQUEST`, как в контракте.
+
+**Снимки в JSONB.** `@JdbcTypeCode(SqlTypes.JSON)` работает с Hibernate 7.4 и Jackson 3 на PostgreSQL 18, настройка не нужна. Hibernate использует свой `JsonMapper` с умолчаниями Jackson 2, а не маппер приложения. Поэтому у снимка: на корне `@JsonIgnoreProperties(ignoreUnknown = true)`, `schemaVersion` строгий, даты через `@JsonFormat(shape = STRING)`. **Правила общих типов можно только ослаблять:** значение вне правил рушит чтение строки, а старые снимки неизменяемы.
 
 ## Миграции
 

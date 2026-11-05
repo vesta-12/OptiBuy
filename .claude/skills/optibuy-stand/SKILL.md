@@ -31,7 +31,8 @@ description: Поднять, пересобрать, проверить или �
 - Кириллица в `curl -d '…'` из Git Bash на Windows приходит искажённой (сервер честно отвечает 400). Тело с кириллицей писать в файл и отправлять `--data-binary @file.json`.
 
 - `docker compose logs -f backend` / `frontend` / `postgres`
-- Миграции Liquibase падают → смотреть `docker compose logs backend | grep -i liquibase`.
+- Миграции Flyway падают → смотреть `docker compose logs backend | grep -i flyway`.
+- `Found non-empty schema(s)` в логах backend — volume создан до перехода на Flyway. Сброс ниже — только с согласия владельца данных.
 - Полный сброс данных БД: `docker compose down -v` (удаляет volume `pgdata` — только для локального стенда).
 
 ## Остановить

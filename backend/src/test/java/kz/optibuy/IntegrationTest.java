@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Import;
 
 /**
  * Full application context on the real filter chain (MockMvc), with PostgreSQL 18 from
- * Testcontainers and the production Liquibase migrations. All tests that use it share one context.
+ * Testcontainers and the production Flyway migrations. All tests that use it share one context.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)

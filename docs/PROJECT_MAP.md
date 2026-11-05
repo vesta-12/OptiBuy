@@ -12,8 +12,8 @@
 | Зона | Состояние | Проверки |
 |---|---|---|
 | UI-kit на Nuxt | 37 примитивов, 10 компонентов форм, 16 доменных композитов, 9 компонентов каркаса; витрина `/dev/ui-kit` (28 секций) | lint 0, typecheck 0, vitest 320/320 (37 файлов) |
-| Backend: каркас, безопасность, ошибки, пагинация, деньги | реализовано | `mvnw verify`: 104/104 |
-| Backend: identity (регистрация, вход/выход, me, организации, участники) | реализовано минимально (OPEN-01 открыт) | интеграционные тесты, включая изоляцию организаций |
+| Backend: каркас, безопасность, ошибки, пагинация, деньги, миграции Flyway | реализовано | `mvnw clean verify`: 136/136 |
+| Backend: identity (регистрация, вход/выход, me, организации, участники) | реализовано минимально (вход по `D-06` ещё не реализован) | интеграционные тесты, включая изоляцию организаций |
 | Backend: catalog, delivery, procurement, relationships, optimization | только границы (`package-info.java`) и контракты в `docs/architecture/backend.md` | `ModularityTests` |
 | Макеты всех страниц | 48 страниц кафе, поставщика, оператора, входа и организации на компонентах UI-kit и **демоданных**; бэкенд не подключён. Карта экранов — `/dev/pages`. Ждут доработки с командой | lint 0, typecheck 0, vitest 320/320, build; все маршруты 200; нет переполнения на 360 px |
 | Стенд | `compose.yaml`: postgres 18 → backend → frontend (prod-сборка) | скилл `optibuy-stand` |
@@ -30,6 +30,8 @@
 | `docs/architecture/frontend.md` | Стек и версии, структура, конвенции компонентов, формы, API-клиент |
 | `docs/architecture/backend.md` | Версии, модули и зависимости, безопасность, формат ошибок, контракты нереализованных модулей, открытые решения |
 | `docs/architecture/backend-plan.md` | План разработки бэкенда (предложение): задачи `B0…B4` по этапам, новая карта модулей `A-1…A-6`, пробелы контрактов `G-1…G-13`, покрытие всех `F-…`, разобранное внешнее ревью. **Следующие шаги бэкенда смотреть здесь** |
+| `docs/development/BACKEND_PROGRESS.md` | **Живая сводка бэкенда: читать перед работой в `backend/`.** Текущая задача, блокеры, подтверждения |
+| `docs/development/BACKEND_ROADMAP.md`, `BACKEND_DECISIONS_PENDING.md`, `tasks/` | Статусы всех задач плана, статусы решений `A-`, `G-`, `K-`, `D-`, `OPEN-`, чек-листы задач |
 | `docs/SKILLS_MAP.md`, `.claude/skills/` | Скиллы и процедуры |
 | `AGENTS.md`, `CLAUDE.md` | Правила для AI-агентов |
 
@@ -58,20 +60,20 @@
 | `src/main/java/kz/optibuy/identity/` | Публичный контракт: `OrganizationAccess`, `AuthenticatedUser`, `Permission`, `MembershipRole`, `OrganizationType`; внутри — `api/`, `service/`, `persistence/` |
 | `src/main/java/kz/optibuy/{catalog,delivery,procurement,relationships,optimization}/` | `package-info.java` с границей модуля и разрешёнными зависимостями |
 | `src/main/resources/application.yml` | Конфигурация; секреты только из окружения |
-| `src/main/resources/db/changelog/` | Liquibase: `001-spring-session.sql`, `002-identity.sql` |
-| `src/test/java/kz/optibuy/` | Testcontainers PostgreSQL 18; `OrganizationIsolationTests`, `AuthFlowTests`, `MembershipTests`, `RealServerTests`, `ModularityTests`… |
+| `src/main/resources/db/migration/` | Flyway: `V001__spring_session.sql`, `V002__identity.sql`. Правила — `backend/README.md` |
+| `src/test/java/kz/optibuy/` | Testcontainers PostgreSQL 18; `OrganizationIsolationTests`, `AuthFlowTests`, `MembershipTests`, `RealServerTests`, `ModularityTests`, `migration/` (проверки Flyway)… |
 
 ### Инфраструктура
 | Путь | Что |
 |---|---|
 | `compose.yaml`, `.env.example` | Локальный стенд; `.env` не коммитится |
 | `frontend/Dockerfile`, `backend/Dockerfile` | Многоступенчатые сборки, запуск не от root |
-| `.github/workflows/ci.yml` | CI: фронтенд (lint/typecheck/test/build) и бэкенд (`mvnw verify`) |
+| `.github/workflows/ci.yml`, `.github/scripts/` | CI: фронтенд (lint/typecheck/test/build) и бэкенд (`mvnw verify`, неизменность влитых миграций) |
 | `.claude/launch.json` | Превью: `frontend-dev` (3001), `stand` (3000) |
 
 ## Открытые вопросы и решения
 Полный список — `docs/product/DECISIONS.md`. Кратко:
-- Решено, не реализовано: Flyway вместо Liquibase (`D-18`), казахский язык (`D-17`), вход по e-mail/SMS/OAuth (`D-06`), филиалы кафе (`D-13`), роли по наименьшим привилегиям (`D-14`), файлы в S3 (`D-11`), тест-стенд в интернете (`D-02`), закрепление версии Node (`D-19`).
+- Решено, не реализовано: казахский язык (`D-17`), вход по e-mail/SMS/OAuth (`D-06`), филиалы кафе (`D-13`), роли по наименьшим привилегиям (`D-14`), файлы в S3 (`D-11`), тест-стенд в интернете (`D-02`), закрепление версии Node (`D-19`).
 - Ждут команды: рейтинг поставщика против контракта (`K-1`), порядок способов входа и бюджет (`K-3`), хостинг пилота (`K-4`), модель аккаунтов (`K-5`), выбор S3 (`K-6`), подтверждение Java для оптимизатора (`D-05`).
 - Ждут данных: формат импорта по реальным накладным (`D-20`).
 - Прочее: приглашения в организацию, rate limiting входа, PWA, финальная навигация (`OPEN-08`), аудит контраста тёмной темы.

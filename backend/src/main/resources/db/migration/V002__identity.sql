@@ -1,6 +1,5 @@
---liquibase formatted sql
+-- Identity: user accounts, organizations and their memberships.
 
---changeset optibuy:002-identity-user-account
 CREATE TABLE user_account (
     id            uuid         NOT NULL,
     email         varchar(320) NOT NULL,
@@ -15,9 +14,7 @@ CREATE TABLE user_account (
     -- so that DB lower() and Java toLowerCase() can never disagree about a non-ASCII e-mail.
     CONSTRAINT ck_user_account_email_normalized CHECK (email = btrim(email) AND email <> '' AND email !~ '[A-Z]')
 );
---rollback DROP TABLE user_account;
 
---changeset optibuy:002-identity-organization
 CREATE TABLE organization (
     id         uuid         NOT NULL,
     name       varchar(200) NOT NULL,
@@ -29,9 +26,7 @@ CREATE TABLE organization (
     CONSTRAINT ck_organization_type CHECK (type IN ('CAFE', 'SUPPLIER')),
     CONSTRAINT ck_organization_name_not_blank CHECK (btrim(name) <> '')
 );
---rollback DROP TABLE organization;
 
---changeset optibuy:002-identity-organization-membership
 CREATE TABLE organization_membership (
     id              uuid        NOT NULL,
     organization_id uuid        NOT NULL,
@@ -47,4 +42,3 @@ CREATE TABLE organization_membership (
 );
 
 CREATE INDEX ix_membership_user_id ON organization_membership (user_id);
---rollback DROP TABLE organization_membership;

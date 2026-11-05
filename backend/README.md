@@ -1,6 +1,6 @@
 # OptiBuy backend
 
-Spring Boot 4.1 / Java 25 modular monolith (Spring Modulith), PostgreSQL 18, Liquibase, server-side sessions.
+Spring Boot 4.1 / Java 25 modular monolith (Spring Modulith), PostgreSQL 18, Flyway, server-side sessions.
 Architecture, security model, error format and module contracts: [`docs/architecture/backend.md`](../docs/architecture/backend.md).
 
 ## Prerequisites
@@ -39,7 +39,7 @@ Architecture, security model, error format and module contracts: [`docs/architec
 
    PowerShell: `$env:DB_URL = '...'; $env:SESSION_COOKIE_SECURE = 'false'; .\mvnw.cmd spring-boot:run`.
 
-   Liquibase creates the schema on start. API: <http://localhost:8080/api>, health: <http://localhost:8081/actuator/health>.
+   Flyway creates the schema on start, no manual SQL is needed. API: <http://localhost:8080/api>, health: <http://localhost:8081/actuator/health>.
 
 3. No local PostgreSQL at all? Run `kz.optibuy.TestOptiBuyApplication` (test sources) from the IDE: it starts the app against a throw-away Testcontainers database and needs no environment variables.
 
@@ -68,12 +68,13 @@ Passwords: at least 12 characters, at most 72 bytes in UTF-8 (bcrypt limit).
 ## Tests
 
 ```bash
-./mvnw verify                          # everything (Docker must be running)
+./mvnw clean verify                    # everything (Docker must be running)
 ./mvnw test -Dtest=AuthFlowTests       # one class
 ./mvnw test -Dtest=ModularityTests     # module boundaries only (no Docker needed)
+./mvnw test -Dtest='*Migration*,FlywayStartupTests'   # migrations only
 ```
 
-Integration tests use PostgreSQL 18 from Testcontainers (one container per run) with the production Liquibase migrations, and go through the real filter chain with a real session cookie and CSRF token. If Testcontainers cannot reach Docker, fix Docker instead of skipping the tests.
+Integration tests use PostgreSQL 18 from Testcontainers (one container per run) with the production Flyway migrations, and go through the real filter chain with a real session cookie and CSRF token. If Testcontainers cannot reach Docker, fix Docker instead of skipping the tests.
 
 ## Docker image
 
@@ -85,4 +86,27 @@ Multi-stage build (JDK 25 build with the Maven wrapper, JRE 25 runtime, non-root
 
 ## Database changes
 
-Only through Liquibase: add `src/main/resources/db/changelog/changes/NNN-<what>.sql` and include it in `db.changelog-master.yaml`. Never edit a changeset that was already applied. `ddl-auto=validate` stops the app if entities and schema differ.
+Only through Flyway migrations in `src/main/resources/db/migration`. Flyway runs when the application starts, then `ddl-auto=validate` stops the app if entities and schema differ.
+
+**Adding a migration**
+1. Take the next number: `V003__what_changes.sql`. Three digits, then two underscores, then lower-case `a-z0-9_`. No gaps.
+2. Write plain SQL. Each file runs in one transaction. There are no undo migrations: a mistake is fixed by a new migration.
+3. Run `./mvnw clean verify`.
+
+**Rules and what enforces them**
+
+| Rule | Enforced by |
+|---|---|
+| Name format, numbering without gaps or duplicates, no undo and repeatable files | `MigrationFilesTests` |
+| A merged migration is never edited, renamed or deleted | `.github/scripts/check-migration-immutability.sh` in CI, on pull requests |
+| An applied file still has the same checksum; an applied file older than the newest still exists | Flyway validation on every start (`validate-on-migrate`) |
+| No `baseline-on-migrate`, `out-of-order` or `clean` | `application.yml`, pinned by `FlywayStartupTests` |
+| V001 and V002 keep the schema Liquibase created | `FlywayMigrationTests` against `src/test/resources/db/schema-baseline-v002.txt` |
+
+Flyway does not notice a deleted *newest* migration: it treats that as a newer database, which lets an older build run after a rollback. The CI check covers this case.
+
+**Two branches took the same number.** CI runs `MigrationFilesTests` on the merge result, so a branch that took a number already on `main` fails. A pull request is not re-checked when `main` moves after its last run: update the branch before merging, otherwise the push build of `main` is what fails. Rename the file in the unmerged branch to the next free number. Never edit `flyway_schema_history` to hide a problem.
+
+**A fresh database** needs nothing: start the application, or `docker compose up --build -d`. Tested on `postgres:18-alpine`.
+
+**A database created before the move to Flyway** (with `databasechangelog` tables) is refused on start with `Found non-empty schema(s) "public" but no schema history table`. It is not adopted automatically. If it holds only disposable local data, recreate it from the repository root: `docker compose down -v` deletes **all** data of the local stand, then `docker compose up --build -d`. Never run this against a shared or deployed database; those need a separate plan.

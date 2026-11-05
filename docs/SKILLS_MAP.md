@@ -12,6 +12,7 @@
 | [`optibuy-ui-component`](../.claude/skills/optibuy-ui-component/SKILL.md) | Новый/изменённый компонент UI-kit | где искать образец в `design/ui-kit`, папки, токены, `tv()`, Reka, a11y, инварианты, тест, витрина |
 | [`optibuy-backend-verify`](../.claude/skills/optibuy-backend-verify/SKILL.md) | Сборка и тесты бэкенда | JDK 25, Maven wrapper, Testcontainers + Docker Desktop на Windows |
 | [`optibuy-backend-module`](../.claude/skills/optibuy-backend-module/SKILL.md) | Реализация бизнес-модуля (catalog, procurement…) | пакеты api/service/persistence, миграция, `OrganizationAccess`, тест изоляции, Modulith |
+| [`optibuy-backend-task`](../.claude/skills/optibuy-backend-task/SKILL.md) | Любая задача `B…` из плана бэкенда | порядок работы, трекеры в `docs/development/`, что считается `DONE`, остановка после задачи |
 | [`optibuy-delegate`](../.claude/skills/optibuy-delegate/SKILL.md) | Перед запуском сабагента | как резать работу, обязательные пункты брифа, проверка отчёта |
 
 ## Агенты

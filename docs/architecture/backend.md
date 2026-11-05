@@ -15,11 +15,11 @@
 | Spring Data JPA / Hibernate ORM | 4.1.2 / 7.4.13 | Из Boot. Hibernate 7 маппит `record` как `@Embeddable` (проверено на `Money`). |
 | Spring Session JDBC | 4.1.1 | Серверные сессии в PostgreSQL: сессия переживает перезапуск и работает на нескольких экземплярах, cookie не содержит данных пользователя. |
 | Spring Modulith | 2.1.1 | В рантайме только `spring-modulith-api` (аннотации). `spring-modulith-starter-test` — проверка границ в тестах. Реестр событий, observability и actuator-интеграция не подключены: пока не нужны. |
-| Liquibase | 5.0.4 | Из Boot. **Лицензия ядра 5.x — FSL-1.1-ALv2** (source-available, не OSI; переходит в Apache 2.0 через 2 года). Для внутреннего использования ограничений нет, но решение о лицензии должна принять команда. |
+| Flyway | 12.4.0 | Из Boot (`spring-boot-starter-flyway`, `flyway-database-postgresql`). Лицензия Apache 2.0, поддержка PostgreSQL 18 проверена тестами (`D-18`). |
 | PostgreSQL | 18 (`postgres:18-alpine`) | В тестах и compose. Драйвер 42.7.14. |
 | Hibernate Validator | 9.1.5 | Bean Validation 3.1 для DTO. |
 | Tomcat | 11.0.27 | Из Boot. |
-| Тесты | JUnit 6.0.3, Testcontainers 2.0.5 | Реальный PostgreSQL 18 и боевые миграции Liquibase. |
+| Тесты | JUnit 6.0.3, Testcontainers 2.0.5 | Реальный PostgreSQL 18 и боевые миграции Flyway. |
 | Maven | 3.10.0 через `./mvnw` | Глобальный Maven не нужен. |
 
 ## Модульный монолит
@@ -82,7 +82,7 @@ CartView get(UUID organizationId, UUID cartId, UUID userId) {
 
 ### Сессии
 
-* Серверные сессии Spring Session JDBC в PostgreSQL. Таблицы `spring_session`, `spring_session_attributes` создаёт **только** Liquibase (`001-spring-session.sql`, копия `schema-postgresql.sql` из spring-session-jdbc); `spring.session.jdbc.initialize-schema=never`.
+* Серверные сессии Spring Session JDBC в PostgreSQL. Таблицы `spring_session`, `spring_session_attributes` создаёт **только** Flyway (`V001__spring_session.sql`, копия `schema-postgresql.sql` из spring-session-jdbc); `spring.session.jdbc.initialize-schema=never`.
 * Таймаут: 12 часов **неактивности** (скользящее окно; каждый запрос продлевает сессию). Абсолютного срока жизни нет — см. «Открытые решения».
 * В сессии лежит `SecurityContext` с `AuthenticatedUser` (`id`, `email`, `displayName`). Хеш пароля там не хранится: поле `transient` и стирается `eraseCredentials()` (тест читает байты сессии из БД). Имя принципала сессии (`principal_name`, `VARCHAR(100)`) — **id пользователя**, а не e-mail (e-mail бывает длиннее 100 символов).
 * Права в сессию не копируются: роль в организации проверяется по БД на каждый запрос, поэтому исключение участника действует немедленно.
@@ -236,8 +236,9 @@ curl -c jar -b jar -X POST http://localhost:8080/api/auth/login \
 
 ## Миграции
 
-* Схема меняется **только** миграциями Liquibase: `db/changelog/db.changelog-master.yaml` включает пронумерованные файлы `db/changelog/changes/NNN-<что>.sql` (formatted SQL: `--changeset optibuy:NNN-…`, у каждого changeset — `--rollback`).
-* Применённый changeset не правится. Исправление — новый changeset.
+* Схема меняется **только** миграциями Flyway: `db/migration/V<NNN>__<что>.sql`, обычный SQL, нумерация без пропусков. Flyway выполняется при старте приложения и проверяет контрольные суммы применённых файлов.
+* Влитая миграция не правится, не переименовывается и не удаляется. Исправление — новая миграция; undo-миграций нет. История — таблица `flyway_schema_history`, вручную не редактируется.
+* База с таблицами, но без истории Flyway (например, созданная Liquibase), на старте отклоняется. Правила и команды — `backend/README.md`, раздел «Database changes».
 * `ddl-auto=validate`: расхождение сущностей и схемы останавливает старт приложения.
 * Соглашения: таблицы в единственном числе, snake_case; первичный ключ `uuid` (UUIDv7, генерирует Hibernate); время — `timestamptz` (UTC); перечисления — `varchar(32)` + `CHECK`; изменяемые агрегаты имеют `version bigint` (`@Version`); инварианты дублируются ограничениями БД (`UNIQUE`, `CHECK`, `FK`).
 * Миграции в тестах выполняются на реальном PostgreSQL 18 (Testcontainers) так же, как в проде.
@@ -404,5 +405,4 @@ curl -c jar -b jar -X POST http://localhost:8080/api/auth/login \
 | **`messages` / `proposals`** | Конфликт с контрактом §11 (см. `relationships`) |
 | **OPEN-07** — объём P1 | Помощник и внешний поиск не затрагивают backend-каркас |
 | **OPEN-08** — стек, API, схема данных | Этот документ — предложение. Версионирования API (`/api/v1`) нет |
-| **Лицензия Liquibase 5.x** | FSL-1.1-ALv2; альтернатива — Flyway или Liquibase 4.x |
 | **Наблюдаемость** | Метрики и трассировка не включены (наружу — только `health`) |

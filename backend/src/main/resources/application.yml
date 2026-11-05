@@ -17,14 +17,20 @@ spring:
         jdbc:
           time_zone: UTC
 
-  # The schema is changed only by Liquibase migrations (see db/changelog).
-  liquibase:
-    change-log: classpath:db/changelog/db.changelog-master.yaml
+  # The schema is changed only by Flyway migrations. These values are the current defaults, stated
+  # explicitly and pinned by a test, so that an upgrade or a stray property cannot relax them.
+  # A database with tables but no Flyway history stops the start instead of being adopted.
+  flyway:
+    locations: classpath:db/migration
+    validate-on-migrate: true
+    baseline-on-migrate: false
+    out-of-order: false
+    clean-disabled: true
 
   session:
     timeout: 12h
     jdbc:
-      # Session tables are created by Liquibase changeset 001-spring-session.
+      # Session tables are created by Flyway migration V001.
       initialize-schema: never
 
   data:

@@ -4,8 +4,10 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Currency;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
@@ -47,6 +49,12 @@ public record Money(
             throw new IllegalArgumentException("Amount " + amount.toPlainString() + " has more than "
                     + fractionDigits + " fraction digits for " + currency + "; round it explicitly", e);
         }
+    }
+
+    /** The contract's {@code Decimal} is a string, so a JSON number is not read as an amount. */
+    @JsonCreator
+    private static Money fromJson(@JsonProperty("amount") Object amount, @JsonProperty("currency") String currency) {
+        return new Money(DecimalText.fromJson(amount), currency);
     }
 
     public static Money of(BigDecimal amount, String currency) {

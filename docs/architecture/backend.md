@@ -328,7 +328,7 @@ RouteEntry.organization(PATCH, ORGANIZATION + "/branches/{branchId}", Permission
 - **Класс** решает путь: `RouteEntry.publicRoute`, `authenticated`, `organization`, `staff`. Под `/api/organizations/{orgId}` — только `organization`, под `/api/admin` — только `staff`.
 - **Запрос** должен быть полностью валидным и успешным: матрица сначала запускает его как положительный контроль. Запись падает, если он даёт `400`, `404` или идёт на другой маршрут. Данные — только выдуманные, объекты создаются через API. Новый тип объекта добавляется в `RouteWorld`.
 - **Статус** — точный статус успеха.
-- **Организацию** называть `{organizationId}` или `{orgId}`: любая другая переменная считается вложенным объектом, и матрица сама проверит его на IDOR, подставив в запрос организацию чужого. Два вложенных объекта пока не проходят: внешний отказ скрыл бы внутренний, поэтому проверка пишется вместе с маршрутом.
+- **Организацию** называть `{organizationId}` (в контрактах ещё `{orgId}`, `{cafeOrgId}`, `{supplierOrgId}`, они тоже понимаются): любая другая переменная считается вложенным объектом, и матрица сама проверит его на IDOR, подставив в запрос организацию чужого. Два вложенных объекта пока не проходят: внешний отказ скрыл бы внутренний, поэтому проверка пишется вместе с маршрутом.
 - **Общий объект** без владельца, например товар каталога или категория: `.sharedObject("productId")`.
 - **`PATCH`, `PUT`:** в теле `version`. Другое имя, например `cartVersion`: `.withVersionField("cartVersion")`. Без версии — только `.withoutVersion("причина")`. Запрос должен менять данные: матрица повторит его с устаревшей версией.
 - **Список:** запрос просит `page=0` и сортировку по дате, новые первыми (`sort=createdAt,desc`). Иначе на большой базе объекты проверки не попадут на страницу и утечку не будет видно.
@@ -380,7 +380,7 @@ cd backend && ./mvnw -B test -Dtest='Route*Tests,OrganizationVersionTests'
 - Фасовка: `PackSpec.of(PackKind.CRATE, 6, Quantity.of("1", MeasureUnit.L))`, объём — `total()`, объём целых упаковок — `totalOf(n)`. Из `label` ничего не читается.
 - Цена: `Price.known(money, PriceBasis.PACK)` или `Price.unknown(basis)`. Расчёты `forPacks`, `forQuantity`, `perUnit` возвращают `Optional`: **неизвестная цена даёт пустой результат, а не ноль**. Режим округления всегда передаёт вызывающий.
 - Текст: `LocalizedText.in(locale)`, язык берётся из `shared.i18n`.
-- Новый тип с теми же правилами: инварианты в компактном конструкторе, `InvalidValueException` с именем поля, `@JsonCreator` для строгого чтения.
+- Новый тип с теми же правилами: инварианты в компактном конструкторе, `shared.api.InvalidValueException` с именем поля, `@JsonCreator` для строгого чтения.
 
 **Нарушение правила и ответ API.** Значение нужного типа, но вне правил, даёт `InvalidValueException`, а `ApiExceptionHandler` отвечает `VALIDATION_FAILED` с путём вроде `items[1].quantity.value`. Неверный тип или значение перечисления — `MALFORMED_REQUEST`, как в контракте.
 
@@ -397,7 +397,7 @@ cd backend && ./mvnw -B test -Dtest='Route*Tests,OrganizationVersionTests'
 
 ## Модуль `identity` (реализован)
 
-**Владеет:** учётные записи, организации (кафе или поставщик), членство с ролью. Таблицы `user_account`, `organization`, `organization_membership` (`002-identity.sql`).
+**Владеет:** учётные записи, организации (кафе или поставщик), членство с ролью. Таблицы `user_account`, `organization`, `organization_membership` (`V002__identity.sql`).
 
 **Публичный контракт** (базовый пакет `kz.optibuy.identity`): `AuthenticatedUser`, `Permission`, `MembershipRole`, `OrganizationType`, `OrganizationAccess`.
 

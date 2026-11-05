@@ -80,7 +80,7 @@ Errors come in Russian or Kazakh (an unreviewed draft) by `Accept-Language`, Rus
 ./mvnw test -Dtest='*Migration*,FlywayStartupTests'   # migrations only
 ```
 
-Integration tests use PostgreSQL 18 from Testcontainers (one container per run) with the production Flyway migrations, and go through the real filter chain with a real session cookie and CSRF token. If Testcontainers cannot reach Docker, fix Docker instead of skipping the tests.
+Integration tests use PostgreSQL 18 from Testcontainers (one shared container per run, plus one more for the migration tests in `FreshDatabase`; pools are kept small, see `TestcontainersConfiguration`) with the production Flyway migrations, and go through the real filter chain with a real session cookie and CSRF token. If Testcontainers cannot reach Docker, fix Docker instead of skipping the tests.
 
 ## Docker image
 

@@ -1,9 +1,21 @@
 package kz.optibuy.architecture;
 
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.type;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noCodeUnits;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 
+import java.util.Set;
+
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaCodeUnit;
+import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 
 /**
  * The rules Spring Modulith does not cover. They take the packages as parameters so that
@@ -31,6 +43,47 @@ final class ArchitectureRules {
                         sharedPackage + ".money..",
                         sharedPackage + ".measure..")
                 .because("the solver is a pure function of its input (A-3)");
+    }
+
+    /** Plain Java and Jackson's annotations, its own package and the named classes. */
+    static ArchRule plainValues(String valuesPackage, Class<?>... relatives) {
+        DescribedPredicate<JavaClass> allowed = resideInAnyPackage("java..", valuesPackage, "com.fasterxml.jackson.annotation");
+        for (Class<?> relative : relatives) {
+            allowed = allowed.or(type(relative));
+        }
+        return classes().that().resideInAPackage(valuesPackage).should().onlyDependOnClassesThat(allowed);
+    }
+
+    /** A record or an enum has no way to hold a changing field by accident. */
+    static ArchRule onlyRecordsAndEnums(String valuesPackage) {
+        return classes().that().resideInAPackage(valuesPackage).and().doNotHaveSimpleName("package-info")
+                .should(new ArchCondition<>("be a record or an enum") {
+                    @Override
+                    public void check(JavaClass item, ConditionEvents events) {
+                        events.add(new SimpleConditionEvent(item, item.isEnum() || item.isRecord(), item.getName()));
+                    }
+                });
+    }
+
+    /** Money and quantities are never binary floating point. */
+    static ArchRule noFloatingPointFields(String... packages) {
+        return noFields().that().areDeclaredInClassesThat().resideInAnyPackage(packages)
+                .should().haveRawType(double.class).orShould().haveRawType(float.class)
+                .orShould().haveRawType(Double.class).orShould().haveRawType(Float.class);
+    }
+
+    /** Not even as an argument or a result, where a value would pass through one on its way in. */
+    static ArchRule noFloatingPointSignatures(String... packages) {
+        Set<String> floating = Set.of("double", "float", "java.lang.Double", "java.lang.Float");
+        return noCodeUnits().that().areDeclaredInClassesThat().resideInAnyPackage(packages)
+                .should(new ArchCondition<>("take or return floating point") {
+                    @Override
+                    public void check(JavaCodeUnit item, ConditionEvents events) {
+                        boolean found = floating.contains(item.getRawReturnType().getName())
+                                || item.getRawParameterTypes().stream().anyMatch(type -> floating.contains(type.getName()));
+                        events.add(new SimpleConditionEvent(item, found, item.getFullName()));
+                    }
+                });
     }
 
     /** {@code from} must not use any of {@code forbidden}. */

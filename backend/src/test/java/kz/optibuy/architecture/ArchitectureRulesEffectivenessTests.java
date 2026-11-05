@@ -43,6 +43,28 @@ class ArchitectureRulesEffectivenessTests {
     }
 
     @Test
+    void theRulesForValueTypesAcceptARecordOfExactValues() {
+        JavaClasses good = classesIn("archfixture.values.good");
+
+        assertThat(ArchitectureRules.plainValues("archfixture.values.good").evaluate(good).hasViolation()).isFalse();
+        assertThat(ArchitectureRules.onlyRecordsAndEnums("archfixture.values.good").evaluate(good).hasViolation()).isFalse();
+        assertThat(ArchitectureRules.noFloatingPointFields("archfixture.values.good").evaluate(good).hasViolation()).isFalse();
+        assertThat(ArchitectureRules.noFloatingPointSignatures("archfixture.values.good").evaluate(good).hasViolation()).isFalse();
+    }
+
+    @Test
+    void theRulesForValueTypesCatchWhatTheyAreFor() {
+        assertThat(ArchitectureRules.plainValues("archfixture.values.framework")
+                .evaluate(classesIn("archfixture.values.framework")).hasViolation()).isTrue();
+        assertThat(ArchitectureRules.onlyRecordsAndEnums("archfixture.values.mutable")
+                .evaluate(classesIn("archfixture.values.mutable")).hasViolation()).isTrue();
+        assertThat(ArchitectureRules.noFloatingPointFields("archfixture.values.floatfield")
+                .evaluate(classesIn("archfixture.values.floatfield")).hasViolation()).isTrue();
+        assertThat(ArchitectureRules.noFloatingPointSignatures("archfixture.values.floatsignature")
+                .evaluate(classesIn("archfixture.values.floatsignature")).hasViolation()).isTrue();
+    }
+
+    @Test
     void theEngineMayUseTheSolverBasePackageButNotItsSubPackages() {
         JavaClasses solver = classesIn("archfixture.solver");
 

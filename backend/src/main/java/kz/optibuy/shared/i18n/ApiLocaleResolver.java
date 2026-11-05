@@ -28,9 +28,10 @@ import org.springframework.web.servlet.LocaleResolver;
  * of it is listed: {@code ru-RU,ru;q=0} rules out Russian. If the client excludes everything we have,
  * the answer is still in Russian: a readable error beats a 406.
  * <p>
- * A decision of the header or the profile is kept for the request: {@code DispatcherServlet} asks every
- * time the locale is read, and the profile step may cost a database query. "No language in the profile"
- * is not kept, because the same request may log the user in a moment later.
+ * The result is kept for the request once the header decided, the profile gave a language or the profile
+ * failed: {@code DispatcherServlet} asks every time the locale is read, and the profile step may cost a
+ * database query. "No language in the profile" is not kept, because the same request may log the user
+ * in a moment later.
  */
 public final class ApiLocaleResolver implements LocaleResolver {
 
@@ -54,11 +55,29 @@ public final class ApiLocaleResolver implements LocaleResolver {
         }
         List<Locale.LanguageRange> ranges = parse(Collections.list(request.getHeaders(HttpHeaders.ACCEPT_LANGUAGE)));
         Set<Locale> excluded = excluded(ranges);
-        Optional<Locale> decided = fromHeader(ranges, excluded)
-                .or(() -> profileLanguage().filter(language -> !excluded.contains(language)));
-        decided.ifPresent(language -> request.setAttribute(DECIDED, language));
-        return decided.orElseGet(() -> ApiLanguages.ALL.stream().filter(language -> !excluded.contains(language))
-                .findFirst().orElse(ApiLanguages.DEFAULT));
+        Optional<Locale> header = fromHeader(ranges, excluded);
+        if (header.isPresent()) {
+            return keep(request, header.get());
+        }
+        try {
+            Optional<Locale> saved = profileLanguage();
+            Locale chosen = saved.filter(language -> !excluded.contains(language)).orElseGet(() -> firstAllowed(excluded));
+            return saved.isPresent() ? keep(request, chosen) : chosen;
+        } catch (RuntimeException e) {
+            // Choosing a language must never be the reason an error response fails, or waits for a timeout again.
+            log.warn("Could not read the language of the profile ({})", e.getClass().getSimpleName());
+            return keep(request, firstAllowed(excluded));
+        }
+    }
+
+    private static Locale keep(HttpServletRequest request, Locale language) {
+        request.setAttribute(DECIDED, language);
+        return language;
+    }
+
+    private static Locale firstAllowed(Set<Locale> excluded) {
+        return ApiLanguages.ALL.stream().filter(language -> !excluded.contains(language)).findFirst()
+                .orElse(ApiLanguages.DEFAULT);
     }
 
     private static Optional<Locale> fromHeader(List<Locale.LanguageRange> ranges, Set<Locale> excluded) {
@@ -108,16 +127,10 @@ public final class ApiLocaleResolver implements LocaleResolver {
         return excluded;
     }
 
-    /** Choosing a language must never be the reason an error response fails. */
     private Optional<Locale> profileLanguage() {
-        try {
-            ProfileLocaleProvider provider = profile.getIfAvailable();
-            return provider == null ? Optional.empty()
-                    : provider.current().flatMap(locale -> ApiLanguages.of(locale.getLanguage()));
-        } catch (RuntimeException e) {
-            log.warn("Could not read the language of the profile ({})", e.getClass().getSimpleName());
-            return Optional.empty();
-        }
+        ProfileLocaleProvider provider = profile.getIfAvailable();
+        return provider == null ? Optional.empty()
+                : provider.current().flatMap(locale -> ApiLanguages.of(locale.getLanguage()));
     }
 
     private static String primarySubtag(Locale.LanguageRange range) {

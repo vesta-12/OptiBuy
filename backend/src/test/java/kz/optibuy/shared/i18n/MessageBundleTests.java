@@ -282,7 +282,7 @@ class MessageBundleTests {
         return codes;
     }
 
-    /** {@code from} is where the key starts, right after the opening bracket of the call. */
+    /** {@code from} is the opening quote of the key. Enough for how the calls are written: a char literal of a comma would miscount and fail the test. */
     private static int argumentsAfterTheKey(String source, int from) {
         int depth = 0;
         int commas = 0;

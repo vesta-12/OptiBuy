@@ -83,7 +83,6 @@ class ApiMessagesTests {
         }
     }
 
-    /** A wrong argument for a text must not lose the status of the error being reported. */
     @Test
     void aBrokenKazakhTextFallsBackToRussian() {
         source.addMessage("KEY", ApiLanguages.KK, "мән {0,number,#}");
@@ -93,6 +92,7 @@ class ApiMessagesTests {
                 .isEqualTo(new ApiMessages.Localized("значение not a number", ApiLanguages.RU));
     }
 
+    /** A wrong argument for a text must not lose the status of the error being reported. */
     @Test
     void aTextThatCannotBeFormattedGivesTheGenericText() {
         source.addMessage("KEY", ApiLanguages.RU, "значение {0,number,#}");

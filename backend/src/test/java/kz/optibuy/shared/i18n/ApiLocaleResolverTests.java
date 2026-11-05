@@ -206,6 +206,37 @@ class ApiLocaleResolverTests {
         assertThat(reads).hasValue(1);
     }
 
+    /** With the database down, every read could wait for a timeout. */
+    @Test
+    void aFailingProfileIsAskedOncePerRequest() {
+        AtomicInteger reads = new AtomicInteger();
+        ApiLocaleResolver resolver = resolver(() -> {
+            reads.incrementAndGet();
+            throw new IllegalStateException("database is down");
+        });
+        MockHttpServletRequest request = request();
+
+        assertThat(resolver.resolveLocale(request)).isEqualTo(ApiLanguages.RU);
+        assertThat(resolver.resolveLocale(request)).isEqualTo(ApiLanguages.RU);
+
+        assertThat(reads).hasValue(1);
+    }
+
+    @Test
+    void aProfileLanguageTheHeaderExcludesIsReadOncePerRequest() {
+        AtomicInteger reads = new AtomicInteger();
+        ApiLocaleResolver resolver = resolver(() -> {
+            reads.incrementAndGet();
+            return Optional.of(ApiLanguages.KK);
+        });
+        MockHttpServletRequest request = request("kk;q=0");
+
+        assertThat(resolver.resolveLocale(request)).isEqualTo(ApiLanguages.RU);
+        assertThat(resolver.resolveLocale(request)).isEqualTo(ApiLanguages.RU);
+
+        assertThat(reads).hasValue(1);
+    }
+
     /** The request that logs the user in: nothing in the profile before, a language after. */
     @Test
     void anEmptyProfileIsNotKeptForTheRequest() {

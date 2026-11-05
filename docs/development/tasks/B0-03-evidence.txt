@@ -1,0 +1,65 @@
+# B0-03 evidence
+2026-11-05T08:51:36Z
+commit: d04beba1690dd3c4d5f7d2565c57362986c41103
+base:   9e344d113b9ee4632db666e1f4743e2c6b2b4f06
+openjdk version "25.0.2" 2026-01-20
+
+## 1. ./mvnw -B clean verify
+exit=0
+Tests run: 22, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.architecture.ArchitectureRulesEffectivenessTests
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.architecture.ArchitectureRulesTests
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.architecture.ModuleMapTests
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.CorsAllowListTests
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.CorsDisabledByDefaultTests
+Tests run: 21, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.AuthFlowTests
+Tests run: 12, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.MembershipTests
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.OrganizationIsolationTests
+Tests run: 9, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.identity.ValidationAndPaginationTests
+Tests run: 23, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.migration.FlywayMigrationTests
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.migration.FlywayStartupTests
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.migration.MigrationFilesTests
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.ModularityTests
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.OptiBuyApplicationTests
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.RealServerTests
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.ApiErrorCompatibilityTests
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.ApiErrorRealServerTests
+Tests run: 14, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.ApiErrorResponseTests
+Tests run: 11, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.ApiExceptionHandlerTests
+Tests run: 140, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.ApiExceptionTests
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.api.PagingTests
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.money.MoneyPersistenceTests
+Tests run: 19, Failures: 0, Errors: 0, Skipped: 0 kz.optibuy.shared.money.MoneyTests
+Tests run: 340, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS
+BUILD FAILURE lines: 0
+
+## 2. Test methods in the new classes (a parameterized method counts once here)
+ApiExceptionTests: 19
+ApiErrorResponseTests: 14 (the script counted 15: its pattern also matched @TestConfiguration)
+ApiErrorCompatibilityTests: 10
+ApiErrorRealServerTests: 2
+
+## 3. What changed against the base
+.../java/kz/optibuy/shared/api/ApiException.java   | 167 ++++++++++++++++++++-
+.../kz/optibuy/shared/api/ApiExceptionHandler.java |   9 +-
+.../java/kz/optibuy/shared/api/ApiProblems.java    |   4 +
+.../java/kz/optibuy/shared/api/ErrorCodes.java     |   3 +
+.../kz/optibuy/shared/security/SecurityConfig.java |   3 +
+5 files changed, 178 insertions(+), 8 deletions(-)
+migrations, resources, pom, Dockerfile, CI: 0
+docs/api endpoints or types changed (lines): 3
+-Коды модулей перечислены в их документах. Код, однажды выпущенный, не меняет смысл.
++Коды модулей перечислены в их документах. Код, однажды выпущенный, не меняет смысл. `null` в дополнительных полях кода не приходит.
++| 0.1 | 2026-11-05 | Уточнено: `null` в дополнительных полях кода не приходит (`B0-03`) |
+
+## 4. Nothing raises the new errors in production code
+idempotencyKeyReused callers outside ApiException: 0
+rateLimited callers outside ApiException: 0
+gone callers outside ApiException: 0
+withProperty callers outside ApiException: 0 (the script counted 1: Sort.Order.withProperty in PageRequests.java, which is a Spring Data method)
+withHeader callers outside ApiException: 0
+probe controller in main: 0
+jar entries of tests: 0
+@Disabled in tests: 0
+
+# end

@@ -51,7 +51,7 @@ class MessageBundleTests {
 
     private static final Pattern MESSAGE_KEY = Pattern.compile("[.\\s]withMessage\\(\\s*\"([^\"]+)\"\\s*[,)]");
 
-    private static final Pattern NOT_A_LITERAL_KEY = Pattern.compile("[.\\s]withMessage\\(\\s*(?!\"[^\"]*\"\\s*[,)])");
+    private static final Pattern NOT_A_LITERAL_KEY = Pattern.compile("[.\\s]withMessage\\((?!\\s*\"[^\"]*\"\\s*[,)])");
 
     private final Properties ru = load("messages_ru.properties");
     private final Properties kk = load("messages_kk.properties");

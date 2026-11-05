@@ -27,7 +27,8 @@ public class TestcontainersConfiguration {
 
     private static final PostgreSQLContainer POSTGRES =
             new PostgreSQLContainer(DockerImageName.parse("postgres:18-alpine"))
-                    .withCommand("postgres", "-c", "max_connections=" + MAX_CONNECTIONS);
+                    // the command replaces the default of the module, which also turns fsync off for speed
+                    .withCommand("postgres", "-c", "max_connections=" + MAX_CONNECTIONS, "-c", "fsync=off");
 
     static {
         POSTGRES.start();

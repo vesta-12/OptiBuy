@@ -16,6 +16,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
@@ -204,12 +206,28 @@ class RouteChecksEffectivenessTests extends IntegrationTestSupport {
         assertThatCode(() -> check(named)).doesNotThrowAnyException();
     }
 
-    /** A list that shows everything to everyone, as it would on a big database: the fixture must find it on the first page. */
     @Test
-    void aListInAFixtureMustSortTheNewestFirst() {
-        RouteEntry unsorted = RouteEntry.authenticated(GET, "/api/organizations", 200, w -> RouteRequest.of("/api/organizations?page=0&size=20"));
+    void aVersionUnderAnotherNameIsNotIgnored() {
+        RouteEntry named = RouteEntry.organization(PATCH, BASE + "ignores-named-version", Permission.ORGANIZATION_UPDATE, 200,
+                w -> RouteRequest.of("/api/test-routes/" + w.organization + "/ignores-named-version", Map.of("cartVersion", w.organizationVersion())))
+                .withVersionField("cartVersion");
 
-        caught(unsorted, "must sort the newest first");
+        caught(named, "with a stale version: expected 409 CONCURRENT_MODIFICATION, got 200");
+    }
+
+    /** On a big database these pages would not hold the objects of the check, so a leak in the list would not show. */
+    @ParameterizedTest
+    @ValueSource(strings = {"page=0&size=20", "page=0&size=20&sort=name,desc", "page=0&size=20&sort=createdAt,asc", "page=3&size=20&sort=createdAt,desc",
+        "size=20&sort=createdAt,desc", "page=0&q=x,desc"})
+    void aListInAFixtureMustAskForTheNewestObjects(String query) {
+        caught(RouteEntry.authenticated(GET, "/api/organizations", 200, w -> RouteRequest.of("/api/organizations?" + query)), "must ask for page 0 and sort by a date");
+    }
+
+    @Test
+    void aListThatDoesNotHoldTheObjectsOfTheCheckIsCaught() {
+        RouteEntry empty = RouteEntry.authenticated(GET, "/api/test-routes-open/empty-list", 200, w -> RouteRequest.of("/api/test-routes-open/empty-list"));
+
+        caught(empty, "the list does not hold the objects of this check");
     }
 
     @Test
@@ -234,6 +252,16 @@ class RouteChecksEffectivenessTests extends IntegrationTestSupport {
 
         caught(shared, "foreign productId through the outsider's own organization: expected 404 NOT_FOUND, got 200");
         assertThatCode(() -> check(shared.sharedObject("productId"))).doesNotThrowAnyException();
+    }
+
+    /** Marking one object as shared must not switch off the check of the other. */
+    @Test
+    void aSharedObjectDoesNotExcuseTheOtherOne() {
+        RouteEntry entry = RouteEntry.organization(DELETE, BASE + "shared/{productId}/idor/{membershipId}", Permission.ORGANIZATION_UPDATE, 200,
+                w -> RouteRequest.of("/api/test-routes/" + w.organization + "/shared/" + UUID.randomUUID() + "/idor/" + w.removableMembership))
+                .sharedObject("productId");
+
+        caught(entry, "foreign membershipId through the outsider's own organization: expected 404 NOT_FOUND, got 200");
     }
 
     private static RouteEntry probeWithoutVersion() {
@@ -359,6 +387,11 @@ class RouteChecksEffectivenessTests extends IntegrationTestSupport {
 
         OpenProbeController(JdbcTemplate jdbc) {
             this.jdbc = jdbc;
+        }
+
+        @GetMapping("/empty-list")
+        Map<String, List<String>> emptyList() {
+            return Map.of("items", List.of());
         }
 
         @GetMapping("/all-people")
@@ -511,6 +544,20 @@ class RouteChecksEffectivenessTests extends IntegrationTestSupport {
             if (!remembered.contains(user.id() + "/" + organizationId)) {
                 access.require(organizationId, user.id(), Permission.ORGANIZATION_READ);
                 remembered.add(user.id() + "/" + organizationId);
+            }
+        }
+
+        @PatchMapping("/ignores-named-version")
+        void ignoresNamedVersion(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID organizationId, @RequestBody Map<String, Long> body) {
+            update(user, organizationId);
+            write(organizationId);
+        }
+
+        @DeleteMapping("/shared/{productId}/idor/{membershipId}")
+        void sharedThenIdor(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID organizationId, @PathVariable UUID productId, @PathVariable UUID membershipId) {
+            update(user, organizationId);
+            if (jdbc.update("delete from organization_membership where id = ?", membershipId) == 0) {
+                throw ApiException.notFound("Membership not found").withMessage("NOT_FOUND.membership");
             }
         }
 

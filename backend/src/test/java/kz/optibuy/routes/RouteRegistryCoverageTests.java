@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.servlet.HandlerMapping;
@@ -62,6 +63,10 @@ class RouteRegistryCoverageTests extends IntegrationTestSupport {
         assertThat(context.getBean(BeanNameUrlHandlerMapping.class).getHandlerMap()).isEmpty();
         assertThat(context.getBean("resourceHandlerMapping", SimpleUrlHandlerMapping.class).getHandlerMap().keySet())
                 .noneMatch(path -> path.startsWith("/api"));
+        // the handler of /** would also serve a file from here, behind nothing but the login
+        for (String folder : List.of("static", "public", "resources", "META-INF/resources")) {
+            assertThat(new ClassPathResource(folder + "/api").exists()).as(folder).isFalse();
+        }
     }
 
     /** A filter added inside the security chain is not registered with the server, and it could answer by itself. */

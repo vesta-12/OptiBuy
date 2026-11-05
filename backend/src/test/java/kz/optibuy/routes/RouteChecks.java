@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.http.server.PathContainer;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
@@ -71,7 +72,7 @@ public final class RouteChecks {
 
     private void publicRoute() {
         RouteWorld world = new RouteWorld(transport);
-        succeeds("positive control, no session", world.anonymous(), request(world), world, Set.of());
+        succeeds("positive control, no session", world.anonymous(), request(world), world, Set.of(), Set.of());
         if (entry.changesState()) {
             csrfRefused(world.anonymous(), world);
         }
@@ -81,7 +82,7 @@ public final class RouteChecks {
         RouteWorld world = new RouteWorld(transport);
         RouteRequest request = request(world);
         // the outsider is logged in like anyone else, and nothing of the other organization is theirs
-        succeeds("positive control, logged in", world.outsider, request, world, world.victimMarkers());
+        succeeds("positive control, logged in", world.outsider, request, world, world.victimMarkers(), world.outsiderMarkers());
         refused("no session", world.anonymous(), request(world), Csrf.VALID, 401, "UNAUTHENTICATED", false, world);
         if (entry.changesState()) {
             csrfRefused(world.outsider, world);
@@ -105,7 +106,7 @@ public final class RouteChecks {
         for (MembershipRole role : allowed) {
             RouteWorld world = new RouteWorld(transport);
             RouteRequest request = organizationRequest(world);
-            succeeds("positive control, " + role, world.withRole(role), request, world, world.outsiderMarkers());
+            succeeds("positive control, " + role, world.withRole(role), request, world, world.outsiderMarkers(), world.victimMarkers());
         }
 
         RouteWorld world = new RouteWorld(transport);
@@ -153,7 +154,7 @@ public final class RouteChecks {
     private void formerMember(RouteWorld world, RouteRequest request, MembershipRole role) {
         RouteWorld.Member member = world.newMember(role);
         if (!entry.changesState()) {
-            succeeds("former member, while still a member", member.session(), request, world, world.outsiderMarkers());
+            succeeds("former member, while still a member", member.session(), request, world, world.outsiderMarkers(), world.victimMarkers());
         }
         world.remove(member);
         refused("former member, in the same session", member.session(), request, Csrf.VALID, 404, "NOT_FOUND", true, world);
@@ -181,11 +182,34 @@ public final class RouteChecks {
         if (!pattern().matches(PathContainer.parsePath(request.path()))) {
             throw new AssertionError(entry + ": the fixture goes to " + request.uri() + ", which is another route");
         }
-        // the search for data of other organizations sees the first page only, and the database of the tests is big
-        if (request.uri().contains("page=") && !request.uri().contains(",desc")) {
-            throw new AssertionError(entry + ": a list in a fixture must sort the newest first, or the objects of this check are not on its page: " + request.uri());
-        }
+        listSeesTheNewestObjects(request);
         return request;
+    }
+
+    /**
+     * The search for data of other organizations sees one page, and the database of the tests is big. Sorted by a
+     * name, the page would hold other rows, so a leak would not show.
+     */
+    private void listSeesTheNewestObjects(RouteRequest request) {
+        MultiValueMap<String, String> query = UriComponentsBuilder.fromUriString(request.uri()).build().getQueryParams();
+        if (!query.containsKey("page") && !query.containsKey("sort")) {
+            return;
+        }
+        String sort = query.getFirst("sort");
+        boolean firstPage = "0".equals(query.getFirst("page"));
+        boolean newestFirst = sort != null && sort.matches("(?i)[a-zA-Z]+At,desc");
+        if (!firstPage || !newestFirst) {
+            throw new AssertionError(entry + ": a list in a fixture must ask for page 0 and sort by a date, newest first, "
+                    + "or the objects of this check are not on its page: " + request.uri());
+        }
+    }
+
+    /** A list without the objects of this check says nothing about whose objects it shows. */
+    private void listHoldsTheObjectsOfThisCheck(String scenario, Answer answer, Set<String> theirs) {
+        if (answer.body().contains("\"items\":") && theirs.stream().noneMatch(answer.body()::contains)) {
+            throw new AssertionError(entry + ": " + scenario + ": the list does not hold the objects of this check, "
+                    + "so finding nothing foreign in it proves nothing: " + answer.body());
+        }
     }
 
     private PathPattern pattern() {
@@ -202,12 +226,12 @@ public final class RouteChecks {
         values.putAll(changed);
         values.keySet().stream().filter(RouteEntry.ORGANIZATION_VARIABLES::contains).toList()
                 .forEach(variable -> values.put(variable, organization.toString()));
-        String path = UriComponentsBuilder.fromPath(entry.template()).buildAndExpand(values).encode().toUriString();
+        String path = UriComponentsBuilder.fromPath(entry.template()).encode().buildAndExpand(values).toUriString();
         int query = request.uri().indexOf('?');
         return new RouteRequest(query < 0 ? path : path + request.uri().substring(query), request.body());
     }
 
-    private void succeeds(String scenario, Session session, RouteRequest request, RouteWorld world, Set<String> notTheirs) {
+    private void succeeds(String scenario, Session session, RouteRequest request, RouteWorld world, Set<String> notTheirs, Set<String> theirs) {
         String before = database.fingerprint();
         Answer answer = session.call(entry.method(), request.uri(), request.body(), Csrf.VALID);
         if (answer.status() != entry.success()) {
@@ -216,6 +240,7 @@ public final class RouteChecks {
         }
         reachedTheRoute(scenario, answer);
         holdsNothingOf(scenario, answer, notTheirs);
+        listHoldsTheObjectsOfThisCheck(scenario, answer, theirs);
         String after = database.fingerprint();
         if (!entry.changesState() && !before.equals(after)) {
             throw new AssertionError(entry + ": " + scenario + ": a read changed the data");

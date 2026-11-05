@@ -109,7 +109,7 @@ public final class RouteCoverage {
         if ((underOrganization || namesOrganization) && entry.access() != RouteAccess.ORGANIZATION) {
             problems.add("has an organization in its path, so it must be ORGANIZATION: " + entry + " is " + entry.access());
         }
-        if (underOrganization && !RouteEntry.ORGANIZATION_VARIABLES.contains(variables.getFirst())) {
+        if (underOrganization && (variables.isEmpty() || !RouteEntry.ORGANIZATION_VARIABLES.contains(variables.getFirst()))) {
             problems.add("name the organization organizationId or orgId, so the checks can tell it from a nested object: " + entry);
         }
         if (entry.access() == RouteAccess.ORGANIZATION && !namesOrganization) {

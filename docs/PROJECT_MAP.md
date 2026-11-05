@@ -56,7 +56,8 @@
 ### Backend (`backend/`)
 | Путь | Что |
 |---|---|
-| `src/main/java/kz/optibuy/shared/` | `api` (единый problem+json, `ApiException` с полями и заголовками, PageResponse, сортировка по белому списку), `money/Money`, `security` (SecurityConfig, CORS, обработчики 401/403) |
+| `src/main/resources/messages_{ru,kk}.properties` | Тексты ошибок API. Перевод на казахский — черновик (`K-2`) |
+| `src/main/java/kz/optibuy/shared/` | `i18n` (выбор языка, тексты), `api` (единый problem+json, `ApiException` с полями и заголовками, PageResponse, сортировка по белому списку), `money/Money`, `security` (SecurityConfig, CORS, обработчики 401/403) |
 | `src/main/java/kz/optibuy/identity/` | Публичный контракт: `OrganizationAccess`, `AuthenticatedUser`, `Permission`, `MembershipRole`, `OrganizationType`; внутри — `api/`, `service/`, `persistence/` |
 | `src/main/java/kz/optibuy/{reference,files,supplier,delivery,catalog,relationships,optimization,procurement}/` | `package-info.java` с границей модуля и разрешёнными зависимостями; `optimization/engine` — будущий алгоритм решателя |
 | `src/main/resources/application.yml` | Конфигурация; секреты только из окружения |

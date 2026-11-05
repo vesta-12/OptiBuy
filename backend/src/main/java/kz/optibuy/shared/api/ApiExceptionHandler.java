@@ -46,7 +46,10 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ApiException.class)
     ResponseEntity<Object> handleApiException(ApiException ex, WebRequest request) {
         ProblemDetail problem = ApiProblems.of(ex.getStatus(), ex.getCode(), ex.getMessage());
-        return handleExceptionInternal(ex, problem, new HttpHeaders(), ex.getStatus(), request);
+        ex.getProperties().forEach(problem::setProperty);
+        HttpHeaders headers = new HttpHeaders();
+        ex.getHeaders().forEach(headers::set);
+        return handleExceptionInternal(ex, problem, headers, ex.getStatus(), request);
     }
 
     /** Only reachable when an access check is thrown from inside a controller or service. */

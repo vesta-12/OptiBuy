@@ -26,8 +26,11 @@ public record RouteEntry(HttpMethod method, String template, RouteAccess access,
         Function<RouteWorld, RouteRequest> request, boolean filterRoute, boolean branchScoped, boolean notVersioned,
         Set<String> sharedObjects, String versionField) {
 
-    /** How the organization is named in a path. Anything else is a nested object. */
-    static final Set<String> ORGANIZATION_VARIABLES = Set.of("organizationId", "orgId", "cafeOrgId");
+    /**
+     * How the organization is named in a path: {@code organizationId} in the code, the others as the contracts
+     * write them (01, 03, 06). Anything else is a nested object.
+     */
+    static final Set<String> ORGANIZATION_VARIABLES = Set.of("organizationId", "orgId", "cafeOrgId", "supplierOrgId");
 
     public static RouteEntry publicRoute(HttpMethod method, String template, int success, Function<RouteWorld, RouteRequest> request) {
         return new RouteEntry(method, template, RouteAccess.PUBLIC, null, success, request, false, false, false, Set.of(), "version");

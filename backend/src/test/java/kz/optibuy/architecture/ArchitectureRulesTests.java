@@ -11,7 +11,7 @@ import com.tngtech.archunit.core.importer.ImportOption;
 
 import kz.optibuy.shared.i18n.ApiLanguages;
 import kz.optibuy.shared.money.DecimalText;
-import kz.optibuy.shared.money.InvalidValueException;
+import kz.optibuy.shared.api.InvalidValueException;
 import kz.optibuy.shared.money.Money;
 
 /**

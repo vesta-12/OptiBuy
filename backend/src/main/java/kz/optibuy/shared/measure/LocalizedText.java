@@ -5,7 +5,7 @@ import java.util.Locale;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import kz.optibuy.shared.i18n.ApiLanguages;
-import kz.optibuy.shared.money.InvalidValueException;
+import kz.optibuy.shared.api.InvalidValueException;
 
 /**
  * A text in Russian and, if it has been translated, in Kazakh ({@code D-17}). Russian is required.

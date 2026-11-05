@@ -6,7 +6,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-import kz.optibuy.shared.money.InvalidValueException;
+import kz.optibuy.shared.api.InvalidValueException;
 
 /**
  * What one package holds: {@code innerCount} items of {@code content} each. A crate of 6 × 1 L is

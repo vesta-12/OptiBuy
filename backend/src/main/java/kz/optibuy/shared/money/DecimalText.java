@@ -3,6 +3,8 @@ package kz.optibuy.shared.money;
 import java.math.BigDecimal;
 import java.util.regex.Pattern;
 
+import kz.optibuy.shared.api.InvalidValueException;
+
 /**
  * The contract's {@code Decimal}: a decimal number in a JSON string, such as {@code "20"}, {@code "1.5"}
  * or {@code "7200.00"}. A JSON number could already have been through a float in the client, and text

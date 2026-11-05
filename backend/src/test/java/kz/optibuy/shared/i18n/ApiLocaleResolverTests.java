@@ -206,6 +206,22 @@ class ApiLocaleResolverTests {
         assertThat(reads).hasValue(1);
     }
 
+    @Test
+    void aFailingProfileStillRespectsTheExclusion() {
+        ApiLocaleResolver resolver = resolver(() -> {
+            throw new IllegalStateException("database is down");
+        });
+        MockHttpServletRequest request = request("ru;q=0");
+
+        assertThat(resolver.resolveLocale(request)).isEqualTo(ApiLanguages.KK);
+        assertThat(resolver.resolveLocale(request)).isEqualTo(ApiLanguages.KK);
+    }
+
+    @Test
+    void whenEverythingIsExcludedTheProfileDoesNotDecide() {
+        assertThat(resolver(() -> Optional.of(ApiLanguages.KK)).resolveLocale(request("ru;q=0,kk;q=0"))).isEqualTo(ApiLanguages.RU);
+    }
+
     /** With the database down, every read could wait for a timeout. */
     @Test
     void aFailingProfileIsAskedOncePerRequest() {

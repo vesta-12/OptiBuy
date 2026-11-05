@@ -28,10 +28,10 @@ import org.springframework.web.servlet.LocaleResolver;
  * of it is listed: {@code ru-RU,ru;q=0} rules out Russian. If the client excludes everything we have,
  * the answer is still in Russian: a readable error beats a 406.
  * <p>
- * The result is kept for the request once the header decided, the profile gave a language or the profile
- * failed: {@code DispatcherServlet} asks every time the locale is read, and the profile step may cost a
- * database query. "No language in the profile" is not kept, because the same request may log the user
- * in a moment later.
+ * The result is kept for the request once the header decided, the profile gave a language we support or
+ * the profile failed: {@code DispatcherServlet} asks every time the locale is read, and the profile step
+ * may cost a database query. "No language in the profile" is not kept, because the same request may log
+ * the user in a moment later.
  */
 public final class ApiLocaleResolver implements LocaleResolver {
 

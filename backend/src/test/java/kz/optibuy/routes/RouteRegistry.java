@@ -12,7 +12,7 @@ import java.util.UUID;
 import kz.optibuy.identity.Permission;
 
 /**
- * Every API route and what it promises. A route that is not here fails the build, see
+ * Every API route and what it promises. A controller route that is not here fails the build, see
  * {@code RouteRegistryCoverageTests}, and every entry is run through {@code RouteChecks}.
  * <p>
  * A PR that adds or changes a route updates this list in the same PR ({@code AGENTS.md}). How to write an
@@ -49,9 +49,7 @@ public final class RouteRegistry {
                     w -> RouteRequest.of("/api/organizations/" + w.organization + "/members",
                             Map.of("email", w.registeredEmail, "role", "MEMBER"))),
             RouteEntry.organization(DELETE, ORGANIZATION + "/members/{membershipId}", Permission.MEMBERS_MANAGE, 204,
-                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/members/" + w.removableMembership))
-                    .withForeignObject(w -> RouteRequest.of(
-                            "/api/organizations/" + w.outsiderOrganization + "/members/" + w.removableMembership)));
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/members/" + w.removableMembership)));
 
     private RouteRegistry() {
     }

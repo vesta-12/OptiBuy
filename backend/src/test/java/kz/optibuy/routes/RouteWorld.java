@@ -2,6 +2,7 @@ package kz.optibuy.routes;
 
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.http.HttpMethod;
@@ -14,12 +15,16 @@ import kz.optibuy.routes.RouteTransport.Csrf;
 import kz.optibuy.routes.RouteTransport.Session;
 
 /**
- * Made-up users and organizations for one check, all created through the public API. Everything a fixture
- * points at really exists: a 404 here means access was refused, not that the object is missing.
+ * Made-up users and organizations for one check, all created through the public API. A fixture points at these
+ * objects, and the positive control proves it did: a 404 here means access was refused, not that the object is missing.
  */
 public final class RouteWorld {
 
     public static final String PASSWORD = "correct horse battery staple";
+
+    /** A member of the organization, with their session. */
+    record Member(Session session, UUID membershipId) {
+    }
 
     final RouteTransport transport;
     /** The organization under test and its OWNER. */
@@ -34,16 +39,23 @@ public final class RouteWorld {
     public final String registeredEmail;
 
     private final Map<MembershipRole, Session> roles = new EnumMap<>(MembershipRole.class);
+    private final String organizationName = "Route Org " + UUID.randomUUID();
+    private final String outsiderOrganizationName = "Route Outsider Org " + UUID.randomUUID();
+    private final String ownerEmail;
+    private final String removableEmail;
+    private final String outsiderEmail;
 
     public RouteWorld(RouteTransport transport) {
         this.transport = transport;
-        owner = logIn(register());
-        organization = createOrganization(owner, "Route Owner Org");
+        ownerEmail = register();
+        owner = logIn(ownerEmail);
+        organization = createOrganization(owner, organizationName);
         roles.put(MembershipRole.OWNER, owner);
-        String removable = register();
-        removableMembership = addMember(removable, MembershipRole.MEMBER);
-        outsider = logIn(register());
-        outsiderOrganization = createOrganization(outsider, "Route Outsider Org");
+        removableEmail = register();
+        removableMembership = addMember(removableEmail, MembershipRole.MEMBER);
+        outsiderEmail = register();
+        outsider = logIn(outsiderEmail);
+        outsiderOrganization = createOrganization(outsider, outsiderOrganizationName);
         registeredEmail = register();
     }
 
@@ -57,23 +69,38 @@ public final class RouteWorld {
 
     /** Someone who has this role in the organization under test. */
     Session withRole(MembershipRole role) {
-        return roles.computeIfAbsent(role, wanted -> {
-            String email = register();
-            addMember(email, wanted);
-            return logIn(email);
-        });
+        return roles.computeIfAbsent(role, wanted -> newMember(wanted).session());
+    }
+
+    Member newMember(MembershipRole role) {
+        String email = register();
+        UUID membership = addMember(email, role);
+        return new Member(logIn(email), membership);
+    }
+
+    void remove(Member member) {
+        require(owner.call(HttpMethod.DELETE, "/api/organizations/" + organization + "/members/" + member.membershipId(), null, Csrf.VALID), 204);
+    }
+
+    /** What an outsider must not see. */
+    Set<String> victimMarkers() {
+        return Set.of(organization.toString(), organizationName, ownerEmail, removableEmail);
+    }
+
+    /** The same, for an answer that echoes the path it was asked about: everything but the id. */
+    Set<String> victimNames() {
+        return Set.of(organizationName, ownerEmail, removableEmail);
+    }
+
+    /** What a member of the organization under test must not see. */
+    Set<String> outsiderMarkers() {
+        return Set.of(outsiderOrganization.toString(), outsiderOrganizationName, outsiderEmail);
     }
 
     /** The version a real client would have read. Asked each time, so that a fixture never holds a stale one. */
     public long organizationVersion() {
         Answer answer = require(owner.call(HttpMethod.GET, "/api/organizations/" + organization, null, Csrf.VALID), 200);
         return ((Number) JsonPath.read(answer.body(), "$.version")).longValue();
-    }
-
-    /** Everything a denied request could have changed, as the owner sees it. */
-    String snapshot() {
-        return require(owner.call(HttpMethod.GET, "/api/organizations/" + organization, null, Csrf.VALID), 200).body()
-                + require(owner.call(HttpMethod.GET, "/api/organizations/" + organization + "/members?size=100", null, Csrf.VALID), 200).body();
     }
 
     private String register() {

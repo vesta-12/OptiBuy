@@ -3,11 +3,12 @@ package kz.optibuy.routes;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 
 import org.springframework.http.HttpMethod;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -24,6 +25,9 @@ public final class RouteCoverage {
      */
     private static final Map<String, String> FRAMEWORK_ROUTES = Map.of("/error", "kz.optibuy.shared.api.ApiErrorController");
 
+    private static final Pattern VARIABLE = Pattern.compile("\\{\\*?([^}/:]+)[^}/]*}");
+    private static final Set<String> ORGANIZATION_VARIABLES = Set.of("organizationId", "orgId");
+
     private RouteCoverage() {
     }
 
@@ -32,7 +36,7 @@ public final class RouteCoverage {
 
     /** Everything in the given mappings, with every pattern and method on its own. */
     public static Discovery discover(Collection<RequestMappingHandlerMapping> mappings) {
-        Set<RouteKey> routes = new HashSet<>();
+        Map<RouteKey, HandlerMethod> routes = new HashMap<>();
         List<String> problems = new ArrayList<>();
         for (RequestMappingHandlerMapping mapping : mappings) {
             for (Map.Entry<RequestMappingInfo, HandlerMethod> handler : mapping.getHandlerMethods().entrySet()) {
@@ -46,15 +50,20 @@ public final class RouteCoverage {
                         problems.add("mapped without an HTTP method, so it answers all of them: " + pattern + " in " + handler.getValue());
                     }
                     if (!info.getParamsCondition().isEmpty() || !info.getHeadersCondition().isEmpty()) {
-                        problems.add("two mappings could share this path by params or headers, which the registry cannot tell apart: " + pattern);
+                        problems.add("mapped by params or headers, which the registry cannot tell apart: " + pattern);
                     }
                     for (RequestMethod method : methods) {
-                        routes.add(new RouteKey(HttpMethod.valueOf(method.name()), pattern));
+                        RouteKey key = new RouteKey(HttpMethod.valueOf(method.name()), pattern);
+                        HandlerMethod other = routes.putIfAbsent(key, handler.getValue());
+                        if (other != null) {
+                            // by consumes, produces, an API version or a condition of its own: one entry cannot speak for both
+                            problems.add("two handlers share " + key + ", and the registry can only check one: " + other + " and " + handler.getValue());
+                        }
                     }
                 }
             }
         }
-        return new Discovery(routes, problems);
+        return new Discovery(routes.keySet(), problems);
     }
 
     public static List<String> problems(Discovery discovery, List<RouteEntry> entries) {
@@ -82,8 +91,15 @@ public final class RouteCoverage {
     private static List<String> ofEntry(RouteEntry entry) {
         List<String> problems = new ArrayList<>();
         String template = entry.template();
+        List<String> variables = VARIABLE.matcher(template).results().map(match -> match.group(1)).toList();
+        boolean underOrganization = template.startsWith("/api/organizations/{");
+        boolean namesOrganization = variables.stream().anyMatch(ORGANIZATION_VARIABLES::contains);
+
         if (!template.startsWith("/api/")) {
             problems.add("outside /api, where the security rules say deny: " + entry);
+        }
+        if (template.contains("*")) {
+            problems.add("a wildcard serves many paths, and one request cannot check them: " + entry);
         }
         if (template.startsWith("/api/admin") && entry.access() != RouteAccess.STAFF) {
             problems.add("/api/admin is for staff only: " + entry + " is " + entry.access());
@@ -91,11 +107,13 @@ public final class RouteCoverage {
         if (entry.access() == RouteAccess.STAFF && !template.startsWith("/api/admin")) {
             problems.add("staff routes live under /api/admin: " + entry);
         }
-        boolean inOrganization = template.matches(".*\\{org(anization)?Id\\}.*");
-        if (inOrganization && entry.access() != RouteAccess.ORGANIZATION) {
-            problems.add("has the organization in its path, so it must be ORGANIZATION: " + entry + " is " + entry.access());
+        if ((underOrganization || namesOrganization) && entry.access() != RouteAccess.ORGANIZATION) {
+            problems.add("has an organization in its path, so it must be ORGANIZATION: " + entry + " is " + entry.access());
         }
-        if (entry.access() == RouteAccess.ORGANIZATION && !inOrganization) {
+        if (underOrganization && !ORGANIZATION_VARIABLES.contains(variables.getFirst())) {
+            problems.add("name the organization organizationId or orgId, so the checks can tell it from a nested object: " + entry);
+        }
+        if (entry.access() == RouteAccess.ORGANIZATION && !namesOrganization) {
             problems.add("ORGANIZATION without the organization in its path: " + entry);
         }
         if (entry.access() == RouteAccess.ORGANIZATION && entry.permission() == null) {
@@ -104,12 +122,12 @@ public final class RouteCoverage {
         if (entry.access() != RouteAccess.ORGANIZATION && entry.permission() != null) {
             problems.add("a permission only means something inside an organization: " + entry);
         }
+        if ((entry.access() == RouteAccess.PUBLIC || entry.access() == RouteAccess.AUTHENTICATED) && !variables.isEmpty()) {
+            problems.add("an object in the path outside an organization: nothing checks whose it is yet. "
+                    + "Write that check in RouteChecks with this route: " + entry);
+        }
         if (entry.request() == null) {
             problems.add("no valid request: " + entry);
-        }
-        if (template.matches(".*\\{(?!org(anization)?Id\\})[^}]*Id\\}.*") && entry.access() == RouteAccess.ORGANIZATION
-                && entry.foreignObject() == null) {
-            problems.add("has a nested object, so it needs a foreign-object request for the IDOR check: " + entry);
         }
         return problems;
     }

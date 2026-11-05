@@ -2,9 +2,12 @@ package kz.optibuy.routes;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.http.server.PathContainer;
+import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
 
 import com.jayway.jsonpath.JsonPath;
@@ -15,29 +18,37 @@ import kz.optibuy.routes.RouteTransport.Csrf;
 import kz.optibuy.routes.RouteTransport.Session;
 
 /**
- * Runs one route through the matrix: anonymous, no CSRF, wrong CSRF, outsider, member without the
- * permission, authorized. A status alone proves little, so:
+ * Runs one route through the matrix: anonymous, no CSRF, wrong CSRF, outsider, missing organization, foreign
+ * nested object, member without the permission, former member, authorized. A status alone proves little, so:
  * <ul>
  *   <li>the positive control runs first, with the same fixture: if the request itself is wrong, it fails there;</li>
  *   <li>an error is checked by its code too: a 403 from CSRF is not a 403 from permissions;</li>
- *   <li>a refusal must come from the route under test, not from a 404 for a mistyped path;</li>
- *   <li>after a refused change, the state is read back and must be the same;</li>
+ *   <li>a refusal must come from the route under test, not from a 404 for a path nothing serves;</li>
+ *   <li>after a refusal and after a read, all data in the database must be the same;</li>
+ *   <li>an answer must not hold what belongs to another organization;</li>
+ *   <li>a stale version is replayed on {@code PATCH} and {@code PUT};</li>
  *   <li>500 fails everywhere.</li>
  * </ul>
+ * It sees only what the request of the entry holds: an id of another organization in a body or a query needs a
+ * test of its own, see "Реестр маршрутов" in {@code docs/architecture/backend.md}.
  */
 public final class RouteChecks {
 
+    private static final Set<String> ORGANIZATION_VARIABLES = Set.of("organizationId", "orgId");
+
     private final RouteEntry entry;
     private final RouteTransport transport;
+    private final DatabaseState database;
 
-    private RouteChecks(RouteEntry entry, RouteTransport transport) {
+    private RouteChecks(RouteEntry entry, RouteTransport transport, DatabaseState database) {
         this.entry = entry;
         this.transport = transport;
+        this.database = database;
     }
 
     /** @throws AssertionError naming the route and the scenario that failed */
-    public static void check(RouteEntry entry, RouteTransport transport) {
-        new RouteChecks(entry, transport).run();
+    public static void check(RouteEntry entry, RouteTransport transport, DatabaseState database) {
+        new RouteChecks(entry, transport, database).run();
     }
 
     private void run() {
@@ -59,7 +70,7 @@ public final class RouteChecks {
 
     private void publicRoute() {
         RouteWorld world = new RouteWorld(transport);
-        expectSuccess("positive control, no session", call(world.anonymous(), request(world), Csrf.VALID));
+        succeeds("positive control, no session", world.anonymous(), request(world), world, Set.of());
         if (entry.changesState()) {
             csrfRefused(world.anonymous(), world);
         }
@@ -67,8 +78,10 @@ public final class RouteChecks {
 
     private void authenticatedRoute() {
         RouteWorld world = new RouteWorld(transport);
-        expectSuccess("positive control, logged in", call(world.outsider, request(world), Csrf.VALID));
-        expect("no session", call(world.anonymous(), request(world), Csrf.VALID), 401, "UNAUTHENTICATED", false);
+        RouteRequest request = request(world);
+        // the outsider is logged in like anyone else, and nothing of the other organization is theirs
+        succeeds("positive control, logged in", world.outsider, request, world, world.victimMarkers());
+        refused("no session", world.anonymous(), request(world), Csrf.VALID, 401, "UNAUTHENTICATED", false, world);
         if (entry.changesState()) {
             csrfRefused(world.outsider, world);
         }
@@ -79,62 +92,78 @@ public final class RouteChecks {
             throw new AssertionError(entry + ": a route of an organization must name its permission");
         }
         List<MembershipRole> allowed = Arrays.stream(MembershipRole.values()).filter(role -> role.grants(entry.permission())).toList();
-        List<MembershipRole> refused = Arrays.stream(MembershipRole.values()).filter(role -> !role.grants(entry.permission())).toList();
+        List<MembershipRole> denied = Arrays.stream(MembershipRole.values()).filter(role -> !role.grants(entry.permission())).toList();
         if (allowed.isEmpty()) {
             throw new AssertionError(entry + ": no role has " + entry.permission() + ", so nothing can prove the route works");
+        }
+        if (entry.changesState() && denied.isEmpty()) {
+            throw new AssertionError(entry + ": every role may change this, so nothing shows that the permission is checked");
         }
 
         // each allowed role in a world of its own: a positive control can use up its object
         for (MembershipRole role : allowed) {
             RouteWorld world = new RouteWorld(transport);
             RouteRequest request = organizationRequest(world);
-            Session actor = world.withRole(role);
-            String before = world.snapshot();
-            expectSuccess("positive control, " + role, call(actor, request, Csrf.VALID));
-            String after = world.snapshot();
-            if (entry.changesState() && before.equals(after)) {
-                throw new AssertionError(entry + ": positive control, " + role + ": answered success but changed nothing");
-            }
-            if (!entry.changesState() && !before.equals(after)) {
-                throw new AssertionError(entry + ": positive control, " + role + ": a read changed the state");
-            }
+            succeeds("positive control, " + role, world.withRole(role), request, world, world.outsiderMarkers());
         }
 
         RouteWorld world = new RouteWorld(transport);
         RouteRequest request = organizationRequest(world);
-        // the members are added now, or adding them would look like a change the refusals let through
-        refused.forEach(world::withRole);
-        String before = world.snapshot();
 
-        expect("no session", call(world.anonymous(), request, Csrf.VALID), 401, "UNAUTHENTICATED", false);
+        refused("no session", world.anonymous(), request, Csrf.VALID, 401, "UNAUTHENTICATED", false, world);
         if (entry.changesState()) {
             // the owner may do this, so only CSRF can be the reason
             csrfRefused(world.owner, world);
         }
-        stateIsTheSame("no session or CSRF", before, world);
 
-        Answer outsider = call(world.outsider, request, Csrf.VALID);
-        expect("outsider", outsider, 404, "NOT_FOUND", true);
-        stateIsTheSame("outsider", before, world);
+        Answer outsider = refused("outsider", world.outsider, request, Csrf.VALID, 404, "NOT_FOUND", true, world);
+        Answer missing = refused("missing organization", world.outsider, elsewhere(request, world.organization.toString(), UUID.randomUUID().toString()),
+                Csrf.VALID, 404, "NOT_FOUND", true, world);
+        sameDetail("a foreign organization can be told from a missing one", outsider, missing);
 
-        // a foreign organization and one that does not exist must look the same
-        String anotherPath = request.uri().replace(world.organization.toString(), UUID.randomUUID().toString());
-        Answer missing = call(world.outsider, new RouteRequest(anotherPath, request.body()), Csrf.VALID);
-        expect("missing organization", missing, 404, "NOT_FOUND", true);
-        if (!JsonPath.<String>read(outsider.body(), "$.detail").equals(JsonPath.read(missing.body(), "$.detail"))) {
-            throw new AssertionError(entry + ": a foreign organization can be told from a missing one: " + outsider.body() + " / " + missing.body());
+        foreignObjects(world, request);
+
+        for (MembershipRole role : denied) {
+            refused("member without the permission, " + role, world.withRole(role), request, Csrf.VALID, 403, "ACCESS_DENIED", true, world);
         }
 
-        if (entry.foreignObject() != null) {
-            Answer foreign = call(world.outsider, entry.foreignObject().apply(world), Csrf.VALID);
-            expect("foreign object through the outsider's own organization", foreign, 404, "NOT_FOUND", true);
-            stateIsTheSame("foreign object", before, world);
-        }
+        formerMember(world, request, allowed.getLast());
+    }
 
-        for (MembershipRole role : refused) {
-            expect("member without the permission, " + role, call(world.withRole(role), request, Csrf.VALID), 403, "ACCESS_DENIED", true);
-            stateIsTheSame("member without the permission, " + role, before, world);
+    /**
+     * The IDOR check. The outsider has every permission in their own organization, so going through its path
+     * passes the membership check, and only the check of the object itself is left. The request is made from
+     * the fixture, not written by hand, so it always aims at the real object of the positive control.
+     */
+    private void foreignObjects(RouteWorld world, RouteRequest request) {
+        PathPattern.PathMatchInfo match = pattern().matchAndExtract(PathContainer.parsePath(request.path()));
+        for (Map.Entry<String, String> variable : match.getUriVariables().entrySet()) {
+            if (ORGANIZATION_VARIABLES.contains(variable.getKey())) {
+                continue;
+            }
+            RouteRequest foreign = elsewhere(request, world.organization.toString(), world.outsiderOrganization.toString());
+            Answer real = refused("foreign " + variable.getKey() + " through the outsider's own organization", world.outsider, foreign,
+                    Csrf.VALID, 404, "NOT_FOUND", true, world);
+            Answer absent = refused("missing " + variable.getKey() + " through the outsider's own organization", world.outsider,
+                    elsewhere(foreign, variable.getValue(), UUID.randomUUID().toString()), Csrf.VALID, 404, "NOT_FOUND", true, world);
+            sameDetail("a foreign " + variable.getKey() + " can be told from a missing one", real, absent);
         }
+    }
+
+    /** Access goes away with the membership, in the session that is already open. */
+    private void formerMember(RouteWorld world, RouteRequest request, MembershipRole role) {
+        RouteWorld.Member member = world.newMember(role);
+        if (!entry.changesState()) {
+            succeeds("former member, while still a member", member.session(), request, world, world.outsiderMarkers());
+        }
+        world.remove(member);
+        refused("former member, in the same session", member.session(), request, Csrf.VALID, 404, "NOT_FOUND", true, world);
+    }
+
+    private void csrfRefused(Session session, RouteWorld world) {
+        RouteRequest request = request(world);
+        refused("no CSRF token", session, request, Csrf.MISSING, 403, "CSRF_INVALID", false, world);
+        refused("wrong CSRF token", session, request, Csrf.WRONG, 403, "CSRF_INVALID", false, world);
     }
 
     private RouteRequest organizationRequest(RouteWorld world) {
@@ -150,32 +179,54 @@ public final class RouteChecks {
             throw new AssertionError(entry + ": no valid request in the registry");
         }
         RouteRequest request = entry.request().apply(world);
-        boolean matches = PathPatternParser.defaultInstance.parse(entry.template()).matches(PathContainer.parsePath(request.path()));
-        if (!matches) {
+        if (!pattern().matches(PathContainer.parsePath(request.path()))) {
             throw new AssertionError(entry + ": the fixture goes to " + request.uri() + ", which is another route");
         }
         return request;
     }
 
-    private void csrfRefused(Session session, RouteWorld world) {
-        RouteRequest request = request(world);
-        expect("no CSRF token", call(session, request, Csrf.MISSING), 403, "CSRF_INVALID", false);
-        expect("wrong CSRF token", call(session, request, Csrf.WRONG), 403, "CSRF_INVALID", false);
+    private PathPattern pattern() {
+        return PathPatternParser.defaultInstance.parse(entry.template());
     }
 
-    private Answer call(Session session, RouteRequest request, Csrf csrf) {
-        return session.call(entry.method(), request.uri(), request.body(), csrf);
+    private static RouteRequest elsewhere(RouteRequest request, String from, String to) {
+        return new RouteRequest(request.uri().replace(from, to), request.body());
     }
 
-    private void expectSuccess(String scenario, Answer answer) {
+    private void succeeds(String scenario, Session session, RouteRequest request, RouteWorld world, Set<String> notTheirs) {
+        String before = database.fingerprint();
+        Answer answer = session.call(entry.method(), request.uri(), request.body(), Csrf.VALID);
         if (answer.status() != entry.success()) {
             throw new AssertionError(entry + ": " + scenario + ": expected " + entry.success() + ", got " + answer.status()
                     + ". The request of this entry is not valid or does not reach the route, so its refusals would prove nothing: " + answer.body());
         }
         reachedTheRoute(scenario, answer);
+        holdsNothingOf(scenario, answer, notTheirs);
+        String after = database.fingerprint();
+        if (!entry.changesState() && !before.equals(after)) {
+            throw new AssertionError(entry + ": " + scenario + ": a read changed the data");
+        }
+        // a logged-in or public change can leave only its session behind: logging in and out write nothing else
+        if (entry.access() == RouteAccess.ORGANIZATION && entry.changesState() && before.equals(after)) {
+            throw new AssertionError(entry + ": " + scenario + ": answered success but changed nothing");
+        }
+        if (entry.requiresVersion() && scenario.startsWith("positive control")) {
+            staleVersionReplayed(scenario, session, request, world);
+        }
     }
 
-    private void expect(String scenario, Answer answer, int status, String code, boolean reachesRoute) {
+    /** The version of the fixture is stale now that it has been used. This is the bug {@code VersionCheck} is for. */
+    private void staleVersionReplayed(String scenario, Session session, RouteRequest request, RouteWorld world) {
+        if (!(request.body() instanceof Map<?, ?> body) || !body.containsKey("version")) {
+            throw new AssertionError(entry + ": the contract asks for a version on PATCH and PUT, and this request has none. "
+                    + "If this route really has no version, say so with withoutVersion()");
+        }
+        refused(scenario + ", the same request again with a stale version", session, request, Csrf.VALID, 409, "CONCURRENT_MODIFICATION", true, world);
+    }
+
+    private Answer refused(String scenario, Session session, RouteRequest request, Csrf csrf, int status, String code, boolean reachesRoute, RouteWorld world) {
+        String before = database.fingerprint();
+        Answer answer = session.call(entry.method(), request.uri(), request.body(), csrf);
         String actualCode = codeOf(answer);
         if (answer.status() != status || !code.equals(actualCode)) {
             throw new AssertionError(entry + ": " + scenario + ": expected " + status + " " + code + ", got " + answer.status() + " " + actualCode
@@ -185,6 +236,12 @@ public final class RouteChecks {
         if (reachesRoute) {
             reachedTheRoute(scenario, answer);
         }
+        // the path is echoed in "instance", so a refusal holds the id it was asked about, and only that
+        holdsNothingOf(scenario, answer, world.victimNames());
+        if (!before.equals(database.fingerprint())) {
+            throw new AssertionError(entry + ": " + scenario + ": refused, but the data changed");
+        }
+        return answer;
     }
 
     /** A 404 for a path that nothing serves would look just like a refusal. */
@@ -194,9 +251,17 @@ public final class RouteChecks {
         }
     }
 
-    private void stateIsTheSame(String scenario, String before, RouteWorld world) {
-        if (!before.equals(world.snapshot())) {
-            throw new AssertionError(entry + ": " + scenario + ": refused, but the state changed");
+    private void holdsNothingOf(String scenario, Answer answer, Set<String> notTheirs) {
+        for (String marker : notTheirs) {
+            if (answer.body().contains(marker)) {
+                throw new AssertionError(entry + ": " + scenario + ": the answer holds data of another organization (" + marker + "): " + answer.body());
+            }
+        }
+    }
+
+    private void sameDetail(String problem, Answer first, Answer second) {
+        if (!JsonPath.<String>read(first.body(), "$.detail").equals(JsonPath.read(second.body(), "$.detail"))) {
+            throw new AssertionError(entry + ": " + problem + ": " + first.body() + " / " + second.body());
         }
     }
 

@@ -11,43 +11,42 @@ import kz.optibuy.identity.Permission;
  *
  * @param success the exact status of the positive control
  * @param request a fully valid request against the objects of a {@link RouteWorld}
- * @param foreignObject for a nested object: the same request through the outsider's own organization, aimed
- *        at an object of the victim, which is how an IDOR looks. Null when the route has no nested object.
  * @param filterRoute handled by a security filter, so it is not in {@code RequestMappingHandlerMapping}
  * @param branchScoped limited by {@code branchScope}. Nothing has it before {@code B1-09}, and until the check
  *        for it is written such a route does not pass.
+ * @param notVersioned a {@code PATCH} or {@code PUT} that takes no {@code version}. The contract asks for one on
+ *        every such route, so this is an exception somebody has to justify.
  */
 public record RouteEntry(HttpMethod method, String template, RouteAccess access, Permission permission, int success,
-        Function<RouteWorld, RouteRequest> request, Function<RouteWorld, RouteRequest> foreignObject,
-        boolean filterRoute, boolean branchScoped) {
+        Function<RouteWorld, RouteRequest> request, boolean filterRoute, boolean branchScoped, boolean notVersioned) {
 
     public static RouteEntry publicRoute(HttpMethod method, String template, int success, Function<RouteWorld, RouteRequest> request) {
-        return new RouteEntry(method, template, RouteAccess.PUBLIC, null, success, request, null, false, false);
+        return new RouteEntry(method, template, RouteAccess.PUBLIC, null, success, request, false, false, false);
     }
 
     public static RouteEntry authenticated(HttpMethod method, String template, int success, Function<RouteWorld, RouteRequest> request) {
-        return new RouteEntry(method, template, RouteAccess.AUTHENTICATED, null, success, request, null, false, false);
+        return new RouteEntry(method, template, RouteAccess.AUTHENTICATED, null, success, request, false, false, false);
     }
 
     public static RouteEntry organization(HttpMethod method, String template, Permission permission, int success,
             Function<RouteWorld, RouteRequest> request) {
-        return new RouteEntry(method, template, RouteAccess.ORGANIZATION, permission, success, request, null, false, false);
+        return new RouteEntry(method, template, RouteAccess.ORGANIZATION, permission, success, request, false, false, false);
     }
 
     public static RouteEntry staff(HttpMethod method, String template, int success, Function<RouteWorld, RouteRequest> request) {
-        return new RouteEntry(method, template, RouteAccess.STAFF, null, success, request, null, false, false);
-    }
-
-    public RouteEntry withForeignObject(Function<RouteWorld, RouteRequest> foreign) {
-        return new RouteEntry(method, template, access, permission, success, request, foreign, filterRoute, branchScoped);
+        return new RouteEntry(method, template, RouteAccess.STAFF, null, success, request, false, false, false);
     }
 
     public RouteEntry handledByFilter() {
-        return new RouteEntry(method, template, access, permission, success, request, foreignObject, true, branchScoped);
+        return new RouteEntry(method, template, access, permission, success, request, true, branchScoped, notVersioned);
     }
 
     public RouteEntry limitedByBranchScope() {
-        return new RouteEntry(method, template, access, permission, success, request, foreignObject, filterRoute, true);
+        return new RouteEntry(method, template, access, permission, success, request, filterRoute, true, notVersioned);
+    }
+
+    public RouteEntry withoutVersion() {
+        return new RouteEntry(method, template, access, permission, success, request, filterRoute, branchScoped, true);
     }
 
     public RouteKey key() {
@@ -56,6 +55,10 @@ public record RouteEntry(HttpMethod method, String template, RouteAccess access,
 
     public boolean changesState() {
         return !(method == HttpMethod.GET || method == HttpMethod.HEAD || method == HttpMethod.OPTIONS);
+    }
+
+    boolean requiresVersion() {
+        return (method == HttpMethod.PATCH || method == HttpMethod.PUT) && !notVersioned;
     }
 
     @Override

@@ -67,6 +67,11 @@ class ArchitectureRulesTests {
     }
 
     @Test
+    void noControllerDependsOnAProfileOrAProperty() {
+        ArchitectureRules.noConditionalControllers("kz.optibuy..").check(PRODUCTION);
+    }
+
+    @Test
     void noFloatingPointInMoneyAndMeasure() {
         ArchitectureRules.noFloatingPointFields("kz.optibuy.shared.measure", "kz.optibuy.shared.money").check(PRODUCTION);
         ArchitectureRules.noFloatingPointSignatures("kz.optibuy.shared.measure", "kz.optibuy.shared.money").check(PRODUCTION);

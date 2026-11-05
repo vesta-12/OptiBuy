@@ -8,12 +8,16 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
 
-  # The contract answers a wrong JSON type with 400. On its own Jackson turns 3.5 into 3 and "3" into 3.
+  # The contract answers a wrong JSON type or enum value with MALFORMED_REQUEST. On its own Jackson turns 3.5
+  # into 3, "3" into 3 and the number 0 into the first constant of an enum. The rest is in StrictJsonConfig.
   jackson:
     deserialization:
       accept-float-as-int: false
     mapper:
       allow-coercion-of-scalars: false
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true
 
   jpa:
     open-in-view: false

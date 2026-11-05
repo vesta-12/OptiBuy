@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.HttpMethod;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.stereotype.Controller;
@@ -72,6 +74,17 @@ class RouteRegistryEffectivenessTests {
     }
 
     @Controller
+    static class TwoBodies {
+        @PostMapping(path = "/api/upload", consumes = "application/json")
+        void json() {
+        }
+
+        @PostMapping(path = "/api/upload", consumes = "multipart/form-data")
+        void multipart() {
+        }
+    }
+
+    @Controller
     static class ErrorImpostor {
         @RequestMapping("/error")
         void impostor() {
@@ -122,7 +135,7 @@ class RouteRegistryEffectivenessTests {
     @Test
     void routesThatDifferOnlyByAParameterAreFound() {
         assertThat(RouteCoverage.problems(discover(ByParameter.class), List.of(authenticated(GET, "/api/filtered"))))
-                .singleElement().asString().startsWith("two mappings could share this path");
+                .singleElement().asString().startsWith("mapped by params or headers");
     }
 
     @Test
@@ -138,26 +151,57 @@ class RouteRegistryEffectivenessTests {
                 .singleElement().asString().startsWith("mapped without an HTTP method");
     }
 
+    /** One entry cannot speak for two handlers, whatever tells them apart. The contract has routes with multipart. */
     @Test
-    void aRouteCannotBeRegisteredAsSomethingEasier() {
-        RouteEntry adminAsLoggedIn = authenticated(GET, "/api/admin/products");
-        RouteEntry organizationAsLoggedIn = authenticated(GET, "/api/organizations/{organizationId}/orders");
-        RouteEntry staffElsewhere = RouteEntry.staff(GET, "/api/things", 200, w -> RouteRequest.of("/api/things"));
-        RouteEntry noPermission = RouteEntry.organization(GET, "/api/organizations/{organizationId}/orders", null, 200,
-                w -> RouteRequest.of("/x"));
-        RouteEntry nestedWithoutIdor = RouteEntry.organization(GET, "/api/organizations/{organizationId}/orders/{orderId}",
-                Permission.ORGANIZATION_READ, 200, w -> RouteRequest.of("/x"));
-        RouteEntry publicWithPermission = new RouteEntry(GET, "/api/open", RouteAccess.PUBLIC, Permission.ORGANIZATION_READ, 200,
-                w -> RouteRequest.of("/api/open"), null, false, false);
-        RouteEntry noFixture = RouteEntry.authenticated(GET, "/api/empty", 200, null);
-        RouteEntry outsideApi = authenticated(GET, "/internal");
+    void twoHandlersOnOneRouteAreFound() {
+        assertThat(RouteCoverage.problems(discover(TwoBodies.class), List.of(authenticated(POST, "/api/upload"))))
+                .singleElement().asString().startsWith("two handlers share POST /api/upload");
+    }
 
-        RouteCoverage.Discovery nothing = new RouteCoverage.Discovery(Set.of(), List.of());
-        for (RouteEntry wrong : List.of(adminAsLoggedIn, organizationAsLoggedIn, staffElsewhere, noPermission, nestedWithoutIdor,
-                publicWithPermission, noFixture, outsideApi)) {
-            assertThat(RouteCoverage.problems(nothing, List.of(wrong))).as(wrong.toString())
-                    .anyMatch(problem -> !problem.startsWith("in the registry, but nothing serves it"));
-        }
+    /** Taken from the routes the contract has: the name of a variable must not decide what gets checked. */
+    @ParameterizedTest(name = "{0} {1}")
+    @CsvSource({
+        "AUTHENTICATED, /api/admin/products",
+        "PUBLIC,        /api/admin/products",
+        "AUTHENTICATED, /api/organizations/{organizationId}/orders",
+        "AUTHENTICATED, /api/organizations/{id}/orders",
+        "PUBLIC,        /api/organizations/{id}",
+        "AUTHENTICATED, /api/org/{organizationId}/x",
+        "ORGANIZATION,  /api/organizations/{id}/invitations/{organizationId}",
+        "ORGANIZATION,  /api/orders",
+        "AUTHENTICATED, /api/auth/sessions/{id}",
+        "AUTHENTICATED, /api/auth/me/identities/{method}",
+        "PUBLIC,        /api/invitations/{token}",
+        "STAFF,         /api/things",
+        "AUTHENTICATED, /internal",
+        "AUTHENTICATED, /api/files/**",
+        "AUTHENTICATED, /api/files/{*path}",
+    })
+    void aRouteCannotBeRegisteredAsSomethingEasier(RouteAccess access, String template) {
+        Permission permission = access == RouteAccess.ORGANIZATION ? Permission.ORGANIZATION_READ : null;
+        RouteEntry wrong = new RouteEntry(GET, template, access, permission, 200, w -> RouteRequest.of(template), false, false, false);
+
+        assertThat(RouteCoverage.problems(new RouteCoverage.Discovery(Set.of(new RouteKey(GET, template)), List.of()), List.of(wrong))).isNotEmpty();
+    }
+
+    @Test
+    void theRightClassPasses() {
+        RouteEntry nested = new RouteEntry(DELETE, "/api/organizations/{orgId}/invitations/{id}", RouteAccess.ORGANIZATION,
+                Permission.MEMBERS_MANAGE, 204, w -> RouteRequest.of("/x"), false, false, false);
+
+        assertThat(RouteCoverage.problems(new RouteCoverage.Discovery(Set.of(nested.key()), List.of()), List.of(nested))).isEmpty();
+    }
+
+    @Test
+    void anEntryWithoutARequestOrWithAMisplacedPermissionIsFound() {
+        RouteCoverage.Discovery served = new RouteCoverage.Discovery(Set.of(new RouteKey(GET, "/api/open")), List.of());
+        RouteEntry noRequest = RouteEntry.authenticated(GET, "/api/open", 200, null);
+        RouteEntry noPermission = new RouteEntry(GET, "/api/organizations/{orgId}", RouteAccess.ORGANIZATION, null, 200, w -> RouteRequest.of("/x"), true, false, false);
+        RouteEntry publicWithPermission = new RouteEntry(GET, "/api/open", RouteAccess.PUBLIC, Permission.ORGANIZATION_READ, 200, w -> RouteRequest.of("/x"), false, false, false);
+
+        assertThat(RouteCoverage.problems(served, List.of(noRequest))).containsExactly("no valid request: GET /api/open");
+        assertThat(RouteCoverage.problems(served, List.of(noPermission))).anyMatch(problem -> problem.startsWith("ORGANIZATION without a permission"));
+        assertThat(RouteCoverage.problems(served, List.of(publicWithPermission))).containsExactly("a permission only means something inside an organization: GET /api/open");
     }
 
     @Test

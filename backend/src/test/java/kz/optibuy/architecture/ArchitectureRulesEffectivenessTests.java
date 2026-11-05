@@ -43,6 +43,14 @@ class ArchitectureRulesEffectivenessTests {
     }
 
     @Test
+    void aConditionalControllerIsCaught() {
+        assertThat(ArchitectureRules.noConditionalControllers("archfixture.controllers.conditional..")
+                .evaluate(classesIn("archfixture.controllers.conditional")).hasViolation()).isTrue();
+        assertThat(ArchitectureRules.noConditionalControllers("archfixture.controllers.plain..")
+                .evaluate(classesIn("archfixture.controllers.plain")).hasViolation()).isFalse();
+    }
+
+    @Test
     void theRulesForValueTypesAcceptARecordOfExactValues() {
         JavaClasses good = classesIn("archfixture.values.good");
 

@@ -25,7 +25,8 @@ import jakarta.persistence.Embeddable;
  *       {@link #multiply(BigDecimal, RoundingMode)}.</li>
  *   <li>Arithmetic and comparison are defined only between the same currency.</li>
  *   <li>On the wire the amount is a JSON string ({@code "1250.00"}), so no client turns it into a float,
- *       and the currency is KZT, the only one in the contract. In code other currencies work.</li>
+ *       and the currency is KZT, the only one in the contract. Other currencies work in code, but
+ *       cannot be read back from JSON, so they cannot be stored in a JSON snapshot either.</li>
  * </ul>
  * As an {@code @Embeddable} it maps to the columns {@code amount} (use {@code numeric(19,4)}) and
  * {@code currency} ({@code varchar(3)}); an entity with several money fields must rename the
@@ -149,13 +150,14 @@ public record Money(
             return BigDecimal.ZERO.setScale(fractionDigits);
         }
         requireInRange(value);
-        if (value.scale() > MAX_SCALE_TO_ROUND) {
-            throw new InvalidValueException("amount", "Too many fraction digits to round: " + value.scale());
+        BigDecimal stripped = value.stripTrailingZeros();
+        if (stripped.scale() > MAX_SCALE_TO_ROUND) {
+            throw new InvalidValueException("amount", "Too many fraction digits to round: " + stripped.scale());
         }
-        return value.setScale(fractionDigits, roundingMode);
+        return stripped.setScale(fractionDigits, roundingMode);
     }
 
-    /** First of all: every other step on a value like 1E+1000000 would spell out all its digits. */
+    /** Before setScale, which would spell out all the digits of a value like 1E+1000000. */
     private static void requireInRange(BigDecimal value) {
         // long, because an int overflows on the scale of 1E+2147483647 and the check would let it through
         if ((long) value.precision() - value.scale() > MAX_INTEGER_DIGITS) {

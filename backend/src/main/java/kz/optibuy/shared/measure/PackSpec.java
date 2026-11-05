@@ -33,7 +33,12 @@ public record PackSpec(PackKind kind, int innerCount, Quantity content, String l
             throw new InvalidValueException("label", "An unknown label is null, not an empty string");
         }
         // a package whose total is out of the limits of Quantity must not exist at all
-        content.multiply(innerCount);
+        try {
+            content.multiply(innerCount);
+        } catch (InvalidValueException e) {
+            // the error of Quantity names its own field, and a client has no such field here
+            throw new InvalidValueException("innerCount", "The total of a package is too large: " + innerCount + " x " + content);
+        }
     }
 
     public static PackSpec of(PackKind kind, int innerCount, Quantity content) {

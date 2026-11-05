@@ -103,6 +103,7 @@ class MeasureHttpTests extends IntegrationTestSupport {
         "{\"pack\":{\"kind\":\"BOX\",\"innerCount\":0,\"content\":{\"value\":\"1\",\"unit\":\"L\"},\"label\":null}} | pack.innerCount",
         "{\"pack\":{\"kind\":\"BOX\",\"content\":{\"value\":\"1\",\"unit\":\"L\"},\"label\":null}} | pack.innerCount",
         "{\"pack\":{\"kind\":\"BOX\",\"innerCount\":99999999999,\"content\":{\"value\":\"1\",\"unit\":\"L\"},\"label\":null}} | pack.innerCount",
+        "{\"pack\":{\"kind\":\"BOX\",\"innerCount\":2,\"content\":{\"value\":\"999999999999\",\"unit\":\"L\"},\"label\":null}} | pack.innerCount",
         "{\"pack\":{\"kind\":\"BOX\",\"innerCount\":1,\"content\":{\"value\":\"0\",\"unit\":\"L\"},\"label\":null}} | pack.content",
         "{\"pack\":{\"kind\":\"BOX\",\"innerCount\":1,\"content\":{\"value\":\"x\",\"unit\":\"L\"},\"label\":null}} | pack.content.value",
         "{\"pack\":{\"kind\":\"BOX\",\"innerCount\":1,\"content\":{\"value\":\"1\",\"unit\":\"L\"},\"label\":\"\"}} | pack.label",

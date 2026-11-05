@@ -129,6 +129,15 @@ class MoneyTests {
         });
     }
 
+    /** Zeros after the point do not count as digits to round. */
+    @Test
+    void aFactorWithManyTrailingZerosIsJustThatNumber() {
+        BigDecimal one = new BigDecimal("1." + "0".repeat(200));
+
+        assertThat(Money.of("10", "KZT").multiply(one, RoundingMode.UNNECESSARY)).isEqualTo(Money.of("10", "KZT"));
+        assertThat(Money.ofRounded(one, "KZT")).isEqualTo(Money.of("1", "KZT"));
+    }
+
     @Test
     void zeroInAnyFormIsPlainZero() {
         assertThat(Money.of(new BigDecimal("0E+2147483647"), "KZT")).isEqualTo(Money.zero("KZT"));

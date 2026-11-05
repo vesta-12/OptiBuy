@@ -192,6 +192,55 @@ class ApiExceptionTests {
         assertThatIllegalArgumentException().isThrownBy(() -> ApiException.conflict("SOME_CODE", "m").withProperty("id", null));
     }
 
+    // ---------------------------------------------------------------- the text for the client
+
+    @Test
+    void theTextIsFoundByTheCodeUnlessAKeyIsGiven() {
+        ApiException exception = ApiException.notFound("Membership not found");
+
+        assertThat(exception.getMessageKey()).isEqualTo("NOT_FOUND");
+        assertThat(exception.getMessageArgs()).isEmpty();
+        assertThat(exception.withMessage("NOT_FOUND.membership").getMessageKey()).isEqualTo("NOT_FOUND.membership");
+    }
+
+    @Test
+    void aMessageKeySurvivesFieldsAndHeadersAndTheOtherWayRound() {
+        ApiException exception = ApiException.conflict("SOME_CODE", "m").withMessage("SOME_CODE.variant", "x").withProperty("id", 1);
+
+        assertThat(exception.getMessageKey()).isEqualTo("SOME_CODE.variant");
+        assertThat(exception.getMessageArgs()).containsExactly("x");
+        assertThat(exception.withMessage("SOME_CODE").getProperties()).containsEntry("id", 1);
+        assertThat(exception.getCode()).isEqualTo("SOME_CODE");
+        assertThat(exception.getMessage()).isEqualTo("m");
+    }
+
+    /** What keeps text from a request or an exception from being used as a key. */
+    @ParameterizedTest
+    @ValueSource(strings = {"", "lower", "Sorting by 'x' is not supported", "CODE.", "CODE.Upper", "CODE.a.b", ".a", "CODE.with-dash"})
+    void aMessageKeyMustBeACodeOrACodeWithAVariant(String key) {
+        assertThatIllegalArgumentException().isThrownBy(() -> ApiException.conflict("SOME_CODE", "m").withMessage(key));
+    }
+
+    @Test
+    void messageArgumentsAreLimitedToSimpleValues() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> ApiException.conflict("SOME_CODE", "m").withMessage("SOME_CODE", new IllegalStateException("secret")));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> ApiException.conflict("SOME_CODE", "m").withMessage("SOME_CODE", (Object) null));
+        assertThat(ApiException.conflict("SOME_CODE", "m").withMessage("SOME_CODE", "a", 1, 2L).getMessageArgs()).containsExactly("a", 1, 2L);
+    }
+
+    @Test
+    void messageArgumentsCannotBeChangedFromOutside() {
+        Object[] args = {"a"};
+        ApiException exception = ApiException.conflict("SOME_CODE", "m").withMessage("SOME_CODE", args);
+
+        args[0] = "b";
+        exception.getMessageArgs()[0] = "c";
+
+        assertThat(exception.getMessageArgs()).containsExactly("a");
+    }
+
     // ---------------------------------------------------------------- headers
 
     /** Each of these could change the framing, the cookies or the caching of the response. */

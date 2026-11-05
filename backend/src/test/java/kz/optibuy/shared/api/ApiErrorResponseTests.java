@@ -34,7 +34,7 @@ import kz.optibuy.IntegrationTestSupport;
  * them yet; that comes with the idempotency, rate limiting and invitation tasks.
  */
 @Import(ApiErrorResponseTests.ProbeConfiguration.class)
-class ApiErrorResponseTests extends IntegrationTestSupport {
+public class ApiErrorResponseTests extends IntegrationTestSupport {
 
     private static final UUID ID = UUID.fromString("00000000-0000-0000-0000-000000000042");
     private static final String PROBE = "/api/test-errors";
@@ -51,7 +51,7 @@ class ApiErrorResponseTests extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.status").value(410))
                 .andExpect(jsonPath("$.title").value("Gone"))
                 .andExpect(jsonPath("$.code").value("INVITATION_EXPIRED"))
-                .andExpect(jsonPath("$.detail").value("The invitation has expired"))
+                .andExpect(jsonPath("$.detail").value("Приглашение истекло или отозвано"))
                 .andExpect(jsonPath("$.instance").value(PROBE + "/gone"));
         assertProblem(result, "title", "status", "detail", "instance", "code");
     }
@@ -64,7 +64,7 @@ class ApiErrorResponseTests extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.status").value(422))
                 .andExpect(jsonPath("$.title").value("Unprocessable Content"))
                 .andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REUSED"))
-                .andExpect(jsonPath("$.detail").value("This Idempotency-Key was already used with a different request"));
+                .andExpect(jsonPath("$.detail").value("Этот Idempotency-Key уже использован с другим запросом"));
         assertProblem(result, "title", "status", "detail", "instance", "code");
     }
 
@@ -172,7 +172,7 @@ class ApiErrorResponseTests extends IntegrationTestSupport {
 
         result.andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
-                .andExpect(jsonPath("$.detail").value("Internal server error"))
+                .andExpect(jsonPath("$.detail").value("Внутренняя ошибка сервера"))
                 .andExpect(content().string(not(containsString("password_hash"))))
                 .andExpect(content().string(not(containsString("IllegalState"))))
                 .andExpect(content().string(not(containsString("at kz."))));
@@ -195,7 +195,7 @@ class ApiErrorResponseTests extends IntegrationTestSupport {
 
         result.andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
-                .andExpect(jsonPath("$.detail").value("Internal server error"))
+                .andExpect(jsonPath("$.detail").value("Внутренняя ошибка сервера"))
                 .andExpect(content().string(not(containsString("is reserved"))))
                 .andExpect(content().string(not(containsString("HACKED"))));
         assertProblem(result, "title", "status", "detail", "instance", "code");
@@ -215,7 +215,7 @@ class ApiErrorResponseTests extends IntegrationTestSupport {
 
     @TestConfiguration(proxyBeanMethods = false)
     @Import(ProbeController.class)
-    static class ProbeConfiguration {
+    public static class ProbeConfiguration {
     }
 
     @RestController

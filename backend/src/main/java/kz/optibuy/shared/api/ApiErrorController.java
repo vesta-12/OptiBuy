@@ -6,12 +6,16 @@ import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.springframework.boot.webmvc.error.ErrorController;
+import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import kz.optibuy.shared.i18n.ApiMessages;
 
 /**
  * Renders errors that never reached a controller (rejected request line, an exception thrown by a
@@ -24,14 +28,21 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class ApiErrorController implements ErrorController {
 
+    private final ApiMessages messages;
+
+    ApiErrorController(ApiMessages messages) {
+        this.messages = messages;
+    }
+
     @RequestMapping("${server.error.path:/error}")
     ResponseEntity<ProblemDetail> error(HttpServletRequest request) {
         Object statusAttribute = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE);
         HttpStatus status = statusAttribute instanceof Integer value && HttpStatus.resolve(value) != null
                 ? HttpStatus.resolve(value)
                 : HttpStatus.INTERNAL_SERVER_ERROR;
-        String detail = status.is5xxServerError() ? "Internal server error" : status.getReasonPhrase();
-        ProblemDetail problem = ApiProblems.of(status, ErrorCodes.defaultFor(status), detail);
+        String code = ErrorCodes.defaultFor(status);
+        ApiMessages.Localized detail = messages.text(code, new Object[0], LocaleContextHolder.getLocale());
+        ProblemDetail problem = ApiProblems.of(status, code, detail.text());
         if (request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI) instanceof String uri) {
             try {
                 problem.setInstance(URI.create(uri));
@@ -39,6 +50,8 @@ class ApiErrorController implements ErrorController {
                 // an unparsable request URI is exactly what may have caused this error; omit the instance
             }
         }
-        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem);
+        HttpHeaders headers = new HttpHeaders();
+        detail.addTo(headers);
+        return ResponseEntity.status(status).headers(headers).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem);
     }
 }

@@ -36,7 +36,9 @@ public final class PageRequests {
                 if (path == null) {
                     throw ApiException.badRequest(ErrorCodes.INVALID_SORT,
                             "Sorting by '" + requested.getProperty() + "' is not supported. Allowed: "
-                                    + String.join(", ", sortable.keySet().stream().sorted().toList()));
+                                    + String.join(", ", sortable.keySet().stream().sorted().toList()))
+                            .withMessage("INVALID_SORT.allowed", requested.getProperty(),
+                                    String.join(", ", sortable.keySet().stream().sorted().toList()));
                 }
                 orders.add(requested.withProperty(path));
             }

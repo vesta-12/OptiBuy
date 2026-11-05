@@ -31,6 +31,8 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.context.i18n.LocaleContextHolder;
 
+import kz.optibuy.shared.i18n.ApiMessages;
+
 /**
  * The only place that turns exceptions of controllers into responses. Every response is an
  * RFC 9457 {@code application/problem+json} with the extra properties {@code code} (stable,
@@ -43,16 +45,24 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
+    private final ApiMessages messages;
+
+    public ApiExceptionHandler(ApiMessages messages) {
+        this.messages = messages;
+    }
+
     @ExceptionHandler(ApiException.class)
     ResponseEntity<Object> handleApiException(ApiException ex, WebRequest request) {
         if (ex.getStatus().is5xxServerError()) {
             log.error("{} {} while processing {}: {}", ex.getStatus().value(), ex.getCode(),
                     request.getDescription(false), ex.getMessage());
         }
-        ProblemDetail problem = ApiProblems.of(ex.getStatus(), ex.getCode(), ex.getMessage());
+        ApiMessages.Localized detail = text(ex.getMessageKey(), ex.getMessageArgs());
+        ProblemDetail problem = ApiProblems.of(ex.getStatus(), ex.getCode(), detail.text());
         ex.getProperties().forEach(problem::setProperty);
         HttpHeaders headers = new HttpHeaders();
         ex.getHeaders().forEach(headers::set);
+        detail.addTo(headers);
         return handleExceptionInternal(ex, problem, headers, ex.getStatus(), request);
     }
 
@@ -71,7 +81,8 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(PropertyReferenceException.class)
     ResponseEntity<Object> handleUnknownProperty(PropertyReferenceException ex, WebRequest request) {
         return handleApiException(ApiException.badRequest(ErrorCodes.INVALID_SORT,
-                "Sorting by '" + ex.getPropertyName() + "' is not supported"), request);
+                "Sorting by '" + ex.getPropertyName() + "' is not supported")
+                .withMessage("INVALID_SORT.property", ex.getPropertyName()), request);
     }
 
     @ExceptionHandler(OptimisticLockingFailureException.class)
@@ -92,9 +103,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(Exception.class)
     ResponseEntity<Object> handleUnexpected(Exception ex, WebRequest request) {
         log.error("Unhandled exception while processing {}", request.getDescription(false), ex);
-        ProblemDetail problem = ApiProblems.of(HttpStatus.INTERNAL_SERVER_ERROR, ErrorCodes.INTERNAL_ERROR,
-                "Internal server error");
-        return handleExceptionInternal(ex, problem, new HttpHeaders(), HttpStatus.INTERNAL_SERVER_ERROR, request);
+        ApiMessages.Localized detail = text(ErrorCodes.INTERNAL_ERROR);
+        ProblemDetail problem = ApiProblems.of(HttpStatus.INTERNAL_SERVER_ERROR, ErrorCodes.INTERNAL_ERROR, detail.text());
+        HttpHeaders headers = new HttpHeaders();
+        detail.addTo(headers);
+        return handleExceptionInternal(ex, problem, headers, HttpStatus.INTERNAL_SERVER_ERROR, request);
     }
 
     @Override
@@ -102,9 +115,9 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         List<ApiFieldError> errors = new ArrayList<>();
         ex.getBindingResult().getFieldErrors()
-                .forEach(error -> errors.add(new ApiFieldError(error.getField(), error.getDefaultMessage())));
+                .forEach(error -> errors.add(new ApiFieldError(error.getField(), fieldText(error))));
         ex.getBindingResult().getGlobalErrors()
-                .forEach(error -> errors.add(new ApiFieldError(error.getObjectName(), error.getDefaultMessage())));
+                .forEach(error -> errors.add(new ApiFieldError(error.getObjectName(), fieldText(error))));
         return validationFailed(ex, errors, headers, request);
     }
 
@@ -116,7 +129,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             String parameter = result.getMethodParameter().getParameterName();
             for (MessageSourceResolvable error : result.getResolvableErrors()) {
                 String field = (error instanceof FieldError fieldError) ? fieldError.getField() : parameter;
-                errors.add(new ApiFieldError(field, error.getDefaultMessage()));
+                errors.add(new ApiFieldError(field, fieldText(error)));
             }
         });
         return validationFailed(ex, errors, headers, request);
@@ -126,14 +139,15 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleTypeMismatch(TypeMismatchException ex, HttpHeaders headers,
             HttpStatusCode status, WebRequest request) {
         List<ApiFieldError> errors = List.of(new ApiFieldError(ex.getPropertyName(),
-                "Invalid value '" + ex.getValue() + "'"));
+                text("VALIDATION.typeMismatch", String.valueOf(ex.getValue())).text()));
         return validationFailed(ex, errors, headers, request);
     }
 
     @Override
     protected ResponseEntity<Object> handleMissingServletRequestParameter(MissingServletRequestParameterException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        List<ApiFieldError> errors = List.of(new ApiFieldError(ex.getParameterName(), "Parameter is required"));
+        List<ApiFieldError> errors = List.of(new ApiFieldError(ex.getParameterName(),
+                text("VALIDATION.missingParameter").text()));
         return validationFailed(ex, errors, headers, request);
     }
 
@@ -141,12 +155,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        ProblemDetail problem = ApiProblems.of(HttpStatus.BAD_REQUEST, ErrorCodes.MALFORMED_REQUEST,
-                "Request body is missing, is not valid JSON or contains a value of a wrong type");
-        return handleExceptionInternal(ex, problem, headers, HttpStatus.BAD_REQUEST, request);
+        ApiMessages.Localized detail = text(ErrorCodes.MALFORMED_REQUEST);
+        ProblemDetail problem = ApiProblems.of(HttpStatus.BAD_REQUEST, ErrorCodes.MALFORMED_REQUEST, detail.text());
+        HttpHeaders responseHeaders = new HttpHeaders();
+        responseHeaders.putAll(headers);
+        detail.addTo(responseHeaders);
+        return handleExceptionInternal(ex, problem, responseHeaders, HttpStatus.BAD_REQUEST, request);
     }
 
-    /** Adds the stable {@code code} to everything the Spring base class produces and forces problem+json. */
+    /**
+     * Gives everything the Spring base class produces the stable {@code code} and our text instead of
+     * its English one, and forces problem+json.
+     */
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(Exception ex, Object body, HttpHeaders headers,
             HttpStatusCode statusCode, WebRequest request) {
@@ -156,11 +176,15 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         }
         HttpHeaders responseHeaders = headers;
         if (resolved instanceof ProblemDetail problem) {
-            if (problem.getProperties() == null || !problem.getProperties().containsKey(ApiProblems.CODE)) {
-                problem.setProperty(ApiProblems.CODE, ErrorCodes.defaultFor(statusCode));
-            }
             responseHeaders = new HttpHeaders();
             responseHeaders.putAll(headers);
+            if (problem.getProperties() == null || !problem.getProperties().containsKey(ApiProblems.CODE)) {
+                String code = ErrorCodes.defaultFor(statusCode);
+                ApiMessages.Localized detail = text(code);
+                problem.setProperty(ApiProblems.CODE, code);
+                problem.setDetail(detail.text());
+                detail.addTo(responseHeaders);
+            }
             responseHeaders.setContentType(MediaType.APPLICATION_PROBLEM_JSON);
         }
         return super.handleExceptionInternal(ex, resolved, responseHeaders, statusCode, request);
@@ -172,7 +196,19 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 .sorted(Comparator.comparing(ApiFieldError::field, Comparator.nullsFirst(Comparator.naturalOrder()))
                         .thenComparing(ApiFieldError::message, Comparator.nullsFirst(Comparator.naturalOrder())))
                 .toList();
-        ProblemDetail problem = ApiProblems.validation("Request validation failed", sorted);
-        return handleExceptionInternal(ex, problem, headers, HttpStatus.BAD_REQUEST, request);
+        ApiMessages.Localized detail = text(ErrorCodes.VALIDATION_FAILED);
+        ProblemDetail problem = ApiProblems.validation(detail.text(), sorted);
+        HttpHeaders responseHeaders = new HttpHeaders();
+        responseHeaders.putAll(headers);
+        detail.addTo(responseHeaders);
+        return handleExceptionInternal(ex, problem, responseHeaders, HttpStatus.BAD_REQUEST, request);
+    }
+
+    private ApiMessages.Localized text(String key, Object... args) {
+        return messages.text(key, args, LocaleContextHolder.getLocale());
+    }
+
+    private String fieldText(MessageSourceResolvable error) {
+        return messages.field(error, LocaleContextHolder.getLocale()).text();
     }
 }

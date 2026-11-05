@@ -37,6 +37,17 @@ class CorsAllowListTests extends IntegrationTestSupport {
                 .andExpect(header().string("Access-Control-Max-Age", "3600"));
     }
 
+    /** The rejection happens before everything else, and adding to Vary must not lose what CORS put there. */
+    @Test
+    void aRejectedOriginIsAnsweredInTheLanguageOfTheRequest() throws Exception {
+        mockMvc.perform(get("/api/auth/csrf").header("Origin", "https://evil.test").header("Accept-Language", "kk"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"))
+                .andExpect(jsonPath("$.detail").value("Бұл мекенжайдан сұрау жіберуге рұқсат жоқ"))
+                .andExpect(header().string("Content-Language", "kk"))
+                .andExpect(header().stringValues("Vary", org.hamcrest.Matchers.hasItems("Origin", "Accept-Language")));
+    }
+
     @Test
     void secondAllowedOriginWorksToo() throws Exception {
         mockMvc.perform(get("/api/auth/csrf").header("Origin", "https://admin.optibuy.test"))

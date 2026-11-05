@@ -88,6 +88,6 @@ public class OrganizationService {
 
     private OrganizationMembership ownMembership(UUID organizationId, UUID userId) {
         return memberships.findByOrganization_IdAndUser_Id(organizationId, userId)
-                .orElseThrow(() -> ApiException.notFound("Organization not found"));
+                .orElseThrow(() -> ApiException.notFound("Organization not found").withMessage("NOT_FOUND.organization"));
     }
 }

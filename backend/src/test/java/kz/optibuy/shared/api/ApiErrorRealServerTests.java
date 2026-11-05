@@ -61,6 +61,28 @@ class ApiErrorRealServerTests {
         assertThat(response.body()).contains("\"changedOfferIds\":[]");
     }
 
+    /** Real bytes through real Tomcat: Kazakh letters must survive the way from the bundle to the client. */
+    @Test
+    void kazakhOverRealHttp() throws Exception {
+        HttpResponse<String> response = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/auth/me"))
+                .header("Accept-Language", "kk-KZ,ru;q=0.8").GET().build(), HttpResponse.BodyHandlers.ofString());
+
+        assertThat(response.statusCode()).isEqualTo(401);
+        assertThat((String) JsonPath.read(response.body(), "$.detail")).isEqualTo("Жүйеге кіру қажет");
+        assertThat(response.headers().firstValue("Content-Language")).hasValue("kk");
+        assertThat(response.headers().allValues("Vary").toString()).contains("Accept-Language");
+    }
+
+    /** Rejected before any controller and rendered on the ERROR dispatch. */
+    @Test
+    void aRequestRefusedByTheFirewallIsLocalizedToo() throws Exception {
+        HttpResponse<String> response = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/organizations;x=y"))
+                .header("Accept-Language", "kk").GET().build(), HttpResponse.BodyHandlers.ofString());
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat((String) JsonPath.read(response.body(), "$.detail")).isEqualTo("Сұрау дұрыс емес");
+    }
+
     private void logIn() throws IOException, InterruptedException {
         String email = "real-error-" + UUID.randomUUID() + "@example.com";
         send("GET", "/api/auth/csrf", null);

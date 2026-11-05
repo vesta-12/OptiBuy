@@ -60,7 +60,33 @@ class ApiMessagesTests {
                 .isEqualTo("Недопустимое значение «{0} ' {1,number}»");
     }
 
+    /** The framework asks the same source with any locale at all, and that must not throw. */
+    @Test
+    void theMessageSourceAnswersForAnyLocale() {
+        for (Locale locale : new Locale[] {Locale.ROOT, Locale.ENGLISH, Locale.of("*"), Locale.of("tr", "TR")}) {
+            assertThat(LocalizationConfig.messageSource().getMessage("NO_SUCH_KEY", null, "default", locale)).isEqualTo("default");
+        }
+    }
+
+    /** A wrong argument for a text must not lose the status of the error being reported. */
+    @Test
+    void aTextThatCannotBeFormattedGivesTheGenericText() {
+        source.setAlwaysUseMessageFormat(true);
+        source.addMessage("KEY", ApiLanguages.RU, "значение {0,number,#}");
+        source.addMessage("GENERIC_ERROR", ApiLanguages.RU, "общий текст");
+
+        assertThat(messages.text("KEY", new Object[] {"not a number"}, ApiLanguages.RU).text()).isEqualTo("общий текст");
+    }
+
     // ---------------------------------------------------------------- field errors
+
+    @Test
+    void aFieldTextMissingInKazakhFallsBackToRussian() {
+        source.addMessage("NotBlank", ApiLanguages.RU, "по-русски");
+        FieldError error = new FieldError("request", "name", null, false, new String[] {"NotBlank"}, new Object[0], "must not be blank");
+
+        assertThat(messages.field(error, ApiLanguages.KK)).isEqualTo(new ApiMessages.Localized("по-русски", ApiLanguages.RU));
+    }
 
     @Test
     void aFieldErrorUsesItsMostSpecificCode() {

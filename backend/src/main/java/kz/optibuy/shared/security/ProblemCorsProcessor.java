@@ -20,8 +20,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Spring answers a disallowed cross-origin request with the plain text "Invalid CORS request".
- * This processor keeps the decision and only changes the body to the unified problem+json. The
- * rejection happens before the security context is loaded, so a profile language plays no part here.
+ * This processor keeps the decision and only changes the body to the unified problem+json. This is
+ * outside {@code DispatcherServlet}, so the language comes from the resolver directly.
  */
 final class ProblemCorsProcessor extends DefaultCorsProcessor {
 

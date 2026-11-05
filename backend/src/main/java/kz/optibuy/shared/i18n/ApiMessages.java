@@ -1,5 +1,6 @@
 package kz.optibuy.shared.i18n;
 
+import java.util.Arrays;
 import java.util.Locale;
 
 import org.slf4j.Logger;
@@ -13,8 +14,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * The texts of the API from {@code messages_ru} and {@code messages_kk}. A key missing in Kazakh falls
- * back to Russian. A key missing in Russian is a bug that {@code MessageBundleTests} is there to catch;
- * if one gets through anyway, the client gets a generic Russian text, never the key or English.
+ * back to Russian. A key missing in Russian or a broken text is a bug that {@code MessageBundleTests}
+ * is there to catch; if one gets through anyway, the client gets a generic text and the status of the
+ * error stays right, and neither the key nor English reaches the client.
  */
 @Component
 public class ApiMessages {
@@ -76,6 +78,9 @@ public class ApiMessages {
                 return new Localized(messages.getMessage(message, candidate), candidate);
             } catch (NoSuchMessageException missing) {
                 // try the next language
+            } catch (IllegalArgumentException broken) {
+                log.error("A text cannot be formatted: {}", Arrays.toString(message.getCodes()));
+                return null;
             }
         }
         return null;

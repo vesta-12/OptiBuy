@@ -29,6 +29,7 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 
 import jakarta.validation.Constraint;
+import jakarta.validation.constraints.Size;
 
 import kz.optibuy.shared.api.ErrorCodes;
 
@@ -61,7 +62,7 @@ class MessageBundleTests {
         }
     }
 
-    /** Modules declare their own codes as constants named after their value. */
+    /** Modules declare their own codes as constants named after their value, public or not. */
     @Test
     void everyModuleErrorCodeHasARussianText() throws IllegalAccessException {
         Set<String> codes = new TreeSet<>();
@@ -70,9 +71,11 @@ class MessageBundleTests {
                 continue;
             }
             for (Field field : javaClass.reflect().getDeclaredFields()) {
-                if (Modifier.isStatic(field.getModifiers()) && Modifier.isPublic(field.getModifiers())
-                        && field.getType() == String.class && field.getName().equals(field.get(null))) {
-                    codes.add(field.getName());
+                if (Modifier.isStatic(field.getModifiers()) && field.getType() == String.class) {
+                    field.setAccessible(true);
+                    if (field.getName().equals(field.get(null))) {
+                        codes.add(field.getName());
+                    }
                 }
             }
         }
@@ -85,17 +88,55 @@ class MessageBundleTests {
     void everyKeyNamedInTheCodeHasARussianText() throws IOException {
         Pattern named = Pattern.compile("(?:withMessage|text|messages\\.text)\\(\\s*\"([^\"]+)\"");
         Set<String> keys = new TreeSet<>();
-        try (Stream<Path> sources = Files.walk(Path.of("src/main/java"))) {
-            for (Path source : sources.filter(path -> path.toString().endsWith(".java")).toList()) {
-                Matcher matcher = named.matcher(Files.readString(source));
-                while (matcher.find()) {
-                    keys.add(matcher.group(1));
-                }
+        for (String source : mainSources()) {
+            Matcher matcher = named.matcher(source);
+            while (matcher.find()) {
+                keys.add(matcher.group(1));
             }
         }
 
         assertThat(keys).contains("NOT_FOUND.organization", "INVALID_SORT.allowed", "ACCESS_DENIED.cors", "VALIDATION.typeMismatch");
         assertThat(ru.stringPropertyNames()).containsAll(keys);
+    }
+
+    /** A code can also be written straight into the call, as {@code backend.md} shows. */
+    @Test
+    void everyCodeWrittenIntoAFactoryCallHasARussianText() throws IOException {
+        Pattern literal = Pattern.compile("ApiException\\.(?:badRequest|conflict|gone)\\(\\s*\"([^\"]+)\""
+                + "|ApiException\\.of\\(\\s*[^,]+,\\s*\"([^\"]+)\"");
+        for (String source : mainSources()) {
+            Matcher matcher = literal.matcher(source);
+            while (matcher.find()) {
+                assertThat(ru).containsKey(matcher.group(1) != null ? matcher.group(1) : matcher.group(2));
+            }
+        }
+    }
+
+    /** A key in a variable could not be checked above, so that is not allowed. */
+    @Test
+    void aMessageKeyIsAlwaysALiteral() throws IOException {
+        Pattern variable = Pattern.compile("[.\\s]withMessage\\(\\s*[^\"\\s]");
+        for (String source : mainSources()) {
+            if (!source.contains("final class ApiException")) {
+                assertThat(variable.matcher(source).find()).as(source.lines().findFirst().orElse("")).isFalse();
+            }
+        }
+    }
+
+    /** {@code Size} says "at most". A minimum reads wrong with it, so that field needs its own text. */
+    @Test
+    void aSizeTextFitsTheConstraint() {
+        for (JavaClass javaClass : PRODUCTION) {
+            for (Field field : javaClass.reflect().getDeclaredFields()) {
+                Size size = field.getAnnotation(Size.class);
+                if (size != null && size.min() > 0) {
+                    assertThat(ru).as("%s.%s", javaClass.getSimpleName(), field.getName()).containsKey("Size." + field.getName());
+                }
+                if (size != null && size.max() != Integer.MAX_VALUE) {
+                    assertThat(ru).as("%s.%s", javaClass.getSimpleName(), field.getName()).doesNotContainKey("Size." + field.getName());
+                }
+            }
+        }
     }
 
     @Test
@@ -139,6 +180,16 @@ class MessageBundleTests {
         }
     }
 
+    /** All texts go through MessageFormat, where a lone apostrophe swallows what follows. */
+    @Test
+    void noTextHasAnApostrophe() {
+        for (Properties bundle : List.of(ru, kk)) {
+            for (String key : bundle.stringPropertyNames()) {
+                assertThat(bundle.getProperty(key)).as(key).doesNotContain("'");
+            }
+        }
+    }
+
     @Test
     void kazakhHasNoKeysRussianDoesNotHave() {
         assertThat(ru.stringPropertyNames()).containsAll(kk.stringPropertyNames());
@@ -165,6 +216,16 @@ class MessageBundleTests {
                 .isEqualTo("Қол жеткізуге тыйым салынған");
         assertThat(LocalizationConfig.messageSource().getMessage("ACCESS_DENIED", null, ApiLanguages.RU))
                 .isEqualTo("Доступ запрещён");
+    }
+
+    private static List<String> mainSources() throws IOException {
+        try (Stream<Path> sources = Files.walk(Path.of("src/main/java"))) {
+            List<String> texts = new java.util.ArrayList<>();
+            for (Path source : sources.filter(path -> path.toString().endsWith(".java")).toList()) {
+                texts.add(Files.readString(source));
+            }
+            return texts;
+        }
     }
 
     private static Set<String> placeholders(String text) {

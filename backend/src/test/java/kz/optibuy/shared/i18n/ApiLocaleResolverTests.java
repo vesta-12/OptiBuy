@@ -75,6 +75,15 @@ class ApiLocaleResolverTests {
         // q=0 on a region rules out that region only
         "ru-RU;q=0,ru                        | ru",
         "ru-RU;q=0                           | ru",
+        // a bare q=0 rules out the language, even with a region of it listed
+        "ru-RU,ru;q=0                        | kk",
+        "kk-KZ,kk;q=0                        | ru",
+        // a malformed or empty element costs only itself
+        "kk,,ru                              | kk",
+        ",kk                                 | kk",
+        "ru;q=abc,kk                         | kk",
+        "zh_CN;q=0.9,kk;q=0.8                | kk",
+        "kk;q=NaN,ru;q=0.1                   | ru",
         // malformed: as if there were no header
         "ru;q=abc                            | ru",
         "kk;q=2                              | ru",
@@ -164,6 +173,31 @@ class ApiLocaleResolverTests {
         }).resolveLocale(request("ru"));
 
         assertThat(reads).hasValue(0);
+    }
+
+    @Test
+    void theProfileIsReadOncePerRequest() {
+        AtomicInteger reads = new AtomicInteger();
+        ApiLocaleResolver resolver = resolver(() -> {
+            reads.incrementAndGet();
+            return Optional.of(ApiLanguages.KK);
+        });
+        MockHttpServletRequest request = request("en");
+
+        resolver.resolveLocale(request);
+        resolver.resolveLocale(request);
+
+        assertThat(reads).hasValue(1);
+    }
+
+    @Test
+    void severalProvidersDoNotBreakTheResponse() {
+        DefaultListableBeanFactory factory = new DefaultListableBeanFactory();
+        factory.registerSingleton("one", (ProfileLocaleProvider) () -> Optional.of(ApiLanguages.KK));
+        factory.registerSingleton("two", (ProfileLocaleProvider) () -> Optional.of(ApiLanguages.KK));
+
+        assertThat(new ApiLocaleResolver(factory.getBeanProvider(ProfileLocaleProvider.class)).resolveLocale(request()))
+                .isEqualTo(ApiLanguages.RU);
     }
 
     @Test

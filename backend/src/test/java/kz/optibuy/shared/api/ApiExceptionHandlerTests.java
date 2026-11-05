@@ -132,7 +132,8 @@ class ApiExceptionHandlerTests {
         mvc.perform(get("/search"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.errors[0].field").value("q"));
+                .andExpect(jsonPath("$.errors[0].field").value("q"))
+                .andExpect(jsonPath("$.errors[0].message").value("Обязательный параметр"));
     }
 
     @Test

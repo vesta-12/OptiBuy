@@ -24,8 +24,13 @@ public class LocalizationConfig {
         ResourceBundleMessageSource source = new ResourceBundleMessageSource();
         source.setBasename("messages");
         source.setDefaultEncoding(StandardCharsets.UTF_8.name());
-        // the language of the server must not decide anything, and ApiMessages does the kk -> ru fallback
+        // every text goes through MessageFormat, so an apostrophe does not mean one thing here and another there
+        source.setAlwaysUseMessageFormat(true);
+        // The language of the server must not decide anything, and ApiMessages does the kk -> ru fallback.
         source.setFallbackToSystemLocale(false);
+        // Spring Security asks this source too, with the locale Tomcat made of the request. For
+        // "Accept-Language: *" that locale has no bundle, and without a default the lookup throws.
+        source.setDefaultLocale(ApiLanguages.DEFAULT);
         return source;
     }
 }

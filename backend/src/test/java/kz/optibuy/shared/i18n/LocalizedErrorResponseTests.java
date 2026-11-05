@@ -129,7 +129,7 @@ class LocalizedErrorResponseTests extends IntegrationTestSupport {
     }
 
     @Test
-    void aWrongPathVariableAndAMissingParameter() throws Exception {
+    void aWrongPathVariableNamesTheValueInTheText() throws Exception {
         TestUser user = registerAndLogin("i18n-type");
 
         user.client().withHeader("Accept-Language", "ru").get("/api/organizations/not-a-uuid")
@@ -215,7 +215,9 @@ class LocalizedErrorResponseTests extends IntegrationTestSupport {
         client.get("/api/auth/register")
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"))
-                .andExpect(jsonPath("$.detail").value("Бұл әдіске қолдау көрсетілмейді"));
+                .andExpect(jsonPath("$.detail").value("Бұл әдіске қолдау көрсетілмейді"))
+                .andExpect(header().string("Content-Language", "kk"))
+                .andExpect(header().stringValues("Vary", hasItem("Accept-Language")));
         client.postWithContentType("/api/organizations", MediaType.TEXT_PLAIN, "x")
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.detail").value("Бұл мазмұн түріне қолдау көрсетілмейді"));

@@ -2,6 +2,7 @@ package kz.optibuy.shared.i18n;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -22,12 +23,18 @@ import org.springframework.web.servlet.LocaleResolver;
  * the language of the user's profile, then Russian ({@code D-17}). There is no other language, so
  * nothing ever falls back to English.
  * <p>
- * A language excluded with {@code q=0} is not chosen while another one is possible. If the client
- * excludes everything we have, the answer is still in Russian: a readable error beats a 406.
+ * A language excluded with {@code q=0} is not chosen while another one is possible, even if a region
+ * of it is listed: {@code ru-RU,ru;q=0} rules out Russian. If the client excludes everything we have,
+ * the answer is still in Russian: a readable error beats a 406.
+ * <p>
+ * The result is kept for the request: {@code DispatcherServlet} asks every time the locale is read, and
+ * the profile step may cost a database query.
  */
 public final class ApiLocaleResolver implements LocaleResolver {
 
     private static final Logger log = LoggerFactory.getLogger(ApiLocaleResolver.class);
+
+    private static final String RESOLVED = ApiLocaleResolver.class.getName() + ".RESOLVED";
 
     private final ObjectProvider<ProfileLocaleProvider> profile;
 
@@ -37,8 +44,16 @@ public final class ApiLocaleResolver implements LocaleResolver {
 
     @Override
     public Locale resolveLocale(HttpServletRequest request) {
-        List<Locale.LanguageRange> ranges = parse(String.join(",",
-                Collections.list(request.getHeaders(HttpHeaders.ACCEPT_LANGUAGE))));
+        if (request.getAttribute(RESOLVED) instanceof Locale resolved) {
+            return resolved;
+        }
+        Locale resolved = resolve(request);
+        request.setAttribute(RESOLVED, resolved);
+        return resolved;
+    }
+
+    private Locale resolve(HttpServletRequest request) {
+        List<Locale.LanguageRange> ranges = parse(Collections.list(request.getHeaders(HttpHeaders.ACCEPT_LANGUAGE)));
         Set<Locale> excluded = excluded(ranges);
         for (Locale.LanguageRange range : ranges) {
             Optional<Locale> language = ApiLanguages.of(primarySubtag(range));
@@ -55,16 +70,25 @@ public final class ApiLocaleResolver implements LocaleResolver {
         throw new UnsupportedOperationException("The language cannot be changed through the resolver");
     }
 
-    /** A malformed header says nothing, so it counts as absent. {@code LanguageRange} keeps the order of equal weights. */
-    private static List<Locale.LanguageRange> parse(String header) {
-        if (header.isBlank()) {
-            return List.of();
+    /**
+     * Element by element, because empty and malformed elements should not cost the good ones (RFC 9110,
+     * section 5.6.1). The sort is stable, so equal weights keep the order of the header.
+     */
+    private static List<Locale.LanguageRange> parse(List<String> headerLines) {
+        List<Locale.LanguageRange> ranges = new ArrayList<>();
+        for (String line : headerLines) {
+            for (String element : line.split(",")) {
+                if (!element.isBlank()) {
+                    try {
+                        ranges.addAll(Locale.LanguageRange.parse(element));
+                    } catch (IllegalArgumentException malformed) {
+                        // says nothing, so it counts as absent
+                    }
+                }
+            }
         }
-        try {
-            return Locale.LanguageRange.parse(header);
-        } catch (IllegalArgumentException malformed) {
-            return List.of();
-        }
+        ranges.sort(Comparator.comparingDouble(Locale.LanguageRange::getWeight).reversed());
+        return ranges;
     }
 
     /** {@code q=0} on a bare language. {@code ru-RU;q=0} only rules out that region, and {@code ru} is still fine. */
@@ -88,12 +112,10 @@ public final class ApiLocaleResolver implements LocaleResolver {
 
     /** Choosing a language must never be the reason an error response fails. */
     private Optional<Locale> profileLanguage() {
-        ProfileLocaleProvider provider = profile.getIfAvailable();
-        if (provider == null) {
-            return Optional.empty();
-        }
         try {
-            return provider.current().flatMap(locale -> ApiLanguages.of(locale.getLanguage()));
+            ProfileLocaleProvider provider = profile.getIfAvailable();
+            return provider == null ? Optional.empty()
+                    : provider.current().flatMap(locale -> ApiLanguages.of(locale.getLanguage()));
         } catch (RuntimeException e) {
             log.warn("Could not read the language of the profile ({})", e.getClass().getSimpleName());
             return Optional.empty();

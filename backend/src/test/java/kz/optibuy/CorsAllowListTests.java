@@ -48,6 +48,16 @@ class CorsAllowListTests extends IntegrationTestSupport {
                 .andExpect(header().stringValues("Vary", org.hamcrest.Matchers.hasItems("Origin", "Accept-Language")));
     }
 
+    /** The error goes through the advice on an allowed origin: Vary must keep both. */
+    @Test
+    void anErrorForAnAllowedOriginKeepsBothVaryValues() throws Exception {
+        mockMvc.perform(get("/api/auth/me").header("Origin", "https://app.optibuy.test").header("Accept-Language", "kk"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://app.optibuy.test"))
+                .andExpect(header().string("Content-Language", "kk"))
+                .andExpect(header().stringValues("Vary", org.hamcrest.Matchers.hasItems("Origin", "Accept-Language")));
+    }
+
     @Test
     void secondAllowedOriginWorksToo() throws Exception {
         mockMvc.perform(get("/api/auth/csrf").header("Origin", "https://admin.optibuy.test"))

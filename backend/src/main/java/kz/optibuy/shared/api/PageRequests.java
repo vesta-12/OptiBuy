@@ -34,11 +34,10 @@ public final class PageRequests {
             for (Sort.Order requested : pageable.getSort()) {
                 String path = sortable.get(requested.getProperty());
                 if (path == null) {
+                    String allowed = String.join(", ", sortable.keySet().stream().sorted().toList());
                     throw ApiException.badRequest(ErrorCodes.INVALID_SORT,
-                            "Sorting by '" + requested.getProperty() + "' is not supported. Allowed: "
-                                    + String.join(", ", sortable.keySet().stream().sorted().toList()))
-                            .withMessage("INVALID_SORT.allowed", requested.getProperty(),
-                                    String.join(", ", sortable.keySet().stream().sorted().toList()));
+                            "Sorting by '" + requested.getProperty() + "' is not supported. Allowed: " + allowed)
+                            .withMessage("INVALID_SORT.allowed", requested.getProperty(), allowed);
                 }
                 orders.add(requested.withProperty(path));
             }

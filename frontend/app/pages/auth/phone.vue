@@ -22,7 +22,6 @@ type Channel = PhoneChannel
 const MAX_ATTEMPTS = 3
 
 const route = useRoute()
-const { toast } = useToast()
 const session = useDemoSession()
 const providers = useDemoProviders()
 const validation = useIdentityValidation()
@@ -53,7 +52,7 @@ const phoneForm = useForm({
   canSubmitWhenInvalid: true,
   onSubmit: ({ value }) => {
     if (!phoneAvailable.value) return
-    toast({ title: t('auth.mock.title'), description: t('auth.mock.notSent'), tone: 'info' })
+
     phoneValue.value = value.phone.trim()
     attemptsLeft.value = MAX_ATTEMPTS
     step.value = 'code'
@@ -71,7 +70,6 @@ const codeForm = useForm({
       return
     }
     if (value.code === '123456') {
-      toast({ title: t('auth.mock.title'), description: t('auth.mock.signedIn'), tone: 'info' })
       await navigateTo(homePathFor(session.kind.value))
       return
     }
@@ -113,7 +111,7 @@ onMounted(() => {
 
 const resendCode = () => {
   if (!phoneAvailable.value) return
-  toast({ title: t('auth.mock.title'), description: t('auth.mock.notSent'), tone: 'info' })
+
   attemptsLeft.value = MAX_ATTEMPTS
   codeForm.reset()
   resend.restart()
@@ -145,12 +143,6 @@ const changeNumber = () => {
         :title="t('auth.phone.title')"
         :description="t('auth.phone.description')"
       />
-      <p
-        class="mb-4 rounded-field bg-mint p-3 text-sm text-ink"
-        role="note"
-      >
-        {{ t('auth.login.demoNotice') }}
-      </p>
       <OForm :form="phoneForm">
         <OSegmented
           v-if="channels.length > 1"
@@ -231,9 +223,6 @@ const changeNumber = () => {
             {{ t('auth.phone.changeNumber') }}
           </OButton>
         </div>
-        <p class="text-center text-xs text-muted">
-          {{ t('auth.phone.demoCodes') }}
-        </p>
       </div>
     </template>
   </div>

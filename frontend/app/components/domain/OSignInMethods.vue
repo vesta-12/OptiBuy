@@ -9,8 +9,8 @@ const props = defineProps<{ providers: AuthProviders, emailOpen?: boolean }>()
 const emit = defineEmits<{ select: [method: SignInMethodId] }>()
 const methods = computed(() => [
   { id: 'sms' as const, enabled: props.providers.phone.sms, key: 'withPhone', icon: 'phone' as const },
-  { id: 'telegram' as const, enabled: props.providers.telegram.enabled, key: 'withTelegram' },
-  { id: 'whatsapp' as const, enabled: props.providers.phone.whatsapp, key: 'withWhatsApp' },
+  { id: 'telegram' as const, enabled: props.providers.telegram.enabled, key: 'withTelegram', icon: 'telegram' as const },
+  { id: 'whatsapp' as const, enabled: props.providers.phone.whatsapp, key: 'withWhatsApp', icon: 'whatsapp' as const },
   { id: 'email' as const, enabled: props.providers.password, key: 'withEmail', icon: 'mail' as const },
   // These providers have no new release priority; display only when explicitly enabled.
   { id: 'google' as const, enabled: props.providers.google, key: 'withGoogle' },
@@ -28,7 +28,7 @@ const methods = computed(() => [
     <OButton
       v-for="(method, index) in methods"
       :key="method.id"
-      :variant="index === 0 ? 'primary' : 'secondary'"
+      :variant="index === 0 ? 'pear' : 'secondary'"
       :icon-left="method.icon"
       :aria-expanded="method.id === 'email' ? Boolean(props.emailOpen) : undefined"
       :aria-controls="method.id === 'email' ? 'email-sign-in' : undefined"

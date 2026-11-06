@@ -13,10 +13,10 @@ import type { IconName } from '~/utils/icons'
 definePageMeta({ layout: 'auth' })
 
 const { t } = useI18n()
+const { toast } = useToast()
 useHead({ title: () => t('auth.register.meta') })
 
 const route = useRoute()
-const { toast } = useToast()
 const validation = useIdentityValidation()
 const resend = useResendTimer()
 
@@ -57,7 +57,7 @@ const form = useForm({
       })
       return
     }
-    toast({ title: t('auth.mock.title'), description: t('auth.mock.notSent'), tone: 'info' })
+
     sentTo.value = value.email.trim()
     sent.value = true
     resend.restart()
@@ -71,12 +71,11 @@ onMounted(() => {
 })
 
 const resendEmail = () => {
-  toast({ title: t('auth.mock.title'), description: t('auth.verify.resent'), tone: 'info' })
   resend.restart()
 }
 
 const showDocument = () => {
-  toast({ title: t('auth.mock.title'), description: t('auth.register.documentSoon'), tone: 'info' })
+  toast({ title: t('auth.register.documentSoon'), tone: 'info' })
 }
 
 const lengthOf = (value: unknown) => (typeof value === 'string' ? value.length : 0)
@@ -117,15 +116,6 @@ const lengthOf = (value: unknown) => (typeof value === 'string' ? value.length :
           {{ t('auth.register.changeEmail') }}
         </OButton>
       </div>
-      <p class="text-center text-sm text-muted">
-        {{ t('auth.register.demoLink') }}
-        <NuxtLink
-          to="/auth/verify-email"
-          class="font-semibold text-action hover:underline"
-        >
-          {{ t('auth.register.demoLinkAction') }}
-        </NuxtLink>
-      </p>
     </div>
   </div>
 

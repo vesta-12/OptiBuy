@@ -15,7 +15,6 @@ const { t } = useI18n()
 useHead({ title: () => t('auth.login.meta') })
 
 const route = useRoute()
-const { toast } = useToast()
 const session = useDemoSession()
 const providers = useDemoProviders()
 const validation = useIdentityValidation()
@@ -60,13 +59,12 @@ const form = useForm({
   canSubmitWhenInvalid: true,
   onSubmit: async () => {
     problem.value = null
-    toast({ title: t('auth.mock.title'), description: t('auth.mock.signedIn'), tone: 'info' })
+
     await navigateTo(homePathFor(session.kind.value))
   },
 })
 
 const resendEmail = () => {
-  toast({ title: t('auth.mock.title'), description: t('auth.login.unverified.sent'), tone: 'info' })
   resend.restart()
 }
 </script>
@@ -79,12 +77,6 @@ const resendEmail = () => {
     />
 
     <div class="flex flex-col gap-6">
-      <p
-        class="rounded-field bg-mint p-3 text-sm text-ink"
-        role="note"
-      >
-        {{ t('auth.login.demoNotice') }}
-      </p>
       <OSignInMethods
         :providers="providers"
         :email-open="emailOpen"

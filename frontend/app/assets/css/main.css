@@ -95,3 +95,13 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Unbounded lacks Ә Ғ Қ Ң Ө Ұ Ү Һ. Use one complete Onest face for Kazakh
+   headings instead of mixing fallback glyphs within a word. Onest covers all ru/kk letters. */
+html:lang(kk) {
+  --font-display: 'Onest', Arial, sans-serif;
+}
+/* Campaign art is authored separately, in its own language. */
+.auth-story:lang(ru) {
+  --font-display: 'Unbounded', 'Onest', Arial, sans-serif;
+}

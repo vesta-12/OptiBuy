@@ -14,10 +14,10 @@
 
 ## Статус по зонам
 
-Frontend: [FE-01 — вход SMS/Telegram и ru/kk](development/FRONTEND_PROGRESS.md). Реализован интерфейс с 10 дополнительными тестами; настоящая аутентификация пока не подключена.
+Frontend: [FE-01 — вход SMS/Telegram и ru/kk](development/FRONTEND_PROGRESS.md). Визуальная доработка по замечаниям Софии: предметная композиция auth, оригинал логотипа из брендборда, Telegram/WhatsApp, цельный Onest для казахского и баннер без перевода. Служебные плашки убраны из продукта; настоящая аутентификация пока не подключена.
 | Зона | Состояние | Проверки |
 |---|---|---|
-| UI-kit на Nuxt | 37 примитивов, 10 компонентов форм, 17 доменных композитов, 9 компонентов каркаса; витрина `/dev/ui-kit` (28 секций) | lint 0, typecheck 0, vitest 330/330 (39 файлов) |
+| UI-kit на Nuxt | 37 примитивов, 10 компонентов форм, 17 доменных композитов, 10 компонентов каркаса; витрина `/dev/ui-kit` (28 секций) | lint 0, typecheck 0, vitest 330/330 (39 файлов) |
 | Backend: каркас, безопасность, ошибки, пагинация, деньги, миграции Flyway | реализовано | `mvnw clean verify`: 902/902 запусков |
 | Backend: identity (регистрация, вход/выход, me, организации, участники) | реализовано минимально (вход по `D-06` ещё не реализован) | интеграционные тесты, включая изоляцию организаций |
 | Backend: reference, files, supplier, delivery, catalog, relationships, optimization, procurement | только границы (`package-info.java`) и контракты в `docs/architecture/backend.md` | `ModularityTests`, `ModuleMapTests`, `ArchitectureRulesTests` |

@@ -12,7 +12,7 @@ describe('phone-first auth pages', () => {
     wrapper = await mountSuspended(LoginPage, { route: '/auth/login' })
     expect(wrapper.find('input[type="email"]').exists()).toBe(false)
     expect(wrapper.find('input[type="password"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain('авторизация не выполняется')
+    expect(wrapper.text()).not.toMatch(/демонстраци|макет|демо/i)
     expect(wrapper.findAll('[role="group"] button').map(button => button.text())).toEqual([
       'Войти по номеру телефона', 'Продолжить через Telegram',
     ])
@@ -36,9 +36,9 @@ describe('phone-first auth pages', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(document.activeElement).toBe(wrapper.get('input[autocomplete="one-time-code"]').element)
-    expect(wrapper.text()).toContain('Канал: WhatsApp')
-    expect(wrapper.text()).toContain('Сообщение не отправлялось')
-    expect(wrapper.text()).not.toContain('Канал: SMS')
+    expect(wrapper.text()).toContain('Выбранный способ: WhatsApp')
+    expect(wrapper.text()).not.toMatch(/мы отправили|сообщение отправлено/i)
+    expect(wrapper.text()).not.toContain('Выбранный способ: SMS')
   })
 
   it('does not expose a phone or code form when phone login is disabled, even on a direct code URL', async () => {

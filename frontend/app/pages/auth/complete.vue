@@ -14,10 +14,10 @@ import type { IconName } from '~/utils/icons'
 definePageMeta({ layout: 'auth' })
 
 const { t } = useI18n()
+const { toast } = useToast()
 useHead({ title: () => t('auth.complete.meta') })
 
 const route = useRoute()
-const { toast } = useToast()
 const session = useDemoSession()
 const validation = useIdentityValidation()
 
@@ -57,7 +57,6 @@ const form = useForm({
   validators: { onBlur: schema, onSubmit: schema },
   canSubmitWhenInvalid: true,
   onSubmit: async ({ value }) => {
-    toast({ title: t('auth.mock.title'), description: t('auth.mock.notSent'), tone: 'info' })
     // Demo only: the chosen type decides which onboarding the reviewer sees.
     session.setRole(value.accountType === 'SUPPLIER' ? 'SUPPLIER_OWNER' : 'CAFE_OWNER')
     await navigateTo('/onboarding')
@@ -65,7 +64,7 @@ const form = useForm({
 })
 
 const showDocument = () => {
-  toast({ title: t('auth.mock.title'), description: t('auth.register.documentSoon'), tone: 'info' })
+  toast({ title: t('auth.register.documentSoon'), tone: 'info' })
 }
 </script>
 

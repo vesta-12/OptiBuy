@@ -8,66 +8,66 @@ const { locale, setLocale } = useI18n()
 </script>
 
 <template>
-  <div class="grid min-h-dvh bg-canvas text-ink lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)]">
-    <aside class="relative hidden overflow-hidden bg-brand p-12 text-white lg:flex lg:flex-col lg:justify-between">
-      <OLogo
-        variant="white"
-        class="h-9 w-auto self-start"
-      />
-      <div class="max-w-md">
-        <p class="font-display text-4xl leading-tight font-semibold text-balance">
-          {{ $t('auth.brand.title') }}
-        </p>
-        <p class="mt-4 text-base opacity-90">
-          {{ $t('auth.brand.subtitle') }}
-        </p>
-      </div>
-      <p class="text-sm opacity-80">
-        {{ $t('auth.brand.footer') }}
-      </p>
-    </aside>
-    <main class="flex flex-col px-4 py-8 sm:px-8">
-      <div class="mb-8 flex flex-wrap items-center justify-between gap-3">
-        <NuxtLink
-          to="/"
-          class="lg:invisible"
-          :aria-label="$t('auth.brand.home')"
+  <div class="auth-canvas min-h-dvh bg-canvas px-4 py-5 text-ink sm:px-7 lg:px-10 lg:py-7">
+    <header class="mx-auto mb-6 flex max-w-[1440px] flex-wrap items-center justify-between gap-3 lg:mb-8">
+      <NuxtLink
+        to="/"
+        :aria-label="$t('auth.brand.home')"
+        class="inline-flex shrink-0 rounded-field"
+      >
+        <OLogo class="h-8 w-auto sm:h-10" />
+      </NuxtLink>
+      <div class="ml-auto flex items-center gap-2 sm:gap-4">
+        <div
+          role="group"
+          :aria-label="$t('auth.common.language')"
+          class="flex gap-1"
         >
-          <OLogo class="h-8 w-auto" />
-        </NuxtLink>
-        <div class="ml-auto flex items-center gap-2">
-          <div
-            role="group"
-            :aria-label="$t('auth.common.language')"
-            class="flex gap-1"
+          <OButton
+            size="sm"
+            :variant="locale === 'ru' ? 'secondary' : 'ghost'"
+            :aria-pressed="locale === 'ru'"
+            lang="ru"
+            aria-label="Русский"
+            @click="setLocale('ru')"
           >
-            <OButton
-              size="sm"
-              :variant="locale === 'ru' ? 'secondary' : 'ghost'"
-              :aria-pressed="locale === 'ru'"
-              lang="ru"
-              aria-label="Русский"
-              @click="setLocale('ru')"
-            >
-              RU
-            </OButton>
-            <OButton
-              size="sm"
-              :variant="locale === 'kk' ? 'secondary' : 'ghost'"
-              :aria-pressed="locale === 'kk'"
-              lang="kk"
-              aria-label="Қазақша"
-              @click="setLocale('kk')"
-            >
-              ҚАЗ
-            </OButton>
-          </div>
-          <OThemeToggle />
+            RU
+          </OButton>
+          <OButton
+            size="sm"
+            :variant="locale === 'kk' ? 'secondary' : 'ghost'"
+            :aria-pressed="locale === 'kk'"
+            lang="kk"
+            aria-label="Қазақша"
+            @click="setLocale('kk')"
+          >
+            ҚАЗ
+          </OButton>
         </div>
+        <OThemeToggle />
       </div>
-      <div class="mx-auto flex w-full max-w-md flex-1 flex-col justify-center">
+    </header>
+    <div class="mx-auto grid max-w-[1440px] items-start gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-8">
+      <OAuthStory class="lg:sticky lg:top-7" />
+      <main class="relative flex min-w-0 flex-col rounded-panel border border-line bg-surface px-5 py-7 shadow-soft sm:px-9 sm:py-9 lg:min-h-[650px] lg:justify-center lg:px-10 xl:px-14">
+        <div class="mb-6 flex items-center gap-3">
+          <OIcon
+            name="spark"
+            tone="mint"
+            :size="20"
+          />
+          <span class="text-xs font-medium tracking-wide text-muted">{{ $t('auth.common.welcome') }}</span>
+          <span
+            class="ml-auto size-2 rounded-full bg-pear"
+            aria-hidden="true"
+          />
+        </div>
         <slot />
-      </div>
-    </main>
+      </main>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.auth-canvas { background-image: radial-gradient(var(--line) 0.7px, transparent 0.7px); background-size: 18px 18px; }
+</style>

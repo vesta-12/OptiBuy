@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { PhoneChannel } from '~/types/auth'
 import { useForm } from '@tanstack/vue-form'
 import { z } from 'zod'
 import { useDemoProviders } from '~/mocks/org'
@@ -7,7 +8,7 @@ import { homePathFor, useDemoSession } from '~/mocks/session'
 /**
  * F-AUTH-06, F-AUTH-08 · D-06, K-3. Sign-in and registration by phone: number → 6-digit code.
  * An unknown number ends in REGISTRATION_REQUIRED → /auth/complete. The channel switch appears only when WhatsApp
- * is enabled at this stand (stage 3). Demo codes: 123456 signs in, 000000 starts registration, any other is wrong.
+ * is enabled alongside SMS at this stand. Demo codes: 123456 signs in, 000000 starts registration, any other is wrong.
  * Preview: `?step=code`, `?step=code&state=error`, `?providers=whatsapp`.
  */
 definePageMeta({ layout: 'auth' })
@@ -16,7 +17,7 @@ const { t } = useI18n()
 useHead({ title: () => t('auth.phone.meta') })
 
 type Step = 'phone' | 'code'
-type Channel = 'SMS' | 'WHATSAPP'
+type Channel = PhoneChannel
 
 const MAX_ATTEMPTS = 3
 
@@ -28,14 +29,20 @@ const validation = useIdentityValidation()
 const resend = useResendTimer()
 
 const step = ref<Step>(route.query.step === 'code' ? 'code' : 'phone')
+const channels = computed<Channel[]>(() => [
+  ...(providers.value.phone.sms ? ['SMS' as const] : []),
+  ...(providers.value.phone.whatsapp ? ['WHATSAPP' as const] : []),
+])
+const phoneAvailable = computed(() => channels.value.length > 0)
 const channel = ref<Channel>('SMS')
+watch(channels, (enabled) => {
+  const requested = route.query.channel === 'WHATSAPP' ? 'WHATSAPP' : 'SMS'
+  channel.value = enabled.includes(requested) ? requested : (enabled[0] ?? 'SMS')
+}, { immediate: true })
 const phoneValue = ref(route.query.step === 'code' ? '+7 700 000 00 08' : '')
 const attemptsLeft = ref(route.query.state === 'error' ? MAX_ATTEMPTS - 1 : MAX_ATTEMPTS)
 
-const channelOptions = computed(() => [
-  { value: 'SMS', label: t('auth.phone.sms') },
-  { value: 'WHATSAPP', label: t('auth.phone.whatsapp') },
-])
+const channelOptions = computed(() => channels.value.map(value => ({ value, label: t(value === 'SMS' ? 'auth.phone.sms' : 'auth.phone.whatsapp') })))
 const channelName = computed(() => (channel.value === 'WHATSAPP' ? t('auth.phone.whatsapp') : t('auth.phone.sms')))
 const locked = computed(() => attemptsLeft.value <= 0)
 
@@ -45,6 +52,7 @@ const phoneForm = useForm({
   validators: { onBlur: phoneSchema, onSubmit: phoneSchema },
   canSubmitWhenInvalid: true,
   onSubmit: ({ value }) => {
+    if (!phoneAvailable.value) return
     toast({ title: t('auth.mock.title'), description: t('auth.mock.notSent'), tone: 'info' })
     phoneValue.value = value.phone.trim()
     attemptsLeft.value = MAX_ATTEMPTS
@@ -59,7 +67,7 @@ const codeForm = useForm({
   validators: { onBlur: codeSchema, onSubmit: codeSchema },
   canSubmitWhenInvalid: true,
   onSubmit: async ({ value }) => {
-    if (locked.value) {
+    if (!phoneAvailable.value || locked.value) {
       return
     }
     if (value.code === '123456') {
@@ -81,7 +89,16 @@ const codeForm = useForm({
   },
 })
 
+const focusStepField = async () => {
+  await nextTick()
+  if (import.meta.client && phoneAvailable.value) {
+    document.querySelector<HTMLInputElement>(step.value === 'code' ? 'input[autocomplete="one-time-code"]' : 'input[autocomplete="tel"]')?.focus()
+  }
+}
+watch(step, focusStepField)
+
 onMounted(() => {
+  void focusStepField()
   if (step.value === 'code') {
     resend.restart()
     if (route.query.state === 'error') {
@@ -95,6 +112,7 @@ onMounted(() => {
 })
 
 const resendCode = () => {
+  if (!phoneAvailable.value) return
   toast({ title: t('auth.mock.title'), description: t('auth.mock.notSent'), tone: 'info' })
   attemptsLeft.value = MAX_ATTEMPTS
   codeForm.reset()
@@ -109,15 +127,33 @@ const changeNumber = () => {
 
 <template>
   <div>
-    <template v-if="step === 'phone'">
+    <template v-if="!phoneAvailable">
+      <OPageHeader
+        :title="t('auth.phone.title')"
+        :back="{ to: '/auth/login', label: t('auth.common.backToLogin') }"
+      />
+      <OAlert
+        tone="warn"
+        :title="t('auth.login.unavailableTitle')"
+      >
+        {{ t('auth.login.unavailableBody') }}
+      </OAlert>
+    </template>
+    <template v-else-if="step === 'phone'">
       <OPageHeader
         :back="{ to: '/auth/login', label: t('auth.common.backToLogin') }"
         :title="t('auth.phone.title')"
         :description="t('auth.phone.description')"
       />
+      <p
+        class="mb-4 rounded-field bg-mint p-3 text-sm text-ink"
+        role="note"
+      >
+        {{ t('auth.login.demoNotice') }}
+      </p>
       <OForm :form="phoneForm">
         <OSegmented
-          v-if="providers.phone.whatsapp"
+          v-if="channels.length > 1"
           v-model="channel"
           :options="channelOptions"
           :label="t('auth.phone.channelLabel')"

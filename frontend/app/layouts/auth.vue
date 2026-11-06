@@ -4,6 +4,7 @@
  * Desktop adds the brand panel beside it; on phones only the form remains (no decoration
  * pushes the fields below the fold).
  */
+const { locale, setLocale } = useI18n()
 </script>
 
 <template>
@@ -26,7 +27,7 @@
       </p>
     </aside>
     <main class="flex flex-col px-4 py-8 sm:px-8">
-      <div class="mb-8 flex items-center justify-between gap-4">
+      <div class="mb-8 flex flex-wrap items-center justify-between gap-3">
         <NuxtLink
           to="/"
           class="lg:invisible"
@@ -34,7 +35,35 @@
         >
           <OLogo class="h-8 w-auto" />
         </NuxtLink>
-        <OThemeToggle />
+        <div class="ml-auto flex items-center gap-2">
+          <div
+            role="group"
+            :aria-label="$t('auth.common.language')"
+            class="flex gap-1"
+          >
+            <OButton
+              size="sm"
+              :variant="locale === 'ru' ? 'secondary' : 'ghost'"
+              :aria-pressed="locale === 'ru'"
+              lang="ru"
+              aria-label="Русский"
+              @click="setLocale('ru')"
+            >
+              RU
+            </OButton>
+            <OButton
+              size="sm"
+              :variant="locale === 'kk' ? 'secondary' : 'ghost'"
+              :aria-pressed="locale === 'kk'"
+              lang="kk"
+              aria-label="Қазақша"
+              @click="setLocale('kk')"
+            >
+              ҚАЗ
+            </OButton>
+          </div>
+          <OThemeToggle />
+        </div>
       </div>
       <div class="mx-auto flex w-full max-w-md flex-1 flex-col justify-center">
         <slot />

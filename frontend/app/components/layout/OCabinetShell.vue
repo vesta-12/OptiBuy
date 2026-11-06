@@ -143,9 +143,5 @@ const draftLabel = computed(() => t('shell.draft.button', { count: itemsCount.va
     </template>
 
     <slot />
-
-    <p class="mt-12 border-t border-line pt-4 text-xs text-muted">
-      {{ t('shell.demo.notice') }}
-    </p>
   </OAppShell>
 </template>

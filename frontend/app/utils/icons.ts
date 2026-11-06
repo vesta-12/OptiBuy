@@ -1,6 +1,9 @@
 // Generated from the approved UI kit (design/ui-kit branch: ui-kit/icon-paths.json).
 // Outline 24×24 strokes; the tonal backdrop is drawn by OIcon, not by the symbol itself.
 export const iconPaths = {
+  // Service marks use currentColor, preserving the selected UI palette.
+  telegram: '<path stroke="none" fill="currentColor" d="M21.4 3.6 18.1 20c-.25 1.15-.9 1.43-1.83.89l-5.03-3.71-2.43 2.34c-.27.27-.5.5-1.03.5l.36-5.12L17.46 6.9c.4-.36-.09-.56-.62-.2L5.32 13.95.35 12.4c-1.08-.34-1.1-1.08.23-1.6L20.02 3.3c.9-.33 1.67.21 1.38 1.3Z"/>',
+  whatsapp: '<path d="M20 11.6a8 8 0 0 1-11.8 7L3 20l1.4-5.1A8 8 0 1 1 20 11.6Z"/><path d="m8.3 7.3 1.7 2-1 1.2a7 7 0 0 0 3 3l1.2-1 2 1.7c-.6 1.6-1.9 1.5-3.7.6-2.1-1-3.8-2.7-4.6-4.6-.8-1.8-.2-2.5 1.4-2.9Z"/>',
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   sliders: '<path d="M4 6h4m4 0h8M4 12h9m4 0h3M4 18h3m4 0h9"/><circle cx="10" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/>',
   plus: '<path d="M5 12h14M12 5v14"/>',

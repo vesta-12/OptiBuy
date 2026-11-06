@@ -13,7 +13,6 @@ const { t } = useI18n()
 useHead({ title: () => t('auth.reset.meta') })
 
 const route = useRoute()
-const { toast } = useToast()
 const validation = useIdentityValidation()
 
 type ResetState = 'form' | 'invalid' | 'done'
@@ -33,7 +32,6 @@ const form = useForm({
   validators: { onBlur: schema, onSubmit: schema },
   canSubmitWhenInvalid: true,
   onSubmit: () => {
-    toast({ title: t('auth.mock.title'), description: t('auth.mock.notSent'), tone: 'info' })
     view.value = 'done'
   },
 })

@@ -90,9 +90,6 @@ const result = computed<Result | null>(() => {
               :size="24"
             />
           </span>
-          <p class="min-w-0 text-sm text-muted">
-            {{ t('auth.callback.redirectNote') }}
-          </p>
         </div>
         <OButton
           :to="result.action.to"

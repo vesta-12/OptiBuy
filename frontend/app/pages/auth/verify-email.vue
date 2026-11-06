@@ -15,7 +15,6 @@ useHead({ title: () => t('auth.verify.meta') })
 type VerifyState = 'verifying' | 'success' | 'error'
 
 const route = useRoute()
-const { toast } = useToast()
 const validation = useIdentityValidation()
 const resend = useResendTimer()
 
@@ -40,7 +39,6 @@ const form = useForm({
   validators: { onBlur: schema, onSubmit: schema },
   canSubmitWhenInvalid: true,
   onSubmit: () => {
-    toast({ title: t('auth.mock.title'), description: t('auth.mock.notSent'), tone: 'info' })
     requested.value = true
     resend.restart()
   },

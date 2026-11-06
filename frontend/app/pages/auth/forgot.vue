@@ -16,7 +16,6 @@ type Channel = 'email' | 'phone'
 type Phase = 'request' | 'sent' | 'done'
 
 const route = useRoute()
-const { toast } = useToast()
 const validation = useIdentityValidation()
 const resend = useResendTimer()
 
@@ -30,10 +29,7 @@ const channelOptions = computed(() => [
   { value: 'phone', label: t('auth.forgot.byPhone'), icon: 'phone' as const },
 ])
 
-const notSent = () => toast({ title: t('auth.mock.title'), description: t('auth.mock.notSent'), tone: 'info' })
-
 const sendRequest = (target: string) => {
-  notSent()
   sentTo.value = target.trim()
   phase.value = 'sent'
   resend.restart()
@@ -69,7 +65,6 @@ const resetForm = useForm({
   validators: { onBlur: resetSchema, onSubmit: resetSchema },
   canSubmitWhenInvalid: true,
   onSubmit: () => {
-    notSent()
     phase.value = 'done'
   },
 })
@@ -81,7 +76,6 @@ onMounted(() => {
 })
 
 const resendRequest = () => {
-  notSent()
   resend.restart()
 }
 </script>
@@ -161,15 +155,6 @@ const resendRequest = () => {
           >
             {{ resend.canResend.value ? t('auth.forgot.resendLink') : t('auth.common.resendIn', { seconds: resend.remaining.value }) }}
           </OButton>
-          <p class="text-center text-sm text-muted">
-            {{ t('auth.register.demoLink') }}
-            <NuxtLink
-              to="/auth/reset"
-              class="font-semibold text-action hover:underline"
-            >
-              {{ t('auth.register.demoLinkAction') }}
-            </NuxtLink>
-          </p>
         </template>
 
         <template v-else>

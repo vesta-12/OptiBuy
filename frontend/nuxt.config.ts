@@ -69,7 +69,7 @@ export default defineNuxtConfig({
   fonts: {
     defaults: {
       weights: [400, 500, 600, 700],
-      subsets: ['cyrillic', 'latin'],
+      subsets: ['cyrillic-ext', 'cyrillic', 'latin-ext', 'latin'],
     },
     families: [
       { name: 'Onest', provider: 'google' },

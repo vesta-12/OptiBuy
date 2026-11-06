@@ -4,6 +4,7 @@
  * Shapes follow the API types (Member, Invitation, Branch, Organization…) so real requests can replace
  * these constants one by one. Dates sit at 12:00 UTC so they read the same in every time zone.
  */
+import type { AuthProviders } from '~/types/auth'
 import type { Permission } from '~/utils/permissions'
 
 export type OrgKind = 'CAFE' | 'SUPPLIER'
@@ -15,31 +16,34 @@ export type VerificationStatus = 'NOT_REQUIRED' | 'UNVERIFIED' | 'PENDING' | 'VE
 /* ---------------------------------------------------------------------------- providers */
 
 /** `GET /api/auth/providers` — which sign-in methods are switched on at this stand (K-3). */
-export type AuthProviders = {
-  password: boolean
-  google: boolean
-  apple: boolean
-  telegram: { enabled: boolean, botUsername: string | null }
-  phone: { sms: boolean, whatsapp: boolean }
-}
+export type { AuthProviders } from '~/types/auth'
 
-/** Apple and WhatsApp are stage 3 (K-3): off by default. */
+/** Decisions 06.11.2026: SMS/Telegram first, WhatsApp next, e-mail later. Demo only. */
 export const demoProviders: AuthProviders = {
-  password: true,
-  google: true,
+  password: false,
+  google: false,
   apple: false,
   telegram: { enabled: true, botUsername: 'optibuy_demo_bot' },
   phone: { sms: true, whatsapp: false },
 }
 
-/** Reviewers can preview the stage-3 buttons with `?providers=apple,whatsapp`. */
+/** Explicit review fixtures: ?providers=email,whatsapp,google,apple; none; whatsapp-only. */
 export const useDemoProviders = () => {
   const route = useRoute()
   return computed<AuthProviders>(() => {
     const raw = route.query.providers
     const extra = (typeof raw === 'string' ? raw : '').split(',')
+    if (extra.includes('none') || extra.includes('whatsapp-only')) {
+      return {
+        password: false, google: false, apple: false,
+        telegram: { enabled: false, botUsername: null },
+        phone: { sms: false, whatsapp: extra.includes('whatsapp-only') },
+      }
+    }
     return {
       ...demoProviders,
+      password: demoProviders.password || extra.includes('email'),
+      google: demoProviders.google || extra.includes('google'),
       apple: demoProviders.apple || extra.includes('apple'),
       phone: { ...demoProviders.phone, whatsapp: demoProviders.phone.whatsapp || extra.includes('whatsapp') },
     }

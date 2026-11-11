@@ -26,7 +26,7 @@ docker info --format '{{.ServerVersion}}'                # Docker Desktop дол
 | Только язык и тексты | `./mvnw -B test -Dtest='ApiLocaleResolverTests,ApiMessagesTests,MessageBundleTests,LocalizedErrorResponseTests,ProfileLocaleStepTests'` |
 | Только миграции | `./mvnw -B test -Dtest='*Migration*,FlywayStartupTests'` |
 | Без тестов | `./mvnw -B -DskipTests package` |
-| Локальный запуск | `docker compose up -d postgres`, затем `DB_URL=jdbc:postgresql://localhost:5432/optibuy DB_USERNAME=optibuy DB_PASSWORD=<из .env> SESSION_COOKIE_SECURE=false ./mvnw spring-boot:run` |
+| Локальный запуск | `docker compose up -d postgres`, затем `DB_URL=jdbc:postgresql://localhost:5432/optibuy DB_USERNAME=optibuy DB_PASSWORD=<из .env> SESSION_COOKIE_SECURE=false RATE_LIMIT_SECRET=<из .env, ≥ 32 байт> ./mvnw spring-boot:run` |
 
 Итог смотреть в строке `Tests run: N, Failures: 0, Errors: 0, Skipped: 0` и `BUILD SUCCESS`; отчёты — `target/surefire-reports/`.
 
@@ -37,6 +37,7 @@ docker info --format '{{.ServerVersion}}'                # Docker Desktop дол
 - `RealServerTests` — запуск на случайном порту: actuator доступен только на management-порту.
 - `Route*Tests` — реестр маршрутов и матрица доступа (`B0-06`): `./mvnw -B test -Dtest='Route*Tests'`. Сообщение называет маршрут и сценарий; `positive control` значит, что неверна сама запись.
 - `Idempotency*Tests` — `Idempotency-Key` (`B0-07`): `./mvnw -B test -Dtest='Idempotency*Tests'`. Тестовые операции — `idempotencyprobe.IdempotencyProbe`, вне сканирования приложения. Гонки сначала доказывают перекрытие через `pg_locks` (ожидание `transactionid`) и падают с «proves nothing», если его не было. Таймаут ожидания в тестах 3 с, поэтому класс гонок идёт около 25 с. Фоновая очистка в тестах выключена (`src/test/resources/application.properties`).
+- `RateLimit*Tests`, `AuthRateLimitHttpTests`, `ClientAddressTests`, `RequestBodyLimitTests` — лимиты частоты и предел тела (`B0-08`): `./mvnw -B test -Dtest='RateLimit*Tests,AuthRateLimitHttpTests,ClientAddressTests,RateLimiterTests,RequestBodyLimitTests'`. Лимиты проверяются в отдельном контексте с боевыми значениями; в общем тестовом контексте они подняты до 1 000 000, потому что сотни пользователей регистрируются с 127.0.0.1.
 - `JsonbExperimentTests` — опыт с JSONB (`B0-05`): настоящие Hibernate и PostgreSQL, таблица живёт только во время теста. Тестовые сущности — в пакете `persistencecheck`, вне сканирования приложения.
 - `ModularityTests` — Spring Modulith `verify()`: модули не лезут во внутренние пакеты друг друга.
 - `architecture/` — `ModuleMapTests` (объявленные зависимости равны карте), `ArchitectureRulesTests` (правила ArchUnit), `ArchitectureRulesEffectivenessTests` (те же проверки обязаны сработать на неверном коде из `archfixture`).

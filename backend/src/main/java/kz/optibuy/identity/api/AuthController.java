@@ -27,9 +27,12 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import kz.optibuy.identity.AuthenticatedUser;
+import kz.optibuy.identity.persistence.UserAccount;
 import kz.optibuy.identity.service.AccountService;
 import kz.optibuy.identity.service.OrganizationService;
 import kz.optibuy.shared.api.ApiException;
+import kz.optibuy.shared.ratelimit.ClientAddress;
+import kz.optibuy.shared.ratelimit.RateLimiter;
 
 /**
  * Registration, session login and the current user. Logout is not here: it is
@@ -38,6 +41,12 @@ import kz.optibuy.shared.api.ApiException;
  * Login follows the Spring Security reference ("storing the authentication manually"): verify the
  * credentials, apply the session strategy (new session id, new CSRF token), then save the security
  * context into the session.
+ * <p>
+ * Rate limits ({@code B0-08}, {@code D-22}) are taken after CSRF and validation and before any work: a login
+ * attempt counts against the client address and the normalized e-mail, whether the account exists or not, so the
+ * answer never tells which; a registration counts against the client address. A refused request gets
+ * {@code 429 RATE_LIMITED} and no password is checked or hashed. Each count commits on its own, before the
+ * operation, so a failed login is counted however it ends.
  */
 @RestController
 @RequestMapping("/api/auth")
@@ -48,17 +57,27 @@ class AuthController {
     private final AuthenticationManager authenticationManager;
     private final SessionAuthenticationStrategy sessionAuthenticationStrategy;
     private final SecurityContextRepository securityContextRepository;
+    private final RateLimiter rateLimiter;
+    private final ClientAddress clientAddress;
+    private final RateLimiter.Policy loginByAddress;
+    private final RateLimiter.Policy loginByEmail;
+    private final RateLimiter.Policy registerByAddress;
     private final SecurityContextHolderStrategy securityContextHolderStrategy =
             SecurityContextHolder.getContextHolderStrategy();
 
     AuthController(AccountService accounts, OrganizationService organizations,
             AuthenticationManager authenticationManager, SessionAuthenticationStrategy sessionAuthenticationStrategy,
-            SecurityContextRepository securityContextRepository) {
+            SecurityContextRepository securityContextRepository, RateLimiter rateLimiter, ClientAddress clientAddress) {
         this.accounts = accounts;
         this.organizations = organizations;
         this.authenticationManager = authenticationManager;
         this.sessionAuthenticationStrategy = sessionAuthenticationStrategy;
         this.securityContextRepository = securityContextRepository;
+        this.rateLimiter = rateLimiter;
+        this.clientAddress = clientAddress;
+        this.loginByAddress = rateLimiter.policy("auth-login-ip");
+        this.loginByEmail = rateLimiter.policy("auth-login-email");
+        this.registerByAddress = rateLimiter.policy("auth-register-ip");
     }
 
     /**
@@ -76,13 +95,16 @@ class AuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    UserResponse register(@Valid @RequestBody RegisterRequest body) {
+    UserResponse register(@Valid @RequestBody RegisterRequest body, HttpServletRequest request) {
+        rateLimiter.acquire(registerByAddress.subject(clientAddress.of(request)));
         return UserResponse.from(accounts.register(body.email(), body.password(), body.displayName()));
     }
 
     @PostMapping("/login")
     MeResponse login(@Valid @RequestBody LoginRequest body, HttpServletRequest request,
             HttpServletResponse response) {
+        rateLimiter.acquire(loginByAddress.subject(clientAddress.of(request)),
+                loginByEmail.subject(UserAccount.normalizeEmail(body.email())));
         Authentication authentication;
         try {
             authentication = authenticationManager.authenticate(

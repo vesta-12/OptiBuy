@@ -54,7 +54,7 @@ final class ProblemSecurityHandlers implements AuthenticationEntryPoint, AccessD
                 accessDeniedException instanceof CsrfException ? ErrorCodes.CSRF_INVALID : ErrorCodes.ACCESS_DENIED);
     }
 
-    private void write(HttpServletRequest request, HttpServletResponse response, HttpStatus status, String code)
+    void write(HttpServletRequest request, HttpServletResponse response, HttpStatus status, String code)
             throws IOException {
         ApiMessages.Localized detail = messages.text(code, new Object[0], localeResolver.resolveLocale(request));
         ProblemDetail problem = ApiProblems.of(status, code, detail.text());

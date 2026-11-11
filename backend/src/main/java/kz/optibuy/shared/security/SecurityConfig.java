@@ -6,10 +6,12 @@ import java.util.List;
 import jakarta.servlet.DispatcherType;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
 import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -127,6 +129,22 @@ class SecurityConfig {
     ProblemSecurityHandlers problemSecurityHandlers(JsonMapper jsonMapper, ApiMessages messages, LocaleResolver localeResolver) {
         return new ProblemSecurityHandlers(jsonMapper, messages, localeResolver);
     }
+
+    /**
+     * Before every filter that may read a body: {@code formContentFilter} (-9900) reads a form sent with PUT, PATCH or
+     * DELETE in full, and Spring Session (MIN+50) and Spring Security (-100) come later still. Only filters that never
+     * touch the body run earlier ({@code characterEncodingFilter}, the observation filter). Audit finding F1.
+     */
+    @Bean
+    FilterRegistrationBean<RequestBodyLimitFilter> requestBodyLimitFilter(SecurityProperties properties,
+            ProblemSecurityHandlers problems) {
+        FilterRegistrationBean<RequestBodyLimitFilter> registration = new FilterRegistrationBean<>(
+                new RequestBodyLimitFilter(properties.maxBodySize().toBytes(), problems));
+        registration.setOrder(BODY_LIMIT_ORDER);
+        return registration;
+    }
+
+    static final int BODY_LIMIT_ORDER = Ordered.HIGHEST_PRECEDENCE + 10;
 
     /** Actuator (management port): only the health endpoint is reachable, anonymously and without details. */
     @Bean

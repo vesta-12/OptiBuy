@@ -16,8 +16,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
  */
 public final class DatabaseState {
 
-    /** Sessions change with every request, and the history of Flyway is not data. So a refused delete of a session is not seen here. */
-    private static final Set<String> NOT_DATA = Set.of("spring_session", "spring_session_attributes", "flyway_schema_history");
+    /**
+     * Sessions change with every request, and the history of Flyway is not data. So a refused delete of a session is not seen here.
+     * {@code rate_limit_counter} (B0-08) changes by design on every login and registration, refused ones included: a failed
+     * login must count. It holds only HMACs of addresses and e-mails, no business data, and the rate limit tests check it.
+     */
+    private static final Set<String> NOT_DATA = Set.of("spring_session", "spring_session_attributes", "flyway_schema_history",
+            "rate_limit_counter");
 
     private final JdbcTemplate jdbc;
 

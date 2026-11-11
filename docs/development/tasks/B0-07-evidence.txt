@@ -107,6 +107,51 @@ aKeySavedOutsideTheTransactionOfTheOperationIsCaught 0.383s
 expected: 404
  but was: 201
 
+### Final-audit hardening c3b1d9a (last code commit): ./mvnw -B clean verify
+== maven summary
+[INFO] Tests run: 1165, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+== idempotency classes
+Tests run: 25, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.132 s -- in kz.optibuy.architecture.ArchitectureRulesEffectivenessTests
+Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.797 s -- in kz.optibuy.architecture.ArchitectureRulesTests
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.069 s -- in kz.optibuy.architecture.ModuleMapTests
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.021 s -- in kz.optibuy.CorsAllowListTests
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.334 s -- in kz.optibuy.migration.IdempotencyMigrationTests
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.147 s -- in kz.optibuy.ModularityTests
+Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 12.12 s -- in kz.optibuy.routes.RouteAccessMatrixTests
+Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 12.33 s -- in kz.optibuy.routes.RouteAccessRealHttpTests
+Tests run: 45, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 35.41 s -- in kz.optibuy.routes.RouteChecksEffectivenessTests
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.809 s -- in kz.optibuy.routes.RouteRegistryCoverageTests
+Tests run: 32, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.040 s -- in kz.optibuy.routes.RouteRegistryEffectivenessTests
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.713 s -- in kz.optibuy.shared.idempotency.IdempotencyConcurrencyTests
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.511 s -- in kz.optibuy.shared.idempotency.IdempotencyEffectivenessTests
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.772 s -- in kz.optibuy.shared.idempotency.IdempotencyExpiryTests
+Tests run: 35, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.512 s -- in kz.optibuy.shared.idempotency.IdempotencyHttpTests
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.885 s -- in kz.optibuy.shared.idempotency.IdempotencyRealHttpTests
+Tests run: 32, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.043 s -- in kz.optibuy.shared.idempotency.IdempotencyUnitTests
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.232 s -- in kz.optibuy.shared.idempotency.IdempotencyWaitTimeoutTests
+== postgres
+postgres:18-alpine
+postgres:18-alpine
+== IdempotencyConcurrencyTests
+whenTheFirstRollsBackTheWaitingRequestRunsTheOperation 0.361s
+aRaceOverAnExpiredKeyRunsOnceAndNeverReturnsTheOldResponse 0.233s
+aDifferentBodyRacingForTheSameKeyGetsTheReuseError 0.253s
+aRaceOverAnExpiredKeyWhoseFirstAttemptRollsBack 0.342s
+theOperationRunsWithoutTheWaitingLimit 0.177s
+aMembershipRemovedWhileWaitingIsCheckedBeforeTheReplay 0.427s
+aRoleLoweredWhileWaitingIsSeenEvenByACheckThatReadsEntities 0.386s
+aMembershipRemovedWhileWaitingIsCheckedBeforeTheInheritedOperationRuns 0.375s
+ofTwelveIdenticalRequestsExactlyOneRunsAndAllGetItsResult 0.282s
+theSecondOfTwoIdenticalRequestsWaitsAndGetsTheCommittedResult 0.207s
+== IdempotencyEffectivenessTests
+theRealImplementationPassesEveryCheck 0.633s
+aReplayThatIgnoresTheFingerprintIsCaught 0.257s
+aReplayBeforeTheAccessCheckIsCaught 0.375s
+aKeySavedOutsideTheTransactionOfTheOperationIsCaught 0.235s
+== failures in reports
+(end)
+
 ### Nitro proxy: node proxy-check.mjs frontend/node_modules/nitropack/node_modules/h3/dist/index.mjs (h3 1.15.11)
 Sends POST /api/organizations/o/notes?a=1 with Idempotency-Key, X-XSRF-TOKEN, Cookie and a JSON body through h3 proxyRequest to an echo server.
 {"path":"/api/organizations/o/notes?a=1","idempotencyKey":"3f1c2a9e-7b4d-4e8f-9a1b-2c3d4e5f6a7b","xsrf":"t","cookie":"OPTIBUY_SESSION=s","bodyIdentical":true}

@@ -315,7 +315,7 @@ public Organization rename(UUID organizationId, UUID userId, String name, long c
 
 ## Идемпотентность
 
-Операция, которую нельзя выполнить дважды, принимает `Idempotency-Key` и выполняется через `shared.idempotency.Idempotency`. Правила `G-11` (ещё не утверждены командой), подробности и решения — [B0-07](../development/tasks/B0-07.md).
+Операция, которую нельзя выполнить дважды, принимает `Idempotency-Key` и выполняется через `shared.idempotency.Idempotency`. Правила `G-11` приняты как `D-21` (2026-11-11), подробности — [B0-07](../development/tasks/B0-07.md).
 
 ```java
 @PostMapping("/api/organizations/{orgId}/carts/{cartId}/checkout")

@@ -138,6 +138,9 @@ class OutboundCipherTests {
                 .hasMessageContaining("32 bytes, not 16");
         assertThatThrownBy(() -> OutboundKeys.parse(KEY_A + "," + KEY_A_REPLACED, "test-a")).hasMessageContaining("twice")
                 .hasMessageNotContaining(rawKey);
+        // the key printed in .env.example is public (audit F9)
+        assertThatThrownBy(() -> OutboundKeys.parse("change-me:Y2hhbmdlLW1lLWxvY2FsLW9ubHktMzItYnl0ZXMtISE=", "change-me"))
+                .hasMessageContaining("published example").hasMessageNotContaining("Y2hhbmdl");
         OutboundKeys keys = OutboundKeys.parse(KEY_A + ", " + KEY_B, "test-b");
         assertThat(keys.toString()).doesNotContain(rawKey).contains("test-a", "test-b");
         assertThat(OutboundTestSupport.defaults().toString()).doesNotContain(rawKey).contains("keys=***");

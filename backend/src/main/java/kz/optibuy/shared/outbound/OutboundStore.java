@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,8 +57,10 @@ class OutboundStore {
      * workers on other instances take other rows instead of waiting; the new {@code lease_token} is what fences the
      * previous holder of a taken-over message.
      */
-    List<ClaimedMessage> claim(int limit, Duration lease) {
+    List<ClaimedMessage> claim(int limit, Duration lease, Set<Channel> channels) {
         return transaction.execute(status -> {
+            // a claim is milliseconds of work; a stuck one must not hold the scheduler thread or the connection
+            jdbc.execute("set local statement_timeout = '10s'");
             jdbc.update("""
                     with doomed as (
                         select id from outbound_message
@@ -78,6 +81,7 @@ class OutboundStore {
                         select id from outbound_message
                         where status in ('PENDING', 'PROCESSING') and due_at <= now()
                           and expires_at > now() and attempts < max_attempts
+                          and channel = any(?)
                         order by due_at, id
                         limit ?
                         for update skip locked)
@@ -87,8 +91,21 @@ class OutboundStore {
                     from picked where m.id = picked.id
                     returning m.id, m.channel, m.category, m.language, m.key_id, m.payload, m.lease_token, m.attempts,
                               m.max_attempts, m.due_at, m.expires_at""",
-                    OutboundStore::claimed, limit, lease.toMillis());
+                    OutboundStore::claimed, (Object) channels.stream().map(Channel::name).toArray(String[]::new), limit,
+                    lease.toMillis());
         });
+    }
+
+    /**
+     * Gives a claimed message back unsent, as if it had not been claimed: due now, the attempt not counted. For a
+     * worker that claimed and then could not start the send (shutting down).
+     *
+     * @return {@code false} if the lease was taken over meanwhile
+     */
+    boolean release(ClaimedMessage message) {
+        return jdbc.update("""
+                update outbound_message set status = 'PENDING', attempts = attempts - 1, lease_token = null, due_at = now()
+                where id = ? and status = 'PROCESSING' and lease_token = ?""", message.id(), message.leaseToken()) == 1;
     }
 
     /** @return {@code false} if the lease was taken over: the result belongs to the new holder */

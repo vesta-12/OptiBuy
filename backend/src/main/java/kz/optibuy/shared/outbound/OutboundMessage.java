@@ -31,6 +31,7 @@ import kz.optibuy.shared.i18n.ApiLanguages;
 public record OutboundMessage(Channel channel, String recipient, String subject, String body, Locale language,
         String category, Duration timeToLive) {
 
+    static final Duration MIN_TIME_TO_LIVE = Duration.ofSeconds(1);
     static final int MAX_EMAIL_LENGTH = 254;
     static final int MAX_SUBJECT_LENGTH = 255;
     static final int MAX_EMAIL_BODY_LENGTH = 65_536;
@@ -53,8 +54,8 @@ public record OutboundMessage(Channel channel, String recipient, String subject,
         if (body.isBlank()) {
             throw new IllegalArgumentException("body is empty");
         }
-        if (timeToLive != null && (timeToLive.isNegative() || timeToLive.isZero())) {
-            throw new IllegalArgumentException("timeToLive must be positive");
+        if (timeToLive != null && timeToLive.compareTo(MIN_TIME_TO_LIVE) < 0) {
+            throw new IllegalArgumentException("timeToLive must be at least " + MIN_TIME_TO_LIVE);
         }
         switch (channel) {
             case EMAIL -> {

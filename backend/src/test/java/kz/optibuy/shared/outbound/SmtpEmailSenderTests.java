@@ -126,6 +126,73 @@ class SmtpEmailSenderTests {
         }
     }
 
+    /**
+     * Audit F1: a server that sends one byte just before every read timeout is never cut off by the socket timeout.
+     * The whole conversation is cut at six operation timeouts.
+     */
+    @Test
+    void aServerThatDribblesIsCutOffAtTheDeadline() throws Exception {
+        try (ServerSocket dribbling = new ServerSocket(0)) {
+            servers.submit(() -> {
+                try (Socket accepted = dribbling.accept()) {
+                    OutputStream out = accepted.getOutputStream();
+                    for (int i = 0; i < 200; i++) {
+                        out.write('2');
+                        out.flush();
+                        Thread.sleep(300);
+                    }
+                }
+                return null;
+            });
+            long started = System.nanoTime();
+            assertThat(sender("127.0.0.1", dribbling.getLocalPort(), Duration.ofSeconds(1)).send(email()))
+                    .isEqualTo(new SendResult.Retry("TIMEOUT", null));
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isBetween(Duration.ofSeconds(5), Duration.ofSeconds(9));
+        }
+    }
+
+    /** Audit F1: implicit TLS ({@code smtps}) honours the same limits; Jakarta Mail reads them under its own prefix. */
+    @Test
+    void smtpsHonoursTheTimeouts() throws Exception {
+        try (ServerSocket silent = new ServerSocket(0)) {
+            servers.submit(() -> {
+                try (Socket accepted = silent.accept()) {
+                    Thread.sleep(30_000);
+                }
+                return null;
+            });
+            JavaMailSenderImpl mail = new JavaMailSenderImpl();
+            mail.setProtocol("smtps");
+            mail.setHost("127.0.0.1");
+            mail.setPort(silent.getLocalPort());
+            SmtpEmailSender sender = new SmtpEmailSender(mail, new OutboundProperties.Mail(true, "noreply@optibuy.test",
+                    Duration.ofSeconds(1)));
+            long started = System.nanoTime();
+            assertThat(sender.send(email())).isEqualTo(new SendResult.Retry("TIMEOUT", null));
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(7));
+        }
+    }
+
+    @Test
+    void theSenderRefusedAtMailFromIsAConfigurationProblem() throws Exception {
+        assertThat(scripted(command -> command.startsWith("MAIL FROM") ? "553 5.7.1 Sender address rejected" : null))
+                .isEqualTo(new SendResult.Retry("PROVIDER_CONFIG", null));
+        assertThat(scripted(command -> command.startsWith("MAIL FROM") ? "530 5.7.0 Authentication required" : null))
+                .isEqualTo(new SendResult.Retry("PROVIDER_AUTH", null));
+    }
+
+    /** UTF-8 addresses are legitimate (audit F7): sent with SMTPUTF8 to a server that offers it. */
+    @Test
+    void aUtf8AddressReachesAServerWithSmtputf8() throws Exception {
+        UUID id = UUID.randomUUID();
+        String to = "получатель-" + id.toString().substring(0, 8) + "@пример.test";
+        assertThat(sender(mailpit.getHost(), mailpit.getMappedPort(1025), Duration.ofSeconds(10))
+                .send(new EmailSender.Email(id, to, "S", "B", ApiLanguages.RU))).isEqualTo(new SendResult.Accepted(null));
+        String found = mailpitApi("/api/v1/messages?limit=50");
+        List<String> recipients = JsonPath.read(found, "$.messages[*].To[*].Address");
+        assertThat(recipients).contains(to);
+    }
+
     @Test
     void aRecipientRefusedForGood() throws Exception {
         assertThat(scripted(command -> command.startsWith("RCPT") ? "550 5.1.1 No such user" : null))

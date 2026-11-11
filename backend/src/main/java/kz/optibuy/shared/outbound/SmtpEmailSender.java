@@ -4,10 +4,13 @@ import java.io.IOException;
 import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
+import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.IdentityHashMap;
+import java.util.Locale;
+import java.util.Properties;
 import java.util.Set;
 
 import jakarta.mail.MessagingException;
@@ -27,35 +30,63 @@ import org.springframework.mail.javamail.MimeMessageHelper;
  * E-mail over SMTP ({@code D-23}: the plan's {@code JavaMailSender}; locally Mailpit). No mail service is chosen, so
  * it is on only with {@code MAIL_ENABLED=true} and {@code spring.mail.host}.
  * <p>
- * Every SMTP network operation (connect, each read, each write) is limited to
- * {@code optibuy.outbound.mail.operation-timeout}. The {@code Message-ID} is {@code <message id@sender domain>} on
- * every attempt, so a receiving system that removes duplicates by it can drop a repeated one.
+ * Time: every network operation (connect, each read, each write) is limited to
+ * {@code optibuy.outbound.mail.operation-timeout}, for {@code smtp} and {@code smtps} alike, and the whole conversation
+ * to {@link OutboundProperties.Mail#sendDeadline()} by {@link DeadlineSockets} (audit F1). The lease is at least twice
+ * that. The {@code Message-ID} is {@code <message id@sender domain>} on every attempt, so a receiving system that
+ * removes duplicates by it can drop a repeated one. UTF-8 addresses are allowed ({@code mail.mime.allowutf8}); a
+ * server without SMTPUTF8 refuses them, and that is reported.
  * <p>
- * Results: SMTP 5xx for the recipient → {@code RECIPIENT_REJECTED}, other 5xx → {@code MESSAGE_REJECTED}, a message
- * that cannot be built → {@code MESSAGE_INVALID}, all three final. SMTP 4xx → {@code PROVIDER_BUSY}, timeout →
- * {@code TIMEOUT}, no connection → {@code CONNECTION}, login refused → {@code PROVIDER_AUTH}, anything else →
- * {@code PROVIDER_ERROR}, all retried.
+ * Results (audit F2: only what is wrong with this recipient or this message is final):
+ * <ul>
+ * <li>final: 5xx to {@code RCPT} → {@code RECIPIENT_REJECTED}; 5xx to {@code DATA} or to the end of the data →
+ * {@code MESSAGE_REJECTED}; a message that cannot be built → {@code MESSAGE_INVALID};
+ * <li>retried, an operator must look: login refused or 530/534/535/538 → {@code PROVIDER_AUTH}; 5xx to
+ * {@code MAIL FROM} or to any other command → {@code PROVIDER_CONFIG};
+ * <li>retried: 4xx → {@code PROVIDER_BUSY}, time out → {@code TIMEOUT}, no connection → {@code CONNECTION}, anything
+ * else → {@code PROVIDER_ERROR}.
+ * </ul>
  */
 class SmtpEmailSender implements EmailSender {
 
     private final JavaMailSender mail;
     private final String from;
     private final String domain;
+    private final Duration deadline;
+    private final DeadlineSockets sockets = new DeadlineSockets();
 
     SmtpEmailSender(JavaMailSender mail, OutboundProperties.Mail settings) {
         this.mail = mail;
         this.from = settings.from();
         this.domain = from.substring(from.lastIndexOf('@') + 1).replace(">", "").strip();
-        if (mail instanceof JavaMailSenderImpl impl) {
-            String timeout = Long.toString(settings.operationTimeout().toMillis());
-            impl.getJavaMailProperties().setProperty("mail.smtp.connectiontimeout", timeout);
-            impl.getJavaMailProperties().setProperty("mail.smtp.timeout", timeout);
-            impl.getJavaMailProperties().setProperty("mail.smtp.writetimeout", timeout);
+        this.deadline = settings.sendDeadline();
+        if (!(mail instanceof JavaMailSenderImpl impl)) {
+            throw new IllegalStateException("the SMTP sender needs a JavaMailSenderImpl to bound its time");
         }
+        Properties properties = new Properties();
+        properties.putAll(impl.getJavaMailProperties());
+        String timeout = Long.toString(settings.operationTimeout().toMillis());
+        // Jakarta Mail reads "mail.<protocol>.*": smtps (implicit TLS, port 465) would ignore the smtp settings
+        for (String protocol : new String[] {"smtp", "smtps"}) {
+            String prefix = "mail." + protocol + ".";
+            properties.setProperty(prefix + "connectiontimeout", timeout);
+            properties.setProperty(prefix + "timeout", timeout);
+            properties.setProperty(prefix + "writetimeout", timeout);
+            properties.put(prefix + "socketFactory", sockets.plain);
+            properties.put(prefix + "ssl.socketFactory", sockets.tls);
+        }
+        properties.setProperty("mail.mime.allowutf8", "true");
+        // also drops a Session created earlier, which would still hold the old settings
+        impl.setJavaMailProperties(properties);
     }
 
     @Override
     public SendResult send(Email email) {
+        DeadlineSockets.Outcome<SendResult> outcome = sockets.within(deadline, () -> attempt(email));
+        return outcome.expired() ? new SendResult.Retry("TIMEOUT", null) : outcome.result();
+    }
+
+    private SendResult attempt(Email email) {
         try {
             MimeMessage message = newMessage(email);
             MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
@@ -97,11 +128,7 @@ class SmtpEmailSender implements EmailSender {
         for (Throwable cause : causes(failure)) {
             int code = smtpReturnCode(cause);
             if (code >= 400) {
-                if (code >= 500) {
-                    return new SendResult.Reject(cause.getClass().getName().equals(ADDRESS_FAILED)
-                            ? "RECIPIENT_REJECTED" : "MESSAGE_REJECTED");
-                }
-                return new SendResult.Retry("PROVIDER_BUSY", null);
+                return classify(code, cause.getClass().getName().equals(ADDRESS_FAILED), smtpCommand(cause));
             }
             timeout |= cause instanceof SocketTimeoutException;
             connection |= cause instanceof ConnectException || cause instanceof UnknownHostException
@@ -111,6 +138,36 @@ class SmtpEmailSender implements EmailSender {
             return new SendResult.Retry("TIMEOUT", null);
         }
         return new SendResult.Retry(connection ? "CONNECTION" : "PROVIDER_ERROR", null);
+    }
+
+    private static SendResult classify(int code, boolean recipient, String command) {
+        if (code == 530 || code == 534 || code == 535 || code == 538) {
+            return new SendResult.Retry("PROVIDER_AUTH", null);
+        }
+        if (code < 500) {
+            return new SendResult.Retry("PROVIDER_BUSY", null);
+        }
+        if (recipient) {
+            return new SendResult.Reject("RECIPIENT_REJECTED");
+        }
+        String upper = command == null ? "" : command.strip().toUpperCase(Locale.ROOT);
+        if (upper.equals("DATA") || upper.equals(".")) {
+            return new SendResult.Reject("MESSAGE_REJECTED");
+        }
+        // MAIL FROM refused, or a command we cannot tell: the sender or the account, not this message
+        return new SendResult.Retry("PROVIDER_CONFIG", null);
+    }
+
+    /** The SMTP command an Angus exception was raised for, or {@code null}. */
+    static String smtpCommand(Throwable cause) {
+        if (!WITH_RETURN_CODE.contains(cause.getClass().getName())) {
+            return null;
+        }
+        try {
+            return (String) cause.getClass().getMethod("getCommand").invoke(cause);
+        } catch (ReflectiveOperationException | ClassCastException e) {
+            return null;
+        }
     }
 
     private static final String ADDRESS_FAILED = "org.eclipse.angus.mail.smtp.SMTPAddressFailedException";

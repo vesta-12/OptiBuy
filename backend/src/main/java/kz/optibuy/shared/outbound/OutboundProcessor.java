@@ -1,7 +1,9 @@
 package kz.optibuy.shared.outbound;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,6 +24,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 class OutboundProcessor {
 
     static final String STALE = "STALE";
+    /** Results an operator has to act on: logged as errors (audit F6). */
+    static final Set<String> OPERATOR_CODES = Set.of("PROVIDER_AUTH", "PROVIDER_CONFIG", "CHANNEL_DISABLED", "UNREADABLE");
     private static final Logger log = LoggerFactory.getLogger(OutboundProcessor.class);
 
     private final OutboundProperties properties;
@@ -54,8 +58,22 @@ class OutboundProcessor {
         }
     }
 
+    /** Claims messages of the channels this instance can send only (audit F5): the others wait for one that can. */
     List<ClaimedMessage> claim(int limit) {
-        return store.claim(limit, properties.worker().lease());
+        Set<Channel> enabled = EnumSet.noneOf(Channel.class);
+        for (Channel channel : Channel.values()) {
+            if (properties.enabled(channel)) {
+                enabled.add(channel);
+            }
+        }
+        return store.claim(limit, properties.worker().lease(), enabled);
+    }
+
+    /** Gives a claimed message back without an attempt (the worker is stopping). */
+    void release(ClaimedMessage message) {
+        if (!store.release(message)) {
+            log.warn("outbound message {}: not released, the lease was taken over", message.id());
+        }
     }
 
     /** @return the status the message ended in, or {@link #STALE} if its lease had been taken over */
@@ -109,8 +127,13 @@ class OutboundProcessor {
                     message.attempt(), code);
             return STALE;
         }
-        log.info("outbound message {} channel={} category={} attempt {}/{}: {} -> {}", message.id(), message.channel(),
-                message.category(), message.attempt(), message.maxAttempts(), code, status);
+        if (OPERATOR_CODES.contains(code)) {
+            log.error("outbound message {} channel={} category={} attempt {}/{}: {} -> {} (configuration or key problem)",
+                    message.id(), message.channel(), message.category(), message.attempt(), message.maxAttempts(), code, status);
+        } else {
+            log.info("outbound message {} channel={} category={} attempt {}/{}: {} -> {}", message.id(), message.channel(),
+                    message.category(), message.attempt(), message.maxAttempts(), code, status);
+        }
         return status;
     }
 

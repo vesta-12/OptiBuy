@@ -29,7 +29,7 @@ Architecture, security model, error format and module contracts: [`docs/architec
 | `OUTBOUND_ACTIVE_KEY` | — (required) | id of the key new messages are encrypted with |
 | `MAIL_ENABLED` | `false` | send e-mail over SMTP; `true` needs `SPRING_MAIL_HOST` (and `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` as the server wants) and `MAIL_FROM`. Off: queueing an e-mail throws `ChannelDisabledException` |
 | `MAIL_FROM` | empty | sender address; also the domain of the `Message-ID` |
-| `MAIL_OPERATION_TIMEOUT` | `PT10S` | limit of each SMTP network operation; `OUTBOUND_LEASE` must be at least 12 times longer |
+| `MAIL_OPERATION_TIMEOUT` | `PT10S` | limit of each SMTP network operation (`smtp` and `smtps`); the whole conversation is cut at 6 times this, and `OUTBOUND_LEASE` must be at least 12 times longer |
 | `SMS_ENABLED` | `false` | no SMS provider is integrated yet: `true` stops the start |
 | `OUTBOUND_WORKER_ENABLED`, `OUTBOUND_POLL_INTERVAL`, `OUTBOUND_CONCURRENCY` | `true`, `PT1S`, `2` | background sender of this instance: pause between looks at the queue, messages sent at once (1…32) |
 | `OUTBOUND_LEASE` | `PT2M` | how long a claimed message is held before another worker may take it over |

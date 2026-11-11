@@ -1,6 +1,11 @@
 spring:
   application:
     name: optibuy-backend
+  task:
+    scheduling:
+      pool:
+        # B0-09: the outbound poll and three cleanups; with one thread a long cleanup would delay sending (audit F10)
+        size: 4
 
   # Secrets come only from the environment. Deliberately no defaults.
   datasource:

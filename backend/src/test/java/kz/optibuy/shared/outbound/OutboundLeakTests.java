@@ -43,6 +43,23 @@ class OutboundLeakTests extends OutboundTestSupport {
         }
     }
 
+    /** Audit F6: what an operator must fix is an error in the log, not one more info line. */
+    @Test
+    void operatorProblemsAreLoggedAsErrors(CapturedOutput output) {
+        Instance app = local();
+        app.sender().answer(new SendResult.Retry("PROVIDER_AUTH", null), new SendResult.Retry("TIMEOUT", null));
+        UUID auth = app.enqueueCommitted(email("auth"));
+        UUID busy = app.enqueueCommitted(email("busy"));
+        for (ClaimedMessage claimed : app.claim(10)) {
+            app.processor().deliver(claimed);
+        }
+        String logs = output.getAll();
+        assertThat(logs.lines().filter(line -> line.contains(auth.toString())))
+                .anySatisfy(line -> assertThat(line).contains("ERROR").contains("PROVIDER_AUTH"));
+        assertThat(logs.lines().filter(line -> line.contains(busy.toString())))
+                .allSatisfy(line -> assertThat(line).doesNotContain("ERROR"));
+    }
+
     @Test
     void theLogsHoldNoPlaintext(CapturedOutput output) {
         Instance app = local();

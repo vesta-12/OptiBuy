@@ -156,8 +156,9 @@ class OutboundTransactionTests extends OutboundTestSupport {
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("inside the business transaction");
         TransactionTemplate readOnly = new TransactionTemplate(transactions);
         readOnly.setReadOnly(true);
+        // the exact text of the queue's own check: PostgreSQL's refusal of a read-only INSERT also says "read-only" (audit F8)
         assertThatThrownBy(() -> readOnly.executeWithoutResult(status -> app.queue().enqueue(mail(category("ro")))))
-                .hasMessageContaining("read-only");
+                .isExactlyInstanceOf(IllegalStateException.class).hasMessage("enqueue cannot run in a read-only transaction");
     }
 
     @Test

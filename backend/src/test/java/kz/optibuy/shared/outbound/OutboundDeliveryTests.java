@@ -163,12 +163,31 @@ class OutboundDeliveryTests extends OutboundTestSupport {
         assertThat(row(id)).containsEntry("failure", "SENDER_ERROR");
     }
 
+    /** Audit F5: an instance claims only what it can send; the message waits, its attempts untouched. */
     @Test
-    void aChannelSwitchedOffAfterQueueingWaitsWithinItsAttempts() {
+    void anInstanceWithTheChannelOffLeavesTheMessageToOthers() {
         Instance on = local();
         UUID id = on.enqueueCommitted(sms("switched-off"));
         Instance off = local(properties("test-a", Duration.ofMinutes(2), RETRY));
-        assertThat(off.processor().deliver(claimOne(off, id))).isEqualTo("PENDING");
+        assertThat(off.claim(10)).isEmpty();
+        assertThat(row(id)).containsEntry("status", "PENDING").containsEntry("attempts", 0);
+        OutboundProperties base = properties("test-a", Duration.ofMinutes(2), RETRY);
+        Instance emailOnly = local(new OutboundProperties(base.keys(), base.activeKey(), base.defaultTtl(), base.maxTtl(),
+                new OutboundProperties.Mail(true, "noreply@optibuy.test", Duration.ofSeconds(1)), base.sms(), base.worker(),
+                base.retry(), base.cleanup()));
+        UUID mail = on.enqueueCommitted(email("email-only"));
+        assertThat(emailOnly.claim(10)).extracting(ClaimedMessage::id).containsExactly(mail);
+        assertThat(on.claim(10)).extracting(ClaimedMessage::id).containsExactly(id);
+    }
+
+    /** The channel was switched off between the claim and the send: wait, within the attempts. */
+    @Test
+    void aChannelSwitchedOffAfterTheClaimWaitsWithinItsAttempts() {
+        Instance on = local();
+        UUID id = on.enqueueCommitted(sms("switched-off-late"));
+        ClaimedMessage claimed = claimOne(on, id);
+        Instance off = local(properties("test-a", Duration.ofMinutes(2), RETRY));
+        assertThat(off.processor().deliver(claimed)).isEqualTo("PENDING");
         assertThat(row(id)).containsEntry("failure", "CHANNEL_DISABLED");
         assertThat(off.sender().sends()).isZero();
     }

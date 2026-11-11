@@ -351,6 +351,40 @@ class OutboundConcurrencyTests extends OutboundTestSupport {
         assertThat(after.sender().emails.peek().body()).startsWith("Код для входа: 123456");
     }
 
+    /**
+     * Audit F4: the worker is stopped between its claim and the start of the send. The messages go back unsent, due
+     * at once, their attempt not counted, instead of waiting out a lease as a lost attempt.
+     */
+    @Test
+    void aWorkerStoppedAfterItsClaimGivesTheMessagesBack() throws Exception {
+        Instance app = local();
+        UUID first = app.enqueueCommitted(email("stop-1"));
+        UUID second = app.enqueueCommitted(email("stop-2"));
+        OutboundWorker[] worker = new OutboundWorker[1];
+        OutboundProcessor stopsAfterClaim = new OutboundProcessor(app.properties(), new OutboundCipher(app.properties()),
+                app.store(), new RetryPolicy(RETRY), app.sender(), app.sender()) {
+            @Override
+            List<ClaimedMessage> claim(int limit) {
+                List<ClaimedMessage> claimed = super.claim(limit);
+                try {
+                    worker[0].destroy();
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+                return claimed;
+            }
+        };
+        worker[0] = new OutboundWorker(stopsAfterClaim, new OutboundProperties.Worker(true, Duration.ofSeconds(1), 2,
+                Duration.ofMinutes(2)));
+        worker[0].poll();
+        for (UUID id : List.of(first, second)) {
+            assertThat(row(id)).containsEntry("status", "PENDING").containsEntry("attempts", 0).containsEntry("lease_token", null);
+            assertThat(millisUntilDue(id)).isLessThanOrEqualTo(0L);
+        }
+        assertThat(app.sender().sends()).isZero();
+        assertThat(app.claim(10)).extracting(ClaimedMessage::id).containsExactlyInAnyOrder(first, second);
+    }
+
     /** The background worker itself: it never sends more at once than its threads, and stops cleanly. */
     @Test
     void theWorkerKeepsToItsConcurrency() throws Exception {

@@ -1,7 +1,9 @@
 package kz.optibuy.shared.outbound;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -18,11 +20,12 @@ import org.springframework.scheduling.annotation.Scheduled;
  * claimed only when a thread is free for it, so a stuck provider fills the threads, not a queue.
  * <p>
  * Several instances share the queue through PostgreSQL alone ({@code FOR UPDATE SKIP LOCKED}, leases, tokens). On
- * shutdown it stops claiming and gives running sends the length of a lease to finish; a send cut short is taken
- * over by another worker when its lease runs out.
+ * shutdown it stops claiming, gives back what it claimed but had not started, and waits a few seconds for running
+ * sends; a send cut short is taken over by another worker when its lease runs out.
  */
 class OutboundWorker implements DisposableBean {
 
+    static final Duration SHUTDOWN_WAIT = Duration.ofSeconds(8);
     private static final Logger log = LoggerFactory.getLogger(OutboundWorker.class);
 
     private final OutboundProcessor processor;
@@ -63,24 +66,41 @@ class OutboundWorker implements DisposableBean {
         }
         for (ClaimedMessage message : claimed) {
             idle.acquireUninterruptibly();
-            threads.execute(() -> {
+            try {
+                threads.execute(() -> {
+                    try {
+                        processor.deliver(message);
+                    } catch (RuntimeException e) {
+                        // the lease runs out and another attempt follows; the text may quote SQL with values, not logged
+                        log.warn("outbound message {}: the result was not recorded ({})", message.id(), e.getClass().getName());
+                    } finally {
+                        idle.release();
+                    }
+                });
+            } catch (RejectedExecutionException e) {
+                // shutdown began between the claim and here (audit F4): give the message back without an attempt
+                idle.release();
                 try {
-                    processor.deliver(message);
-                } catch (RuntimeException e) {
-                    // the lease runs out and another attempt follows; the text may quote SQL with values, not logged
-                    log.warn("outbound message {}: the result was not recorded ({})", message.id(), e.getClass().getName());
-                } finally {
-                    idle.release();
+                    processor.release(message);
+                } catch (RuntimeException failure) {
+                    log.warn("outbound message {}: not released ({}); its lease will run out", message.id(),
+                            failure.getClass().getName());
                 }
-            });
+            }
         }
     }
 
+    /**
+     * Stops claiming and waits up to {@link #SHUTDOWN_WAIT} for running sends, less than the usual 10 seconds a
+     * container gets before it is killed (audit F4). A send still running after that is taken over when its lease
+     * runs out, so it may go out twice.
+     */
     @Override
     public void destroy() throws InterruptedException {
         stopping = true;
         threads.shutdown();
-        if (!threads.awaitTermination(settings.lease().toMillis(), TimeUnit.MILLISECONDS)) {
+        Duration wait = settings.lease().compareTo(SHUTDOWN_WAIT) < 0 ? settings.lease() : SHUTDOWN_WAIT;
+        if (!threads.awaitTermination(wait.toMillis(), TimeUnit.MILLISECONDS)) {
             log.warn("outbound worker stopped with sends still running; their leases will run out");
             threads.shutdownNow();
         }

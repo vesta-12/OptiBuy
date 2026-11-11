@@ -16,6 +16,8 @@ record OutboundKeys(Map<String, SecretKey> byId, String activeId) {
 
     static final Pattern KEY_ID = Pattern.compile("^[a-z0-9][a-z0-9-]{0,31}$");
     static final int KEY_BYTES = 32;
+    /** The key printed in {@code .env.example}: public, so never accepted (audit F9). */
+    static final byte[] EXAMPLE_KEY = "change-me-local-only-32-bytes-!!".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
 
     static OutboundKeys parse(String keys, String activeKey) {
         if (keys == null || keys.isBlank()) {
@@ -44,6 +46,10 @@ record OutboundKeys(Map<String, SecretKey> byId, String activeId) {
             if (bytes.length != KEY_BYTES) {
                 throw new IllegalArgumentException("optibuy.outbound.keys: key '" + id + "' must be " + KEY_BYTES
                         + " bytes, not " + bytes.length);
+            }
+            if (java.util.Arrays.equals(bytes, EXAMPLE_KEY)) {
+                throw new IllegalArgumentException("optibuy.outbound.keys: key '" + id + "' is the published example of "
+                        + ".env.example; generate one: openssl rand -base64 32");
             }
             if (byId.put(id, new SecretKeySpec(bytes, "AES")) != null) {
                 throw new IllegalArgumentException("optibuy.outbound.keys: key '" + id + "' is listed twice");

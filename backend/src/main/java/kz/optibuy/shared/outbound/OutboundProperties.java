@@ -40,8 +40,8 @@ public record OutboundProperties(String keys, String activeKey, Duration default
         Objects.requireNonNull(worker, "optibuy.outbound.worker");
         Objects.requireNonNull(retry, "optibuy.outbound.retry");
         Objects.requireNonNull(cleanup, "optibuy.outbound.cleanup");
-        // a slow SMTP conversation is a dozen operations; the lease must outlast it, or a second worker sends again
-        if (mail.enabled() && worker.lease().compareTo(mail.operationTimeout().multipliedBy(12)) < 0) {
+        // a send is cut at 6 operation timeouts; the lease must outlast that twice, or a second worker sends again
+        if (mail.enabled() && worker.lease().compareTo(mail.sendDeadline().multipliedBy(2)) < 0) {
             throw new IllegalArgumentException("optibuy.outbound.worker.lease must be at least 12 x "
                     + "optibuy.outbound.mail.operation-timeout: " + worker.lease() + " < 12 x " + mail.operationTimeout());
         }
@@ -58,9 +58,15 @@ public record OutboundProperties(String keys, String activeKey, Duration default
      * @param enabled {@code MAIL_ENABLED}; off by default because no mail service is chosen yet. On, the start needs
      *        {@code spring.mail.host} and {@link #from}
      * @param from the sender address
-     * @param operationTimeout the limit of each network operation of SMTP: connecting, every read and every write
+     * @param operationTimeout the limit of each network operation of SMTP: connecting, every read and every write.
+     *        The whole conversation is cut at {@link #sendDeadline()}
      */
     public record Mail(boolean enabled, String from, Duration operationTimeout) {
+
+        /** Six operation timeouts for the whole SMTP conversation; the lease must be at least twice that. */
+        public Duration sendDeadline() {
+            return operationTimeout.multipliedBy(6);
+        }
 
         public Mail {
             Objects.requireNonNull(operationTimeout, "optibuy.outbound.mail.operation-timeout");

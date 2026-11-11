@@ -62,7 +62,12 @@ class OutboundUnitTests {
         assertThatThrownBy(() -> OutboundMessage.sms("+77011234567", "B", ApiLanguages.RU, "User@Mail", null))
                 .hasMessageContaining("category");
         assertThatThrownBy(() -> OutboundMessage.sms("+77011234567", "B", ApiLanguages.RU, "x", Duration.ZERO))
-                .hasMessageContaining("positive");
+                .hasMessageContaining("at least");
+        // under a millisecond would be stored as 0 ms and break the table's check, failing the business operation (F11)
+        assertThatThrownBy(() -> OutboundMessage.sms("+77011234567", "B", ApiLanguages.RU, "x", Duration.ofNanos(500)))
+                .hasMessageContaining("at least");
+        assertThatCode(() -> OutboundMessage.sms("+77011234567", "B", ApiLanguages.RU, "x", Duration.ofSeconds(1)))
+                .doesNotThrowAnyException();
     }
 
     @Test
@@ -102,6 +107,7 @@ class OutboundUnitTests {
                 .hasMessageContaining("at least 12 x");
         assertThatThrownBy(() -> new OutboundProperties(ok.keys(), ok.activeKey(), Duration.ofDays(2), Duration.ofDays(1),
                 ok.mail(), ok.sms(), ok.worker(), ok.retry(), ok.cleanup())).hasMessageContaining("default-ttl");
+        assertThat(new OutboundProperties.Mail(false, null, Duration.ofSeconds(10)).sendDeadline()).isEqualTo(Duration.ofMinutes(1));
         assertThatThrownBy(() -> new OutboundProperties(null, "k", ok.defaultTtl(), ok.maxTtl(), ok.mail(), ok.sms(),
                 ok.worker(), ok.retry(), ok.cleanup())).hasMessageContaining("OUTBOUND_KEYS");
     }
@@ -159,6 +165,17 @@ class OutboundUnitTests {
                 .isEqualTo(new SendResult.Retry("PROVIDER_BUSY", null));
         assertThat(SmtpEmailSender.classify(failed(new SMTPSendFailedException("DATA", 554, "spam", null, null, null, null))))
                 .isEqualTo(new SendResult.Reject("MESSAGE_REJECTED"));
+        assertThat(SmtpEmailSender.classify(failed(new SMTPSendFailedException(".", 554, "spam", null, null, null, null))))
+                .isEqualTo(new SendResult.Reject("MESSAGE_REJECTED"));
+        // the sender or the account is wrong, not this message: retried and logged as an error (audit F2)
+        assertThat(SmtpEmailSender.classify(failed(new SMTPSendFailedException("MAIL FROM:<noreply@optibuy.test>", 553,
+                "sender not allowed", null, null, null, null)))).isEqualTo(new SendResult.Retry("PROVIDER_CONFIG", null));
+        assertThat(SmtpEmailSender.classify(failed(new SMTPSendFailedException("MAIL FROM:<noreply@optibuy.test>", 530,
+                "authentication required", null, null, null, null)))).isEqualTo(new SendResult.Retry("PROVIDER_AUTH", null));
+        assertThat(SmtpEmailSender.classify(failed(new SMTPSendFailedException("DATA", 535, "auth", null, null, null, null))))
+                .isEqualTo(new SendResult.Retry("PROVIDER_AUTH", null));
+        assertThat(SmtpEmailSender.classify(failed(new SMTPSendFailedException("RSET", 502, "no", null, null, null, null))))
+                .isEqualTo(new SendResult.Retry("PROVIDER_CONFIG", null));
         assertThat(SmtpEmailSender.classify(failed(new SMTPSendFailedException("DATA", 421, "later", null, null, null, null))))
                 .isEqualTo(new SendResult.Retry("PROVIDER_BUSY", null));
         assertThat(SmtpEmailSender.classify(new MailSendException("connect", new MessagingException("x", new ConnectException()))))

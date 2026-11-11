@@ -217,3 +217,8 @@ logout (POST without a body): 204
 ### Full run on 5639ffd (audit fixes, last code commit): ./mvnw -B clean verify
 [INFO] Tests run: 1261, Failures: 0, Errors: 0, Skipped: 0
 [INFO] BUILD SUCCESS
+
+### CI on 8de5b71 (PR #11 head before the DONE commit)
+https://github.com/vesta-12/OptiBuy/actions/runs/43048517531
+backend	pass	5m17s
+frontend	pass	2m15s

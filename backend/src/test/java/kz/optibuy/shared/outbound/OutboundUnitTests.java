@@ -165,6 +165,10 @@ class OutboundUnitTests {
                 .isEqualTo(new SendResult.Retry("PROVIDER_CONFIG", null));
         assertThat(SmtpEmailSender.classify(failed(new SMTPAddressFailedException(to, "RCPT", 550, "550 5.1.1 User unknown"))))
                 .isEqualTo(new SendResult.Reject("RECIPIENT_REJECTED"));
+        // the policy class is read from the code only, not from an address quoted later in the reply
+        assertThat(SmtpEmailSender.classify(failed(new SMTPAddressFailedException(to, "RCPT", 550,
+                "550 5.1.1 <a5.7.1@example.test>: unknown"))))
+                .isEqualTo(new SendResult.Reject("RECIPIENT_REJECTED"));
         assertThat(SmtpEmailSender.classify(failed(new SMTPAddressFailedException(to, "RCPT", 452, "mailbox full"))))
                 .isEqualTo(new SendResult.Retry("PROVIDER_BUSY", null));
         assertThat(SmtpEmailSender.classify(failed(new SMTPSendFailedException("DATA", 554, "spam", null, null, null, null))))

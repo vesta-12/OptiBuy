@@ -160,7 +160,7 @@ class SmtpEmailSender implements EmailSender {
     }
 
     /** RFC 3463 class 5.7: security or policy, for example "relay access denied" — our account, not the address. */
-    private static final Pattern POLICY = Pattern.compile("(^|\\D)5\\.7\\.\\d{1,3}(\\D|$)");
+    private static final Pattern POLICY = Pattern.compile("^\\d{3}[ -]5\\.7\\.\\d{1,3}\\b");
 
     private static SendResult classify(int code, boolean recipient, String command, String reply) {
         if (code == 530 || code == 534 || code == 535 || code == 538) {

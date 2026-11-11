@@ -205,6 +205,9 @@ class SmtpEmailSenderTests {
                         reply(out, "250 STARTTLS");
                     } else if (line.startsWith("STARTTLS")) {
                         reply(out, "220 go ahead");
+                        // like a real server, answer the client's hello: bytes sent earlier could land in the buffer of
+                        // the client's line reader, not in its TLS layer, and break the handshake for another reason
+                        in.read();
                         return dribbleTls(client);
                     } else {
                         reply(out, "250 ok");

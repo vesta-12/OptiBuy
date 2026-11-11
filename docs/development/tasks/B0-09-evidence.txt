@@ -66,3 +66,29 @@ message bb3540fd-3068-4ddd-a3cb-7fcbc42e76a1 written by the independent StandSea
   row: SENT|attempts 1|payload null|key_id null
   Mailpit: 'Финальная проверка B0-09' | bb3540fd-3068-4ddd-a3cb-7fcbc42e76a1@optibuy.local
   backend log: ... attempt 1/6: ACCEPTED -> SENT; lines with the recipient or the code: 0
+
+### Re-audit of dcba22f..d64b1cc: F1-F11 hold; R1 (stand: .env.example key refused) blocking, R2-R7 fixed in 3c646c0
+Copy of .env.example: docker compose config -> "required variable OUTBOUND_KEYS is missing a value: set OUTBOUND_KEYS in .env";
+after the openssl step of the stand skill: config ok.
+Mutations: no quitwait=false -> anAcceptedMessageStaysAcceptedWhenQuitHangs fails;
+           TLS sockets not recorded -> anSmtpsHandshakeThatDribblesIsCutOffAtTheDeadline fails.
+
+### Full run on 3c646c0 (last code commit): ./mvnw -B clean verify
+[INFO] Tests run: 1349, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+### Stand rebuilt on 3c646c0
+message 5fa14e84-c2aa-4f22-ab29-a5d8ea842c7d (independent StandSeal.java): SENT|attempts 1|payload null;
+Mailpit: 'Стенд B0-09, финал' | 5fa14e84-c2aa-4f22-ab29-a5d8ea842c7d@optibuy.local; log lines with recipient or code: 0
+
+### Final re-audit of d64b1cc..33b1e03: MERGEABLE (88 queue tests, 4 mutations caught); N1 fixed in 9e1876f
+Racy test found while checking N1: aStarttlsHandshakeThatDribblesIsCutOffAtTheDeadline failed once in 9 class runs
+(CONNECTION after 1.5 s): the test server sent TLS bytes before the client's hello. Fixed; 15 runs in a row green.
+
+### Full run on 9e1876f (last code commit): ./mvnw -B clean verify
+[INFO] Tests run: 1349, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+### Stand rebuilt on 9e1876f
+message fc941538-be4b-4a07-9979-e0069490ced1 (independent StandSeal.java): SENT|1|true (status|attempts|payload erased)
+Mailpit: Стенд 9e1876f | fc941538-be4b-4a07-9979-e0069490ced1@optibuy.local; log lines with recipient or code: 0

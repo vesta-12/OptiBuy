@@ -113,7 +113,7 @@ class SecurityConfig {
             CorsConfiguration configuration = new CorsConfiguration();
             configuration.setAllowedOrigins(properties.corsAllowedOrigins());
             configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
-            configuration.setAllowedHeaders(List.of("Content-Type", "X-XSRF-TOKEN"));
+            configuration.setAllowedHeaders(List.of("Content-Type", "X-XSRF-TOKEN", "Idempotency-Key"));
             // not on the browser's short list of headers a cross-origin script may read
             configuration.setExposedHeaders(List.of(HttpHeaders.RETRY_AFTER));
             configuration.setAllowCredentials(true);

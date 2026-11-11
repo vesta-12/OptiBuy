@@ -16,6 +16,9 @@ Architecture, security model, error format and module contracts: [`docs/architec
 | `DB_USERNAME`, `DB_PASSWORD` | **required** | database credentials (never put them into `application.yml`) |
 | `SESSION_COOKIE_SECURE` | `true` | `Secure` flag of the session and `XSRF-TOKEN` cookies. Set `false` **only** for local HTTP |
 | `CORS_ALLOWED_ORIGINS` | empty | comma-separated exact origins allowed to call the API from a browser; empty = no cross-origin access (the frontend uses a same-origin proxy) |
+| `IDEMPOTENCY_RETENTION` | `PT24H` | how long a saved idempotent response is kept and replayed (1 minute … 30 days; the default is a proposal, `B0-07`) |
+| `IDEMPOTENCY_WAIT_TIMEOUT` | `PT3S` | how long a request waits for a concurrent one with the same `Idempotency-Key` before `409` (1 ms … 30 s); it holds a pool connection meanwhile |
+| `IDEMPOTENCY_CLEANUP_ENABLED`, `IDEMPOTENCY_CLEANUP_INTERVAL` | `true`, `PT15M` | background deletion of expired idempotency keys |
 | `MANAGEMENT_PORT` | `8081` | actuator port (only `health`); do not publish it to the internet |
 | `SERVER_PORT` | `8080` | API port |
 

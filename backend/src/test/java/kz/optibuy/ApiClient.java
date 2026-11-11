@@ -98,6 +98,12 @@ public final class ApiClient {
         return this;
     }
 
+    /** Stops sending a header set with {@link #withHeader}. */
+    public ApiClient withoutHeader(String name) {
+        headers.remove(name);
+        return this;
+    }
+
     public String cookie(String name) {
         return cookies.get(name);
     }

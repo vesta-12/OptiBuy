@@ -25,13 +25,13 @@ class CorsAllowListTests extends IntegrationTestSupport {
         mockMvc.perform(options("/api/organizations")
                         .header("Origin", "https://app.optibuy.test")
                         .header("Access-Control-Request-Method", "POST")
-                        .header("Access-Control-Request-Headers", "content-type,x-xsrf-token"))
+                        .header("Access-Control-Request-Headers", "content-type,x-xsrf-token,idempotency-key"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin", "https://app.optibuy.test"))
                 .andExpect(header().string("Access-Control-Allow-Credentials", "true"))
                 // Spring echoes the requested header names, so the case follows the request
                 .andExpect(result -> assertThat(result.getResponse().getHeader("Access-Control-Allow-Headers")
-                        .toLowerCase(Locale.ROOT)).contains("content-type", "x-xsrf-token"))
+                        .toLowerCase(Locale.ROOT)).contains("content-type", "x-xsrf-token", "idempotency-key"))
                 .andExpect(header().string("Access-Control-Allow-Methods", containsString("PATCH")))
                 .andExpect(header().string("Access-Control-Allow-Methods", not(containsString("OPTIONS"))))
                 .andExpect(header().string("Access-Control-Max-Age", "3600"));

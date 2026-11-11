@@ -83,6 +83,15 @@ optibuy:
     cookie-secure: ${SESSION_COOKIE_SECURE:true}
     # Comma-separated list. Empty (default) means no cross-origin access.
     cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+  # B0-07. The retention of 24 hours is a proposal waiting for the team's approval (B0-07.md).
+  idempotency:
+    retention: ${IDEMPOTENCY_RETENTION:PT24H}
+    # A waiting request holds a database connection; keep this well below what the pool can afford.
+    wait-timeout: ${IDEMPOTENCY_WAIT_TIMEOUT:PT3S}
+    cleanup:
+      enabled: ${IDEMPOTENCY_CLEANUP_ENABLED:true}
+      interval: ${IDEMPOTENCY_CLEANUP_INTERVAL:PT15M}
+      batch-size: 1000
 
 logging:
   level:

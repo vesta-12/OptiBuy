@@ -174,7 +174,7 @@ curl -c jar -b jar -X POST http://localhost:8080/api/auth/login \
 
 ### CORS
 
-По умолчанию кросс-доменный доступ выключен: фронтенд ходит через same-origin прокси (`/api/**`), ни один ответ не содержит `Access-Control-*`. Если нужен прямой вызов из браузера — `CORS_ALLOWED_ORIGINS=https://app.example.kz,https://…` (точные origin; `*` запрещён, приложение не стартует). Для `/api/**` разрешены: `GET, POST, PUT, PATCH, DELETE`, заголовки `Content-Type` и `X-XSRF-TOKEN`, credentials, `Max-Age` 1 час. Скриптам открыт `Retry-After` (`Access-Control-Expose-Headers`). Запрос с другого origin, заголовка или метода вне списка получает `403 ACCESS_DENIED` в формате problem+json (`ProblemCorsProcessor`; стандартный текст Spring «Invalid CORS request» заменён). Новый заголовок (например, `Idempotency-Key` в `procurement`) добавляется в `SecurityConfig.corsConfigurationSource`. Cookie `SameSite=Lax` не отправляются при запросах с другого *сайта* (не origin), поэтому работает схема «одно семейство доменов» либо прокси.
+По умолчанию кросс-доменный доступ выключен: фронтенд ходит через same-origin прокси (`/api/**`), ни один ответ не содержит `Access-Control-*`. Если нужен прямой вызов из браузера — `CORS_ALLOWED_ORIGINS=https://app.example.kz,https://…` (точные origin; `*` запрещён, приложение не стартует). Для `/api/**` разрешены: `GET, POST, PUT, PATCH, DELETE`, заголовки `Content-Type`, `X-XSRF-TOKEN` и `Idempotency-Key`, credentials, `Max-Age` 1 час. Скриптам открыт `Retry-After` (`Access-Control-Expose-Headers`). Запрос с другого origin, заголовка или метода вне списка получает `403 ACCESS_DENIED` в формате problem+json (`ProblemCorsProcessor`; стандартный текст Spring «Invalid CORS request» заменён). Разрешён и `Idempotency-Key` (`B0-07`). Новый заголовок добавляется в `SecurityConfig.corsConfigurationSource`. Cookie `SameSite=Lax` не отправляются при запросах с другого *сайта* (не origin), поэтому работает схема «одно семейство доменов» либо прокси.
 
 ### Actuator
 
@@ -248,7 +248,7 @@ curl -c jar -b jar -X POST http://localhost:8080/api/auth/login \
 | `LAST_OWNER` | 409 | нельзя исключить последнего владельца |
 | `CONCURRENT_MODIFICATION` | 409 | оптимистическая блокировка (`@Version`): объект изменили параллельно |
 | `CONFLICT` | 409 | нарушение ограничения БД, которое никто не обработал явно (без деталей) |
-| `IDEMPOTENCY_KEY_REUSED` | 422 | тот же `Idempotency-Key` с другим запросом; пока никто не поднимает (`B0-07`) |
+| `IDEMPOTENCY_KEY_REUSED` | 422 | тот же `Idempotency-Key` с другим запросом (`shared.idempotency`, `B0-07`) |
 | `RATE_LIMITED` | 429 | слишком часто, заголовок `Retry-After`; пока никто не поднимает (`B0-08`) |
 | `INTERNAL_ERROR` | 500 | непредвиденная ошибка |
 
@@ -274,7 +274,7 @@ throw ApiException.rateLimited(Duration.ofSeconds(30));   // заголовок 
 * `rateLimited` требует задержку, потому что контракт требует `Retry-After`: целые секунды с округлением вверх, `0` допустим.
 * Ограничение: статус, выставленный не через `ApiException` (`sendError`, `ResponseStatusException`), получает код из `ErrorCodes.defaultFor`. Для 429 это `RATE_LIMITED`, но без `Retry-After`, поэтому `B0-08` должна поднимать `rateLimited`. Для 410 и 422 общего кода нет, там будет `BAD_REQUEST`: эти статусы поднимают только через `ApiException`.
 
-**Что есть сейчас.** Это только представление ошибок. `idempotencyKeyReused()` и `rateLimited()` пока никто не вызывает: логика появится в `B0-07` и `B0-08`. Бизнес-ошибки `410` и поля вроде `purchaseId` появятся с модулями. Ошибки фильтров безопасности через `ApiException` не проходят, их пишет `ProblemSecurityHandlers`.
+**Что есть сейчас.** `idempotencyKeyReused()` вызывает `shared.idempotency` (`B0-07`). `rateLimited()` пока никто не вызывает: логика появится в `B0-08`. Бизнес-ошибки `410` и поля вроде `purchaseId` появятся с модулями. Ошибки фильтров безопасности через `ApiException` не проходят, их пишет `ProblemSecurityHandlers`.
 
 ### Язык ответа
 
@@ -312,6 +312,33 @@ public Organization rename(UUID organizationId, UUID userId, String name, long c
 ```
 
 Любое различие даёт `409`, в том числе версия «из будущего». Проверка не заменяет `@Version`: два запроса могут пройти её одновременно, и второго останавливает база, что тоже даёт `409`. В запросе: `@NotNull @PositiveOrZero Long version`. Сейчас подключено к `PATCH /api/organizations/{id}`. Новый `PATCH` или `PUT` реестр проверит сам: повторит запрос с устаревшей версией.
+
+## Идемпотентность
+
+Операция, которую нельзя выполнить дважды, принимает `Idempotency-Key` и выполняется через `shared.idempotency.Idempotency`. Правила `G-11` приняты как `D-21` (2026-11-11), подробности — [B0-07](../development/tasks/B0-07.md).
+
+```java
+@PostMapping("/api/organizations/{orgId}/carts/{cartId}/checkout")
+ResponseEntity<byte[]> checkout(@PathVariable UUID orgId, @PathVariable UUID cartId, @RequestBody @Valid CheckoutRequest body,
+        @AuthenticationPrincipal AuthenticatedUser user, HttpServletRequest http) {
+    return idempotency.execute(IdempotentRequest.from(http, user.id(), "procurement.checkout"),
+            () -> access.require(orgId, user.id(), Permission.CHECKOUT),          // до поиска ключа и перед повтором
+            () -> ResponseEntity.status(HttpStatus.CREATED).body(checkout.run(orgId, cartId, body)));
+}
+```
+
+- **Одна транзакция.** `execute` открывает её сам и не вызывается внутри другой. Операция присоединяется к ней (`@Transactional` по умолчанию). **`REQUIRES_NEW` внутри операции запрещён:** он зафиксировал бы изменения отдельно от ключа.
+- **Область ключа:** пользователь из сессии, имя операции из кода (`модуль.действие`), ключ. **Отпечаток:** метод, путь, строка запроса, сырые байты тела.
+- **Ответы:** тот же запрос — сохранённый ответ байт в байт; другой отпечаток — `422 IDEMPOTENCY_KEY_REUSED`; нет заголовка или он не UUID — `400 BAD_REQUEST`; тот же запрос ещё выполняется дольше `wait-timeout` — `409 CONCURRENT_MODIFICATION`.
+- **Что повторяется:** статус, `Location`, JSON-тело. Операция возвращает объект, а не строку или байты. Свои заголовки, кроме `Location`, ставить нельзя: повтор их не вернул бы.
+- **Сохраняется только успех.** Исключение откатывает операцию и ключ, поэтому временный сбой не запоминается.
+- **Ответ строится после записи в базу** (`saveAndFlush`, как в `OrganizationService`): ответ сохраняется до коммита, и поля, которые база или Hibernate заполняют при flush, иначе в нём не появились бы. Ошибка на коммите всё равно откатит и операцию, и ключ.
+- **Права проверяются до поиска ключа и ещё раз, когда ключ решён:** перед операцией (захват мог ждать откатившуюся транзакцию) или перед повтором. Бывший участник получает `404`, а не сохранённый ответ и не выполненную операцию. Перед повторной проверкой контекст JPA очищается, чтобы она прочитала базу заново.
+- **В `authorize` — только членство и право.** Условие на состояние данных (корзина ещё черновик, импорт не опубликован) — в `operation`. В `authorize` оно отказывало бы каждому повтору после первого успеха.
+- **Тело — только `@RequestBody` или `HttpEntity`**, и `IdempotentRequest.from` вызывается в методе контроллера. Форма или multipart с ключом дают `500` при первом же вызове: иначе тело не попало бы в отпечаток.
+- **Свой уникальный инвариант всё равно нужен** (`UNIQUE(purchase.cart_id)`): после срока хранения текст ключа снова свободен.
+- **Реестр маршрутов:** запись такого маршрута шлёт `Idempotency-Key`, а матрица для каждой проверки берёт новый ключ. Иначе отказ после успеха оказался бы повтором. Сделать вместе с первым боевым маршрутом (`B1-18`, `B2-08`).
+- **Настройки** `optibuy.idempotency.*`: `retention` (`PT24H`), `wait-timeout` (`PT3S`; ждущий запрос держит соединение пула), `cleanup.enabled`, `cleanup.interval` (`PT15M`), `cleanup.batch-size` (1000). В тестах очистка выключена.
 
 ## Реестр маршрутов
 

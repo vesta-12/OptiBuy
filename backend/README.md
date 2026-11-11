@@ -19,6 +19,13 @@ Architecture, security model, error format and module contracts: [`docs/architec
 | `IDEMPOTENCY_RETENTION` | `PT24H` | how long a saved idempotent response is kept and replayed (1 minute … 30 days; the default is a proposal, `B0-07`) |
 | `IDEMPOTENCY_WAIT_TIMEOUT` | `PT3S` | how long a request waits for a concurrent one with the same `Idempotency-Key` before `409` (1 ms … 30 s); it holds a pool connection meanwhile |
 | `IDEMPOTENCY_CLEANUP_ENABLED`, `IDEMPOTENCY_CLEANUP_INTERVAL` | `true`, `PT15M` | background deletion of expired idempotency keys |
+| `RATE_LIMIT_SECRET` | — (required) | HMAC key of the rate limit counters, at least 32 bytes; changing it resets all counters (B0-08) |
+| `TRUSTED_PROXIES` | empty | comma-separated addresses or CIDR blocks whose `X-Forwarded-For` names the client; empty trusts nobody. Behind the Nuxt proxy: its address only, and the backend must not be reachable around it |
+| `RATE_LIMIT_LOGIN_IP_LIMIT`, `RATE_LIMIT_LOGIN_IP_WINDOW` | `50`, `PT15M` | login attempts per client address (`D-22`) |
+| `RATE_LIMIT_LOGIN_EMAIL_LIMIT`, `RATE_LIMIT_LOGIN_EMAIL_WINDOW` | `10`, `PT15M` | login attempts per normalized e-mail, existing or not |
+| `RATE_LIMIT_REGISTER_IP_LIMIT`, `RATE_LIMIT_REGISTER_IP_WINDOW` | `10`, `PT1H` | registrations per client address |
+| `RATE_LIMIT_CLEANUP_ENABLED`, `RATE_LIMIT_CLEANUP_INTERVAL` | `true`, `PT15M` | background deletion of ended rate limit windows |
+| `MAX_REQUEST_BODY_SIZE` | `1MB` | largest request body except `multipart/*`; larger gets `413 PAYLOAD_TOO_LARGE` |
 | `MANAGEMENT_PORT` | `8081` | actuator port (only `health`); do not publish it to the internet |
 | `SERVER_PORT` | `8080` | API port |
 

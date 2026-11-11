@@ -24,9 +24,13 @@ import tools.jackson.databind.json.JsonMapper;
 class RouteAccessRealHttpTests {
 
     private static final String[] SERVLETS = {"dispatcherServlet"};
+    /**
+     * {@code requestBodyLimitFilter} (B0-08) answers by itself, but only {@code 413} to an oversized body on any path; it
+     * opens nothing and is covered by {@code RequestBodyLimitTests} and {@code RateLimitRealHttpTests}.
+     */
     private static final String[] FILTERS = {"characterEncodingFilter", "formContentFilter", "requestContextFilter",
         "springSessionRepositoryFilter", "springSecurityFilterChain", "webMvcObservationFilter",
-        "Tomcat WebSocket (JSR356) Filter"};
+        "Tomcat WebSocket (JSR356) Filter", "requestBodyLimitFilter"};
 
     @LocalServerPort
     int port;

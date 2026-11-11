@@ -6,6 +6,7 @@ import java.util.List;
 import jakarta.servlet.DispatcherType;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
 import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
@@ -127,6 +128,21 @@ class SecurityConfig {
     ProblemSecurityHandlers problemSecurityHandlers(JsonMapper jsonMapper, ApiMessages messages, LocaleResolver localeResolver) {
         return new ProblemSecurityHandlers(jsonMapper, messages, localeResolver);
     }
+
+    /**
+     * Before Spring Security (order {@value #BODY_LIMIT_ORDER}, the security filter chain is at -100), so an
+     * oversized body is refused before any authentication, session or CSRF work.
+     */
+    @Bean
+    FilterRegistrationBean<RequestBodyLimitFilter> requestBodyLimitFilter(SecurityProperties properties,
+            ProblemSecurityHandlers problems) {
+        FilterRegistrationBean<RequestBodyLimitFilter> registration = new FilterRegistrationBean<>(
+                new RequestBodyLimitFilter(properties.maxBodySize().toBytes(), problems));
+        registration.setOrder(BODY_LIMIT_ORDER);
+        return registration;
+    }
+
+    static final int BODY_LIMIT_ORDER = -110;
 
     /** Actuator (management port): only the health endpoint is reachable, anonymously and without details. */
     @Bean

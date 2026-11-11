@@ -51,6 +51,10 @@ spring:
         max-page-size: 100
 
 server:
+  # B0-08: the client address is resolved only by ClientAddress, from optibuy.rate-limit.trusted-proxies.
+  # Stated explicitly: on a detected cloud platform Spring Boot would otherwise switch to "native" and Tomcat's
+  # RemoteIpValve, which trusts X-Forwarded-For from every private network and rewrites scheme and Secure cookies.
+  forward-headers-strategy: none
   servlet:
     session:
       timeout: 12h
@@ -83,6 +87,8 @@ optibuy:
     cookie-secure: ${SESSION_COOKIE_SECURE:true}
     # Comma-separated list. Empty (default) means no cross-origin access.
     cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+    # B0-08 (D-22): any request body except multipart; a larger one gets 413 PAYLOAD_TOO_LARGE.
+    max-body-size: ${MAX_REQUEST_BODY_SIZE:1MB}
   # B0-07. The retention of 24 hours is a proposal waiting for the team's approval (B0-07.md).
   idempotency:
     retention: ${IDEMPOTENCY_RETENTION:PT24H}
@@ -91,6 +97,29 @@ optibuy:
     cleanup:
       enabled: ${IDEMPOTENCY_CLEANUP_ENABLED:true}
       interval: ${IDEMPOTENCY_CLEANUP_INTERVAL:PT15M}
+      batch-size: 1000
+
+  # B0-08. Policies and limits: D-22, docs/development/tasks/B0-08.md.
+  rate-limit:
+    # HMAC key of the stored subjects, at least 32 bytes. Required, deliberately no default.
+    secret: ${RATE_LIMIT_SECRET}
+    # Comma-separated addresses or CIDR blocks whose X-Forwarded-For is believed. Empty: nobody's.
+    # Behind the Nitro proxy this must be the proxy's address, and the backend must not be reachable around it.
+    trusted-proxies: ${TRUSTED_PROXIES:}
+    lock-timeout: PT2S
+    policies:
+      auth-login-ip:
+        limit: ${RATE_LIMIT_LOGIN_IP_LIMIT:50}
+        window: ${RATE_LIMIT_LOGIN_IP_WINDOW:PT15M}
+      auth-login-email:
+        limit: ${RATE_LIMIT_LOGIN_EMAIL_LIMIT:10}
+        window: ${RATE_LIMIT_LOGIN_EMAIL_WINDOW:PT15M}
+      auth-register-ip:
+        limit: ${RATE_LIMIT_REGISTER_IP_LIMIT:10}
+        window: ${RATE_LIMIT_REGISTER_IP_WINDOW:PT1H}
+    cleanup:
+      enabled: ${RATE_LIMIT_CLEANUP_ENABLED:true}
+      interval: ${RATE_LIMIT_CLEANUP_INTERVAL:PT15M}
       batch-size: 1000
 
 logging:

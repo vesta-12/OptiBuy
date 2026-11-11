@@ -75,7 +75,7 @@ class IdempotencyExpiryTests extends IdempotencyTestSupport {
     void afterExpiryTheSameKeyIsANewRequest() throws Exception {
         String key = newKey();
         String first = body(post(owner.client(), key, notesUri(), note("milk")).andExpect(status().isCreated()));
-        jdbc.update("update idempotency_key set created_at = now() - interval '2 days', expires_at = now() - interval '1 second' "
+        jdbc.update("update idempotency_key set created_at = now() - interval '2 days', expires_at = now() - interval '1 day' "
                 + "where user_id = ?", owner.id());
 
         String again = body(post(owner.client(), key, notesUri(), note("cream")).andExpect(status().isCreated()));

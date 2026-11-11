@@ -39,7 +39,7 @@ class IdempotencyWaitTimeoutTests extends IdempotencyTestSupport {
             assertThat(JsonPath.<String>read(timedOut.getContentAsString(), "$.code")).isEqualTo("CONCURRENT_MODIFICATION");
             assertThat(JsonPath.<String>read(timedOut.getContentAsString(), "$.detail"))
                     .isEqualTo("Такой же запрос ещё выполняется. Повторите позже");
-            assertThat(waitedMillis).isGreaterThanOrEqualTo(2_900);
+            assertThat(waitedMillis).isGreaterThanOrEqualTo(2_900).isLessThan(8_000);
             assertThat(observer.transactionWaiters()).as("the timed out transaction is gone").isZero();
             assertThat(first.isDone()).as("the first request is still held").isFalse();
 

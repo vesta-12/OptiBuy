@@ -2,6 +2,7 @@ package kz.optibuy.shared.idempotency;
 
 import java.sql.SQLException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Objects;
@@ -115,12 +116,16 @@ public class Idempotency {
     private ResponseEntity<byte[]> attempt(IdempotentRequest request, Runnable authorize,
             Supplier<? extends ResponseEntity<?>> operation) {
         authorize.run();
+        // one limit for the whole request, however many lock waits it takes
+        long deadline = System.nanoTime() + properties.waitTimeout().toNanos();
         for (int attempt = 0; attempt < CLAIM_ATTEMPTS; attempt++) {
             Instant now = clock.instant();
             UUID id = UUID.randomUUID();
-            if (claim(id, request, now)) {
+            if (claim(id, request, now, deadline)) {
                 // The claim may have waited for a transaction that then rolled back, and access may have been taken
-                // away meanwhile: check it again before the operation runs. Nothing was written through JPA yet.
+                // away meanwhile: check it again before the operation runs. A write of the first check, which it should
+                // not make, is flushed rather than dropped; then the context is emptied so the check reads anew.
+                entityManager.flush();
                 entityManager.clear();
                 authorize.run();
                 SavedResponse response = SavedResponse.of(operation.get(), json);
@@ -133,7 +138,8 @@ public class Idempotency {
                     throw ApiException.idempotencyKeyReused();
                 }
                 // Access may have been taken away while this request waited. Entities the first check loaded are
-                // dropped, so that the second one reads the database again; nothing was written through JPA here.
+                // dropped, so that the second one reads the database again; a stray write is flushed, not dropped.
+                entityManager.flush();
                 entityManager.clear();
                 authorize.run();
                 return existing.get().response().toResponse();
@@ -142,11 +148,15 @@ public class Idempotency {
         throw new ClaimNotAvailable(null);
     }
 
-    /** Waits at most {@code wait-timeout} for a concurrent transaction that holds the same key. */
-    private boolean claim(UUID id, IdempotentRequest request, Instant now) {
-        String previous = store.setLockTimeout(properties.waitTimeout());
+    /**
+     * Waits for a concurrent transaction that holds the same key, until the deadline. PostgreSQL starts
+     * {@code lock_timeout} anew for every wait, so each statement gets only the time that is left.
+     */
+    private boolean claim(UUID id, IdempotentRequest request, Instant now, long deadline) {
+        String previous = store.setLockTimeout(remaining(deadline));
         try {
             store.deleteExpired(request, now);
+            store.setLockTimeout(remaining(deadline));
             boolean claimed = store.claim(id, request, now, now.plus(properties.retention()));
             // the operation itself waits for its own locks as the application configures it
             store.setLockTimeout(previous);
@@ -158,6 +168,15 @@ public class Idempotency {
             }
             throw e;
         }
+    }
+
+    /** The time left until the deadline, at least a millisecond: a {@code lock_timeout} of 0 would mean no limit. */
+    private static Duration remaining(long deadline) {
+        long left = deadline - System.nanoTime();
+        if (left < 1_000_000) {
+            throw new ClaimNotAvailable(null);
+        }
+        return Duration.ofNanos(left);
     }
 
     private static String sqlState(Throwable error) {

@@ -292,7 +292,7 @@ class IdempotencyConcurrencyTests extends IdempotencyTestSupport {
     }
 
     private void expireKeysOf(UUID userId) {
-        jdbc.update("update idempotency_key set created_at = now() - interval '2 days', expires_at = now() - interval '1 second' "
+        jdbc.update("update idempotency_key set created_at = now() - interval '2 days', expires_at = now() - interval '1 day' "
                 + "where user_id = ?", userId);
     }
 

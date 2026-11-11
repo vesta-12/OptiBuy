@@ -178,6 +178,35 @@ class IdempotencyConcurrencyTests extends IdempotencyTestSupport {
         assertThat(noteCount()).isEqualTo(1);
     }
 
+    /** The first attempt rolls back and the waiting request inherits the key: it may run only with access it still has. */
+    @Test
+    void aMembershipRemovedWhileWaitingIsCheckedBeforeTheInheritedOperationRuns() throws Exception {
+        TestUser member = registerAndLogin("idem-heir");
+        owner.client().post("/api/organizations/" + organization + "/members", Map.of("email", member.email(), "role", "MEMBER"))
+                .andExpect(status().isCreated());
+        UUID membership = membershipIdOf(owner, organization, member.id());
+        String key = newKey();
+        ApiClient a = ownClient(member);
+        ApiClient b = ownClient(member);
+        gate.close();
+        gate.failNextArrival();
+        try (Observer observer = new Observer()) {
+            Future<MockHttpServletResponse> first = inBackground(() -> post(a, key, notesUri(), held("milk")));
+            awaitTrue("the first request holds the key", () -> gate.arrivals() == 1);
+            Future<MockHttpServletResponse> second = inBackground(() -> post(b, key, notesUri(), held("milk")));
+            awaitTrue("the second request waits for the first transaction", () -> observer.transactionWaiters() == 1);
+
+            owner.client().delete("/api/organizations/" + organization + "/members/" + membership).andExpect(status().isNoContent());
+            gate.open();
+
+            assertThat(await(first).getStatus()).isEqualTo(409);
+            assertThat(await(second).getStatus()).isEqualTo(404);
+        }
+        assertThat(gate.arrivals()).as("the second request never reached the operation").isEqualTo(1);
+        assertThat(noteCount()).isZero();
+        assertThat(keyRows(member.id())).isZero();
+    }
+
     /** An access check that reads entities is not fooled by what the first check loaded before the wait. */
     @Test
     void aRoleLoweredWhileWaitingIsSeenEvenByACheckThatReadsEntities() throws Exception {

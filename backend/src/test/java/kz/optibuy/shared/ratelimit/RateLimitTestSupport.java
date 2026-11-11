@@ -48,10 +48,29 @@ abstract class RateLimitTestSupport {
 
     private final List<HikariDataSource> pools = new ArrayList<>();
 
+    /** The tests here count in day windows; none of them may straddle midnight UTC (audit finding F2). */
+    @org.junit.jupiter.api.BeforeEach
+    void notAtTheEndOfADayWindow() throws InterruptedException {
+        awaitRoomInWindow(jdbc, Duration.ofDays(1), Duration.ofMinutes(2));
+    }
+
     @AfterEach
     void closePools() {
         pools.forEach(HikariDataSource::close);
         pools.clear();
+    }
+
+    /**
+     * Windows are aligned to the clock (as in production), so a test whose requests straddle a window boundary would
+     * see its count split in two. If less than {@code room} is left of the current window, wait for the next one.
+     */
+    static void awaitRoomInWindow(JdbcTemplate jdbc, Duration window, Duration room) throws InterruptedException {
+        long left = jdbc.queryForObject("""
+                select (extract(epoch from date_bin(? * interval '1 millisecond', clock_timestamp(), timestamptz '2000-01-01 00:00:00+00')
+                    + ? * interval '1 millisecond' - clock_timestamp()) * 1000)::bigint""", Long.class, window.toMillis(), window.toMillis());
+        if (left < room.toMillis()) {
+            Thread.sleep(left + 100);
+        }
     }
 
     static String policyName(String label) {

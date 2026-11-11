@@ -49,6 +49,8 @@ class RequestBodyLimitTests extends IntegrationTestSupport {
         assertThat((String) JsonPath.read(body, "$.detail")).isEqualTo("Размер запроса превышает допустимый");
         assertThat(response.getHeader("Content-Language")).isEqualTo("ru");
         assertThat(response.getHeader("Connection")).isEqualTo("close");
+        assertThat(response.getHeader("Cache-Control")).isEqualTo("no-store");
+        assertThat(response.getHeader("X-Content-Type-Options")).isEqualTo("nosniff");
         // no CSRF token was sent: the refusal came before Spring Security even looked
     }
 

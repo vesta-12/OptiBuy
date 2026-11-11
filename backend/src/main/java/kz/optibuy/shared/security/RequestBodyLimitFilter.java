@@ -28,9 +28,13 @@ import kz.optibuy.shared.api.ErrorCodes;
  * longer body is refused, a shorter one is passed on from that buffer.</li>
  * </ul>
  * The answer is {@code 413 PAYLOAD_TOO_LARGE} in the usual problem format and language. The filter runs before
- * Spring Security, so an oversized request costs no authentication or session work; for the same reason the
- * {@code 413} carries no CORS headers (cross-origin access is off by default anyway). Uploads ({@code multipart})
- * get their own limits with the files ({@code B0-11}).
+ * every filter that could read a body (order in {@code SecurityConfig}), so an oversized request costs no form
+ * parsing, session or authentication work; for the same reason the {@code 413} carries no CORS headers (cross-origin
+ * access is off by default anyway) and sets the security headers itself. Uploads ({@code multipart}) get their own
+ * limits with the files ({@code B0-11}).
+ * <p>
+ * A buffered body (unknown length, at most the limit) is served from memory once; Tomcat's own form parsing would not
+ * see it, which does not matter for a JSON API. With 200 Tomcat threads that is at most about 200 MB at once.
  */
 final class RequestBodyLimitFilter extends OncePerRequestFilter {
 
@@ -75,6 +79,9 @@ final class RequestBodyLimitFilter extends OncePerRequestFilter {
     private void refuse(HttpServletRequest request, HttpServletResponse response) throws IOException {
         // Tomcat drops the connection rather than read a large unread body (maxSwallowSize)
         response.setHeader("Connection", "close");
+        // Spring Security's header writer has not run yet
+        response.setHeader("Cache-Control", "no-store");
+        response.setHeader("X-Content-Type-Options", "nosniff");
         problems.write(request, response, HttpStatus.CONTENT_TOO_LARGE, ErrorCodes.PAYLOAD_TOO_LARGE);
     }
 
@@ -118,7 +125,7 @@ final class RequestBodyLimitFilter extends OncePerRequestFilter {
 
                 @Override
                 public void setReadListener(ReadListener listener) {
-                    throw new UnsupportedOperationException("The body is already in memory");
+                    throw new IllegalStateException("The body is already in memory; asynchronous reading is not supported");
                 }
             };
         }

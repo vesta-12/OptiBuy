@@ -52,6 +52,8 @@ class RateLimitRealHttpTests {
 
     @BeforeEach
     void freshCounters() throws Exception {
+        // production windows (15 min, 1 h) are aligned to quarters of an hour; no test may straddle one (audit F2)
+        RateLimitTestSupport.awaitRoomInWindow(jdbc, java.time.Duration.ofMinutes(15), java.time.Duration.ofSeconds(45));
         jdbc.update("delete from rate_limit_counter where policy like 'auth-%'");
         send("GET", "/api/auth/csrf", null, Map.of());
     }
@@ -130,6 +132,23 @@ class RateLimitRealHttpTests {
                 HttpResponse.BodyHandlers.ofString());
         assertThat(response.statusCode()).isEqualTo(413);
         assertThat((String) JsonPath.read(response.body(), "$.code")).isEqualTo("PAYLOAD_TOO_LARGE");
+    }
+
+    /**
+     * A form sent with PUT is read in full by Spring's {@code formContentFilter}; the limit must come first (audit F1:
+     * with the filter after it, 8 MB were read and the answer was {@code 403 CSRF_INVALID}).
+     */
+    @Test
+    void aChunkedFormPutOverTheLimitIsRefusedBeforeAnyFilterReadsIt() throws Exception {
+        byte[] form = ("a=" + "b".repeat(8 * 1024 * 1024)).getBytes(StandardCharsets.US_ASCII);
+        HttpResponse<String> response = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/anything"))
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .PUT(HttpRequest.BodyPublishers.ofInputStream(() -> new ByteArrayInputStream(form))).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).isEqualTo(413);
+        assertThat((String) JsonPath.read(response.body(), "$.code")).isEqualTo("PAYLOAD_TOO_LARGE");
+        assertThat(response.headers().firstValue("Cache-Control")).hasValue("no-store");
+        assertThat(response.headers().firstValue("X-Content-Type-Options")).hasValue("nosniff");
     }
 
     /** A small chunked body is passed on intact: the login works. */

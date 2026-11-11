@@ -11,6 +11,7 @@ import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
 import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -130,8 +131,9 @@ class SecurityConfig {
     }
 
     /**
-     * Before Spring Security (order {@value #BODY_LIMIT_ORDER}, the security filter chain is at -100), so an
-     * oversized body is refused before any authentication, session or CSRF work.
+     * Before every filter that may read a body: {@code formContentFilter} (-9900) reads a form sent with PUT, PATCH or
+     * DELETE in full, and Spring Session (MIN+50) and Spring Security (-100) come later still. Only filters that never
+     * touch the body run earlier ({@code characterEncodingFilter}, the observation filter). Audit finding F1.
      */
     @Bean
     FilterRegistrationBean<RequestBodyLimitFilter> requestBodyLimitFilter(SecurityProperties properties,
@@ -142,7 +144,7 @@ class SecurityConfig {
         return registration;
     }
 
-    static final int BODY_LIMIT_ORDER = -110;
+    static final int BODY_LIMIT_ORDER = Ordered.HIGHEST_PRECEDENCE + 10;
 
     /** Actuator (management port): only the health endpoint is reachable, anonymously and without details. */
     @Bean

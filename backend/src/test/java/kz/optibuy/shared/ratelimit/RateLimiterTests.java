@@ -52,7 +52,8 @@ class RateLimiterTests extends RateLimitTestSupport {
     }
 
     @Test
-    void retryAfterIsTheRestOfTheWindowRoundedUp() {
+    void retryAfterIsTheRestOfTheWindowRoundedUp() throws InterruptedException {
+        awaitRoomInWindow(jdbc, Duration.ofMinutes(15), Duration.ofSeconds(30));
         String name = policyName("retry");
         RateLimiter limiter = limiter(Map.of(name, new RateLimitProperties.Policy(1, Duration.ofMinutes(15))));
         RateLimiter.Subject subject = limiter.policy(name).subject("x");
@@ -66,6 +67,7 @@ class RateLimiterTests extends RateLimitTestSupport {
         assertThat(retryAfter).isBetween(Math.max(1, Math.floorDiv(after, 1000)), Math.ceilDiv(before, 1000) + 1)
                 .isLessThanOrEqualTo(15 * 60);
         assertThat(retryAfter * 1000).isGreaterThanOrEqualTo(after);
+        RateLimitChecks.retryAfter(Long.toString(retryAfter), 15 * 60, after);
     }
 
     @Test

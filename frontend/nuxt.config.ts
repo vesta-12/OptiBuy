@@ -49,6 +49,8 @@ export default defineNuxtConfig({
   runtimeConfig: {
     // Server-only: where the Nitro proxy forwards /api/** (override with NUXT_API_PROXY_TARGET).
     apiProxyTarget: 'http://localhost:8080',
+    // Largest non-multipart body the proxy forwards (NUXT_API_MAX_BODY_BYTES); equal to the backend's MAX_REQUEST_BODY_SIZE.
+    apiMaxBodyBytes: 1048576,
     public: {
       // Shows /dev/** preview pages in production builds (test stand only): NUXT_PUBLIC_DEV_PAGES=true.
       devPages: false,

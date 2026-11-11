@@ -57,6 +57,8 @@ class AuthRateLimitHttpTests {
 
     @BeforeEach
     void freshCountersAndToken() throws Exception {
+        // production windows (15 min, 1 h) are aligned to quarters of an hour; no test may straddle one (audit F2)
+        RateLimitTestSupport.awaitRoomInWindow(jdbc, java.time.Duration.ofMinutes(15), java.time.Duration.ofSeconds(45));
         jdbc.update("delete from rate_limit_counter where policy like 'auth-%'");
         csrf = mockMvc.perform(get("/api/auth/csrf")).andReturn().getResponse().getCookie("XSRF-TOKEN").getValue();
     }

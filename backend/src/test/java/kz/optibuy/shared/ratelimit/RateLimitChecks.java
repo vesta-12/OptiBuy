@@ -41,7 +41,9 @@ final class RateLimitChecks {
         long seconds = Long.parseLong(header);
         assertThat(seconds).as("Retry-After").isLessThanOrEqualTo(windowSeconds)
                 .isGreaterThanOrEqualTo(Math.max(0, Math.floorDiv(remainingMillisAfterTheRequest, 1000)));
-        assertThat(seconds * 1000 + 999).as("Retry-After must not promise an earlier retry")
+        // the rest of the window shrinks after the answer, so a value rounded up always covers it; one rounded down
+        // falls short unless more than a second passed in between
+        assertThat(seconds * 1000).as("Retry-After must not promise an earlier retry")
                 .isGreaterThanOrEqualTo(remainingMillisAfterTheRequest);
     }
 

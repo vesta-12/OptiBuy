@@ -1,0 +1,125 @@
+package kz.optibuy.shared.outbound;
+
+import java.util.List;
+import java.util.Objects;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+/**
+ * One step of the worker for one message, in three parts: the claim (a short transaction in {@link OutboundStore}),
+ * the send (no transaction, no connection held, no lock), the result (one fenced statement). The worker calls it
+ * on its threads; the tests call it directly, with their own senders.
+ * <p>
+ * Logs carry the message id, channel, category, attempt and result code, never the recipient, subject, body or a
+ * provider's credentials. Exceptions of a sender are logged by class name only: their text may quote the address.
+ */
+@Component
+class OutboundProcessor {
+
+    static final String STALE = "STALE";
+    private static final Logger log = LoggerFactory.getLogger(OutboundProcessor.class);
+
+    private final OutboundProperties properties;
+    private final OutboundCipher cipher;
+    private final OutboundStore store;
+    private final RetryPolicy retryPolicy;
+    private final EmailSender email;
+    private final SmsSender sms;
+
+    @Autowired
+    OutboundProcessor(OutboundProperties properties, OutboundCipher cipher, OutboundStore store,
+            ObjectProvider<EmailSender> email, ObjectProvider<SmsSender> sms) {
+        this(properties, cipher, store, new RetryPolicy(properties.retry()), email.getIfUnique(), sms.getIfUnique());
+    }
+
+    OutboundProcessor(OutboundProperties properties, OutboundCipher cipher, OutboundStore store, RetryPolicy retryPolicy,
+            EmailSender email, SmsSender sms) {
+        this.properties = properties;
+        this.cipher = cipher;
+        this.store = store;
+        this.retryPolicy = retryPolicy;
+        this.email = email;
+        this.sms = sms;
+        // a channel that is on but cannot send would fill the queue with messages that only ever fail
+        if (properties.mail().enabled() && email == null) {
+            throw new IllegalStateException("MAIL_ENABLED=true needs SMTP: set spring.mail.host (SPRING_MAIL_HOST)");
+        }
+        if (properties.sms().enabled() && sms == null) {
+            throw new IllegalStateException("SMS_ENABLED=true needs an SmsSender; no SMS provider is integrated yet");
+        }
+    }
+
+    List<ClaimedMessage> claim(int limit) {
+        return store.claim(limit, properties.worker().lease());
+    }
+
+    /** @return the status the message ended in, or {@link #STALE} if its lease had been taken over */
+    String deliver(ClaimedMessage message) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalStateException("a message is sent outside any transaction");
+        }
+        Payload payload;
+        try {
+            payload = Payload.decode(cipher.open(message.id(), message.channel(), message.keyId(), message.ciphertext()));
+        } catch (UnreadableMessageException e) {
+            log.error("outbound message {} cannot be read ({}); it fails without being sent", message.id(), e.getMessage());
+            return record(message, new SendResult.Reject("UNREADABLE"));
+        }
+        return record(message, send(message, payload));
+    }
+
+    private SendResult send(ClaimedMessage message, Payload payload) {
+        if (!properties.enabled(message.channel())) {
+            // switched off after the message was queued: wait, within its attempts, for it to come back
+            return new SendResult.Retry("CHANNEL_DISABLED", null);
+        }
+        try {
+            SendResult result = switch (message.channel()) {
+                case EMAIL -> email.send(new EmailSender.Email(message.id(), payload.recipient(), payload.subject(),
+                        payload.body(), message.language()));
+                case SMS -> sms.send(new SmsSender.Sms(message.id(), payload.recipient(), payload.body(), message.language()));
+            };
+            return Objects.requireNonNullElseGet(result, () -> new SendResult.Retry("SENDER_ERROR", null));
+        } catch (RuntimeException e) {
+            log.warn("outbound message {}: the {} sender threw {}", message.id(), message.channel(), e.getClass().getName());
+            return new SendResult.Retry("SENDER_ERROR", null);
+        }
+    }
+
+    private String record(ClaimedMessage message, SendResult result) {
+        String status = switch (result) {
+            case SendResult.Accepted accepted -> store.markSent(message, reference(accepted.providerReference()))
+                    ? OutboundStore.SENT : null;
+            case SendResult.Reject reject -> store.reject(message, reject.code()) ? OutboundStore.FAILED : null;
+            case SendResult.Retry retry -> store.retry(message, retry.code(),
+                    retryPolicy.delayAfter(message.attempt(), retry.retryAfter()));
+        };
+        String code = switch (result) {
+            case SendResult.Accepted accepted -> "ACCEPTED";
+            case SendResult.Reject reject -> reject.code();
+            case SendResult.Retry retry -> retry.code();
+        };
+        if (status == null) {
+            log.warn("outbound message {} attempt {}: result {} dropped, the lease was taken over", message.id(),
+                    message.attempt(), code);
+            return STALE;
+        }
+        log.info("outbound message {} channel={} category={} attempt {}/{}: {} -> {}", message.id(), message.channel(),
+                message.category(), message.attempt(), message.maxAttempts(), code, status);
+        return status;
+    }
+
+    /** A provider's id is stored and may be logged: printable ASCII only, at most 200 characters. */
+    static String reference(String value) {
+        if (value == null || value.isEmpty() || value.length() > 200
+                || !value.chars().allMatch(c -> c > 0x20 && c < 0x7f)) {
+            return null;
+        }
+        return value;
+    }
+}

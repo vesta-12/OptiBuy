@@ -25,6 +25,17 @@ Architecture, security model, error format and module contracts: [`docs/architec
 | `RATE_LIMIT_LOGIN_EMAIL_LIMIT`, `RATE_LIMIT_LOGIN_EMAIL_WINDOW` | `10`, `PT15M` | login attempts per normalized e-mail, existing or not |
 | `RATE_LIMIT_REGISTER_IP_LIMIT`, `RATE_LIMIT_REGISTER_IP_WINDOW` | `10`, `PT1H` | registrations per client address |
 | `RATE_LIMIT_CLEANUP_ENABLED`, `RATE_LIMIT_CLEANUP_INTERVAL` | `true`, `PT15M` | background deletion of ended rate limit windows |
+| `OUTBOUND_KEYS` | — (required) | AES-256 keys of the e-mail/SMS queue, `id:base64,id:base64`, each 32 random bytes (`openssl rand -base64 32`). Keep an old key listed while messages under it may wait (`OUTBOUND_MAX_TTL`); a dropped key makes those messages fail as `UNREADABLE` (B0-09, `D-23`) |
+| `OUTBOUND_ACTIVE_KEY` | — (required) | id of the key new messages are encrypted with |
+| `MAIL_ENABLED` | `false` | send e-mail over SMTP; `true` needs `SPRING_MAIL_HOST` (and `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` as the server wants) and `MAIL_FROM`. Off: queueing an e-mail throws `ChannelDisabledException` |
+| `MAIL_FROM` | empty | sender address; also the domain of the `Message-ID` |
+| `MAIL_OPERATION_TIMEOUT` | `PT10S` | limit of each SMTP network operation; `OUTBOUND_LEASE` must be at least 12 times longer |
+| `SMS_ENABLED` | `false` | no SMS provider is integrated yet: `true` stops the start |
+| `OUTBOUND_WORKER_ENABLED`, `OUTBOUND_POLL_INTERVAL`, `OUTBOUND_CONCURRENCY` | `true`, `PT1S`, `2` | background sender of this instance: pause between looks at the queue, messages sent at once (1…32) |
+| `OUTBOUND_LEASE` | `PT2M` | how long a claimed message is held before another worker may take it over |
+| `OUTBOUND_MAX_ATTEMPTS`, `OUTBOUND_RETRY_INITIAL_DELAY`, `OUTBOUND_RETRY_MAX_DELAY` | `6`, `PT30S`, `PT15M` | attempts in all and the doubling pause between them (±20 % jitter) |
+| `OUTBOUND_DEFAULT_TTL`, `OUTBOUND_MAX_TTL` | `PT1H`, `P1D` | how long a message may still be sent, when the caller does not say / at most |
+| `OUTBOUND_CLEANUP_ENABLED`, `OUTBOUND_CLEANUP_INTERVAL`, `OUTBOUND_RETENTION` | `true`, `PT1H`, `P30D` | deletion of finished messages (their ciphertext is erased at once, the row after the retention) |
 | `MAX_REQUEST_BODY_SIZE` | `1MB` | largest request body except `multipart/*`; larger gets `413 PAYLOAD_TOO_LARGE`. The Nuxt proxy has the same bound (`NUXT_API_MAX_BODY_BYTES`); keep them equal |
 | `MANAGEMENT_PORT` | `8081` | actuator port (only `health`); do not publish it to the internet |
 | `SERVER_PORT` | `8080` | API port |

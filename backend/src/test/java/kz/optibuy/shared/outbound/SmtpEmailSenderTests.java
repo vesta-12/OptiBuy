@@ -1,0 +1,210 @@
+package kz.optibuy.shared.outbound;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Function;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
+
+import com.jayway.jsonpath.JsonPath;
+
+import kz.optibuy.shared.i18n.ApiLanguages;
+
+/**
+ * The SMTP sender over real sockets: a real SMTP server (Mailpit, as on the stand) for acceptance and content, and a
+ * scripted one for the answers Mailpit never gives. No message leaves this machine.
+ */
+class SmtpEmailSenderTests {
+
+    static final String MAILPIT_IMAGE = "axllent/mailpit:v1.27.0";
+    static GenericContainer<?> mailpit;
+    private final ExecutorService servers = Executors.newCachedThreadPool();
+
+    @BeforeAll
+    static void startMailpit() {
+        mailpit = new GenericContainer<>(MAILPIT_IMAGE).withExposedPorts(1025, 8025)
+                .waitingFor(Wait.forHttp("/api/v1/info").forPort(8025));
+        mailpit.start();
+    }
+
+    @AfterAll
+    static void stopMailpit() {
+        mailpit.stop();
+    }
+
+    static SmtpEmailSender sender(String host, int port, Duration timeout) {
+        JavaMailSenderImpl mail = new JavaMailSenderImpl();
+        mail.setHost(host);
+        mail.setPort(port);
+        return new SmtpEmailSender(mail, new OutboundProperties.Mail(true, "noreply@optibuy.test", timeout));
+    }
+
+    static String mailpitApi(String path) throws Exception {
+        HttpResponse<String> response = HttpClient.newHttpClient().send(HttpRequest.newBuilder(
+                URI.create("http://" + mailpit.getHost() + ":" + mailpit.getMappedPort(8025) + path)).build(),
+                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        assertThat(response.statusCode()).isEqualTo(200);
+        return response.body();
+    }
+
+    @Test
+    void aRealSmtpServerReceivesTheMessageAsSent() throws Exception {
+        UUID id = UUID.randomUUID();
+        String to = "buyer-" + id + "@example.test";
+        SendResult result = sender(mailpit.getHost(), mailpit.getMappedPort(1025), Duration.ofSeconds(10))
+                .send(new EmailSender.Email(id, to, "Код входа", "Ваш код: 123456\nНикому его не сообщайте.", ApiLanguages.KK));
+        assertThat(result).isEqualTo(new SendResult.Accepted(null));
+
+        String found = mailpitApi("/api/v1/search?query=" + java.net.URLEncoder.encode("to:" + to, StandardCharsets.UTF_8));
+        List<String> ids = JsonPath.read(found, "$.messages[*].ID");
+        assertThat(ids).hasSize(1);
+        String message = mailpitApi("/api/v1/message/" + ids.getFirst());
+        assertThat((String) JsonPath.read(message, "$.Subject")).isEqualTo("Код входа");
+        assertThat((String) JsonPath.read(message, "$.Text")).contains("Ваш код: 123456");
+        assertThat((String) JsonPath.read(message, "$.MessageID")).isEqualTo(id + "@optibuy.test");
+        assertThat((String) JsonPath.read(message, "$.From.Address")).isEqualTo("noreply@optibuy.test");
+        String headers = mailpitApi("/api/v1/message/" + ids.getFirst() + "/headers");
+        assertThat(headers).contains("Content-Language").contains("kk");
+    }
+
+    @Test
+    void theSameMessageKeepsItsMessageIdOnEveryAttempt() throws Exception {
+        UUID id = UUID.randomUUID();
+        String to = "again-" + id + "@example.test";
+        SmtpEmailSender sender = sender(mailpit.getHost(), mailpit.getMappedPort(1025), Duration.ofSeconds(10));
+        for (int i = 0; i < 2; i++) {
+            assertThat(sender.send(new EmailSender.Email(id, to, "S", "B", ApiLanguages.RU))).isInstanceOf(SendResult.Accepted.class);
+        }
+        String found = mailpitApi("/api/v1/search?query=" + java.net.URLEncoder.encode("to:" + to, StandardCharsets.UTF_8));
+        List<String> messageIds = JsonPath.read(found, "$.messages[*].MessageID");
+        assertThat(messageIds).containsExactly(id + "@optibuy.test", id + "@optibuy.test");
+    }
+
+    @Test
+    void nobodyListening() throws Exception {
+        int port;
+        try (ServerSocket socket = new ServerSocket(0)) {
+            port = socket.getLocalPort();
+        }
+        assertThat(sender("127.0.0.1", port, Duration.ofSeconds(2)).send(email()))
+                .isEqualTo(new SendResult.Retry("CONNECTION", null));
+    }
+
+    @Test
+    void aServerThatNeverAnswersTimesOut() throws Exception {
+        try (ServerSocket silent = new ServerSocket(0)) {
+            servers.submit(() -> {
+                try (Socket accepted = silent.accept()) {
+                    Thread.sleep(10_000);
+                }
+                return null;
+            });
+            long started = System.nanoTime();
+            assertThat(sender("127.0.0.1", silent.getLocalPort(), Duration.ofSeconds(1)).send(email()))
+                    .isEqualTo(new SendResult.Retry("TIMEOUT", null));
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(5));
+        }
+    }
+
+    @Test
+    void aRecipientRefusedForGood() throws Exception {
+        assertThat(scripted(command -> command.startsWith("RCPT") ? "550 5.1.1 No such user" : null))
+                .isEqualTo(new SendResult.Reject("RECIPIENT_REJECTED"));
+    }
+
+    @Test
+    void aRecipientRefusedForNow() throws Exception {
+        assertThat(scripted(command -> command.startsWith("RCPT") ? "452 4.2.2 Mailbox full" : null))
+                .isEqualTo(new SendResult.Retry("PROVIDER_BUSY", null));
+    }
+
+    @Test
+    void aMessageRefusedForGood() throws Exception {
+        assertThat(scripted(command -> command.equals(".") ? "554 5.7.1 Rejected as spam" : null))
+                .isEqualTo(new SendResult.Reject("MESSAGE_REJECTED"));
+    }
+
+    @Test
+    void aServerBusyAtTheStart() throws Exception {
+        assertThat(scripted(command -> command.equals("GREETING") ? "421 4.3.2 Try again later" : null))
+                .isIn(new SendResult.Retry("PROVIDER_BUSY", null), new SendResult.Retry("PROVIDER_ERROR", null),
+                        new SendResult.Retry("CONNECTION", null));
+    }
+
+    private static EmailSender.Email email() {
+        return new EmailSender.Email(UUID.randomUUID(), "x@example.test", "S", "B", ApiLanguages.RU);
+    }
+
+    /**
+     * A minimal SMTP server: {@code answer} may replace the reply to a command ({@code GREETING} for the banner,
+     * {@code .} for the end of the data); otherwise it answers like a server that accepts everything.
+     */
+    private SendResult scripted(Function<String, String> answer) throws Exception {
+        try (ServerSocket server = new ServerSocket(0)) {
+            servers.submit(() -> {
+                try (Socket client = server.accept();
+                        BufferedReader in = new BufferedReader(new InputStreamReader(client.getInputStream(), StandardCharsets.US_ASCII))) {
+                    OutputStream out = client.getOutputStream();
+                    String greeting = answer.apply("GREETING");
+                    reply(out, greeting != null ? greeting : "220 scripted ESMTP");
+                    if (greeting != null && !greeting.startsWith("2")) {
+                        return null;
+                    }
+                    boolean data = false;
+                    String line;
+                    while ((line = in.readLine()) != null) {
+                        if (data) {
+                            if (line.equals(".")) {
+                                data = false;
+                                String custom = answer.apply(".");
+                                reply(out, custom != null ? custom : "250 2.0.0 queued");
+                            }
+                            continue;
+                        }
+                        String custom = answer.apply(line);
+                        if (custom != null) {
+                            reply(out, custom);
+                        } else if (line.startsWith("EHLO")) {
+                            reply(out, "250 scripted");
+                        } else if (line.startsWith("DATA")) {
+                            data = true;
+                            reply(out, "354 go ahead");
+                        } else if (line.startsWith("QUIT")) {
+                            reply(out, "221 bye");
+                            return null;
+                        } else {
+                            reply(out, "250 2.0.0 ok");
+                        }
+                    }
+                }
+                return null;
+            });
+            return sender("127.0.0.1", server.getLocalPort(), Duration.ofSeconds(5)).send(email());
+        }
+    }
+
+    private static void reply(OutputStream out, String line) throws java.io.IOException {
+        out.write((line + "\r\n").getBytes(StandardCharsets.US_ASCII));
+        out.flush();
+    }
+}

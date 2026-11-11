@@ -62,11 +62,11 @@
 |---|---|
 | `src/main/resources/messages_{ru,kk}.properties` | Тексты ошибок API. Перевод на казахский — черновик (`K-2`) |
 | `src/test/java/kz/optibuy/routes/` | Реестр маршрутов и матрица доступа: новый маршрут без записи ломает сборку |
-| `src/main/java/kz/optibuy/shared/` | `i18n` (выбор языка, тексты), `measure` (единицы, количество, фасовка, цена), `api` (единый problem+json, `ApiException` с полями и заголовками, PageResponse, сортировка по белому списку), `money/Money`, `security` (SecurityConfig, CORS, обработчики 401/403), `idempotency` (`Idempotency-Key`: ключ в транзакции операции, повтор после проверки прав, очистка; `B0-07`) |
+| `src/main/java/kz/optibuy/shared/` | `i18n` (выбор языка, тексты), `measure` (единицы, количество, фасовка, цена), `api` (единый problem+json, `ApiException` с полями и заголовками, PageResponse, сортировка по белому списку), `money/Money`, `security` (SecurityConfig, CORS, обработчики 401/403, предел тела 1 МБ → 413), `idempotency` (`Idempotency-Key`: ключ в транзакции операции, повтор после проверки прав, очистка; `B0-07`), `ratelimit` (лимиты частоты в PostgreSQL, IP клиента за доверенным прокси, очистка окон; `B0-08`) |
 | `src/main/java/kz/optibuy/identity/` | Публичный контракт: `OrganizationAccess`, `AuthenticatedUser`, `Permission`, `MembershipRole`, `OrganizationType`; внутри — `api/`, `service/`, `persistence/` |
 | `src/main/java/kz/optibuy/{reference,files,supplier,delivery,catalog,relationships,optimization,procurement}/` | `package-info.java` с границей модуля и разрешёнными зависимостями; `optimization/engine` — будущий алгоритм решателя |
 | `src/main/resources/application.yml` | Конфигурация; секреты только из окружения |
-| `src/main/resources/db/migration/` | Flyway: `V001__spring_session.sql`, `V002__identity.sql`, `V003__idempotency.sql`. Правила — `backend/README.md` |
+| `src/main/resources/db/migration/` | Flyway: `V001__spring_session.sql`, `V002__identity.sql`, `V003__idempotency.sql`, `V004__rate_limit.sql`. Правила — `backend/README.md` |
 | `src/test/java/kz/optibuy/` | Testcontainers PostgreSQL 18; `OrganizationIsolationTests`, `AuthFlowTests`, `MembershipTests`, `RealServerTests`, `ModularityTests`, `architecture/` (карта модулей, правила ArchUnit), `migration/` (проверки Flyway)… |
 | `src/test/java/idempotencyprobe/` | Тестовые операции с `Idempotency-Key`. Вне `kz.optibuy`, чтобы сканирование компонентов не подхватило их в других контекстах. Заведомо неверные реализации для проверки действенности — `kz/optibuy/shared/idempotency/BrokenIdempotency` |
 | `src/test/java/archfixture/` | Заведомо неверный код: проверки архитектуры обязаны на нём сработать. В приложение не входит |

@@ -11,6 +11,9 @@ import java.util.Deque;
 import java.util.IdentityHashMap;
 import java.util.Locale;
 import java.util.Properties;
+import java.util.regex.Pattern;
+
+import javax.net.ssl.SSLSocketFactory;
 import java.util.Set;
 
 import jakarta.mail.MessagingException;
@@ -39,7 +42,8 @@ import org.springframework.mail.javamail.MimeMessageHelper;
  * <p>
  * Results (audit F2: only what is wrong with this recipient or this message is final):
  * <ul>
- * <li>final: 5xx to {@code RCPT} → {@code RECIPIENT_REJECTED}; 5xx to {@code DATA} or to the end of the data →
+ * <li>final: 5xx to {@code RCPT} → {@code RECIPIENT_REJECTED}, except policy refusals (5.7.x, for example relay
+ * denied) → {@code PROVIDER_CONFIG}, retried; 5xx to {@code DATA} or to the end of the data →
  * {@code MESSAGE_REJECTED}; a message that cannot be built → {@code MESSAGE_INVALID};
  * <li>retried, an operator must look: login refused or 530/534/535/538 → {@code PROVIDER_AUTH}; 5xx to
  * {@code MAIL FROM} or to any other command → {@code PROVIDER_CONFIG};
@@ -69,11 +73,21 @@ class SmtpEmailSender implements EmailSender {
         // Jakarta Mail reads "mail.<protocol>.*": smtps (implicit TLS, port 465) would ignore the smtp settings
         for (String protocol : new String[] {"smtp", "smtps"}) {
             String prefix = "mail." + protocol + ".";
+            if (properties.get(prefix + "ssl.trust") != null) {
+                // a custom socket factory makes Jakarta Mail ignore ssl.trust; trust is configured by an SSL bundle
+                throw new IllegalStateException(prefix + "ssl.trust is not supported; use spring.mail.ssl.bundle");
+            }
             properties.setProperty(prefix + "connectiontimeout", timeout);
             properties.setProperty(prefix + "timeout", timeout);
             properties.setProperty(prefix + "writetimeout", timeout);
-            properties.put(prefix + "socketFactory", sockets.plain);
-            properties.put(prefix + "ssl.socketFactory", sockets.tls);
+            // after the server accepted the message, do not wait for its answer to QUIT: a slow QUIT would turn an
+            // accepted message into a timeout and a second send (re-audit R2)
+            properties.setProperty(prefix + "quitwait", "false");
+            properties.put(prefix + "socketFactory", sockets.plain());
+            // keep the TLS settings of spring.mail.ssl.bundle, if any, and only record their sockets (re-audit R3)
+            Object configured = properties.get(prefix + "ssl.socketFactory");
+            properties.put(prefix + "ssl.socketFactory",
+                    sockets.tls(configured instanceof SSLSocketFactory factory ? factory : null));
         }
         properties.setProperty("mail.mime.allowutf8", "true");
         // also drops a Session created earlier, which would still hold the old settings
@@ -83,6 +97,10 @@ class SmtpEmailSender implements EmailSender {
     @Override
     public SendResult send(Email email) {
         DeadlineSockets.Outcome<SendResult> outcome = sockets.within(deadline, () -> attempt(email));
+        // a message the server accepted stays accepted, even if the deadline struck right after (re-audit R2)
+        if (outcome.result() instanceof SendResult.Accepted) {
+            return outcome.result();
+        }
         return outcome.expired() ? new SendResult.Retry("TIMEOUT", null) : outcome.result();
     }
 
@@ -128,7 +146,8 @@ class SmtpEmailSender implements EmailSender {
         for (Throwable cause : causes(failure)) {
             int code = smtpReturnCode(cause);
             if (code >= 400) {
-                return classify(code, cause.getClass().getName().equals(ADDRESS_FAILED), smtpCommand(cause));
+                return classify(code, cause.getClass().getName().equals(ADDRESS_FAILED), smtpCommand(cause),
+                        cause.getMessage());
             }
             timeout |= cause instanceof SocketTimeoutException;
             connection |= cause instanceof ConnectException || cause instanceof UnknownHostException
@@ -140,7 +159,10 @@ class SmtpEmailSender implements EmailSender {
         return new SendResult.Retry(connection ? "CONNECTION" : "PROVIDER_ERROR", null);
     }
 
-    private static SendResult classify(int code, boolean recipient, String command) {
+    /** RFC 3463 class 5.7: security or policy, for example "relay access denied" — our account, not the address. */
+    private static final Pattern POLICY = Pattern.compile("(^|\\D)5\\.7\\.\\d{1,3}(\\D|$)");
+
+    private static SendResult classify(int code, boolean recipient, String command, String reply) {
         if (code == 530 || code == 534 || code == 535 || code == 538) {
             return new SendResult.Retry("PROVIDER_AUTH", null);
         }
@@ -148,7 +170,9 @@ class SmtpEmailSender implements EmailSender {
             return new SendResult.Retry("PROVIDER_BUSY", null);
         }
         if (recipient) {
-            return new SendResult.Reject("RECIPIENT_REJECTED");
+            // a policy refusal at RCPT usually means this sender may not relay: every message would fail (re-audit R5)
+            return reply != null && POLICY.matcher(reply).find() ? new SendResult.Retry("PROVIDER_CONFIG", null)
+                    : new SendResult.Reject("RECIPIENT_REJECTED");
         }
         String upper = command == null ? "" : command.strip().toUpperCase(Locale.ROOT);
         if (upper.equals("DATA") || upper.equals(".")) {

@@ -29,14 +29,23 @@ final class DeadlineSockets {
 
     private static final ThreadLocal<Conversation> CURRENT = new ThreadLocal<>();
 
-    private final ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor(runnable -> {
+    /** One for the JVM (re-audit R6): closing a socket is quick, and it never blocks on the sends it watches. */
+    private static final ScheduledExecutorService WATCHDOG = Executors.newSingleThreadScheduledExecutor(runnable -> {
         Thread thread = new Thread(runnable, "outbound-smtp-deadline");
         thread.setDaemon(true);
         return thread;
     });
 
-    final SocketFactory plain = new Plain();
-    final SSLSocketFactory tls = new Tls((SSLSocketFactory) SSLSocketFactory.getDefault());
+    private static final SocketFactory PLAIN = new Plain();
+
+    SocketFactory plain() {
+        return PLAIN;
+    }
+
+    /** @param configured the factory of {@code spring.mail.ssl.bundle}, or {@code null} for the JVM's default TLS */
+    SSLSocketFactory tls(SSLSocketFactory configured) {
+        return new Tls(configured != null ? configured : (SSLSocketFactory) SSLSocketFactory.getDefault());
+    }
 
     /** The sockets of one send and whether its time is up. */
     private static final class Conversation {
@@ -56,7 +65,7 @@ final class DeadlineSockets {
     <T> Outcome<T> within(Duration limit, Supplier<T> action) {
         Conversation conversation = new Conversation();
         CURRENT.set(conversation);
-        ScheduledFuture<?> alarm = watchdog.schedule(conversation::expire, limit.toMillis(), TimeUnit.MILLISECONDS);
+        ScheduledFuture<?> alarm = WATCHDOG.schedule(conversation::expire, limit.toMillis(), TimeUnit.MILLISECONDS);
         try {
             T result = action.get();
             return new Outcome<>(result, conversation.expired);
@@ -113,7 +122,7 @@ final class DeadlineSockets {
         }
     }
 
-    /** The JVM's default TLS (trust store, host name checks by Jakarta Mail), with every socket recorded. */
+    /** The configured or default TLS (trust store; host name checks stay with Jakarta Mail), every socket recorded. */
     private static final class Tls extends SSLSocketFactory {
 
         private final SSLSocketFactory delegate;

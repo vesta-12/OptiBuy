@@ -161,6 +161,10 @@ class OutboundUnitTests {
         InternetAddress to = new InternetAddress("x@example.test");
         assertThat(SmtpEmailSender.classify(failed(new SMTPAddressFailedException(to, "RCPT", 550, "no such user"))))
                 .isEqualTo(new SendResult.Reject("RECIPIENT_REJECTED"));
+        assertThat(SmtpEmailSender.classify(failed(new SMTPAddressFailedException(to, "RCPT", 554, "554 5.7.1 Relay access denied"))))
+                .isEqualTo(new SendResult.Retry("PROVIDER_CONFIG", null));
+        assertThat(SmtpEmailSender.classify(failed(new SMTPAddressFailedException(to, "RCPT", 550, "550 5.1.1 User unknown"))))
+                .isEqualTo(new SendResult.Reject("RECIPIENT_REJECTED"));
         assertThat(SmtpEmailSender.classify(failed(new SMTPAddressFailedException(to, "RCPT", 452, "mailbox full"))))
                 .isEqualTo(new SendResult.Retry("PROVIDER_BUSY", null));
         assertThat(SmtpEmailSender.classify(failed(new SMTPSendFailedException("DATA", 554, "spam", null, null, null, null))))

@@ -173,6 +173,124 @@ class SmtpEmailSenderTests {
         }
     }
 
+    /** Re-audit R4: implicit TLS whose handshake dribbles is cut by the deadline, not left to the read timeout. */
+    @Test
+    void anSmtpsHandshakeThatDribblesIsCutOffAtTheDeadline() throws Exception {
+        try (ServerSocket server = new ServerSocket(0)) {
+            servers.submit(() -> dribbleTls(server.accept()));
+            JavaMailSenderImpl mail = new JavaMailSenderImpl();
+            mail.setProtocol("smtps");
+            mail.setHost("127.0.0.1");
+            mail.setPort(server.getLocalPort());
+            long started = System.nanoTime();
+            assertThat(new SmtpEmailSender(mail, new OutboundProperties.Mail(true, "noreply@optibuy.test", Duration.ofSeconds(1)))
+                    .send(email())).isEqualTo(new SendResult.Retry("TIMEOUT", null));
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isBetween(Duration.ofSeconds(5), Duration.ofSeconds(9));
+        }
+    }
+
+    /** Re-audit R4: the same after STARTTLS, on a socket the TLS factory wrapped around the plain one. */
+    @Test
+    void aStarttlsHandshakeThatDribblesIsCutOffAtTheDeadline() throws Exception {
+        try (ServerSocket server = new ServerSocket(0)) {
+            servers.submit(() -> {
+                Socket client = server.accept();
+                BufferedReader in = new BufferedReader(new InputStreamReader(client.getInputStream(), StandardCharsets.US_ASCII));
+                OutputStream out = client.getOutputStream();
+                reply(out, "220 scripted ESMTP");
+                String line;
+                while ((line = in.readLine()) != null) {
+                    if (line.startsWith("EHLO")) {
+                        reply(out, "250-scripted");
+                        reply(out, "250 STARTTLS");
+                    } else if (line.startsWith("STARTTLS")) {
+                        reply(out, "220 go ahead");
+                        return dribbleTls(client);
+                    } else {
+                        reply(out, "250 ok");
+                    }
+                }
+                return null;
+            });
+            JavaMailSenderImpl mail = new JavaMailSenderImpl();
+            mail.setHost("127.0.0.1");
+            mail.setPort(server.getLocalPort());
+            mail.getJavaMailProperties().setProperty("mail.smtp.starttls.enable", "true");
+            mail.getJavaMailProperties().setProperty("mail.smtp.starttls.required", "true");
+            long started = System.nanoTime();
+            assertThat(new SmtpEmailSender(mail, new OutboundProperties.Mail(true, "noreply@optibuy.test", Duration.ofSeconds(1)))
+                    .send(email())).isEqualTo(new SendResult.Retry("TIMEOUT", null));
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isBetween(Duration.ofSeconds(5), Duration.ofSeconds(9));
+        }
+    }
+
+    /** A TLS record header that announces 16 KB, then one byte every 300 ms: every read gets something. */
+    private static Void dribbleTls(Socket client) throws Exception {
+        try (client) {
+            OutputStream out = client.getOutputStream();
+            out.write(new byte[] {0x16, 0x03, 0x03, 0x40, 0x00});
+            for (int i = 0; i < 200; i++) {
+                out.write(0x02);
+                out.flush();
+                Thread.sleep(300);
+            }
+        }
+        return null;
+    }
+
+    /** Re-audit R2: the server accepted the message and then never answers QUIT. Still accepted, sent once. */
+    @Test
+    void anAcceptedMessageStaysAcceptedWhenQuitHangs() throws Exception {
+        assertThat(scripted(command -> command.startsWith("QUIT") ? "" : null))
+                .isEqualTo(new SendResult.Accepted(null));
+    }
+
+    /** Re-audit R5: a policy refusal at RCPT (5.7.x, relay denied) is our account, not the address: retried. */
+    @Test
+    void aRelayRefusalIsAConfigurationProblem() throws Exception {
+        assertThat(scripted(command -> command.startsWith("RCPT") ? "554 5.7.1 Relay access denied" : null))
+                .isEqualTo(new SendResult.Retry("PROVIDER_CONFIG", null));
+        assertThat(scripted(command -> command.startsWith("RCPT") ? "550 5.1.1 User unknown" : null))
+                .isEqualTo(new SendResult.Reject("RECIPIENT_REJECTED"));
+    }
+
+    /** Re-audit R3: the TLS of spring.mail.ssl.bundle is kept (wrapped), and ssl.trust, which would be ignored, is refused. */
+    @Test
+    void theConfiguredTlsIsKept() throws Exception {
+        java.util.concurrent.atomic.AtomicInteger created = new java.util.concurrent.atomic.AtomicInteger();
+        javax.net.ssl.SSLSocketFactory base = (javax.net.ssl.SSLSocketFactory) javax.net.ssl.SSLSocketFactory.getDefault();
+        javax.net.ssl.SSLSocketFactory bundle = new javax.net.ssl.SSLSocketFactory() {
+            @Override public String[] getDefaultCipherSuites() { return base.getDefaultCipherSuites(); }
+            @Override public String[] getSupportedCipherSuites() { return base.getSupportedCipherSuites(); }
+            @Override public Socket createSocket() throws java.io.IOException { created.incrementAndGet(); return base.createSocket(); }
+            @Override public Socket createSocket(Socket s, String h, int p, boolean a) throws java.io.IOException { created.incrementAndGet(); return base.createSocket(s, h, p, a); }
+            @Override public Socket createSocket(String h, int p) throws java.io.IOException { created.incrementAndGet(); return base.createSocket(h, p); }
+            @Override public Socket createSocket(String h, int p, java.net.InetAddress l, int lp) throws java.io.IOException { created.incrementAndGet(); return base.createSocket(h, p, l, lp); }
+            @Override public Socket createSocket(java.net.InetAddress h, int p) throws java.io.IOException { created.incrementAndGet(); return base.createSocket(h, p); }
+            @Override public Socket createSocket(java.net.InetAddress h, int p, java.net.InetAddress l, int lp) throws java.io.IOException { created.incrementAndGet(); return base.createSocket(h, p, l, lp); }
+        };
+        try (ServerSocket silent = new ServerSocket(0)) {
+            servers.submit(() -> {
+                try (Socket accepted = silent.accept()) {
+                    Thread.sleep(5_000);
+                }
+                return null;
+            });
+            JavaMailSenderImpl mail = new JavaMailSenderImpl();
+            mail.setProtocol("smtps");
+            mail.setHost("127.0.0.1");
+            mail.setPort(silent.getLocalPort());
+            mail.getJavaMailProperties().put("mail.smtps.ssl.socketFactory", bundle);
+            new SmtpEmailSender(mail, new OutboundProperties.Mail(true, "noreply@optibuy.test", Duration.ofSeconds(1))).send(email());
+            assertThat(created.get()).as("sockets made by the configured factory").isPositive();
+        }
+        JavaMailSenderImpl trusting = new JavaMailSenderImpl();
+        trusting.getJavaMailProperties().setProperty("mail.smtp.ssl.trust", "*");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new SmtpEmailSender(trusting,
+                new OutboundProperties.Mail(true, "noreply@optibuy.test", Duration.ofSeconds(1))))
+                .hasMessageContaining("ssl.bundle");
+    }
+
     @Test
     void theSenderRefusedAtMailFromIsAConfigurationProblem() throws Exception {
         assertThat(scripted(command -> command.startsWith("MAIL FROM") ? "553 5.7.1 Sender address rejected" : null))
@@ -249,7 +367,9 @@ class SmtpEmailSenderTests {
                             continue;
                         }
                         String custom = answer.apply(line);
-                        if (custom != null) {
+                        if (custom != null && custom.isEmpty()) {
+                            continue; // no answer at all
+                        } else if (custom != null) {
                             reply(out, custom);
                         } else if (line.startsWith("EHLO")) {
                             reply(out, "250 scripted");

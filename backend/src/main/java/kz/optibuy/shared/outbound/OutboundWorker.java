@@ -67,25 +67,41 @@ class OutboundWorker implements DisposableBean {
         for (ClaimedMessage message : claimed) {
             idle.acquireUninterruptibly();
             try {
-                threads.execute(() -> {
-                    try {
-                        processor.deliver(message);
-                    } catch (RuntimeException e) {
-                        // the lease runs out and another attempt follows; the text may quote SQL with values, not logged
-                        log.warn("outbound message {}: the result was not recorded ({})", message.id(), e.getClass().getName());
-                    } finally {
-                        idle.release();
-                    }
-                });
+                threads.execute(new Send(message));
             } catch (RejectedExecutionException e) {
                 // shutdown began between the claim and here (audit F4): give the message back without an attempt
                 idle.release();
-                try {
-                    processor.release(message);
-                } catch (RuntimeException failure) {
-                    log.warn("outbound message {}: not released ({}); its lease will run out", message.id(),
-                            failure.getClass().getName());
-                }
+                giveBack(message);
+            }
+        }
+    }
+
+    private void giveBack(ClaimedMessage message) {
+        try {
+            processor.release(message);
+        } catch (RuntimeException failure) {
+            log.warn("outbound message {}: not released ({}); its lease will run out", message.id(), failure.getClass().getName());
+        }
+    }
+
+    /** One send; it keeps its message so that a send that never started can be given back (re-audit R7). */
+    private final class Send implements Runnable {
+
+        private final ClaimedMessage message;
+
+        Send(ClaimedMessage message) {
+            this.message = message;
+        }
+
+        @Override
+        public void run() {
+            try {
+                processor.deliver(message);
+            } catch (RuntimeException e) {
+                // the lease runs out and another attempt follows; the text may quote SQL with values, not logged
+                log.warn("outbound message {}: the result was not recorded ({})", message.id(), e.getClass().getName());
+            } finally {
+                idle.release();
             }
         }
     }
@@ -102,7 +118,11 @@ class OutboundWorker implements DisposableBean {
         Duration wait = settings.lease().compareTo(SHUTDOWN_WAIT) < 0 ? settings.lease() : SHUTDOWN_WAIT;
         if (!threads.awaitTermination(wait.toMillis(), TimeUnit.MILLISECONDS)) {
             log.warn("outbound worker stopped with sends still running; their leases will run out");
-            threads.shutdownNow();
+            for (Runnable waiting : threads.shutdownNow()) {
+                if (waiting instanceof Send send) {
+                    giveBack(send.message);
+                }
+            }
         }
     }
 }

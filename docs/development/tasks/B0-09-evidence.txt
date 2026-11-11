@@ -50,3 +50,19 @@ Same with one bit of the tag flipped (message 4d76a2f2-c496-40bd-a360-38f02a36d2
   log: ERROR ... cannot be read (ciphertext does not authenticate ...); INFO ... UNREADABLE -> FAILED
 docker compose run backend with SMS_ENABLED=true:
   Caused by: java.lang.IllegalStateException: SMS_ENABLED=true needs an SmsSender; no SMS provider is integrated yet
+
+### Independent audit of dcba22f: MERGEABLE, no blocking finding; F1-F11 fixed in 7d87fd8 (see B0-09.md section 18)
+
+### Full run on 7d87fd8 (audit fixes, last code commit): ./mvnw -B clean verify
+[INFO] Tests run: 1344, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+Queue classes: Cipher 11, Concurrency 14, Delivery 15, Effectiveness 7, Leak 3, Transaction 11, Unit 9, WorkerMailpit 1, SmtpEmailSender 12
+
+### Frontend (no frontend change): npm run check on e9f3194
+Test Files 38 passed (38); Tests 335 passed (335)
+
+### Stand rebuilt on d64b1cc (docker compose -p optibuy-b009 up --build -d)
+message bb3540fd-3068-4ddd-a3cb-7fcbc42e76a1 written by the independent StandSeal.java:
+  row: SENT|attempts 1|payload null|key_id null
+  Mailpit: 'Финальная проверка B0-09' | bb3540fd-3068-4ddd-a3cb-7fcbc42e76a1@optibuy.local
+  backend log: ... attempt 1/6: ACCEPTED -> SENT; lines with the recipient or the code: 0

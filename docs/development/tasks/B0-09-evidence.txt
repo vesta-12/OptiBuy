@@ -1,0 +1,52 @@
+B0-09 evidence. Commands run from backend/ with JDK 25.0.2; PostgreSQL 18.6 in Testcontainers (postgres:18-alpine).
+No secrets below: the stand key id is shown, the key is not.
+
+### Baseline on fc511ab (main, before B0-09): ./mvnw -B clean verify
+[INFO] Tests run: 1261, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+Database: jdbc:postgresql://localhost:<port>/test?loggerLevel=OFF (PostgreSQL 18.6)
+latest migration before the task: V004__rate_limit.sql
+
+### First full run (uncommitted work): 2 failures, 29 errors
+[ERROR] Tests run: 13, Failures: 1, Errors: 0, Skipped: 0, <<< FAILURE! -- in kz.optibuy.shared.outbound.OutboundConcurrencyTests
+[ERROR] Tests run: 7, Failures: 0, Errors: 7, Skipped: 0, <<< FAILURE! -- in kz.optibuy.shared.ratelimit.RateLimitConcurrencyTests
+[ERROR] Tests run: 5, Failures: 0, Errors: 5, Skipped: 0, <<< FAILURE! -- in kz.optibuy.shared.ratelimit.RateLimitEffectivenessTests
+[ERROR] Tests run: 17, Failures: 0, Errors: 17, Skipped: 0, <<< FAILURE! -- in kz.optibuy.shared.ratelimit.RateLimiterTests
+[ERROR] Tests run: 7, Failures: 1, Errors: 0, Skipped: 0, <<< FAILURE! -- in kz.optibuy.shared.security.RequestBodyLimitTests
+Cause 1: @DirtiesContext on OutboundWorkerMailpitTests closed its context, and with it the shared PostgreSQL container
+         (a bean of TestcontainersConfiguration): every later class lost its database (Connection refused).
+Cause 2: cleanupRunsAlongsideTheWorkers added the results of tasks by submission index, not by role.
+Fix: the worker of that context is stopped after the test instead; counters by role.
+
+### Full run on e9f3194 (code commit): ./mvnw -B clean verify
+[INFO] Tests run: 1337, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0 -- in kz.optibuy.shared.outbound.OutboundCipherTests
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0 -- in kz.optibuy.shared.outbound.OutboundConcurrencyTests
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0 -- in kz.optibuy.shared.outbound.OutboundDeliveryTests
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0 -- in kz.optibuy.shared.outbound.OutboundEffectivenessTests
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 -- in kz.optibuy.shared.outbound.OutboundLeakTests
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0 -- in kz.optibuy.shared.outbound.OutboundTransactionTests
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0 -- in kz.optibuy.shared.outbound.OutboundUnitTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 -- in kz.optibuy.shared.outbound.OutboundWorkerMailpitTests
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0 -- in kz.optibuy.shared.outbound.SmtpEmailSenderTests
+
+### Mutations of production code (restored afterwards), ./mvnw -B test -Dtest=<class>
+markSent without the lease token  -> OutboundConcurrencyTests: 1 failure (aStaleWorkerCannotOverwriteTheNewClaim)
+claim without FOR UPDATE SKIP LOCKED -> OutboundConcurrencyTests: 2 failures, 3 errors (manyWorkersOneMessageOneClaim,
+    manyWorkersRaceForOneAbandonedMessage, workersShareTheQueueWithoutOverlap, aLockedMessageIsSkippedNotWaitedFor, cleanupRunsAlongsideTheWorkers)
+AAD without the message id         -> OutboundCipherTests: 1 failure (theCiphertextIsBoundToItsMessageChannelAndKeyId)
+
+### Stand: docker compose -p optibuy-b009 up --build -d (fresh volume; the old pgdata volume untouched)
+backend healthy, mailpit healthy; Flyway: Migrating schema "public" to version "005 - outbound message"
+Independent writer of format 1 (scratch StandSeal.java, plain javax.crypto, key k1 from the local .env) inserted
+message 2cc87ccb-a226-4d67-9e46-7b59e8b54710 (EMAIL, category stand.check) directly into outbound_message:
+  row after ~1 s: SENT|attempts 1|failure null|payload null|key_id null|finished_at set
+  Mailpit: subject 'Проверка стенда B0-09', Message-ID 2cc87ccb-a226-4d67-9e46-7b59e8b54710@optibuy.local
+  backend log: outbound message 2cc87ccb-... channel=EMAIL category=stand.check attempt 1/6: ACCEPTED -> SENT
+  backend log lines containing the recipient or the code 424242: 0
+Same with one bit of the tag flipped (message 4d76a2f2-c496-40bd-a360-38f02a36d2c2):
+  row: FAILED|UNREADABLE|payload null; Mailpit messages to that recipient: 0
+  log: ERROR ... cannot be read (ciphertext does not authenticate ...); INFO ... UNREADABLE -> FAILED
+docker compose run backend with SMS_ENABLED=true:
+  Caused by: java.lang.IllegalStateException: SMS_ENABLED=true needs an SmsSender; no SMS provider is integrated yet

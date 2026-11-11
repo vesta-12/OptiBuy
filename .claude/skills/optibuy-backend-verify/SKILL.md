@@ -36,6 +36,7 @@ docker info --format '{{.ServerVersion}}'                # Docker Desktop дол
 - `IntegrationTestSupport` / `ApiClient` — регистрация, логин с настоящей сессионной cookie и настоящим CSRF-токеном (без `@WithMockUser` и `csrf()`-подстановок).
 - `RealServerTests` — запуск на случайном порту: actuator доступен только на management-порту.
 - `Route*Tests` — реестр маршрутов и матрица доступа (`B0-06`): `./mvnw -B test -Dtest='Route*Tests'`. Сообщение называет маршрут и сценарий; `positive control` значит, что неверна сама запись.
+- `Idempotency*Tests` — `Idempotency-Key` (`B0-07`): `./mvnw -B test -Dtest='Idempotency*Tests'`. Тестовые операции — `idempotencyprobe.IdempotencyProbe`, вне сканирования приложения. Гонки сначала доказывают перекрытие через `pg_locks` (ожидание `transactionid`) и падают с «proves nothing», если его не было. Таймаут ожидания в тестах 3 с, поэтому класс гонок идёт около 25 с. Фоновая очистка в тестах выключена (`src/test/resources/application.properties`).
 - `JsonbExperimentTests` — опыт с JSONB (`B0-05`): настоящие Hibernate и PostgreSQL, таблица живёт только во время теста. Тестовые сущности — в пакете `persistencecheck`, вне сканирования приложения.
 - `ModularityTests` — Spring Modulith `verify()`: модули не лезут во внутренние пакеты друг друга.
 - `architecture/` — `ModuleMapTests` (объявленные зависимости равны карте), `ArchitectureRulesTests` (правила ArchUnit), `ArchitectureRulesEffectivenessTests` (те же проверки обязаны сработать на неверном коде из `archfixture`).

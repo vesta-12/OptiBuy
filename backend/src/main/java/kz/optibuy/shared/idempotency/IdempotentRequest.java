@@ -48,9 +48,13 @@ public record IdempotentRequest(UUID userId, String operation, IdempotencyKey ke
     }
 
     /**
-     * The request as the controller received it. Call it in the controller method, after the body was read.
+     * The request as the controller received it. Call it inside the controller method: the body is covered only when
+     * Spring has read it as {@code @RequestBody} or {@code HttpEntity}, which happens before the method runs.
      *
      * @throws ApiException 400 {@code BAD_REQUEST} if the header is missing, repeated or not a UUID
+     * @throws IllegalStateException if the request has a body that was not read that way (a form, a multipart upload,
+     *         a call from a filter or interceptor). Its fingerprint would leave the body out, and the same key with
+     *         another body would then be replayed instead of refused, so this fails loudly on the first use
      */
     public static IdempotentRequest from(HttpServletRequest request, UUID userId, String operation) {
         List<String> values = Collections.list(request.getHeaders(IdempotencyKey.HEADER));
@@ -60,8 +64,15 @@ public record IdempotentRequest(UUID userId, String operation, IdempotencyKey ke
         }
         IdempotencyKey key = IdempotencyKey.parse(values.isEmpty() ? null : values.getFirst());
         byte[] body = (byte[]) request.getAttribute(RequestBodyDigest.ATTRIBUTE);
+        if (body == null && hasBody(request)) {
+            throw new IllegalStateException("The body of an idempotent request must be read with @RequestBody or HttpEntity");
+        }
         return new IdempotentRequest(userId, operation, key,
                 fingerprint(request.getMethod(), request.getRequestURI(), request.getQueryString(), body));
+    }
+
+    private static boolean hasBody(HttpServletRequest request) {
+        return request.getContentLengthLong() > 0 || request.getHeader("Transfer-Encoding") != null;
     }
 
     /**

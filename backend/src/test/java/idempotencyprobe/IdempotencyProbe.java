@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
+import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.springframework.boot.test.context.TestConfiguration;
@@ -25,6 +26,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import kz.optibuy.identity.AuthenticatedUser;
+import kz.optibuy.identity.MembershipRole;
+import kz.optibuy.identity.OrganizationType;
+import kz.optibuy.identity.persistence.Organization;
+import kz.optibuy.identity.persistence.OrganizationMembership;
 import kz.optibuy.identity.OrganizationAccess;
 import kz.optibuy.identity.Permission;
 import kz.optibuy.shared.api.ApiException;
@@ -175,9 +180,12 @@ public class IdempotencyProbe {
         private final Notes notes;
         private final Gate gate;
         private final Idempotency idempotency;
+        private final EntityManager entityManager;
 
-        ProbeController(Idempotency idempotency, BrokenIdempotency broken, OrganizationAccess access, Notes notes, Gate gate) {
+        ProbeController(Idempotency idempotency, BrokenIdempotency broken, OrganizationAccess access, Notes notes, Gate gate,
+                EntityManager entityManager) {
             this.idempotency = idempotency;
+            this.entityManager = entityManager;
             this.strategies = Map.of(
                     "real", idempotency::execute,
                     "separate-commit", broken::separateCommit,
@@ -228,6 +236,44 @@ public class IdempotencyProbe {
                         notes.insert(organizationId, "ping", user.id());
                         return ResponseEntity.noContent().build();
                     });
+        }
+
+        /**
+         * Writes through JPA and does not flush: Hibernate inserts at the commit, after the response was saved. The
+         * future operations of B2-08 and B1-18 will work like this.
+         */
+        @PostMapping(BASE + "/real/organizations/{organizationId}/jpa-organizations")
+        ResponseEntity<byte[]> createWithJpa(@PathVariable UUID organizationId, @RequestBody NoteRequest body,
+                @AuthenticationPrincipal AuthenticatedUser user, HttpServletRequest http) {
+            return idempotency.execute(IdempotentRequest.from(http, user.id(), "test.jpa-create"),
+                    () -> access.require(organizationId, user.id(), Permission.ORGANIZATION_READ),
+                    () -> {
+                        Organization created = new Organization("JPA " + body.text(), OrganizationType.CAFE);
+                        entityManager.persist(created);
+                        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", created.getId()));
+                    });
+        }
+
+        /**
+         * An access check that reads a managed entity. Inside one persistence context a second query would return
+         * the instance already loaded, with the role it had before the wait, unless the context is cleared.
+         */
+        @PostMapping(BASE + "/real/organizations/{organizationId}/entity-checked")
+        ResponseEntity<byte[]> entityChecked(@PathVariable UUID organizationId, @RequestBody NoteRequest body,
+                @AuthenticationPrincipal AuthenticatedUser user, HttpServletRequest http) {
+            return idempotency.execute(IdempotentRequest.from(http, user.id(), "test.entity-checked"),
+                    () -> {
+                        OrganizationMembership membership = entityManager.createQuery("""
+                                select m from OrganizationMembership m where m.organization.id = :organization and m.user.id = :user""",
+                                OrganizationMembership.class)
+                                .setParameter("organization", organizationId).setParameter("user", user.id())
+                                .getResultStream().findFirst()
+                                .orElseThrow(() -> ApiException.notFound("Organization not found"));
+                        if (membership.getRole() != MembershipRole.OWNER) {
+                            throw ApiException.accessDenied();
+                        }
+                    },
+                    () -> created(note(organizationId, body, user)));
         }
 
         /** Reports the lock timeout the operation itself runs with. */

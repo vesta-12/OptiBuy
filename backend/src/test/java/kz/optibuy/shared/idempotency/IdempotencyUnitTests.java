@@ -108,6 +108,27 @@ class IdempotencyUnitTests {
         assertThat(read.fingerprint()).isEqualTo(IdempotentRequest.fingerprint("POST", "/api/organizations/o/notes", "draft=true", BODY));
     }
 
+    /** A form or a multipart body is not seen by RequestBodyDigest: refused instead of left out of the fingerprint. */
+    @Test
+    void aBodyWithoutADigestIsAProgrammingError() {
+        MockHttpServletRequest form = new MockHttpServletRequest("POST", "/api/x");
+        form.addHeader(IdempotencyKey.HEADER, KEY);
+        form.setContentType("application/x-www-form-urlencoded");
+        form.setContent("text=milk".getBytes());
+        assertThatThrownBy(() -> IdempotentRequest.from(form, USER, "test.op")).isInstanceOf(IllegalStateException.class);
+
+        MockHttpServletRequest chunked = new MockHttpServletRequest("POST", "/api/x");
+        chunked.addHeader(IdempotencyKey.HEADER, KEY);
+        chunked.addHeader("Transfer-Encoding", "chunked");
+        assertThatThrownBy(() -> IdempotentRequest.from(chunked, USER, "test.op")).isInstanceOf(IllegalStateException.class);
+
+        MockHttpServletRequest empty = new MockHttpServletRequest("POST", "/api/x");
+        empty.addHeader(IdempotencyKey.HEADER, KEY);
+        empty.setContent(new byte[0]);
+        assertThat(IdempotentRequest.from(empty, USER, "test.op").fingerprint())
+                .isEqualTo(IdempotentRequest.fingerprint("POST", "/api/x", null, null));
+    }
+
     @Test
     void aRepeatedOrMissingHeaderIsABadRequest() {
         MockHttpServletRequest twice = new MockHttpServletRequest("POST", "/api/x");

@@ -9,6 +9,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 
+import jakarta.persistence.EntityManager;
+
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.dao.DataAccessException;
@@ -55,10 +57,12 @@ public class Idempotency {
     private final JsonMapper json;
     private final Clock clock;
     private final TransactionTemplate transaction;
+    private final EntityManager entityManager;
 
     Idempotency(IdempotencyStore store, IdempotencyProperties properties, JsonMapper json,
-            PlatformTransactionManager transactionManager, ObjectProvider<Clock> clock) {
+            PlatformTransactionManager transactionManager, ObjectProvider<Clock> clock, EntityManager entityManager) {
         this.store = store;
+        this.entityManager = entityManager;
         this.properties = properties;
         this.json = json;
         this.clock = clock.getIfAvailable(Clock::systemUTC);
@@ -73,12 +77,16 @@ public class Idempotency {
     /**
      * Runs the operation once for this key, or returns the response saved the first time.
      *
-     * @param authorize the access check of the operation, for example {@code OrganizationAccess.require}. It runs
-     *        before the key is looked up, and again before a saved response is returned, so a user who lost
-     *        access gets the same error as without a key. Pass {@code () -> {}} only for an operation that has
-     *        no access rule beyond being logged in
+     * @param authorize the access check of the operation, for example {@code OrganizationAccess.require}: membership
+     *        and permission only. It runs before the key is looked up, and again before a saved response is returned,
+     *        so a user who lost access gets the same error as without a key. A check of the state of the data (the
+     *        cart is still a draft, the import is not published yet) belongs in {@code operation}: here it would
+     *        refuse every retry after the first success. Pass {@code () -> {}} only for an operation that has no
+     *        access rule beyond being logged in
      * @param operation the change itself. It joins this transaction ({@code @Transactional} services do so by
-     *        default) and returns a success; a failure is thrown, which rolls everything back and saves nothing
+     *        default) and must not open its own with {@code REQUIRES_NEW}, which would commit apart from the key. It
+     *        writes to the database before it returns ({@code saveAndFlush}), because the response is saved before
+     *        the commit. It returns a success; a failure is thrown, which rolls everything back and saves nothing
      * @return the response to send: the first one, or the saved one, byte for byte
      * @throws ApiException 422 {@code IDEMPOTENCY_KEY_REUSED} if the key was used for a different request;
      *         409 {@code CONCURRENT_MODIFICATION} if the same request is still running elsewhere after the
@@ -119,7 +127,9 @@ public class Idempotency {
                 if (!Arrays.equals(existing.get().fingerprint(), request.fingerprint())) {
                     throw ApiException.idempotencyKeyReused();
                 }
-                // access may have been taken away while this request waited
+                // Access may have been taken away while this request waited. Entities the first check loaded are
+                // dropped, so that the second one reads the database again; nothing was written through JPA here.
+                entityManager.clear();
                 authorize.run();
                 return existing.get().response().toResponse();
             }

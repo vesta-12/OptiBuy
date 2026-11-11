@@ -377,7 +377,33 @@ class IdempotencyHttpTests extends IdempotencyTestSupport {
         assertThat(keyRows(owner.id())).isZero();
     }
 
+    /** The operations of B2-08 and B1-18 will write through JPA, flushed at the commit after the response was saved. */
+    @Test
+    void aWriteThroughJpaFlushedAtTheCommitHappensOnceAndIsReplayed() throws Exception {
+        String uri = IdempotencyProbe.BASE + "/real/organizations/" + organization + "/jpa-organizations";
+        String key = newKey();
+        String first = body(post(owner.client(), key, uri, note(key)).andExpect(status().isCreated()));
+        String retry = body(post(owner.client(), key, uri, note(key)).andExpect(status().isCreated()));
+
+        assertThat(retry).isEqualTo(first);
+        UUID id = UUID.fromString(JsonPath.read(first, "$.id"));
+        assertThat(jdbc.queryForObject("select name from organization where id = ?", String.class, id)).isEqualTo("JPA " + key);
+        assertThat(jdbc.queryForObject("select count(*) from organization where name = ?", Integer.class, "JPA " + key)).isEqualTo(1);
+    }
+
     // ---------------------------------------------------------------- misuse
+
+    /** A body the fingerprint cannot see must not be ignored: the same key with another body would be replayed. */
+    @Test
+    void aBodyThatWasNotReadAsRequestBodyIsRefusedLoudly() throws Exception {
+        String uri = IdempotencyProbe.BASE + "/real/organizations/" + organization + "/pings";
+        owner.client().withHeader(KEY, newKey()).postRaw(uri, "{\"text\":\"milk\"}")
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"));
+
+        assertThat(noteCount()).isZero();
+        assertThat(keyRows(owner.id())).isZero();
+    }
 
     @Test
     void itRefusesToJoinAnOuterTransaction() {

@@ -1,5 +1,7 @@
 package kz.optibuy.shared.idempotency;
 
+import idempotencyprobe.IdempotencyProbe;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -146,44 +148,6 @@ class IdempotencyConcurrencyTests extends IdempotencyTestSupport {
         assertThat(keyRows(owner.id())).isEqualTo(1);
     }
 
-    /**
-     * Past the waiting limit (3 s here) the second request gets 409 and its transaction is rolled back; the first
-     * one is not disturbed, and a later retry gets its result.
-     */
-    @Test
-    void aRequestThatWaitsTooLongGetsAConflictAndALaterRetryGetsTheResult() throws Exception {
-        String key = newKey();
-        ApiClient a = ownClient(owner);
-        ApiClient b = ownClient(owner);
-        gate.close();
-        try (Observer observer = new Observer()) {
-            Future<MockHttpServletResponse> first = inBackground(() -> post(a, key, notesUri(), held("milk")));
-            awaitTrue("the first request holds the key", () -> gate.arrivals() == 1);
-            long started = System.nanoTime();
-            Future<MockHttpServletResponse> second = inBackground(() -> post(b, key, notesUri(), held("milk")));
-            awaitTrue("the second request waits for the first transaction", () -> observer.transactionWaiters() == 1);
-
-            MockHttpServletResponse timedOut = await(second);
-            long waitedMillis = (System.nanoTime() - started) / 1_000_000;
-            assertThat(timedOut.getStatus()).isEqualTo(409);
-            assertThat(JsonPath.<String>read(timedOut.getContentAsString(), "$.code")).isEqualTo("CONCURRENT_MODIFICATION");
-            assertThat(JsonPath.<String>read(timedOut.getContentAsString(), "$.detail"))
-                    .isEqualTo("Такой же запрос ещё выполняется. Повторите позже");
-            assertThat(waitedMillis).isGreaterThanOrEqualTo(2_900);
-            assertThat(observer.transactionWaiters()).as("the timed out transaction is gone").isZero();
-            assertThat(first.isDone()).as("the first request is still held").isFalse();
-
-            gate.open();
-
-            MockHttpServletResponse one = await(first);
-            assertThat(one.getStatus()).isEqualTo(201);
-            MockHttpServletResponse retry = post(b, key, notesUri(), held("milk")).andReturn().getResponse();
-            assertThat(retry.getStatus()).isEqualTo(201);
-            assertThat(retry.getContentAsByteArray()).isEqualTo(one.getContentAsByteArray());
-        }
-        assertThat(noteCount()).isEqualTo(1);
-        assertThat(keyRows(owner.id())).isEqualTo(1);
-    }
 
     /** Access is checked again after the wait: a membership removed meanwhile wins over the saved response. */
     @Test
@@ -212,6 +176,95 @@ class IdempotencyConcurrencyTests extends IdempotencyTestSupport {
             assertThat(two.getContentAsString()).doesNotContain(JsonPath.<String>read(one.getContentAsString(), "$.id"));
         }
         assertThat(noteCount()).isEqualTo(1);
+    }
+
+    /** An access check that reads entities is not fooled by what the first check loaded before the wait. */
+    @Test
+    void aRoleLoweredWhileWaitingIsSeenEvenByACheckThatReadsEntities() throws Exception {
+        TestUser coOwner = registerAndLogin("idempotency-entity-owner");
+        owner.client().post("/api/organizations/" + organization + "/members", Map.of("email", coOwner.email(), "role", "OWNER"))
+                .andExpect(status().isCreated());
+        String uri = IdempotencyProbe.BASE + "/real/organizations/" + organization + "/entity-checked";
+        String key = newKey();
+        ApiClient a = ownClient(coOwner);
+        ApiClient b = ownClient(coOwner);
+        gate.close();
+        try (Observer observer = new Observer()) {
+            Future<MockHttpServletResponse> first = inBackground(() -> post(a, key, uri, held("milk")));
+            awaitTrue("the first request holds the key", () -> gate.arrivals() == 1);
+            Future<MockHttpServletResponse> second = inBackground(() -> post(b, key, uri, held("milk")));
+            awaitTrue("the second request waits for the first transaction", () -> observer.transactionWaiters() == 1);
+
+            jdbc.update("update organization_membership set role = 'MEMBER' where organization_id = ? and user_id = ?",
+                    organization, coOwner.id());
+            gate.open();
+
+            assertThat(await(first).getStatus()).isEqualTo(201);
+            MockHttpServletResponse two = await(second);
+            assertThat(two.getStatus()).isEqualTo(403);
+            assertThat(JsonPath.<String>read(two.getContentAsString(), "$.code")).isEqualTo("ACCESS_DENIED");
+        }
+        assertThat(noteCount()).isEqualTo(1);
+    }
+
+    /** Two requests race for a key whose saved row has expired: the old response is never returned. */
+    @Test
+    void aRaceOverAnExpiredKeyRunsOnceAndNeverReturnsTheOldResponse() throws Exception {
+        String key = newKey();
+        String old = body(post(owner.client(), key, notesUri(), note("milk")).andExpect(status().isCreated()));
+        expireKeysOf(owner.id());
+        ApiClient a = ownClient(owner);
+        ApiClient b = ownClient(owner);
+        gate.close();
+        try (Observer observer = new Observer()) {
+            Future<MockHttpServletResponse> first = inBackground(() -> post(a, key, notesUri(), held("milk")));
+            awaitTrue("the first request deleted the old row and holds the key", () -> gate.arrivals() == 1);
+            Future<MockHttpServletResponse> second = inBackground(() -> post(b, key, notesUri(), held("milk")));
+            awaitTrue("the second request waits for the first transaction", () -> observer.transactionWaiters() == 1);
+
+            gate.open();
+
+            MockHttpServletResponse one = await(first);
+            MockHttpServletResponse two = await(second);
+            assertThat(one.getStatus()).isEqualTo(201);
+            assertThat(two.getStatus()).isEqualTo(201);
+            assertThat(two.getContentAsString()).isEqualTo(one.getContentAsString()).isNotEqualTo(old);
+        }
+        assertThat(gate.arrivals()).isEqualTo(1);
+        assertThat(noteCount()).isEqualTo(2);
+        assertThat(keyRows(owner.id())).isEqualTo(1);
+    }
+
+    @Test
+    void aRaceOverAnExpiredKeyWhoseFirstAttemptRollsBack() throws Exception {
+        String key = newKey();
+        String old = body(post(owner.client(), key, notesUri(), note("milk")).andExpect(status().isCreated()));
+        expireKeysOf(owner.id());
+        ApiClient a = ownClient(owner);
+        ApiClient b = ownClient(owner);
+        gate.close();
+        gate.failNextArrival();
+        try (Observer observer = new Observer()) {
+            Future<MockHttpServletResponse> first = inBackground(() -> post(a, key, notesUri(), held("milk")));
+            awaitTrue("the first request deleted the old row and holds the key", () -> gate.arrivals() == 1);
+            Future<MockHttpServletResponse> second = inBackground(() -> post(b, key, notesUri(), held("milk")));
+            awaitTrue("the second request waits for the first transaction", () -> observer.transactionWaiters() == 1);
+
+            gate.open();
+
+            assertThat(await(first).getStatus()).isEqualTo(409);
+            MockHttpServletResponse two = await(second);
+            assertThat(two.getStatus()).isEqualTo(201);
+            assertThat(two.getContentAsString()).isNotEqualTo(old);
+        }
+        assertThat(gate.arrivals()).isEqualTo(2);
+        assertThat(noteCount()).isEqualTo(2);
+        assertThat(keyRows(owner.id())).isEqualTo(1);
+    }
+
+    private void expireKeysOf(UUID userId) {
+        jdbc.update("update idempotency_key set created_at = now() - interval '2 days', expires_at = now() - interval '1 second' "
+                + "where user_id = ?", userId);
     }
 
     /** The waiting limit applies to the claim only; the operation keeps the database's own lock settings. */

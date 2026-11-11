@@ -38,10 +38,12 @@ import kz.optibuy.IntegrationTestSupport;
 
 /**
  * Common ground of the idempotency integration tests. They all share one context: the probe operations, a cleanup
- * batch of 3 rows so that a few rows already need several batches, and a waiting limit of 3 seconds.
+ * batch of 3 rows so that a few rows already need several batches, and a waiting limit of 15 seconds, far longer
+ * than any test holds a request, so that a slow machine cannot turn a wait into a timeout. The timeout itself is
+ * tested with 3 seconds in {@link IdempotencyWaitTimeoutTests}.
  */
 @Import(IdempotencyProbe.class)
-@TestPropertySource(properties = {"optibuy.idempotency.cleanup.batch-size=3", "optibuy.idempotency.wait-timeout=PT3S"})
+@TestPropertySource(properties = {"optibuy.idempotency.cleanup.batch-size=3", "optibuy.idempotency.wait-timeout=PT15S"})
 abstract class IdempotencyTestSupport extends IntegrationTestSupport {
 
     static final String KEY = IdempotencyKey.HEADER;

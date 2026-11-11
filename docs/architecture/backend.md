@@ -200,6 +200,8 @@ curl -c jar -b jar -X POST http://localhost:8080/api/auth/login \
 
 ## Формат ошибок
 
+Неверный тип JSON и значение перечисления — `MALFORMED_REQUEST`, как велит контракт: Jackson настроен строго (`application.yml`, `StrictJsonConfig`). `0.5` не станет числом `0`, `0` не станет первой константой, `5` не станет текстом. Поэтому поле `BigDecimal` в запросе использовать нельзя: оно отвергает `"12.5"`. Только `Money` и `Quantity`.
+
 Любая ошибка — RFC 9457 `application/problem+json` с дополнительными полями `code` (стабильная строка UPPER_SNAKE) и, для валидации, `errors: [{field, message}]`. Один `@RestControllerAdvice` (`ApiExceptionHandler`, наследует `ResponseEntityExceptionHandler`), одно исключение `ApiException` (статус + код + сообщение, статические фабрики, необязательные поля и заголовки), для ошибок фильтров — `ProblemSecurityHandlers`, для ошибок контейнера и отклонённых firewall запросов — `ApiErrorController`. Стек, SQL и тексты исключений клиенту не уходят: 500 — общее сообщение, подробности в логе сервера. `Content-Type: application/problem+json` независимо от `Accept`.
 
 ```json
@@ -294,6 +296,57 @@ throw ApiException.rateLimited(Duration.ofSeconds(30));   // заголовок 
 
 **Перевод на казахский — черновик,** его не проверял носитель языка, утверждения нет (`K-2`). Клиент с `kk` в заголовке получает его уже сейчас, поэтому до production перевод нужно утвердить.
 
+## Проверка версии
+
+`@Version` сравнивает версию при записи с версией **загруженной** строки. Сервер загружает текущую строку, поэтому без явной проверки клиент со старой копией молча перезаписывает чужие изменения. Поэтому у изменяемого объекта:
+
+```java
+@Transactional
+public Organization rename(UUID organizationId, UUID userId, String name, long clientVersion) {
+    access.require(organizationId, userId, ORGANIZATION_UPDATE);                 // сначала доступ: чужой не узнает версию
+    Organization organization = ...;                                             // загружена в этой транзакции
+    VersionCheck.require(clientVersion, organization.getVersion());              // 409 CONCURRENT_MODIFICATION
+    organization.rename(name);                                                   // та же управляемая сущность
+    return organizations.saveAndFlush(organization);                             // гонку после проверки остановит @Version
+}
+```
+
+Любое различие даёт `409`, в том числе версия «из будущего». Проверка не заменяет `@Version`: два запроса могут пройти её одновременно, и второго останавливает база, что тоже даёт `409`. В запросе: `@NotNull @PositiveOrZero Long version`. Сейчас подключено к `PATCH /api/organizations/{id}`. Новый `PATCH` или `PUT` реестр проверит сам: повторит запрос с устаревшей версией.
+
+## Реестр маршрутов
+
+Код — `backend/src/test/java/kz/optibuy/routes`. Каждый маршрут контроллера есть в `RouteRegistry`, иначе падает сборка; запись без маршрута тоже её роняет. Подробности и таблица того, что ловится, — [B0-06](../development/tasks/B0-06.md).
+
+**Как добавить маршрут.** Запись в `RouteRegistry` в том же PR:
+
+```java
+RouteEntry.organization(PATCH, ORGANIZATION + "/branches/{branchId}", Permission.BRANCHES_MANAGE, 200,
+        w -> RouteRequest.of("/api/organizations/" + w.organization + "/branches/" + branchIdOf(w),
+                Map.of("name", "Новое имя", "version", 0)))
+```
+
+- **Класс** решает путь: `RouteEntry.publicRoute`, `authenticated`, `organization`, `staff`. Под `/api/organizations/{orgId}` — только `organization`, под `/api/admin` — только `staff`.
+- **Запрос** должен быть полностью валидным и успешным: матрица сначала запускает его как положительный контроль. Запись падает, если он даёт `400`, `404` или идёт на другой маршрут. Данные — только выдуманные, объекты создаются через API. Новый тип объекта добавляется в `RouteWorld`.
+- **Статус** — точный статус успеха.
+- **Организацию** называть `{organizationId}` (в контрактах ещё `{orgId}`, `{cafeOrgId}`, `{supplierOrgId}`, они тоже понимаются): любая другая переменная считается вложенным объектом, и матрица сама проверит его на IDOR, подставив в запрос организацию чужого. Два вложенных объекта пока не проходят: внешний отказ скрыл бы внутренний, поэтому проверка пишется вместе с маршрутом.
+- **Общий объект** без владельца, например товар каталога или категория: `.sharedObject("productId")`.
+- **`PATCH`, `PUT`:** в теле `version`. Другое имя, например `cartVersion`: `.withVersionField("cartVersion")`. Без версии — только `.withoutVersion("причина")`. Запрос должен менять данные: матрица повторит его с устаревшей версией.
+- **Список:** запрос просит `page=0` и сортировку по дате, новые первыми (`sort=createdAt,desc`). Иначе на большой базе объекты проверки не попадут на страницу и утечку не будет видно.
+- **Переменная пути вне организации** (`/api/auth/sessions/{id}`) сейчас не проходит: напишите в `RouteChecks` проверку, чей это объект, вместе с маршрутом.
+- **Служебная таблица**, которая меняется при отказах и чтениях (счётчики, очередь, журнал): в `DatabaseState.NOT_DATA` с причиной. Фоновая задача в тестах выключается.
+
+**Что делает матрица**: положительный контроль для каждой роли с правом, без сессии `401`, без CSRF и с неверным `403 CSRF_INVALID`, чужой и несуществующая организация — одинаковый `404`, чужой вложенный объект `404`, участник без права `403`, бывший участник в той же сессии `404`, устаревшая версия `409`. После каждого отказа отпечаток всех таблиц прежний. Ответ не содержит данных другой организации. `500` не проходит нигде.
+
+**403 или 404.** `403` только участнику этой организации без права: объект есть, но ему нельзя. Всем остальным `404`, как у несуществующего объекта: существование чужого не раскрывается. `400` и отказ CSRF проверкой доступа не считаются.
+
+**Чего матрица не видит, и это на авторе маршрута.** Она проверяет только то, что есть в запросе записи. **Если в теле или параметрах есть id другого объекта (`branchId`, `offerId`), нужен отдельный тест:** участник своей организации подставляет id объекта чужой и получает `404`. То, что изменение сделало именно заявленное, — тоже тест модуля.
+
+**Сотрудники и `branchScope`** появятся в `B1-11` и `B1-09`. Записи `staff` и `limitedByBranchScope()` намеренно не проходят, пока эти задачи не напишут проверки: сотрудник получает успех, не сотрудник и `OWNER` — `404`; филиал вне области — `404`.
+
+```bash
+cd backend && ./mvnw -B test -Dtest='Route*Tests,OrganizationVersionTests'
+```
+
 ## Пагинация
 
 Список возвращает `PageResponse<T>`: `{items, page, size, totalElements, totalPages}`, `page` с нуля. Параметры `?page=&size=&sort=поле,asc|desc`. По умолчанию `size=20`, максимум 100 (`spring.data.web.pageable.*`; больший размер обрезается до 100).
@@ -327,7 +380,7 @@ throw ApiException.rateLimited(Duration.ofSeconds(30));   // заголовок 
 - Фасовка: `PackSpec.of(PackKind.CRATE, 6, Quantity.of("1", MeasureUnit.L))`, объём — `total()`, объём целых упаковок — `totalOf(n)`. Из `label` ничего не читается.
 - Цена: `Price.known(money, PriceBasis.PACK)` или `Price.unknown(basis)`. Расчёты `forPacks`, `forQuantity`, `perUnit` возвращают `Optional`: **неизвестная цена даёт пустой результат, а не ноль**. Режим округления всегда передаёт вызывающий.
 - Текст: `LocalizedText.in(locale)`, язык берётся из `shared.i18n`.
-- Новый тип с теми же правилами: инварианты в компактном конструкторе, `InvalidValueException` с именем поля, `@JsonCreator` для строгого чтения.
+- Новый тип с теми же правилами: инварианты в компактном конструкторе, `shared.api.InvalidValueException` с именем поля, `@JsonCreator` для строгого чтения.
 
 **Нарушение правила и ответ API.** Значение нужного типа, но вне правил, даёт `InvalidValueException`, а `ApiExceptionHandler` отвечает `VALIDATION_FAILED` с путём вроде `items[1].quantity.value`. Неверный тип или значение перечисления — `MALFORMED_REQUEST`, как в контракте.
 
@@ -344,7 +397,7 @@ throw ApiException.rateLimited(Duration.ofSeconds(30));   // заголовок 
 
 ## Модуль `identity` (реализован)
 
-**Владеет:** учётные записи, организации (кафе или поставщик), членство с ролью. Таблицы `user_account`, `organization`, `organization_membership` (`002-identity.sql`).
+**Владеет:** учётные записи, организации (кафе или поставщик), членство с ролью. Таблицы `user_account`, `organization`, `organization_membership` (`V002__identity.sql`).
 
 **Публичный контракт** (базовый пакет `kz.optibuy.identity`): `AuthenticatedUser`, `Permission`, `MembershipRole`, `OrganizationType`, `OrganizationAccess`.
 

@@ -57,6 +57,10 @@ public class Organization {
         this.name = newName.strip();
     }
 
+    public long getVersion() {
+        return version;
+    }
+
     public UUID getId() {
         return id;
     }

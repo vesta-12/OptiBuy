@@ -13,6 +13,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 
+import kz.optibuy.shared.api.InvalidValueException;
+
 /**
  * An amount of money: a {@link BigDecimal} and an ISO 4217 currency code. This is the only type
  * for prices, costs and totals; never use {@code double}/{@code float} or a bare number.

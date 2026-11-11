@@ -52,6 +52,6 @@ class OrganizationController {
     @PatchMapping("/{organizationId}")
     OrganizationResponse update(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID organizationId,
             @Valid @RequestBody UpdateOrganizationRequest body) {
-        return OrganizationResponse.from(organizations.rename(organizationId, user.id(), body.name()));
+        return OrganizationResponse.from(organizations.rename(organizationId, user.id(), body.name(), body.version()));
     }
 }

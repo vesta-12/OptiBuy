@@ -1,0 +1,94 @@
+package kz.optibuy.routes;
+
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.Function;
+
+import org.springframework.http.HttpMethod;
+
+import kz.optibuy.identity.Permission;
+
+/**
+ * What one route promises and a request to test it with.
+ *
+ * @param success the exact status of the positive control
+ * @param request a fully valid request against the objects of a {@link RouteWorld}
+ * @param filterRoute handled by a security filter, so it is not in {@code RequestMappingHandlerMapping}
+ * @param branchScoped limited by {@code branchScope}. Nothing has it before {@code B1-09}, and until the check
+ *        for it is written such a route does not pass.
+ * @param notVersioned a {@code PATCH} or {@code PUT} that takes no version. The contract asks for one on every
+ *        such route, so this is an exception somebody has to justify.
+ * @param sharedObjects path variables that belong to no organization, like a product of the common catalog, so
+ *        that another organization reaching them is right
+ * @param versionField the name of the version in the body: the contract also has {@code cartVersion}
+ */
+public record RouteEntry(HttpMethod method, String template, RouteAccess access, Permission permission, int success,
+        Function<RouteWorld, RouteRequest> request, boolean filterRoute, boolean branchScoped, boolean notVersioned,
+        Set<String> sharedObjects, String versionField) {
+
+    /**
+     * How the organization is named in a path: {@code organizationId} in the code, the others as the contracts
+     * write them (01, 03, 06). Anything else is a nested object.
+     */
+    static final Set<String> ORGANIZATION_VARIABLES = Set.of("organizationId", "orgId", "cafeOrgId", "supplierOrgId");
+
+    public static RouteEntry publicRoute(HttpMethod method, String template, int success, Function<RouteWorld, RouteRequest> request) {
+        return new RouteEntry(method, template, RouteAccess.PUBLIC, null, success, request, false, false, false, Set.of(), "version");
+    }
+
+    public static RouteEntry authenticated(HttpMethod method, String template, int success, Function<RouteWorld, RouteRequest> request) {
+        return new RouteEntry(method, template, RouteAccess.AUTHENTICATED, null, success, request, false, false, false, Set.of(), "version");
+    }
+
+    public static RouteEntry organization(HttpMethod method, String template, Permission permission, int success,
+            Function<RouteWorld, RouteRequest> request) {
+        return new RouteEntry(method, template, RouteAccess.ORGANIZATION, permission, success, request, false, false, false, Set.of(), "version");
+    }
+
+    public static RouteEntry staff(HttpMethod method, String template, int success, Function<RouteWorld, RouteRequest> request) {
+        return new RouteEntry(method, template, RouteAccess.STAFF, null, success, request, false, false, false, Set.of(), "version");
+    }
+
+    public RouteEntry handledByFilter() {
+        return new RouteEntry(method, template, access, permission, success, request, true, branchScoped, notVersioned, sharedObjects, versionField);
+    }
+
+    public RouteEntry limitedByBranchScope() {
+        return new RouteEntry(method, template, access, permission, success, request, filterRoute, true, notVersioned, sharedObjects, versionField);
+    }
+
+    /** @param why goes into the source so that a reviewer can judge it */
+    public RouteEntry withoutVersion(String why) {
+        if (why == null || why.isBlank()) {
+            throw new IllegalArgumentException(this + ": say why this route has no version");
+        }
+        return new RouteEntry(method, template, access, permission, success, request, filterRoute, branchScoped, true, sharedObjects, versionField);
+    }
+
+    public RouteEntry withVersionField(String field) {
+        return new RouteEntry(method, template, access, permission, success, request, filterRoute, branchScoped, notVersioned, sharedObjects, field);
+    }
+
+    public RouteEntry sharedObject(String variable) {
+        Set<String> shared = new HashSet<>(sharedObjects);
+        shared.add(variable);
+        return new RouteEntry(method, template, access, permission, success, request, filterRoute, branchScoped, notVersioned, Set.copyOf(shared), versionField);
+    }
+
+    public RouteKey key() {
+        return new RouteKey(method, template);
+    }
+
+    public boolean changesState() {
+        return !(method == HttpMethod.GET || method == HttpMethod.HEAD || method == HttpMethod.OPTIONS);
+    }
+
+    boolean requiresVersion() {
+        return (method == HttpMethod.PATCH || method == HttpMethod.PUT) && !notVersioned;
+    }
+
+    @Override
+    public String toString() {
+        return key().toString();
+    }
+}

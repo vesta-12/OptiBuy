@@ -11,7 +11,7 @@ import com.tngtech.archunit.core.importer.ImportOption;
 
 import kz.optibuy.shared.i18n.ApiLanguages;
 import kz.optibuy.shared.money.DecimalText;
-import kz.optibuy.shared.money.InvalidValueException;
+import kz.optibuy.shared.api.InvalidValueException;
 import kz.optibuy.shared.money.Money;
 
 /**
@@ -64,6 +64,11 @@ class ArchitectureRulesTests {
         assertThat(PRODUCTION.stream().filter(c -> c.getPackageName().equals("kz.optibuy.shared.measure")).map(JavaClass::getSimpleName))
                 .contains("MeasureUnit", "Quantity", "PackKind", "PackSpec", "Price", "PriceBasis", "Tri", "DataSource", "LocalizedText");
         ArchitectureRules.onlyRecordsAndEnums("kz.optibuy.shared.measure").check(PRODUCTION);
+    }
+
+    @Test
+    void noControllerDependsOnAProfileOrAProperty() {
+        ArchitectureRules.noConditionalControllers("kz.optibuy..").check(PRODUCTION);
     }
 
     @Test

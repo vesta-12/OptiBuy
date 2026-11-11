@@ -1,0 +1,157 @@
+package kz.optibuy.routes;
+
+import java.util.EnumMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import org.springframework.http.HttpMethod;
+
+import com.jayway.jsonpath.JsonPath;
+
+import kz.optibuy.identity.MembershipRole;
+import kz.optibuy.routes.RouteTransport.Answer;
+import kz.optibuy.routes.RouteTransport.Csrf;
+import kz.optibuy.routes.RouteTransport.Session;
+
+/**
+ * Made-up users and organizations for one check, all created through the public API. A fixture points at these
+ * objects, and the positive control proves it did: a 404 here means access was refused, not that the object is missing.
+ */
+public final class RouteWorld {
+
+    public static final String PASSWORD = "correct horse battery staple";
+
+    private record Person(String email, String displayName, String id) {
+
+        Set<String> markers() {
+            return Set.of(email, displayName, id);
+        }
+    }
+
+    /** A member of the organization, with their session. */
+    record Member(Session session, UUID membershipId) {
+    }
+
+    final RouteTransport transport;
+    /** The organization under test and its OWNER. */
+    public final UUID organization;
+    final Session owner;
+    /** A member of the organization, for a route to remove. */
+    public final UUID removableMembership;
+    /** Owner of another organization, with every permission there and no relation to this one. */
+    final Session outsider;
+    public final UUID outsiderOrganization;
+    /** Registered, in no organization. */
+    public final String registeredEmail;
+
+    private final Map<MembershipRole, Session> roles = new EnumMap<>(MembershipRole.class);
+    private final String organizationName = "Route Org " + UUID.randomUUID();
+    private final String outsiderOrganizationName = "Route Outsider Org " + UUID.randomUUID();
+    private final Person ownerPerson;
+    private final Person removablePerson;
+    private final Person outsiderPerson;
+
+    public RouteWorld(RouteTransport transport) {
+        this.transport = transport;
+        ownerPerson = register();
+        owner = logIn(ownerPerson.email());
+        organization = createOrganization(owner, organizationName);
+        roles.put(MembershipRole.OWNER, owner);
+        removablePerson = register();
+        removableMembership = addMember(removablePerson.email(), MembershipRole.MEMBER);
+        outsiderPerson = register();
+        outsider = logIn(outsiderPerson.email());
+        outsiderOrganization = createOrganization(outsider, outsiderOrganizationName);
+        registeredEmail = register().email();
+    }
+
+    public static String uniqueEmail() {
+        return "route-" + UUID.randomUUID() + "@example.com";
+    }
+
+    Session anonymous() {
+        return transport.newSession();
+    }
+
+    /** Someone who has this role in the organization under test. */
+    Session withRole(MembershipRole role) {
+        return roles.computeIfAbsent(role, wanted -> newMember(wanted).session());
+    }
+
+    Member newMember(MembershipRole role) {
+        String email = register().email();
+        UUID membership = addMember(email, role);
+        return new Member(logIn(email), membership);
+    }
+
+    void remove(Member member) {
+        require(owner.call(HttpMethod.DELETE, "/api/organizations/" + organization + "/members/" + member.membershipId(), null, Csrf.VALID), 204);
+    }
+
+    /**
+     * What an outsider must not see. These are only what is unique to this world: a number of members or anything
+     * derived from them cannot be searched for like this.
+     */
+    Set<String> victimMarkers() {
+        Set<String> markers = new HashSet<>(victimNames());
+        markers.add(organization.toString());
+        markers.add(removableMembership.toString());
+        return markers;
+    }
+
+    /** The same, for an answer that echoes the path it was asked about: everything but the ids in the path. */
+    Set<String> victimNames() {
+        Set<String> markers = new HashSet<>(Set.of(organizationName));
+        markers.addAll(ownerPerson.markers());
+        markers.addAll(removablePerson.markers());
+        return markers;
+    }
+
+    /** What a member of the organization under test must not see. */
+    Set<String> outsiderMarkers() {
+        Set<String> markers = new HashSet<>(Set.of(outsiderOrganization.toString(), outsiderOrganizationName));
+        markers.addAll(outsiderPerson.markers());
+        return markers;
+    }
+
+    /** The version a real client would have read. Asked each time, so that a fixture never holds a stale one. */
+    public long organizationVersion() {
+        Answer answer = require(owner.call(HttpMethod.GET, "/api/organizations/" + organization, null, Csrf.VALID), 200);
+        return ((Number) JsonPath.read(answer.body(), "$.version")).longValue();
+    }
+
+    private Person register() {
+        String email = uniqueEmail();
+        String name = "Route Person " + UUID.randomUUID();
+        Answer registered = require(transport.newSession().call(HttpMethod.POST, "/api/auth/register",
+                Map.of("email", email, "password", PASSWORD, "displayName", name), Csrf.VALID), 201);
+        return new Person(email, name, JsonPath.read(registered.body(), "$.id"));
+    }
+
+    private Session logIn(String email) {
+        Session session = transport.newSession();
+        require(session.call(HttpMethod.POST, "/api/auth/login", Map.of("email", email, "password", PASSWORD), Csrf.VALID), 200);
+        return session;
+    }
+
+    private UUID createOrganization(Session creator, String name) {
+        Answer created = require(creator.call(HttpMethod.POST, "/api/organizations", Map.of("name", name, "type", "CAFE"), Csrf.VALID), 201);
+        return UUID.fromString(JsonPath.read(created.body(), "$.id"));
+    }
+
+    private UUID addMember(String email, MembershipRole role) {
+        Answer added = require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/members",
+                Map.of("email", email, "role", role.name()), Csrf.VALID), 201);
+        return UUID.fromString(JsonPath.read(added.body(), "$.membershipId"));
+    }
+
+    /** A world that cannot be set up must stop the check, not turn into a false result. */
+    private static Answer require(Answer answer, int status) {
+        if (answer.status() != status) {
+            throw new IllegalStateException("Could not set up the test data: expected " + status + ", got " + answer);
+        }
+        return answer;
+    }
+}

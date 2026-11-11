@@ -9,6 +9,9 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 
 import java.util.Set;
 
+import org.springframework.context.annotation.Conditional;
+import org.springframework.stereotype.Controller;
+
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaCodeUnit;
@@ -84,6 +87,12 @@ final class ArchitectureRules {
                         events.add(new SimpleConditionEvent(item, found, item.getFullName()));
                     }
                 });
+    }
+
+    /** A controller that exists only under a profile or a property would not be there when the routes are compared. */
+    static ArchRule noConditionalControllers(String root) {
+        return noClasses().that().resideInAPackage(root).and().areMetaAnnotatedWith(Controller.class)
+                .should().beMetaAnnotatedWith(Conditional.class).orShould().beAnnotatedWith(Conditional.class);
     }
 
     /** {@code from} must not use any of {@code forbidden}. */

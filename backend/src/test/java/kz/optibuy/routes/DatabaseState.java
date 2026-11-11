@@ -1,0 +1,41 @@
+package kz.optibuy.routes;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/**
+ * A fingerprint of all data in the database. It tells a refused request that wrote something, in any table,
+ * and needs no updating when a module adds its own. It does not see a write that comes later than the request.
+ * <p>
+ * A table goes on the list below only with a reason, because whatever is on it can change unnoticed. Rate limit
+ * counters ({@code B0-08}), an outbound queue ({@code B0-09}) and an audit log ({@code B1-11}) will need this, and
+ * a background job must be off in every test that runs next to these checks.
+ */
+public final class DatabaseState {
+
+    /** Sessions change with every request, and the history of Flyway is not data. So a refused delete of a session is not seen here. */
+    private static final Set<String> NOT_DATA = Set.of("spring_session", "spring_session_attributes", "flyway_schema_history");
+
+    private final JdbcTemplate jdbc;
+
+    public DatabaseState(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public String fingerprint() {
+        List<String> tables = jdbc.queryForList("""
+                select table_name from information_schema.tables
+                where table_schema = 'public' and table_type = 'BASE TABLE' order by table_name""", String.class);
+        StringBuilder fingerprint = new StringBuilder();
+        for (String table : tables) {
+            if (!NOT_DATA.contains(table.toLowerCase(Locale.ROOT))) {
+                fingerprint.append(table).append('=').append(jdbc.queryForObject(
+                        "select md5(coalesce(string_agg(t::text, ',' order by t::text), '')) from \"" + table + "\" t", String.class)).append(' ');
+            }
+        }
+        return fingerprint.toString();
+    }
+}

@@ -7,7 +7,7 @@ import java.util.Set;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
-import kz.optibuy.shared.money.InvalidValueException;
+import kz.optibuy.shared.api.InvalidValueException;
 
 /**
  * Where a piece of information came from (§7.3, O-01). {@link Kind#DEMO} keeps made-up data apart from

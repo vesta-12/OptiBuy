@@ -7,7 +7,9 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # a run on main is never cancelled: the next one compares only with its own "before",
+  # so the migrations of a cancelled push would not be checked by anyone
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   frontend:
@@ -42,6 +44,12 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: bash ../.github/scripts/check-migration-immutability.sh "origin/${BASE_REF}"
+      # main has no branch protection, so a direct push is checked against what main was before it
+      - name: Merged migrations are immutable on main
+        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: bash ../.github/scripts/check-migration-immutability.sh "${BEFORE}"
       - uses: actions/setup-java@v5
         with:
           distribution: temurin

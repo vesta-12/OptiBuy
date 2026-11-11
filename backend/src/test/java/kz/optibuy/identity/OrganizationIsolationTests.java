@@ -48,7 +48,7 @@ class OrganizationIsolationTests extends IntegrationTestSupport {
 
     @Test
     void foreignOrganizationCannotBeChanged() throws Exception {
-        userB.client().patch("/api/organizations/" + orgA, Map.of("name", "Hacked"))
+        userB.client().patch("/api/organizations/" + orgA, Map.of("name", "Hacked", "version", 0))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
 
@@ -149,7 +149,7 @@ class OrganizationIsolationTests extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.totalElements").value(2));
 
         // ... but not change it (403: B is a member, so the organization is not hidden from him)
-        userB.client().patch("/api/organizations/" + orgA, Map.of("name", "Hacked"))
+        userB.client().patch("/api/organizations/" + orgA, Map.of("name", "Hacked", "version", 0))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
         userB.client().post("/api/organizations/" + orgA + "/members",
@@ -183,7 +183,7 @@ class OrganizationIsolationTests extends IntegrationTestSupport {
 
     @Test
     void ownerCanRenameHisOrganization() throws Exception {
-        userA.client().patch("/api/organizations/" + orgA, Map.of("name", "  Cafe A renamed  "))
+        userA.client().patch("/api/organizations/" + orgA, Map.of("name", "  Cafe A renamed  ", "version", 0))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Cafe A renamed"));
 

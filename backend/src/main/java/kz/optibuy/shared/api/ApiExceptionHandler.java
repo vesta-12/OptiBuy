@@ -32,7 +32,6 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import org.springframework.context.i18n.LocaleContextHolder;
 
 import kz.optibuy.shared.i18n.ApiMessages;
-import kz.optibuy.shared.money.InvalidValueException;
 import tools.jackson.core.JacksonException;
 
 /**

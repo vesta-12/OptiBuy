@@ -9,7 +9,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import kz.optibuy.shared.money.DecimalText;
-import kz.optibuy.shared.money.InvalidValueException;
+import kz.optibuy.shared.api.InvalidValueException;
 
 /**
  * An exact amount in a unit. Equal amounts in one unit are equal objects: {@code 20} and {@code 20.00}

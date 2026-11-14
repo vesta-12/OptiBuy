@@ -1,0 +1,61 @@
+{
+  "endpoint": "GET /api/admin/delivery-zones",
+  "status": 200,
+  "type": "Page<AdminDeliveryZone>",
+  "description": "Временный список районов Алматы.",
+  "body": {
+    "items": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000821",
+        "city": "ALMATY",
+        "name": {
+          "ru": "Алматы, Алмалинский район",
+          "kk": "Алматы, Алмалы ауданы"
+        },
+        "description": null,
+        "sortOrder": 10,
+        "version": 1,
+        "archived": false,
+        "createdAt": "2026-11-10T09:00:00Z",
+        "updatedAt": "2026-11-10T09:00:00Z",
+        "createdBy": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+          "displayName": "Оператор Данияр К."
+        },
+        "updatedBy": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+          "displayName": "Оператор Данияр К."
+        }
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000822",
+        "city": "ALMATY",
+        "name": {
+          "ru": "Алматы, Бостандыкский район",
+          "kk": null
+        },
+        "description": {
+          "ru": "Включая мкр. Самал",
+          "kk": null
+        },
+        "sortOrder": 20,
+        "version": 0,
+        "archived": false,
+        "createdAt": "2026-11-10T09:00:00Z",
+        "updatedAt": "2026-11-10T09:00:00Z",
+        "createdBy": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+          "displayName": "Оператор Данияр К."
+        },
+        "updatedBy": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+          "displayName": "Оператор Данияр К."
+        }
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 2,
+    "totalPages": 1
+  }
+}

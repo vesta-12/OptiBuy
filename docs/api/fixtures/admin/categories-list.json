@@ -1,0 +1,108 @@
+{
+  "endpoint": "GET /api/admin/categories",
+  "status": 200,
+  "type": "Page<AdminCategory>",
+  "description": "Названия на двух языках; у подкатегории kk ещё не заполнен.",
+  "body": {
+    "items": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000811",
+        "parentId": null,
+        "name": {
+          "ru": "Молочные продукты",
+          "kk": "Сүт өнімдері"
+        },
+        "slug": "dairy",
+        "sortOrder": 10,
+        "attributeDefs": [],
+        "requiredDocuments": [
+          {
+            "documentType": "QUALITY_CERT",
+            "mandatory": true,
+            "note": null
+          }
+        ],
+        "version": 3,
+        "archived": false,
+        "createdAt": "2026-11-10T09:00:00Z",
+        "updatedAt": "2026-11-12T09:00:00Z",
+        "createdBy": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+          "displayName": "Оператор Данияр К."
+        },
+        "updatedBy": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+          "displayName": "Оператор Данияр К."
+        }
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000812",
+        "parentId": "0192f0a0-7c3e-7a10-8b11-000000000811",
+        "name": {
+          "ru": "Молоко и сливки",
+          "kk": null
+        },
+        "slug": "milk-cream",
+        "sortOrder": 10,
+        "attributeDefs": [
+          {
+            "key": "fat_percent",
+            "name": {
+              "ru": "Жирность",
+              "kk": "Майлылығы"
+            },
+            "type": "NUMBER",
+            "unit": "%",
+            "options": null,
+            "filterable": true,
+            "matchRelevant": true
+          },
+          {
+            "key": "treatment",
+            "name": {
+              "ru": "Обработка",
+              "kk": null
+            },
+            "type": "ENUM",
+            "unit": null,
+            "options": [
+              {
+                "value": "pasteurized",
+                "label": {
+                  "ru": "пастеризованное",
+                  "kk": null
+                }
+              },
+              {
+                "value": "uht",
+                "label": {
+                  "ru": "ультрапастеризованное",
+                  "kk": null
+                }
+              }
+            ],
+            "filterable": true,
+            "matchRelevant": false
+          }
+        ],
+        "requiredDocuments": [],
+        "version": 1,
+        "archived": false,
+        "createdAt": "2026-11-10T09:00:00Z",
+        "updatedAt": "2026-11-10T09:00:00Z",
+        "createdBy": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+          "displayName": "Оператор Данияр К."
+        },
+        "updatedBy": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+          "displayName": "Оператор Данияр К."
+        }
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 2,
+    "totalPages": 1
+  }
+}

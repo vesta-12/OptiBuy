@@ -1,0 +1,15 @@
+{
+  "endpoint": "PUT /api/admin/suppliers/{supplierId}/delivery-terms",
+  "status": 409,
+  "type": "Problem",
+  "description": "Новые условия для архивной зоны.",
+  "body": {
+    "status": 409,
+    "title": "Conflict",
+    "detail": "Зона доставки в архиве.",
+    "instance": "/api/admin/suppliers/0192f0a0-7c3e-7a10-8b11-000000000861/delivery-terms",
+    "code": "ARCHIVED_REFERENCE",
+    "entity": "DELIVERY_ZONE",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-0000000008e2"
+  }
+}

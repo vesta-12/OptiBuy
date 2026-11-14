@@ -1,0 +1,39 @@
+{
+  "endpoint": "GET /api/admin/audit-log",
+  "status": 200,
+  "type": "Page<AuditEntry>",
+  "description": "Правка контактов поставщика: значения не хранятся, остаётся только имя поля.",
+  "body": {
+    "items": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-0000000008c4",
+        "at": "2026-11-13T11:00:00Z",
+        "actor": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000803",
+          "displayName": "Оператор Мадина Т."
+        },
+        "action": "SUPPLIER_PROFILE_UPDATED",
+        "entity": {
+          "type": "SUPPLIER_PROFILE",
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000861"
+        },
+        "changes": [
+          {
+            "redacted": true,
+            "field": "contacts"
+          },
+          {
+            "redacted": false,
+            "field": "address",
+            "before": "Алматы, ул. Рыскулова, 1",
+            "after": "Алматы, ул. Рыскулова, 3"
+          }
+        ]
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 1,
+    "totalPages": 1
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "endpoint": "POST /api/admin/suppliers/{supplierId}/offers/confirm-actuality",
+  "status": 200,
+  "type": "{ confirmed: Uuid[] }",
+  "description": "Данные подтверждены как актуальные на сегодня.",
+  "body": {
+    "confirmed": [
+      "0192f0a0-7c3e-7a10-8b11-000000000611",
+      "0192f0a0-7c3e-7a10-8b11-000000000614"
+    ]
+  }
+}

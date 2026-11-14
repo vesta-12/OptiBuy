@@ -19,6 +19,7 @@
     ],
     "baseUnit": "L",
     "imageUrl": null,
+    "reviewStatus": "VERIFIED",
     "isDemo": false,
     "offers": {
       "count": 5,

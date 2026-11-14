@@ -1,0 +1,91 @@
+{
+  "endpoint": "GET /api/admin/products",
+  "status": 200,
+  "type": "Page<AdminProduct>",
+  "description": "Очередь оператора: reviewStatus=UNREVIEWED, старые сверху; оператор видит и товары поставщиков, чей профиль ещё не опубликован.",
+  "body": {
+    "items": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000842",
+        "name": {
+          "ru": "Брынза фасованная",
+          "kk": null
+        },
+        "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000811",
+        "brand": "Алма Молоко",
+        "attributes": [],
+        "baseUnit": "KG",
+        "synonyms": {
+          "ru": [],
+          "kk": []
+        },
+        "description": null,
+        "imageUrl": null,
+        "isDemo": false,
+        "reviewStatus": "UNREVIEWED",
+        "origin": {
+          "kind": "SUPPLIER",
+          "supplierOrganizationId": "0192f0a0-7c3e-7a10-8b11-000000000871"
+        },
+        "reviewedAt": null,
+        "reviewedBy": null,
+        "mergedIntoProductId": null,
+        "offersCount": 1,
+        "version": 0,
+        "archived": false,
+        "createdAt": "2026-11-13T08:00:00Z",
+        "updatedAt": "2026-11-13T08:00:00Z",
+        "createdBy": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000806",
+          "displayName": "Менеджер каталога Алма Молоко"
+        },
+        "updatedBy": null
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000843",
+        "name": {
+          "ru": "Молоко 3.2%",
+          "kk": null
+        },
+        "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000812",
+        "brand": null,
+        "attributes": [
+          {
+            "key": "fat_percent",
+            "value": "3.2"
+          }
+        ],
+        "baseUnit": "L",
+        "synonyms": {
+          "ru": [],
+          "kk": []
+        },
+        "description": null,
+        "imageUrl": null,
+        "isDemo": false,
+        "reviewStatus": "UNREVIEWED",
+        "origin": {
+          "kind": "SUPPLIER",
+          "supplierOrganizationId": "0192f0a0-7c3e-7a10-8b11-000000000871"
+        },
+        "reviewedAt": null,
+        "reviewedBy": null,
+        "mergedIntoProductId": null,
+        "offersCount": 2,
+        "version": 0,
+        "archived": false,
+        "createdAt": "2026-11-13T08:00:00Z",
+        "updatedAt": "2026-11-13T08:00:00Z",
+        "createdBy": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000806",
+          "displayName": "Менеджер каталога Алма Молоко"
+        },
+        "updatedBy": null
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 2,
+    "totalPages": 1
+  }
+}

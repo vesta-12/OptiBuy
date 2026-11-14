@@ -1,0 +1,41 @@
+{
+  "endpoint": "POST /api/admin/suppliers/{supplierId}/price-imports",
+  "status": 201,
+  "type": "PriceImport",
+  "description": "Прайс загружен, разбор запущен.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000622",
+    "target": "SUPPLIER_PUBLIC",
+    "status": "PARSING",
+    "file": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000632",
+      "name": "price-nov-2026.xlsx",
+      "contentType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "size": 48213,
+      "purpose": "PRICE_LIST",
+      "status": "READY",
+      "uploadedAt": "2026-11-10T08:30:00Z"
+    },
+    "sheets": [],
+    "sheet": null,
+    "headerRow": null,
+    "columns": [],
+    "mapping": null,
+    "stats": {
+      "total": 0,
+      "valid": 0,
+      "warnings": 0,
+      "errors": 0,
+      "excluded": 0,
+      "published": 0
+    },
+    "failure": null,
+    "createdBy": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+      "displayName": "Данияр Сейткали"
+    },
+    "createdAt": "2026-11-12T10:00:00Z",
+    "publishedAt": null,
+    "version": 0
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST /api/organizations/{orgId}/branches/{branchId}/archive",
+  "status": 409,
+  "type": "Problem",
+  "description": "Основной филиал нельзя архивировать, пока есть другие активные: сначала назначьте основным другой (G-12).",
+  "body": {
+    "status": 409,
+    "title": "Conflict",
+    "detail": "Это основной филиал. Сначала назначьте основным другой филиал, затем архивируйте этот.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/branches/0192f0a0-7c3e-7a10-8b11-0000000000c1/archive",
+    "code": "BRANCH_IS_DEFAULT",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f19"
+  }
+}

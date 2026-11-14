@@ -1,0 +1,18 @@
+{
+  "endpoint": "POST /api/admin/suppliers/{supplierId}/offers/publish",
+  "status": 200,
+  "type": "{ published: Uuid[]; rejected: { offerId: Uuid; code: string }[] }",
+  "description": "Часть предложений опубликована, у другой нет категории; неизвестная цена публикацию не блокирует.",
+  "body": {
+    "published": [
+      "0192f0a0-7c3e-7a10-8b11-000000000611",
+      "0192f0a0-7c3e-7a10-8b11-000000000613"
+    ],
+    "rejected": [
+      {
+        "offerId": "0192f0a0-7c3e-7a10-8b11-000000000612",
+        "code": "CATEGORY_REQUIRED"
+      }
+    ]
+  }
+}

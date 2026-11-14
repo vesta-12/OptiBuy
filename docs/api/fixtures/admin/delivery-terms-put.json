@@ -1,0 +1,48 @@
+{
+  "endpoint": "PUT /api/admin/suppliers/{supplierId}/delivery-terms",
+  "status": 200,
+  "type": "DeliveryTerms",
+  "description": "Условия сохранены: минимума явно нет, в одной зоне стоимость неизвестна.",
+  "body": {
+    "zones": [
+      {
+        "zoneId": "0192f0a0-7c3e-7a10-8b11-000000000401",
+        "zoneName": "Алмалинский район",
+        "cost": {
+          "kind": "FREE_FROM",
+          "threshold": {
+            "amount": "50000.00",
+            "currency": "KZT"
+          },
+          "otherwise": {
+            "amount": "2000.00",
+            "currency": "KZT"
+          }
+        },
+        "leadTimeDays": 1,
+        "deliveryDays": [
+          "MON",
+          "WED",
+          "FRI"
+        ],
+        "cutoffTime": "14:00"
+      },
+      {
+        "zoneId": "0192f0a0-7c3e-7a10-8b11-000000000404",
+        "zoneName": "Медеуский район",
+        "cost": {
+          "kind": "UNKNOWN"
+        },
+        "leadTimeDays": null,
+        "deliveryDays": null,
+        "cutoffTime": null
+      }
+    ],
+    "minimumOrder": {
+      "kind": "NONE"
+    },
+    "notes": null,
+    "updatedAt": "2026-11-14T09:00:00Z",
+    "version": 3
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "endpoint": "POST /api/admin/suppliers/{supplierId}/offers",
+  "status": 409,
+  "type": "Problem",
+  "description": "Предложение к архивному профилю.",
+  "body": {
+    "status": 409,
+    "title": "Conflict",
+    "detail": "Профиль поставщика в архиве.",
+    "instance": "/api/admin/suppliers/0192f0a0-7c3e-7a10-8b11-000000000863/offers",
+    "code": "ARCHIVED_REFERENCE",
+    "entity": "SUPPLIER_PROFILE",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-0000000008e1"
+  }
+}

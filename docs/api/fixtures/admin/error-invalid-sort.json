@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET /api/admin/products",
+  "status": 400,
+  "type": "Problem",
+  "description": "sort=color,asc",
+  "body": {
+    "status": 400,
+    "title": "Bad Request",
+    "detail": "Сортировка по этому полю недоступна.",
+    "instance": "/api/admin/products",
+    "code": "INVALID_SORT",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-0000000008d9"
+  }
+}

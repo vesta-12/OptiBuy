@@ -1,10 +1,11 @@
 # 04 · Закупка: потребность, расчёт, запросы, отметки, история
 
-Модули BE: `procurement` (владелец), `optimization` (расчёт, вызывается из `procurement`). Функции: F-PRC-*, F-OPT-*, F-REQ-*, F-HIS-*. Истории: `C-01`…`C-04`, `C-06`…`C-08`, `C-10`…`C-12`, T-01…T-06.
+Модули BE: `procurement` (владелец), `optimization` (расчёт, вызывается из `procurement`). Функции: F-PRC-*, F-OPT-*, F-REQ-*, F-HIS-*. Истории: `C-01`…`C-04`, `C-06`…`C-08`, `C-10`…`C-12`, T-01…T-06. Решения: `G-4`, `G-5`.
 
 Пути: `/api/organizations/{cafeOrgId}/…`.
 - Чтение — право `PURCHASES_READ`, изменение — `PURCHASES_EDIT`.
 - Права действуют в пределах `branchScope`: закупки чужого филиала для участника с ограниченной ролью — `404`.
+- Черновик без филиала виден только участникам с `branchScope.all = true`. Для остальных его нет: `404` по id, в списках его не бывает (`G-4`).
 
 ## Жизненный цикл
 ```
@@ -54,7 +55,7 @@ type Cart = {
   status: CartStatus
   items: CartItem[]
   constraints: CartConstraints
-  missingForCalculation: ('BRANCH' | 'DELIVERY_ZONE' | 'DELIVERY_DATE' | 'ITEMS')[]   // чего не хватает до расчёта
+  missingForCalculation: ('BRANCH' | 'DELIVERY_ZONE' | 'DELIVERY_DATE' | 'ITEMS')[]   // чего не хватает до расчёта; 'BRANCH' — филиала нет или все филиалы в архиве
   latestCalculation: { id: Uuid; outcome: CalculationOutcome; createdAt: Instant; stale: boolean } | null
   repeatedFromPurchaseId: Uuid | null
   purchaseId: Uuid | null                  // после оформления
@@ -69,14 +70,16 @@ type CartSummary = Pick<Cart, 'id' | 'title' | 'branch' | 'status' | 'updatedAt'
 | Метод и путь | Тело → ответ | Статус | Функция |
 |---|---|---|---|
 | `GET …/carts` | `status` (повторяемый), `branchId`, `page`, `size`, `sort=updatedAt,desc\|createdAt` → `Page<CartSummary>` | план | F-HIS-01, 04 |
-| `POST …/carts` | `{branchId?: Uuid, title?: string}` → `201 Cart` | план | F-PRC-01 |
+| `POST …/carts` | `{branchId?: Uuid, title?: string}` → `201 Cart`; `branchId` обязателен для участника с ограниченной областью | план | F-PRC-01 |
 | `GET …/carts/{cartId}` | → `Cart` | план | F-PRC-01 |
 | `PATCH …/carts/{cartId}` | `{title?, branchId?, version}` → `Cart` | план | F-PRC-01 |
 | `PUT …/carts/{cartId}/constraints` | `CartConstraints & {version}` → `Cart` | план | F-PRC-06 |
 | `DELETE …/carts/{cartId}` | → `204`; только не оформленная потребность | план | F-PRC-01 |
 | `POST …/carts/{cartId}/items` | `{kind, productId?, name?, categoryId?, quantity, requiredBrands?, requiredAttributes?, allowAnalogs?, allowOverbuy?, maxOverbuy?, note?, cartVersion}` → `201 Cart` | план | F-PRC-02, 03 |
-| `PATCH …/carts/{cartId}/items/{itemId}` | частичный `CartItem` + `cartVersion` → `Cart` | план | F-PRC-04, 07 |
+| `PATCH …/carts/{cartId}/items/{itemId}` | частичный `CartItem` + `cartVersion` → `Cart`; свободную позицию можно связать с товаром: `{kind: 'CATALOG', productId}` | план | F-PRC-04, 07 |
 | `DELETE …/carts/{cartId}/items/{itemId}?cartVersion=` | → `Cart` | план | F-PRC-04 |
+
+`productId`, которого нет или который скрыт от кафе (товар неопубликованного поставщика, см. [03](03-catalog.md)), в `POST …/items` и `PATCH …/items/{itemId}` даёт `404 NOT_FOUND`, как прямой запрос к товару: существование скрытого товара не раскрывается.
 
 Правила:
 - Любое изменение позиций, филиала или ограничений у `CALCULATED` переводит потребность в `RECALCULATION_REQUIRED`; `latestCalculation.stale` становится `true` (`C-02`, `C-06`).
@@ -84,6 +87,33 @@ type CartSummary = Pick<Cart, 'id' | 'title' | 'branch' | 'status' | 'updatedAt'
 - Количество должно быть больше 0, а единица — допустимой для категории. Иначе `400 VALIDATION_FAILED`.
 - Добавление того же товара каталога второй раз → `409 ITEM_ALREADY_IN_CART`; в ответе поле `itemId` — существующая позиция.
 - Изменение оформленной потребности → `409 CART_CHECKED_OUT`.
+
+**Филиал и область доступа** (`G-4`, решение команды от 2026-11-06):
+- Участник, роль которого ограничена филиалами (`branchScope.all = false`), при создании потребности обязан выбрать один из своих филиалов. Без `branchId` → `400 VALIDATION_FAILED`, `errors[].field = "branchId"`.
+- Филиал вне области участника (в `POST` и в `PATCH`) → `404 NOT_FOUND`, как и чужой. Очистить филиал у такой потребности он тоже не может: `400 VALIDATION_FAILED` по `branchId` (предложение).
+- Участник с `branchScope.all = true` может создать потребность без филиала (`C-01`), `missingForCalculation` содержит `BRANCH`. Такой черновик видят только такие участники; когда филиал выбран, потребность подчиняется обычным правилам области.
+- Архивный филиал → `409 BRANCH_ARCHIVED`, см. [01](01-identity.md#филиалы-кафе).
+
+**Свободная позиция** (`kind: 'CUSTOM'`, `G-5`, `C-03`):
+- Пока позиция `CUSTOM`, она открытая: `coverage: 'OPEN'` после расчёта, её id входит в `Calculation.openItemIds` и в `uncoveredItemIds` каждого варианта, итог расчёта не `COMPLETE`.
+- Позже её можно связать с товаром каталога через `PATCH`: `kind: 'CATALOG'` и `productId`. Название и категория берутся из товара, количество и ограничения остаются. Это изменение состава: у `CALCULATED` потребность становится `RECALCULATION_REQUIRED`. Товар, который уже есть в потребности, → `409 ITEM_ALREADY_IN_CART`. Обратно в `CUSTOM` позицию перевести нельзя.
+- Решение `G-5` принято условно: часть про отдельный запрос поставщику ниже реализуется, **если это возможно в пилоте**. Проверка реализуемости не закрыта; из пилота эту часть без проверки не исключаем.
+
+### Запрос по открытой позиции
+Пользователь выбирает поставщика и получает текст отдельного запроса про одну позицию. **Цена не придумывается и не подставляется.** Приложение ничего не отправляет: оно готовит текст, ссылки на каналы строит фронтенд, как для подзаказа (см. «Закупка и запросы поставщикам»). Результат пользователь отмечает сам; отдельные отметки для таких запросов — вместе с решением `D-…` (позже).
+```ts
+type OpenItemRequest = {
+  itemId: Uuid
+  supplier: SupplierRef
+  contacts: Contact[]                      // только реальные каналы из профиля или личной записи кафе
+  requestText: string                      // название, количество, пожелания; вопрос о наличии и цене; без цен других поставщиков
+}
+```
+| Метод и путь | Тело → ответ | Статус | Функция |
+|---|---|---|---|
+| `GET …/carts/{cartId}/items/{itemId}/request-text?supplierId={supplierId}` | → `OpenItemRequest`; текст на языке `Accept-Language`, состояние не меняет | план (если реализуемо в пилоте; `D-…` позже) | F-PRC-02 |
+
+Правила: поставщик должен быть виден этому кафе (публичный или своя личная запись), иначе `404 NOT_FOUND`. Тексты по разным поставщикам не содержат данных друг друга (`C-10`).
 
 ## Расчёт
 ```ts

@@ -1,0 +1,32 @@
+{
+  "endpoint": "GET /api/admin/audit-log",
+  "status": 200,
+  "type": "Page<AuditEntry>",
+  "description": "Первый PLATFORM_ADMIN назначен переменной окружения при запуске: actor null (система).",
+  "body": {
+    "items": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-0000000008c5",
+        "at": "2026-11-01T08:00:00Z",
+        "actor": null,
+        "action": "STAFF_ROLE_GRANTED",
+        "entity": {
+          "type": "STAFF",
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000802"
+        },
+        "changes": [
+          {
+            "redacted": false,
+            "field": "role",
+            "before": null,
+            "after": "PLATFORM_ADMIN"
+          }
+        ]
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 1,
+    "totalPages": 1
+  }
+}

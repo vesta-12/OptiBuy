@@ -2,7 +2,7 @@
   "endpoint": "GET …/catalog/products/{productId}",
   "status": 404,
   "type": "Problem",
-  "description": "Ошибка NOT_FOUND.",
+  "description": "Ошибка NOT_FOUND: товара нет или он скрыт от кафе (например, профиль поставщика-создателя не опубликован).",
   "body": {
     "status": 404,
     "title": "Not Found",

@@ -1,0 +1,36 @@
+{
+  "endpoint": "POST /api/admin/suppliers",
+  "status": 201,
+  "type": "AdminSupplierProfile",
+  "description": "Новый профиль с источником.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000862",
+    "managed": false,
+    "name": "Базар-Опт",
+    "legalName": null,
+    "bin": null,
+    "address": null,
+    "description": null,
+    "categoryIds": [],
+    "contacts": [],
+    "source": {
+      "kind": "OPERATOR",
+      "label": null,
+      "url": null
+    },
+    "isDemo": false,
+    "offersCount": 0,
+    "version": 0,
+    "archived": false,
+    "createdAt": "2026-11-10T09:00:00Z",
+    "updatedAt": "2026-11-10T09:00:00Z",
+    "createdBy": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000803",
+      "displayName": "Оператор Мадина Т."
+    },
+    "updatedBy": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000803",
+      "displayName": "Оператор Мадина Т."
+    }
+  }
+}

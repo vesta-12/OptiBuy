@@ -1,0 +1,30 @@
+{
+  "endpoint": "PATCH /api/admin/document-types/{id}",
+  "status": 200,
+  "type": "AdminDocumentType",
+  "description": "Название уточнено; code не меняется.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000831",
+    "code": "QUALITY_CERT",
+    "name": {
+      "ru": "Сертификат качества партии",
+      "kk": "Партия сапа сертификаты"
+    },
+    "description": {
+      "ru": "Подтверждает качество партии",
+      "kk": null
+    },
+    "version": 2,
+    "archived": false,
+    "createdAt": "2026-11-10T09:00:00Z",
+    "updatedAt": "2026-11-10T09:00:00Z",
+    "createdBy": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+      "displayName": "Оператор Данияр К."
+    },
+    "updatedBy": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+      "displayName": "Оператор Данияр К."
+    }
+  }
+}

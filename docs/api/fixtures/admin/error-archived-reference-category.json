@@ -1,0 +1,15 @@
+{
+  "endpoint": "POST /api/admin/categories",
+  "status": 409,
+  "type": "Problem",
+  "description": "Новая категория внутри архивной.",
+  "body": {
+    "status": 409,
+    "title": "Conflict",
+    "detail": "Родительская категория в архиве.",
+    "instance": "/api/admin/categories",
+    "code": "ARCHIVED_REFERENCE",
+    "entity": "CATEGORY",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-0000000008de"
+  }
+}

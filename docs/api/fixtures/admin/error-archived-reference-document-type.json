@@ -1,0 +1,15 @@
+{
+  "endpoint": "PUT /api/admin/categories/{id}/required-documents",
+  "status": 409,
+  "type": "Problem",
+  "description": "Архивный тип в списке обязательных документов.",
+  "body": {
+    "status": 409,
+    "title": "Conflict",
+    "detail": "Тип документа в архиве.",
+    "instance": "/api/admin/categories/0192f0a0-7c3e-7a10-8b11-000000000811/required-documents",
+    "code": "ARCHIVED_REFERENCE",
+    "entity": "DOCUMENT_TYPE",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-0000000008df"
+  }
+}

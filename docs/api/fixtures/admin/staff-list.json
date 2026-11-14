@@ -1,0 +1,50 @@
+{
+  "endpoint": "GET /api/admin/staff",
+  "status": 200,
+  "type": "Page<StaffMember>",
+  "description": "Первый администратор назначен переменной окружения (grantedBy: null).",
+  "body": {
+    "items": [
+      {
+        "user": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000802",
+          "displayName": "Администратор Асель Н."
+        },
+        "role": "PLATFORM_ADMIN",
+        "grantedAt": "2026-11-01T08:00:00Z",
+        "grantedBy": null,
+        "version": 0
+      },
+      {
+        "user": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+          "displayName": "Оператор Данияр К."
+        },
+        "role": "OPERATOR",
+        "grantedAt": "2026-11-02T08:00:00Z",
+        "grantedBy": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000802",
+          "displayName": "Администратор Асель Н."
+        },
+        "version": 0
+      },
+      {
+        "user": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000803",
+          "displayName": "Оператор Мадина Т."
+        },
+        "role": "OPERATOR",
+        "grantedAt": "2026-11-05T08:00:00Z",
+        "grantedBy": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000802",
+          "displayName": "Администратор Асель Н."
+        },
+        "version": 1
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 3,
+    "totalPages": 1
+  }
+}

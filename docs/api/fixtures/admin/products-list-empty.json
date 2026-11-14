@@ -1,0 +1,13 @@
+{
+  "endpoint": "GET /api/admin/products",
+  "status": 200,
+  "type": "Page<AdminProduct>",
+  "description": "Очередь проверки пуста.",
+  "body": {
+    "items": [],
+    "page": 0,
+    "size": 20,
+    "totalElements": 0,
+    "totalPages": 0
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "endpoint": "GET /api/admin/audit-log",
+  "status": 200,
+  "type": "Page<AuditEntry>",
+  "description": "Создание категории (name.kk не менялось и не перечислено), архивация зоны, назначение роли.",
+  "body": {
+    "items": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-0000000008c3",
+        "at": "2026-11-14T10:00:00Z",
+        "actor": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000802",
+          "displayName": "Администратор Асель Н."
+        },
+        "action": "STAFF_ROLE_GRANTED",
+        "entity": {
+          "type": "STAFF",
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000805"
+        },
+        "changes": [
+          {
+            "redacted": false,
+            "field": "role",
+            "before": null,
+            "after": "OPERATOR"
+          }
+        ]
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-0000000008c2",
+        "at": "2026-11-12T12:30:00Z",
+        "actor": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+          "displayName": "Оператор Данияр К."
+        },
+        "action": "DELIVERY_ZONE_ARCHIVED",
+        "entity": {
+          "type": "DELIVERY_ZONE",
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000823"
+        },
+        "changes": [
+          {
+            "redacted": false,
+            "field": "archived",
+            "before": false,
+            "after": true
+          }
+        ]
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-0000000008c1",
+        "at": "2026-11-10T09:00:00Z",
+        "actor": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+          "displayName": "Оператор Данияр К."
+        },
+        "action": "CATEGORY_CREATED",
+        "entity": {
+          "type": "CATEGORY",
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000812"
+        },
+        "changes": [
+          {
+            "redacted": false,
+            "field": "name.ru",
+            "before": null,
+            "after": "Молоко и сливки"
+          },
+          {
+            "redacted": false,
+            "field": "parentId",
+            "before": null,
+            "after": "0192f0a0-7c3e-7a10-8b11-000000000811"
+          },
+          {
+            "redacted": false,
+            "field": "slug",
+            "before": null,
+            "after": "milk-cream"
+          }
+        ]
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 3,
+    "totalPages": 1
+  }
+}

@@ -11,7 +11,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 export const API_DIR = resolve(here, '../../docs/api')
 export const FIXTURES_DIR = join(API_DIR, 'fixtures')
 
-/** Файлы контракта в области проверки (08-admin и 09-reports — без эталонов). */
+/** Файлы контракта в области проверки (09-reports — без эталонов; в 08-admin раздел «Этап 3» без эталонов, см. BODY_EXCEPTIONS). */
 export const CONTRACT_FILES = [
   'README.md',
   '01-identity.md',
@@ -21,6 +21,7 @@ export const CONTRACT_FILES = [
   '05-relationships.md',
   '06-supplier.md',
   '07-files.md',
+  '08-admin.md',
 ]
 
 /**
@@ -31,6 +32,14 @@ export const CONTRACT_FILES = [
 export const BODY_EXCEPTIONS = {
   // 05-relationships: ссылка на `GET …/purchases` из 04, отдельного ответа у строки нет.
   'GET …/purchases?supplierId={supplier.id}': false,
+  // 08-admin, «Этап 3 — уточняется»: контракт очередей не зафиксирован, эталонов нет до B3-*.
+  'GET /api/admin/verification-requests': false,
+  'POST /api/admin/verification-requests/{id}/decision': false,
+  'GET /api/admin/documents': false,
+  'POST /api/admin/documents/{id}/verification': false,
+  'GET /api/admin/matches': false,
+  'POST /api/admin/matches/{offerId}': false,
+  'GET /api/admin/suppliers/{supplierId}/data-quality': false,
 }
 
 /** Поля Problem, описанные контрактом; всё остальное — «дополнительные поля кода». */

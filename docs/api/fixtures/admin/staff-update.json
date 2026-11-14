@@ -1,0 +1,19 @@
+{
+  "endpoint": "PATCH /api/admin/staff/{userId}",
+  "status": 200,
+  "type": "StaffMember",
+  "description": "Оператор повышен до администратора",
+  "body": {
+    "user": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000803",
+      "displayName": "Оператор Мадина Т."
+    },
+    "role": "PLATFORM_ADMIN",
+    "grantedAt": "2026-11-05T08:00:00Z",
+    "grantedBy": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000802",
+      "displayName": "Администратор Асель Н."
+    },
+    "version": 2
+  }
+}

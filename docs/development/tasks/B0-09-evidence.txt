@@ -92,3 +92,8 @@ Racy test found while checking N1: aStarttlsHandshakeThatDribblesIsCutOffAtTheDe
 ### Stand rebuilt on 9e1876f
 message fc941538-be4b-4a07-9979-e0069490ced1 (independent StandSeal.java): SENT|1|true (status|attempts|payload erased)
 Mailpit: Стенд 9e1876f | fc941538-be4b-4a07-9979-e0069490ced1@optibuy.local; log lines with recipient or code: 0
+
+### CI on 4b1864d (PR #12 head before the DONE commit)
+https://github.com/vesta-12/OptiBuy/actions/runs/43548464029
+backend	pass	5m14s
+frontend	pass	2m47s

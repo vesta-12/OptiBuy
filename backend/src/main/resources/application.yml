@@ -1,6 +1,11 @@
 spring:
   application:
     name: optibuy-backend
+  task:
+    scheduling:
+      pool:
+        # B0-09: the outbound poll and three cleanups; with one thread a long cleanup would delay sending (audit F10)
+        size: 4
 
   # Secrets come only from the environment. Deliberately no defaults.
   datasource:
@@ -80,6 +85,10 @@ management:
       show-details: never
       probes:
         enabled: true
+  health:
+    mail:
+      # B0-09: a mail service that is down must not make the application unhealthy; the queue waits and retries.
+      enabled: false
 
 optibuy:
   security:
@@ -120,6 +129,40 @@ optibuy:
     cleanup:
       enabled: ${RATE_LIMIT_CLEANUP_ENABLED:true}
       interval: ${RATE_LIMIT_CLEANUP_INTERVAL:PT15M}
+      batch-size: 1000
+
+  # B0-09. Encrypted queue of e-mails and SMS; values: D-23, docs/development/tasks/B0-09.md.
+  # SMTP itself is Spring's: SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME, SPRING_MAIL_PASSWORD.
+  outbound:
+    # AES-256 keys, "id:base64,id:base64", each 32 random bytes (openssl rand -base64 32). Required, no default.
+    # Keep an old key listed while messages encrypted under it may still be waiting (max-ttl).
+    keys: ${OUTBOUND_KEYS}
+    active-key: ${OUTBOUND_ACTIVE_KEY}
+    default-ttl: ${OUTBOUND_DEFAULT_TTL:PT1H}
+    max-ttl: ${OUTBOUND_MAX_TTL:P1D}
+    mail:
+      # No mail service is chosen: off until one is configured.
+      enabled: ${MAIL_ENABLED:false}
+      from: ${MAIL_FROM:}
+      operation-timeout: ${MAIL_OPERATION_TIMEOUT:PT10S}
+    sms:
+      # No SMS provider is integrated: true stops the start.
+      enabled: ${SMS_ENABLED:false}
+    worker:
+      enabled: ${OUTBOUND_WORKER_ENABLED:true}
+      poll-interval: ${OUTBOUND_POLL_INTERVAL:PT1S}
+      concurrency: ${OUTBOUND_CONCURRENCY:2}
+      lease: ${OUTBOUND_LEASE:PT2M}
+    retry:
+      max-attempts: ${OUTBOUND_MAX_ATTEMPTS:6}
+      initial-delay: ${OUTBOUND_RETRY_INITIAL_DELAY:PT30S}
+      max-delay: ${OUTBOUND_RETRY_MAX_DELAY:PT15M}
+      jitter: 0.2
+    cleanup:
+      enabled: ${OUTBOUND_CLEANUP_ENABLED:true}
+      interval: ${OUTBOUND_CLEANUP_INTERVAL:PT1H}
+      # Finished messages keep no ciphertext; the rest of the row is kept this long.
+      retention: ${OUTBOUND_RETENTION:P30D}
       batch-size: 1000
 
 logging:

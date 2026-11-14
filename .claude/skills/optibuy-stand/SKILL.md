@@ -10,7 +10,7 @@ description: Поднять, пересобрать, проверить или �
 ## Поднять / пересобрать
 
 1. Docker Desktop должен работать: `docker info --format '{{.ServerVersion}}'`. Если ошибка `dockerDesktopLinuxEngine` — запустить `"C:\Program Files\Docker\Docker\Docker Desktop.exe"` и подождать ~30–60 с.
-2. `.env` в корне: если нет — `cp .env.example .env` (пароль локальный; `.env` не коммитить).
+2. `.env` в корне: если нет — `cp .env.example .env` (пароль локальный; `.env` не коммитить). Ключ очереди писем (`B0-09`) в примере нарочно пуст: удалить строку `OUTBOUND_KEYS=` и выполнить `echo "OUTBOUND_KEYS=k1:$(openssl rand -base64 32)" >> .env`. Без ключа `docker compose` не стартует («set OUTBOUND_KEYS in .env»). Письма стенда смотреть в Mailpit: http://127.0.0.1:8025.
 3. `docker compose up --build -d` (из корня репозитория; первая сборка 3–6 минут — запускать в фоне).
 4. Дождаться health: `docker compose ps` → все `healthy`/`running`.
 

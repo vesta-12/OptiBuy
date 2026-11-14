@@ -1,4 +1,4 @@
-# Local stand: PostgreSQL + Spring Boot backend + Nuxt frontend.
+# Local stand: PostgreSQL + Spring Boot backend + Nuxt frontend + Mailpit (catches all e-mail, sends nothing out).
 #   cp .env.example .env && docker compose up --build -d
 # Ports are bound to 127.0.0.1; the backend management port (8081, actuator health)
 # is never published to the host.
@@ -37,9 +37,20 @@ services:
       # B0-08: only the Nuxt proxy's fixed address may name the client in X-Forwarded-For. The host port
       # (127.0.0.1:8080) arrives from the network gateway, which is not trusted.
       TRUSTED_PROXIES: 172.30.0.10
+      # B0-09: the outbound queue. Mail goes to Mailpit, which keeps it locally (UI: http://127.0.0.1:8025).
+      OUTBOUND_KEYS: ${OUTBOUND_KEYS:?set OUTBOUND_KEYS in .env}
+      OUTBOUND_ACTIVE_KEY: ${OUTBOUND_ACTIVE_KEY:?set OUTBOUND_ACTIVE_KEY in .env}
+      MAIL_ENABLED: "true"
+      MAIL_FROM: noreply@optibuy.local
+      SPRING_MAIL_HOST: mailpit
+      SPRING_MAIL_PORT: "1025"
+      # No SMS provider is integrated (D-23); true would stop the start.
+      SMS_ENABLED: "false"
     depends_on:
       postgres:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     networks:
       - stand
     ports:
@@ -51,6 +62,13 @@ services:
       timeout: 5s
       retries: 30
       start_period: 40s
+
+  mailpit:
+    image: axllent/mailpit:v1.27.0
+    networks:
+      - stand
+    ports:
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
 
   frontend:
     build: ./frontend

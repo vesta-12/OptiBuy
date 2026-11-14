@@ -11,8 +11,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * and needs no updating when a module adds its own. It does not see a write that comes later than the request.
  * <p>
  * A table goes on the list below only with a reason, because whatever is on it can change unnoticed. Rate limit
- * counters ({@code B0-08}), an outbound queue ({@code B0-09}) and an audit log ({@code B1-11}) will need this, and
- * a background job must be off in every test that runs next to these checks.
+ * counters ({@code B0-08}) and an audit log ({@code B1-11}) need this; the outbound queue ({@code B0-09}) does not.
+ * A background job must be off in every test that runs next to these checks.
  */
 public final class DatabaseState {
 
@@ -20,6 +20,9 @@ public final class DatabaseState {
      * Sessions change with every request, and the history of Flyway is not data. So a refused delete of a session is not seen here.
      * {@code rate_limit_counter} (B0-08) changes by design on every login and registration, refused ones included: a failed
      * login must count. It holds only HMACs of addresses and e-mails, no business data, and the rate limit tests check it.
+     * {@code outbound_message} (B0-09) is deliberately <em>not</em> on the list: a queued e-mail or SMS is an effect of the
+     * request, and a refused request must not send one. Its worker and cleanup are off in the tests, so only a request can
+     * change it here.
      */
     private static final Set<String> NOT_DATA = Set.of("spring_session", "spring_session_attributes", "flyway_schema_history",
             "rate_limit_counter");

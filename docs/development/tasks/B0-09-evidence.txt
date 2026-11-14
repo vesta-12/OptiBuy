@@ -1,0 +1,99 @@
+B0-09 evidence. Commands run from backend/ with JDK 25.0.2; PostgreSQL 18.6 in Testcontainers (postgres:18-alpine).
+No secrets below: the stand key id is shown, the key is not.
+
+### Baseline on fc511ab (main, before B0-09): ./mvnw -B clean verify
+[INFO] Tests run: 1261, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+Database: jdbc:postgresql://localhost:<port>/test?loggerLevel=OFF (PostgreSQL 18.6)
+latest migration before the task: V004__rate_limit.sql
+
+### First full run (uncommitted work): 2 failures, 29 errors
+[ERROR] Tests run: 13, Failures: 1, Errors: 0, Skipped: 0, <<< FAILURE! -- in kz.optibuy.shared.outbound.OutboundConcurrencyTests
+[ERROR] Tests run: 7, Failures: 0, Errors: 7, Skipped: 0, <<< FAILURE! -- in kz.optibuy.shared.ratelimit.RateLimitConcurrencyTests
+[ERROR] Tests run: 5, Failures: 0, Errors: 5, Skipped: 0, <<< FAILURE! -- in kz.optibuy.shared.ratelimit.RateLimitEffectivenessTests
+[ERROR] Tests run: 17, Failures: 0, Errors: 17, Skipped: 0, <<< FAILURE! -- in kz.optibuy.shared.ratelimit.RateLimiterTests
+[ERROR] Tests run: 7, Failures: 1, Errors: 0, Skipped: 0, <<< FAILURE! -- in kz.optibuy.shared.security.RequestBodyLimitTests
+Cause 1: @DirtiesContext on OutboundWorkerMailpitTests closed its context, and with it the shared PostgreSQL container
+         (a bean of TestcontainersConfiguration): every later class lost its database (Connection refused).
+Cause 2: cleanupRunsAlongsideTheWorkers added the results of tasks by submission index, not by role.
+Fix: the worker of that context is stopped after the test instead; counters by role.
+
+### Full run on e9f3194 (code commit): ./mvnw -B clean verify
+[INFO] Tests run: 1337, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0 -- in kz.optibuy.shared.outbound.OutboundCipherTests
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0 -- in kz.optibuy.shared.outbound.OutboundConcurrencyTests
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0 -- in kz.optibuy.shared.outbound.OutboundDeliveryTests
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0 -- in kz.optibuy.shared.outbound.OutboundEffectivenessTests
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 -- in kz.optibuy.shared.outbound.OutboundLeakTests
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0 -- in kz.optibuy.shared.outbound.OutboundTransactionTests
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0 -- in kz.optibuy.shared.outbound.OutboundUnitTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 -- in kz.optibuy.shared.outbound.OutboundWorkerMailpitTests
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0 -- in kz.optibuy.shared.outbound.SmtpEmailSenderTests
+
+### Mutations of production code (restored afterwards), ./mvnw -B test -Dtest=<class>
+markSent without the lease token  -> OutboundConcurrencyTests: 1 failure (aStaleWorkerCannotOverwriteTheNewClaim)
+claim without FOR UPDATE SKIP LOCKED -> OutboundConcurrencyTests: 2 failures, 3 errors (manyWorkersOneMessageOneClaim,
+    manyWorkersRaceForOneAbandonedMessage, workersShareTheQueueWithoutOverlap, aLockedMessageIsSkippedNotWaitedFor, cleanupRunsAlongsideTheWorkers)
+AAD without the message id         -> OutboundCipherTests: 1 failure (theCiphertextIsBoundToItsMessageChannelAndKeyId)
+
+### Stand: docker compose -p optibuy-b009 up --build -d (fresh volume; the old pgdata volume untouched)
+backend healthy, mailpit healthy; Flyway: Migrating schema "public" to version "005 - outbound message"
+Independent writer of format 1 (scratch StandSeal.java, plain javax.crypto, key k1 from the local .env) inserted
+message 2cc87ccb-a226-4d67-9e46-7b59e8b54710 (EMAIL, category stand.check) directly into outbound_message:
+  row after ~1 s: SENT|attempts 1|failure null|payload null|key_id null|finished_at set
+  Mailpit: subject 'Проверка стенда B0-09', Message-ID 2cc87ccb-a226-4d67-9e46-7b59e8b54710@optibuy.local
+  backend log: outbound message 2cc87ccb-... channel=EMAIL category=stand.check attempt 1/6: ACCEPTED -> SENT
+  backend log lines containing the recipient or the code 424242: 0
+Same with one bit of the tag flipped (message 4d76a2f2-c496-40bd-a360-38f02a36d2c2):
+  row: FAILED|UNREADABLE|payload null; Mailpit messages to that recipient: 0
+  log: ERROR ... cannot be read (ciphertext does not authenticate ...); INFO ... UNREADABLE -> FAILED
+docker compose run backend with SMS_ENABLED=true:
+  Caused by: java.lang.IllegalStateException: SMS_ENABLED=true needs an SmsSender; no SMS provider is integrated yet
+
+### Independent audit of dcba22f: MERGEABLE, no blocking finding; F1-F11 fixed in 7d87fd8 (see B0-09.md section 18)
+
+### Full run on 7d87fd8 (audit fixes, last code commit): ./mvnw -B clean verify
+[INFO] Tests run: 1344, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+Queue classes: Cipher 11, Concurrency 14, Delivery 15, Effectiveness 7, Leak 3, Transaction 11, Unit 9, WorkerMailpit 1, SmtpEmailSender 12
+
+### Frontend (no frontend change): npm run check on e9f3194
+Test Files 38 passed (38); Tests 335 passed (335)
+
+### Stand rebuilt on d64b1cc (docker compose -p optibuy-b009 up --build -d)
+message bb3540fd-3068-4ddd-a3cb-7fcbc42e76a1 written by the independent StandSeal.java:
+  row: SENT|attempts 1|payload null|key_id null
+  Mailpit: 'Финальная проверка B0-09' | bb3540fd-3068-4ddd-a3cb-7fcbc42e76a1@optibuy.local
+  backend log: ... attempt 1/6: ACCEPTED -> SENT; lines with the recipient or the code: 0
+
+### Re-audit of dcba22f..d64b1cc: F1-F11 hold; R1 (stand: .env.example key refused) blocking, R2-R7 fixed in 3c646c0
+Copy of .env.example: docker compose config -> "required variable OUTBOUND_KEYS is missing a value: set OUTBOUND_KEYS in .env";
+after the openssl step of the stand skill: config ok.
+Mutations: no quitwait=false -> anAcceptedMessageStaysAcceptedWhenQuitHangs fails;
+           TLS sockets not recorded -> anSmtpsHandshakeThatDribblesIsCutOffAtTheDeadline fails.
+
+### Full run on 3c646c0 (last code commit): ./mvnw -B clean verify
+[INFO] Tests run: 1349, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+### Stand rebuilt on 3c646c0
+message 5fa14e84-c2aa-4f22-ab29-a5d8ea842c7d (independent StandSeal.java): SENT|attempts 1|payload null;
+Mailpit: 'Стенд B0-09, финал' | 5fa14e84-c2aa-4f22-ab29-a5d8ea842c7d@optibuy.local; log lines with recipient or code: 0
+
+### Final re-audit of d64b1cc..33b1e03: MERGEABLE (88 queue tests, 4 mutations caught); N1 fixed in 9e1876f
+Racy test found while checking N1: aStarttlsHandshakeThatDribblesIsCutOffAtTheDeadline failed once in 9 class runs
+(CONNECTION after 1.5 s): the test server sent TLS bytes before the client's hello. Fixed; 15 runs in a row green.
+
+### Full run on 9e1876f (last code commit): ./mvnw -B clean verify
+[INFO] Tests run: 1349, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+### Stand rebuilt on 9e1876f
+message fc941538-be4b-4a07-9979-e0069490ced1 (independent StandSeal.java): SENT|1|true (status|attempts|payload erased)
+Mailpit: Стенд 9e1876f | fc941538-be4b-4a07-9979-e0069490ced1@optibuy.local; log lines with recipient or code: 0
+
+### CI on 4b1864d (PR #12 head before the DONE commit)
+https://github.com/vesta-12/OptiBuy/actions/runs/43548464029
+backend	pass	5m14s
+frontend	pass	2m47s

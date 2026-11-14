@@ -79,6 +79,8 @@ type CartSummary = Pick<Cart, 'id' | 'title' | 'branch' | 'status' | 'updatedAt'
 | `PATCH …/carts/{cartId}/items/{itemId}` | частичный `CartItem` + `cartVersion` → `Cart`; свободную позицию можно связать с товаром: `{kind: 'CATALOG', productId}` | план | F-PRC-04, 07 |
 | `DELETE …/carts/{cartId}/items/{itemId}?cartVersion=` | → `Cart` | план | F-PRC-04 |
 
+`productId`, которого нет или который скрыт от кафе (товар неопубликованного поставщика, см. [03](03-catalog.md)), в `POST …/items` и `PATCH …/items/{itemId}` даёт `404 NOT_FOUND`, как прямой запрос к товару: существование скрытого товара не раскрывается.
+
 Правила:
 - Любое изменение позиций, филиала или ограничений у `CALCULATED` переводит потребность в `RECALCULATION_REQUIRED`; `latestCalculation.stale` становится `true` (`C-02`, `C-06`).
 - Все изменения элементов передают `cartVersion` и возвращают весь `Cart` с новым `version`. Фронтенд хранит один источник правды.

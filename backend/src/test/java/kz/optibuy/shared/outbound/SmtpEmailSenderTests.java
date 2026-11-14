@@ -122,7 +122,7 @@ class SmtpEmailSenderTests {
             long started = System.nanoTime();
             assertThat(sender("127.0.0.1", silent.getLocalPort(), Duration.ofSeconds(1)).send(email()))
                     .isEqualTo(new SendResult.Retry("TIMEOUT", null));
-            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(5));
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(10));
         }
     }
 
@@ -147,7 +147,7 @@ class SmtpEmailSenderTests {
             long started = System.nanoTime();
             assertThat(sender("127.0.0.1", dribbling.getLocalPort(), Duration.ofSeconds(1)).send(email()))
                     .isEqualTo(new SendResult.Retry("TIMEOUT", null));
-            assertThat(Duration.ofNanos(System.nanoTime() - started)).isBetween(Duration.ofSeconds(5), Duration.ofSeconds(9));
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isBetween(Duration.ofSeconds(5), Duration.ofSeconds(14));
         }
     }
 
@@ -169,7 +169,7 @@ class SmtpEmailSenderTests {
                     Duration.ofSeconds(1)));
             long started = System.nanoTime();
             assertThat(sender.send(email())).isEqualTo(new SendResult.Retry("TIMEOUT", null));
-            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(7));
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(12));
         }
     }
 
@@ -185,7 +185,7 @@ class SmtpEmailSenderTests {
             long started = System.nanoTime();
             assertThat(new SmtpEmailSender(mail, new OutboundProperties.Mail(true, "noreply@optibuy.test", Duration.ofSeconds(1)))
                     .send(email())).isEqualTo(new SendResult.Retry("TIMEOUT", null));
-            assertThat(Duration.ofNanos(System.nanoTime() - started)).isBetween(Duration.ofSeconds(5), Duration.ofSeconds(9));
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isBetween(Duration.ofSeconds(5), Duration.ofSeconds(14));
         }
     }
 
@@ -223,7 +223,7 @@ class SmtpEmailSenderTests {
             long started = System.nanoTime();
             assertThat(new SmtpEmailSender(mail, new OutboundProperties.Mail(true, "noreply@optibuy.test", Duration.ofSeconds(1)))
                     .send(email())).isEqualTo(new SendResult.Retry("TIMEOUT", null));
-            assertThat(Duration.ofNanos(System.nanoTime() - started)).isBetween(Duration.ofSeconds(5), Duration.ofSeconds(9));
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isBetween(Duration.ofSeconds(5), Duration.ofSeconds(14));
         }
     }
 

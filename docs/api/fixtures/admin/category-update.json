@@ -1,0 +1,36 @@
+{
+  "endpoint": "PATCH /api/admin/categories/{id}",
+  "status": 200,
+  "type": "AdminCategory",
+  "description": "Добавлен перевод названия; version увеличен.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000811",
+    "parentId": null,
+    "name": {
+      "ru": "Молочные продукты",
+      "kk": "Сүт өнімдері"
+    },
+    "slug": "dairy",
+    "sortOrder": 10,
+    "attributeDefs": [],
+    "requiredDocuments": [
+      {
+        "documentType": "QUALITY_CERT",
+        "mandatory": true,
+        "note": null
+      }
+    ],
+    "version": 4,
+    "archived": false,
+    "createdAt": "2026-11-10T09:00:00Z",
+    "updatedAt": "2026-11-14T09:00:00Z",
+    "createdBy": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+      "displayName": "Оператор Данияр К."
+    },
+    "updatedBy": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000803",
+      "displayName": "Оператор Мадина Т."
+    }
+  }
+}

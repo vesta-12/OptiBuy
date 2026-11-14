@@ -1,0 +1,87 @@
+{
+  "endpoint": "GET /api/admin/suppliers",
+  "status": 200,
+  "type": "Page<AdminSupplierProfile>",
+  "description": "Профили без регистрации: с контактами и без.",
+  "body": {
+    "items": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000861",
+        "managed": false,
+        "name": "Алма Фрукт",
+        "legalName": "ТОО «Алма Фрукт»",
+        "bin": "990140000123",
+        "address": "Алматы, ул. Рыскулова, 1",
+        "description": {
+          "ru": "Фрукты и овощи оптом",
+          "kk": null
+        },
+        "categoryIds": [
+          "0192f0a0-7c3e-7a10-8b11-000000000811",
+          "0192f0a0-7c3e-7a10-8b11-000000000813"
+        ],
+        "contacts": [
+          {
+            "kind": "WHATSAPP",
+            "value": "+77010000100",
+            "label": "Отдел продаж",
+            "preferred": true
+          }
+        ],
+        "source": {
+          "kind": "OPERATOR",
+          "label": "Публичный прайс от 01.11.2026",
+          "url": null
+        },
+        "isDemo": true,
+        "offersCount": 14,
+        "version": 2,
+        "archived": false,
+        "createdAt": "2026-11-10T09:00:00Z",
+        "updatedAt": "2026-11-10T09:00:00Z",
+        "createdBy": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+          "displayName": "Оператор Данияр К."
+        },
+        "updatedBy": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+          "displayName": "Оператор Данияр К."
+        }
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000862",
+        "managed": false,
+        "name": "Базар-Опт",
+        "legalName": null,
+        "bin": null,
+        "address": null,
+        "description": null,
+        "categoryIds": [],
+        "contacts": [],
+        "source": {
+          "kind": "OPERATOR",
+          "label": null,
+          "url": null
+        },
+        "isDemo": false,
+        "offersCount": 0,
+        "version": 0,
+        "archived": false,
+        "createdAt": "2026-11-10T09:00:00Z",
+        "updatedAt": "2026-11-10T09:00:00Z",
+        "createdBy": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000803",
+          "displayName": "Оператор Мадина Т."
+        },
+        "updatedBy": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000803",
+          "displayName": "Оператор Мадина Т."
+        }
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 2,
+    "totalPages": 1
+  }
+}

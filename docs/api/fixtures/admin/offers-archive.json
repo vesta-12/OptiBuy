@@ -1,0 +1,11 @@
+{
+  "endpoint": "POST /api/admin/suppliers/{supplierId}/offers/archive",
+  "status": 200,
+  "type": "{ archived: Uuid[] }",
+  "description": "Предложения перенесены в архив.",
+  "body": {
+    "archived": [
+      "0192f0a0-7c3e-7a10-8b11-000000000616"
+    ]
+  }
+}

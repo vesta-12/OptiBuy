@@ -21,6 +21,7 @@
         ],
         "baseUnit": "KG",
         "imageUrl": "https://cdn.optibuy.example/img/flour-premium.webp",
+        "reviewStatus": "VERIFIED",
         "isDemo": true,
         "offers": {
           "count": 1,

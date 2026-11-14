@@ -1,0 +1,20 @@
+{
+  "endpoint": "POST …/carts",
+  "status": 400,
+  "type": "Problem",
+  "description": "Участник с ограниченной областью создаёт потребность без филиала (G-4).",
+  "body": {
+    "title": "Bad Request",
+    "status": 400,
+    "detail": "Выберите филиал: вам доступны только некоторые филиалы.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/carts",
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "field": "branchId",
+        "message": "Выберите один из доступных вам филиалов"
+      }
+    ],
+    "requestId": "d3b07384-d9a0-4c9e-a6b1-000000000014"
+  }
+}

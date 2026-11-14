@@ -1,0 +1,33 @@
+{
+  "endpoint": "GET …/catalog/products/{productId}",
+  "status": 200,
+  "type": "ProductDetail",
+  "description": "Товар создал поставщик, оператор его ещё не проверил: reviewStatus UNREVIEWED. Кафе видит товар сразу; интерфейс показывает отметку «Не проверено оператором».",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-0000000003a1",
+    "name": "Микрозелень, смесь",
+    "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000312",
+    "categoryName": "Овощи",
+    "brand": null,
+    "attributes": [],
+    "baseUnit": "KG",
+    "imageUrl": null,
+    "reviewStatus": "UNREVIEWED",
+    "isDemo": false,
+    "offers": {
+      "count": 1,
+      "inZoneCount": 1,
+      "priceFrom": {
+        "amount": {
+          "amount": "9800.00",
+          "currency": "KZT"
+        },
+        "per": "KG",
+        "offerId": "0192f0a0-7c3e-7a10-8b11-0000000003a2"
+      },
+      "hasPrivate": false
+    },
+    "description": null,
+    "attributeDefs": []
+  }
+}

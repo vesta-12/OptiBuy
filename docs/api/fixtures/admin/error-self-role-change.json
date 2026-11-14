@@ -1,0 +1,14 @@
+{
+  "endpoint": "PATCH /api/admin/staff/{userId}",
+  "status": 409,
+  "type": "Problem",
+  "description": "Администратор меняет свою роль.",
+  "body": {
+    "status": 409,
+    "title": "Conflict",
+    "detail": "Нельзя менять или снимать собственную служебную роль.",
+    "instance": "/api/admin/staff/0192f0a0-7c3e-7a10-8b11-000000000802",
+    "code": "SELF_ROLE_CHANGE",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-0000000008e5"
+  }
+}

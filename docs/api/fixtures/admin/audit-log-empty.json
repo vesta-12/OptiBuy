@@ -1,0 +1,13 @@
+{
+  "endpoint": "GET /api/admin/audit-log",
+  "status": 200,
+  "type": "Page<AuditEntry>",
+  "description": "Фильтр не нашёл записей.",
+  "body": {
+    "items": [],
+    "page": 0,
+    "size": 20,
+    "totalElements": 0,
+    "totalPages": 0
+  }
+}

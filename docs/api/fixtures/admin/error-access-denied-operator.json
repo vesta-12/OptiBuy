@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET /api/admin/audit-log",
+  "status": 403,
+  "type": "Problem",
+  "description": "OPERATOR открывает путь PLATFORM_ADMIN.",
+  "body": {
+    "status": 403,
+    "title": "Forbidden",
+    "detail": "Недостаточно прав для этого действия.",
+    "instance": "/api/admin/audit-log",
+    "code": "ACCESS_DENIED",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-0000000008d6"
+  }
+}

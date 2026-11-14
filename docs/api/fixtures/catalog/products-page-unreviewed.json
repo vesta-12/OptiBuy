@@ -1,0 +1,71 @@
+{
+  "endpoint": "GET …/catalog/products",
+  "status": 200,
+  "type": "Page<ProductSummary>",
+  "description": "В выдаче рядом товар каталога (VERIFIED) и товар, созданный поставщиком (UNREVIEWED); непроверенный не скрыт.",
+  "body": {
+    "items": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000301",
+        "name": "Молоко 3,2 %",
+        "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000311",
+        "categoryName": "Молочные продукты",
+        "brand": null,
+        "attributes": [
+          {
+            "key": "fat_percent",
+            "name": "Жирность",
+            "value": "3.2",
+            "display": "3,2 %"
+          }
+        ],
+        "baseUnit": "L",
+        "imageUrl": null,
+        "reviewStatus": "VERIFIED",
+        "isDemo": false,
+        "offers": {
+          "count": 5,
+          "inZoneCount": 2,
+          "priceFrom": {
+            "amount": {
+              "amount": "1100.00",
+              "currency": "KZT"
+            },
+            "per": "L",
+            "offerId": "0192f0a0-7c3e-7a10-8b11-000000000334"
+          },
+          "hasPrivate": true
+        }
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-0000000003a1",
+        "name": "Микрозелень, смесь",
+        "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000312",
+        "categoryName": "Овощи",
+        "brand": null,
+        "attributes": [],
+        "baseUnit": "KG",
+        "imageUrl": null,
+        "reviewStatus": "UNREVIEWED",
+        "isDemo": false,
+        "offers": {
+          "count": 1,
+          "inZoneCount": 1,
+          "priceFrom": {
+            "amount": {
+              "amount": "9800.00",
+              "currency": "KZT"
+            },
+            "per": "KG",
+            "offerId": "0192f0a0-7c3e-7a10-8b11-0000000003a2"
+          },
+          "hasPrivate": false
+        }
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 2,
+    "totalPages": 1
+  }
+}

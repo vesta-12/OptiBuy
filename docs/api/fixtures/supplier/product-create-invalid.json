@@ -1,0 +1,24 @@
+{
+  "endpoint": "POST …/supplier/products",
+  "status": 400,
+  "type": "Problem",
+  "description": "Не заполнены обязательные поля нового товара.",
+  "body": {
+    "title": "Bad Request",
+    "status": 400,
+    "detail": "Некорректные данные запроса.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000002/supplier/products",
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "field": "name.ru",
+        "message": "Укажите название"
+      },
+      {
+        "field": "baseUnit",
+        "message": "Укажите базовую единицу"
+      }
+    ],
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000055"
+  }
+}

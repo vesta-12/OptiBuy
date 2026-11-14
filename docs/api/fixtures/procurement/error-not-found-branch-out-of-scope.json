@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST …/carts",
+  "status": 404,
+  "type": "Problem",
+  "description": "Филиал вне области участника, как чужой, даёт 404 (G-4).",
+  "body": {
+    "title": "Not Found",
+    "status": 404,
+    "detail": "Филиал не найден.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/carts",
+    "code": "NOT_FOUND",
+    "requestId": "d3b07384-d9a0-4c9e-a6b1-000000000015"
+  }
+}

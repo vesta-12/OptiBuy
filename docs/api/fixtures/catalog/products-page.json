@@ -21,6 +21,7 @@
         ],
         "baseUnit": "L",
         "imageUrl": null,
+        "reviewStatus": "VERIFIED",
         "isDemo": false,
         "offers": {
           "count": 5,
@@ -52,6 +53,7 @@
         ],
         "baseUnit": "KG",
         "imageUrl": null,
+        "reviewStatus": "VERIFIED",
         "isDemo": false,
         "offers": {
           "count": 1,
@@ -76,6 +78,7 @@
         ],
         "baseUnit": "KG",
         "imageUrl": "https://cdn.optibuy.example/img/flour-premium.webp",
+        "reviewStatus": "VERIFIED",
         "isDemo": true,
         "offers": {
           "count": 1,

@@ -1,0 +1,14 @@
+{
+  "endpoint": "PATCH /api/admin/categories/{id}",
+  "status": 409,
+  "type": "Problem",
+  "description": "Устаревший version: категорию уже правил другой оператор.",
+  "body": {
+    "status": 409,
+    "title": "Conflict",
+    "detail": "Данные уже изменены. Обновите страницу и повторите.",
+    "instance": "/api/admin/categories/0192f0a0-7c3e-7a10-8b11-000000000811",
+    "code": "CONCURRENT_MODIFICATION",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-0000000008da"
+  }
+}

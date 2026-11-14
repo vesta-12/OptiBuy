@@ -1,0 +1,14 @@
+{
+  "endpoint": "PATCH /api/admin/suppliers/{supplierId}",
+  "status": 404,
+  "type": "Problem",
+  "description": "Профиль уже управляется организацией и служебным путям недоступен.",
+  "body": {
+    "status": 404,
+    "title": "Not Found",
+    "detail": "Профиль не найден.",
+    "instance": "/api/admin/suppliers/0192f0a0-7c3e-7a10-8b11-000000000864",
+    "code": "NOT_FOUND",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-0000000008d4"
+  }
+}

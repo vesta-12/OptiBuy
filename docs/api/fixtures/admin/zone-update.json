@@ -1,0 +1,31 @@
+{
+  "endpoint": "PATCH /api/admin/delivery-zones/{id}",
+  "status": 200,
+  "type": "AdminDeliveryZone",
+  "description": "Зона обновлена.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000821",
+    "city": "ALMATY",
+    "name": {
+      "ru": "Алматы, Алмалинский район",
+      "kk": "Алматы, Алмалы ауданы"
+    },
+    "description": {
+      "ru": "Центр города",
+      "kk": null
+    },
+    "sortOrder": 10,
+    "version": 2,
+    "archived": false,
+    "createdAt": "2026-11-10T09:00:00Z",
+    "updatedAt": "2026-11-10T09:00:00Z",
+    "createdBy": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+      "displayName": "Оператор Данияр К."
+    },
+    "updatedBy": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+      "displayName": "Оператор Данияр К."
+    }
+  }
+}

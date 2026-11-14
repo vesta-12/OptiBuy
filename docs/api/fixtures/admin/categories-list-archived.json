@@ -1,0 +1,38 @@
+{
+  "endpoint": "GET /api/admin/categories",
+  "status": 200,
+  "type": "Page<AdminCategory>",
+  "description": "archived=true: только архивные.",
+  "body": {
+    "items": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000814",
+        "parentId": null,
+        "name": {
+          "ru": "Устаревшая категория",
+          "kk": null
+        },
+        "slug": "legacy",
+        "sortOrder": 99,
+        "attributeDefs": [],
+        "requiredDocuments": [],
+        "version": 4,
+        "archived": true,
+        "createdAt": "2026-11-10T09:00:00Z",
+        "updatedAt": "2026-11-11T09:00:00Z",
+        "createdBy": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+          "displayName": "Оператор Данияр К."
+        },
+        "updatedBy": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+          "displayName": "Оператор Данияр К."
+        }
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 1,
+    "totalPages": 1
+  }
+}

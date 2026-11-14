@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST …/supplier/offers",
+  "status": 409,
+  "type": "Problem",
+  "description": "Предложение привязано к непроверенному товару другого поставщика (U-05).",
+  "body": {
+    "title": "Conflict",
+    "status": 409,
+    "detail": "Этот товар создал другой поставщик, и оператор его ещё не проверил. Привязать к нему предложение пока нельзя.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000002/supplier/offers",
+    "code": "PRODUCT_NOT_REVIEWED",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000054"
+  }
+}

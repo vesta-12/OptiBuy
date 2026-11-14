@@ -1,0 +1,14 @@
+{
+  "endpoint": "PATCH /api/admin/staff/{userId}",
+  "status": 409,
+  "type": "Problem",
+  "description": "Понижение единственного PLATFORM_ADMIN.",
+  "body": {
+    "status": 409,
+    "title": "Conflict",
+    "detail": "Нельзя снять или понизить последнего администратора платформы.",
+    "instance": "/api/admin/staff/0192f0a0-7c3e-7a10-8b11-000000000807",
+    "code": "LAST_PLATFORM_ADMIN",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-0000000008e4"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST …/supplier/verification-requests",
+  "status": 409,
+  "type": "Problem",
+  "description": "Профиль уже присоединила другая организация; автоматически он не передаётся (G-9).",
+  "body": {
+    "title": "Conflict",
+    "status": 409,
+    "detail": "Этот профиль уже принадлежит другой организации.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000002/supplier/verification-requests",
+    "code": "PROFILE_ALREADY_CLAIMED",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000053"
+  }
+}

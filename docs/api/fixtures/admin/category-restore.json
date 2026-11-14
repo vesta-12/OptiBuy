@@ -1,0 +1,30 @@
+{
+  "endpoint": "POST /api/admin/categories/{id}/restore",
+  "status": 200,
+  "type": "AdminCategory",
+  "description": "Категория восстановлена.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000814",
+    "parentId": null,
+    "name": {
+      "ru": "Устаревшая категория",
+      "kk": null
+    },
+    "slug": "legacy",
+    "sortOrder": 99,
+    "attributeDefs": [],
+    "requiredDocuments": [],
+    "version": 5,
+    "archived": false,
+    "createdAt": "2026-11-10T09:00:00Z",
+    "updatedAt": "2026-11-11T09:00:00Z",
+    "createdBy": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+      "displayName": "Оператор Данияр К."
+    },
+    "updatedBy": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+      "displayName": "Оператор Данияр К."
+    }
+  }
+}

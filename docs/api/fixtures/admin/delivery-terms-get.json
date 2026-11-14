@@ -1,0 +1,83 @@
+{
+  "endpoint": "GET /api/admin/suppliers/{supplierId}/delivery-terms",
+  "status": 200,
+  "type": "DeliveryTerms",
+  "description": "Условия доставки: бесплатно от порога, фиксированная цена, по договорённости и неизвестная стоимость.",
+  "body": {
+    "zones": [
+      {
+        "zoneId": "0192f0a0-7c3e-7a10-8b11-000000000401",
+        "zoneName": "Алмалинский район",
+        "cost": {
+          "kind": "FREE_FROM",
+          "threshold": {
+            "amount": "50000.00",
+            "currency": "KZT"
+          },
+          "otherwise": {
+            "amount": "2000.00",
+            "currency": "KZT"
+          }
+        },
+        "leadTimeDays": 1,
+        "deliveryDays": [
+          "MON",
+          "WED",
+          "FRI"
+        ],
+        "cutoffTime": "14:00"
+      },
+      {
+        "zoneId": "0192f0a0-7c3e-7a10-8b11-000000000402",
+        "zoneName": "Бостандыкский район",
+        "cost": {
+          "kind": "FIXED",
+          "cost": {
+            "amount": "3000.00",
+            "currency": "KZT"
+          }
+        },
+        "leadTimeDays": 2,
+        "deliveryDays": [
+          "TUE",
+          "FRI"
+        ],
+        "cutoffTime": null
+      },
+      {
+        "zoneId": "0192f0a0-7c3e-7a10-8b11-000000000403",
+        "zoneName": "Ауэзовский район",
+        "cost": {
+          "kind": "BY_AGREEMENT"
+        },
+        "leadTimeDays": null,
+        "deliveryDays": null,
+        "cutoffTime": null
+      },
+      {
+        "zoneId": "0192f0a0-7c3e-7a10-8b11-000000000404",
+        "zoneName": "Медеуский район",
+        "cost": {
+          "kind": "UNKNOWN"
+        },
+        "leadTimeDays": null,
+        "deliveryDays": null,
+        "cutoffTime": null
+      }
+    ],
+    "minimumOrder": {
+      "kind": "AMOUNT",
+      "amount": {
+        "amount": "30000.00",
+        "currency": "KZT"
+      },
+      "includesDelivery": "NO"
+    },
+    "notes": {
+      "ru": "Доставка в день заказа при заказе до 14:00",
+      "kk": null
+    },
+    "updatedAt": "2026-11-03T08:00:00Z",
+    "version": 2
+  }
+}

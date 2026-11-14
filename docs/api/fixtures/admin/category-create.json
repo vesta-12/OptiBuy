@@ -1,0 +1,70 @@
+{
+  "endpoint": "POST /api/admin/categories",
+  "status": 201,
+  "type": "AdminCategory",
+  "description": "Новая подкатегория с характеристиками.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000812",
+    "parentId": "0192f0a0-7c3e-7a10-8b11-000000000811",
+    "name": {
+      "ru": "Молоко и сливки",
+      "kk": null
+    },
+    "slug": "milk-cream",
+    "sortOrder": 10,
+    "attributeDefs": [
+      {
+        "key": "fat_percent",
+        "name": {
+          "ru": "Жирность",
+          "kk": "Майлылығы"
+        },
+        "type": "NUMBER",
+        "unit": "%",
+        "options": null,
+        "filterable": true,
+        "matchRelevant": true
+      },
+      {
+        "key": "treatment",
+        "name": {
+          "ru": "Обработка",
+          "kk": null
+        },
+        "type": "ENUM",
+        "unit": null,
+        "options": [
+          {
+            "value": "pasteurized",
+            "label": {
+              "ru": "пастеризованное",
+              "kk": null
+            }
+          },
+          {
+            "value": "uht",
+            "label": {
+              "ru": "ультрапастеризованное",
+              "kk": null
+            }
+          }
+        ],
+        "filterable": true,
+        "matchRelevant": false
+      }
+    ],
+    "requiredDocuments": [],
+    "version": 1,
+    "archived": false,
+    "createdAt": "2026-11-10T09:00:00Z",
+    "updatedAt": "2026-11-10T09:00:00Z",
+    "createdBy": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+      "displayName": "Оператор Данияр К."
+    },
+    "updatedBy": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+      "displayName": "Оператор Данияр К."
+    }
+  }
+}

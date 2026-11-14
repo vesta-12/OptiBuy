@@ -1,0 +1,13 @@
+{
+  "endpoint": "GET /api/admin/suppliers",
+  "status": 200,
+  "type": "Page<AdminSupplierProfile>",
+  "description": "Профилей пока нет.",
+  "body": {
+    "items": [],
+    "page": 0,
+    "size": 20,
+    "totalElements": 0,
+    "totalPages": 0
+  }
+}

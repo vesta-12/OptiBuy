@@ -1,0 +1,29 @@
+{
+  "endpoint": "POST /api/organizations/{orgId}/branches/{branchId}/archive",
+  "status": 200,
+  "type": "Branch",
+  "description": "Последний активный филиал архивирован: основного больше нет, история сохраняется, новый расчёт потребует активной точки доставки (G-12).",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-0000000000c1",
+    "name": "Кафе на Абая",
+    "address": {
+      "city": "ALMATY",
+      "street": "ул. Абая",
+      "building": "10",
+      "unit": null,
+      "comment": "Разгрузка со двора, вход справа",
+      "location": {
+        "lat": 43.2389,
+        "lng": 76.9455
+      }
+    },
+    "deliveryZoneId": "0192f0a0-7c3e-7a10-8b11-000000000501",
+    "deliveryZoneName": "Алматы, центр",
+    "contactName": "Айгерим С.",
+    "contactPhone": "+77010000001",
+    "deliveryNotes": "Принимаем с 7:00 до 10:00",
+    "isDefault": false,
+    "archived": true,
+    "version": 3
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "endpoint": "POST /api/admin/products/{id}/merge",
+  "status": 200,
+  "type": "ProductMergeResult",
+  "description": "Дубль объединён с проверенным товаром: два предложения перенесены.",
+  "body": {
+    "source": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000843",
+      "name": {
+        "ru": "Молоко 3.2%",
+        "kk": null
+      },
+      "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000812",
+      "brand": null,
+      "attributes": [
+        {
+          "key": "fat_percent",
+          "value": "3.2"
+        }
+      ],
+      "baseUnit": "L",
+      "synonyms": {
+        "ru": [],
+        "kk": []
+      },
+      "description": null,
+      "imageUrl": null,
+      "isDemo": false,
+      "reviewStatus": "UNREVIEWED",
+      "origin": {
+        "kind": "SUPPLIER",
+        "supplierOrganizationId": "0192f0a0-7c3e-7a10-8b11-000000000871"
+      },
+      "reviewedAt": null,
+      "reviewedBy": null,
+      "mergedIntoProductId": "0192f0a0-7c3e-7a10-8b11-000000000841",
+      "offersCount": 0,
+      "version": 1,
+      "archived": true,
+      "createdAt": "2026-11-13T08:00:00Z",
+      "updatedAt": "2026-11-14T09:30:00Z",
+      "createdBy": {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000806",
+        "displayName": "Менеджер каталога Алма Молоко"
+      },
+      "updatedBy": {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+        "displayName": "Оператор Данияр К."
+      }
+    },
+    "target": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000841",
+      "name": {
+        "ru": "Молоко 3,2 %",
+        "kk": "Сүт 3,2 %"
+      },
+      "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000812",
+      "brand": null,
+      "attributes": [
+        {
+          "key": "fat_percent",
+          "value": "3.2"
+        }
+      ],
+      "baseUnit": "L",
+      "synonyms": {
+        "ru": [
+          "молоко коровье"
+        ],
+        "kk": [
+          "сүт"
+        ]
+      },
+      "description": {
+        "ru": "Коровье молоко для кухни и бариста",
+        "kk": null
+      },
+      "imageUrl": null,
+      "isDemo": false,
+      "reviewStatus": "VERIFIED",
+      "origin": {
+        "kind": "OPERATOR"
+      },
+      "reviewedAt": "2026-11-10T09:00:00Z",
+      "reviewedBy": {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+        "displayName": "Оператор Данияр К."
+      },
+      "mergedIntoProductId": null,
+      "offersCount": 7,
+      "version": 3,
+      "archived": false,
+      "createdAt": "2026-11-10T09:00:00Z",
+      "updatedAt": "2026-11-10T09:00:00Z",
+      "createdBy": {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+        "displayName": "Оператор Данияр К."
+      },
+      "updatedBy": {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
+        "displayName": "Оператор Данияр К."
+      }
+    },
+    "movedOffers": 2
+  }
+}

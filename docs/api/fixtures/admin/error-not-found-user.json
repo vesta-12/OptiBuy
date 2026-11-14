@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST /api/admin/staff",
+  "status": 404,
+  "type": "Problem",
+  "description": "Сотрудник назначает роль неизвестному пользователю.",
+  "body": {
+    "status": 404,
+    "title": "Not Found",
+    "detail": "Пользователь не найден.",
+    "instance": "/api/admin/staff",
+    "code": "NOT_FOUND",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-0000000008d3"
+  }
+}

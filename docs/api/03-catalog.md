@@ -1,6 +1,6 @@
 # 03 · Каталог и поставщики — сторона кафе
 
-Модули BE: `catalog`, `supplier`, `delivery`, `relationships` (только флаг «мой поставщик», через `SupplierRelationLookup`). Функции: F-CAT-*. Истории: `C-02`, `C-03`, `C-05`, `C-08`, `C-09`. Решения: `D-08`, `D-09`, `K-1`.
+Модули BE: `catalog`, `supplier`, `delivery`, `relationships` (только флаг «мой поставщик», через `SupplierRelationLookup`). Функции: F-CAT-*. Истории: `C-02`, `C-03`, `C-05`, `C-08`, `C-09`. Решения: `D-08`, `D-09`, `K-1`, `U-05`.
 
 Все пути — внутри кафе: `/api/organizations/{cafeOrgId}/…`, право `CATALOG_READ`. Так сервер знает, чьи **личные** предложения можно показать: публичные плюс личные этого кафе (T-05). Параметр `branchId` (необязательный) — филиал кафе. По нему сервер считает покрытие зоной доставки; чужой `branchId` → `404`.
 
@@ -47,6 +47,12 @@ type Offer = {
   isDemo: boolean
 }
 
+/**
+ * Проверка товара оператором (U-05). UNREVIEWED — товар создал поставщик, оператор его ещё не проверил.
+ * Остальные товары каталога — VERIFIED.
+ */
+type ProductReviewStatus = 'VERIFIED' | 'UNREVIEWED'
+
 type ProductSummary = {
   id: Uuid
   name: string
@@ -56,6 +62,7 @@ type ProductSummary = {
   attributes: AttributeValue[]
   baseUnit: MeasureUnit
   imageUrl: string | null
+  reviewStatus: ProductReviewStatus        // UNREVIEWED — данные от поставщика, не проверены оператором
   isDemo: boolean
   offers: {
     count: number
@@ -69,6 +76,8 @@ type ProductDetail = ProductSummary & { description: string | null; attributeDef
 
 Правила для фронтенда:
 - `priceFrom` подписывается «от …», а не «лучшая цена».
+- `reviewStatus: 'UNREVIEWED'` — товар создал поставщик, оператор его ещё не проверил. Он **виден кафе сразу** и не скрывается из поиска. Интерфейс показывает отметку «Не проверено оператором» и подпись «Данные от поставщика» на карточке и в списке. Такой товар можно добавить в потребность; соответствие предложений по нему расчёт оценивает как обычно. Отметка исчезает, когда оператор проверит товар (`VERIFIED`).
+- У `UNREVIEWED`-товара предложения только от поставщика, который его создал: другие поставщики не могут привязывать к нему предложения до проверки (`409 PRODUCT_NOT_REVIEWED`, см. [06](06-supplier.md)). Оператор проверяет, правит или объединяет такой товар с существующим (см. [08](08-admin.md)).
 - Неизвестная цена (`price.amount === null`) показывается через `OPrice` как «Цена не указана» и никогда не становится 0.
 - `priceStatus`, `availability` и `zoneCoverage` — три независимых факта. Их нельзя сводить в один зелёный значок (§7.3).
 

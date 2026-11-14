@@ -121,7 +121,7 @@ class AuthFlowTests extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
         unknownEmail.andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
-        assertThat(body(unknownEmail)).isEqualTo(body(wrongPassword));
+        assertThat(bodyWithoutRequestId(unknownEmail)).isEqualTo(bodyWithoutRequestId(wrongPassword));
         assertThat(unknownEmail.andReturn().getResponse().getHeaderNames())
                 .isEqualTo(wrongPassword.andReturn().getResponse().getHeaderNames());
         assertThat(ApiClient.sessionSetCookies(wrongPassword)).isEmpty();

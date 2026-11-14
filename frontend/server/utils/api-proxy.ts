@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { Readable } from 'node:stream'
 
 /**
@@ -49,23 +50,36 @@ export function readAtMost(stream: Readable, max: number): Promise<Buffer> {
   })
 }
 
+const REQUEST_ID = /^[A-Za-z0-9._-]{1,64}$/
+
+/**
+ * The request id (B0-10, D-24), by the backend's rule: the client's X-Request-Id if it is a plain token of at most 64
+ * characters, otherwise a new UUID. Chosen here, so that the 413 this proxy answers itself carries an id as well.
+ */
+export function requestId(fromClient: string | string[] | undefined): string {
+  const value = Array.isArray(fromClient) ? undefined : fromClient
+  return value !== undefined && REQUEST_ID.test(value) ? value : randomUUID()
+}
+
 /**
  * Headers for the backend: the client's own, without the length of a body that is now re-sent from memory, and
  * with X-Forwarded-For replaced by the address of the connection the proxy received, the only one the client cannot
- * choose. The backend believes it only from TRUSTED_PROXIES.
+ * choose. The backend believes it only from TRUSTED_PROXIES. X-Request-Id becomes the id chosen by {@link requestId}.
  */
 export function backendHeaders(
   incoming: Record<string, string | undefined>,
   clientAddress: string | undefined,
-  { dropLength }: { dropLength: boolean },
+  { dropLength, id }: { dropLength: boolean, id: string },
 ): Record<string, string> {
   const headers: Record<string, string> = {}
   for (const [name, value] of Object.entries(incoming)) {
     const lower = name.toLowerCase()
-    if (value === undefined || lower === 'x-forwarded-for' || (dropLength && lower === 'content-length')) continue
+    if (value === undefined || lower === 'x-forwarded-for' || lower === 'x-request-id'
+      || (dropLength && lower === 'content-length')) continue
     headers[lower] = value
   }
   headers['x-forwarded-for'] = clientAddress ?? ''
+  headers['x-request-id'] = id
   return headers
 }
 
@@ -89,7 +103,7 @@ export function preferredLanguage(acceptLanguage: string | undefined): 'ru' | 'k
 }
 
 /** The 413 of the API contract (PAYLOAD_TOO_LARGE), as the backend would write it. */
-export function payloadTooLarge(path: string, acceptLanguage: string | undefined) {
+export function payloadTooLarge(path: string, acceptLanguage: string | undefined, id: string) {
   const language = preferredLanguage(acceptLanguage)
   return {
     language,
@@ -100,6 +114,7 @@ export function payloadTooLarge(path: string, acceptLanguage: string | undefined
       detail: TOO_LARGE_TEXT[language],
       instance: path.split('?')[0],
       code: 'PAYLOAD_TOO_LARGE',
+      requestId: id,
     },
   }
 }

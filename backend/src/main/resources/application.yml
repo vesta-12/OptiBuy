@@ -78,13 +78,16 @@ management:
       default: none
     web:
       exposure:
-        include: health
+        # B0-10: metrics of the outbound queue; the management port is not published
+        include: health,metrics
   endpoint:
     health:
       access: read-only
       show-details: never
       probes:
         enabled: true
+    metrics:
+      access: read-only
   health:
     mail:
       # B0-09: a mail service that is down must not make the application unhealthy; the queue waits and retries.
@@ -166,6 +169,16 @@ optibuy:
       batch-size: 1000
 
 logging:
+  # B0-10 (D-24). One JSON line per event in the Elastic Common Schema, every string value masked
+  # (kz.optibuy.shared.logging.LogMasking). Plain text for a developer's console, masked the same way:
+  # LOG_FORMAT=kz.optibuy.shared.logging.MaskedTextLogFormatter
+  structured:
+    format:
+      console: ${LOG_FORMAT:ecs}
+      # only if a log file is configured (logging.file.name): the plain file pattern would be unmasked (audit A7)
+      file: ${LOG_FORMAT:ecs}
+    json:
+      customizer: kz.optibuy.shared.logging.MaskingJsonMembersCustomizer
   level:
     # A lost race on a unique constraint is turned into a 409. Hibernate would additionally log the
     # offending row, including the e-mail address (personal data), as a warning.

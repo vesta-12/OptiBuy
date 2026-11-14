@@ -1,7 +1,9 @@
 package kz.optibuy.shared.outbound;
 
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -11,6 +13,9 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import kz.optibuy.shared.logging.LogContext;
+import kz.optibuy.shared.logging.RequestIds;
 
 /**
  * One step of the worker for one message, in three parts: the claim (a short transaction in {@link OutboundStore}),
@@ -24,6 +29,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 class OutboundProcessor {
 
     static final String STALE = "STALE";
+    /** MDC key of the message an attempt is about. */
+    static final String MESSAGE_ID = "optibuy.outbound.message_id";
     /** Results an operator has to act on: logged as errors (audit F6). */
     static final Set<String> OPERATOR_CODES = Set.of("PROVIDER_AUTH", "PROVIDER_CONFIG", "CHANNEL_DISABLED", "UNREADABLE");
     private static final Logger log = LoggerFactory.getLogger(OutboundProcessor.class);
@@ -34,15 +41,23 @@ class OutboundProcessor {
     private final RetryPolicy retryPolicy;
     private final EmailSender email;
     private final SmsSender sms;
+    private final OutboundMetrics metrics;
 
     @Autowired
     OutboundProcessor(OutboundProperties properties, OutboundCipher cipher, OutboundStore store,
-            ObjectProvider<EmailSender> email, ObjectProvider<SmsSender> sms) {
-        this(properties, cipher, store, new RetryPolicy(properties.retry()), email.getIfUnique(), sms.getIfUnique());
+            ObjectProvider<EmailSender> email, ObjectProvider<SmsSender> sms, OutboundMetrics metrics) {
+        this(properties, cipher, store, new RetryPolicy(properties.retry()), email.getIfUnique(), sms.getIfUnique(),
+                metrics);
     }
 
     OutboundProcessor(OutboundProperties properties, OutboundCipher cipher, OutboundStore store, RetryPolicy retryPolicy,
             EmailSender email, SmsSender sms) {
+        this(properties, cipher, store, retryPolicy, email, sms, OutboundMetrics.NONE);
+    }
+
+    OutboundProcessor(OutboundProperties properties, OutboundCipher cipher, OutboundStore store, RetryPolicy retryPolicy,
+            EmailSender email, SmsSender sms, OutboundMetrics metrics) {
+        this.metrics = metrics;
         this.properties = properties;
         this.cipher = cipher;
         this.store = store;
@@ -76,11 +91,25 @@ class OutboundProcessor {
         }
     }
 
-    /** @return the status the message ended in, or {@link #STALE} if its lease had been taken over */
+    /**
+     * Every log line of the attempt carries {@code optibuy.outbound.message_id} and, if a request queued the message,
+     * that request's {@code http.request.id} (B0-10): searching the logs for a request id shows what it sent later.
+     *
+     * @return the status the message ended in, or {@link #STALE} if its lease had been taken over
+     */
     String deliver(ClaimedMessage message) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("a message is sent outside any transaction");
         }
+        Map<String, String> fields = new HashMap<>();
+        fields.put(MESSAGE_ID, message.id().toString());
+        fields.put(RequestIds.MDC_KEY, message.requestId());
+        try (LogContext.Scope ignored = LogContext.with(fields)) {
+            return attempt(message);
+        }
+    }
+
+    private String attempt(ClaimedMessage message) {
         Payload payload;
         try {
             payload = Payload.decode(cipher.open(message.id(), message.channel(), message.keyId(), message.ciphertext()));
@@ -122,6 +151,7 @@ class OutboundProcessor {
             case SendResult.Reject reject -> reject.code();
             case SendResult.Retry retry -> retry.code();
         };
+        metrics.attempted(message.channel(), status == null ? STALE : status);
         if (status == null) {
             log.warn("outbound message {} attempt {}: result {} dropped, the lease was taken over", message.id(),
                     message.attempt(), code);

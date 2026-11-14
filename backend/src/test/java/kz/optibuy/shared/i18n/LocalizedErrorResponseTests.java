@@ -398,6 +398,12 @@ class LocalizedErrorResponseTests extends IntegrationTestSupport {
     private static void assertProblem(ResultActions result, String... fields) throws Exception {
         result.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
         Map<String, Object> problem = JsonPath.read(body(result), "$");
-        assertThat(problem.keySet()).containsExactlyInAnyOrder(fields);
+        // B0-10 (D-24): every problem names the id of its request, the same as the response header
+        String requestId = result.andReturn().getResponse().getHeader("X-Request-Id");
+        assertThat(requestId).isNotBlank();
+        assertThat(problem).containsEntry("requestId", requestId);
+        assertThat(problem.keySet()).containsExactlyInAnyOrder(
+                java.util.stream.Stream.concat(java.util.Arrays.stream(fields), java.util.stream.Stream.of("requestId"))
+                        .toArray(String[]::new));
     }
 }

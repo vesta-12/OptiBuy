@@ -5,6 +5,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 
+import kz.optibuy.shared.logging.LogContext;
+
 /**
  * Runs {@link RateLimitCleanup} every {@code optibuy.rate-limit.cleanup.interval}. Off when
  * {@code optibuy.rate-limit.cleanup.enabled=false}: the tests do that and call the cleanup themselves.
@@ -23,6 +25,8 @@ class RateLimitCleanupSchedule {
     @Scheduled(fixedDelayString = "${optibuy.rate-limit.cleanup.interval}",
             initialDelayString = "${optibuy.rate-limit.cleanup.interval}")
     void run() {
-        cleanup.removeExpired();
+        try (LogContext.Scope ignored = LogContext.job("rate-limit-cleanup")) {
+            cleanup.removeExpired();
+        }
     }
 }

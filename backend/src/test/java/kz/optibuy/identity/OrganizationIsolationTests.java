@@ -115,7 +115,8 @@ class OrganizationIsolationTests extends IntegrationTestSupport {
 
         foreign.andExpect(status().isNotFound());
         missing.andExpect(status().isNotFound());
-        assertThat(body(foreign).replace(orgA.toString(), "ID")).isEqualTo(body(missing).replace(doesNotExist.toString(), "ID"));
+        assertThat(bodyWithoutRequestId(foreign).replace(orgA.toString(), "ID"))
+                .isEqualTo(bodyWithoutRequestId(missing).replace(doesNotExist.toString(), "ID"));
     }
 
     @Test

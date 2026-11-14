@@ -8,6 +8,7 @@ import jakarta.servlet.DispatcherType;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
+import org.springframework.boot.micrometer.metrics.actuate.endpoint.MetricsEndpoint;
 import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -32,6 +33,7 @@ import org.springframework.security.web.authentication.session.ChangeSessionIdAu
 import org.springframework.security.web.authentication.session.CompositeSessionAuthenticationStrategy;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
@@ -44,6 +46,8 @@ import org.springframework.web.filter.CorsFilter;
 import org.springframework.web.servlet.LocaleResolver;
 
 import kz.optibuy.shared.i18n.ApiMessages;
+import kz.optibuy.shared.logging.RequestIds;
+import kz.optibuy.shared.logging.UserLogFilter;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -115,9 +119,9 @@ class SecurityConfig {
             CorsConfiguration configuration = new CorsConfiguration();
             configuration.setAllowedOrigins(properties.corsAllowedOrigins());
             configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
-            configuration.setAllowedHeaders(List.of("Content-Type", "X-XSRF-TOKEN", "Idempotency-Key"));
+            configuration.setAllowedHeaders(List.of("Content-Type", "X-XSRF-TOKEN", "Idempotency-Key", RequestIds.HEADER));
             // not on the browser's short list of headers a cross-origin script may read
-            configuration.setExposedHeaders(List.of(HttpHeaders.RETRY_AFTER));
+            configuration.setExposedHeaders(List.of(HttpHeaders.RETRY_AFTER, RequestIds.HEADER));
             configuration.setAllowCredentials(true);
             configuration.setMaxAge(Duration.ofHours(1));
             source.registerCorsConfiguration("/api/**", configuration);
@@ -146,13 +150,18 @@ class SecurityConfig {
 
     static final int BODY_LIMIT_ORDER = Ordered.HIGHEST_PRECEDENCE + 10;
 
-    /** Actuator (management port): only the health endpoint is reachable, anonymously and without details. */
+    /**
+     * Actuator (management port, never published): health without details and, read-only, the metrics (B0-10).
+     * Everything else is denied.
+     */
     @Bean
     @Order(1)
     SecurityFilterChain managementFilterChain(HttpSecurity http, ProblemSecurityHandlers problems) throws Exception {
         http.securityMatcher(EndpointRequest.toAnyEndpoint())
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(EndpointRequest.to(HealthEndpoint.class)).permitAll()
+                        // B0-10: the queue metrics; reachable only on the unpublished management port
+                        .requestMatchers(EndpointRequest.to(MetricsEndpoint.class)).permitAll()
                         .anyRequest().denyAll())
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -172,6 +181,8 @@ class SecurityConfig {
         corsFilter.setCorsProcessor(new ProblemCorsProcessor(jsonMapper, messages, localeResolver));
         http
                 .addFilterBefore(corsFilter, CsrfFilter.class)
+                // B0-10: user.id in the log lines; not a bean, or Spring Boot would also register it outside the chain
+                .addFilterAfter(new UserLogFilter(), SecurityContextHolderFilter.class)
                 // spa() = SPA token handler (the header carries the raw cookie value); the repository
                 // is replaced afterwards to get SameSite/Secure from the configuration.
                 .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository))

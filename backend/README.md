@@ -37,7 +37,9 @@ Architecture, security model, error format and module contracts: [`docs/architec
 | `OUTBOUND_DEFAULT_TTL`, `OUTBOUND_MAX_TTL` | `PT1H`, `P1D` | how long a message may still be sent, when the caller does not say / at most |
 | `OUTBOUND_CLEANUP_ENABLED`, `OUTBOUND_CLEANUP_INTERVAL`, `OUTBOUND_RETENTION` | `true`, `PT1H`, `P30D` | deletion of finished messages (their ciphertext is erased at once, the row after the retention) |
 | `MAX_REQUEST_BODY_SIZE` | `1MB` | largest request body except `multipart/*`; larger gets `413 PAYLOAD_TOO_LARGE`. The Nuxt proxy has the same bound (`NUXT_API_MAX_BODY_BYTES`); keep them equal |
-| `MANAGEMENT_PORT` | `8081` | actuator port (only `health`); do not publish it to the internet |
+| `MANAGEMENT_PORT` | `8081` | actuator port (`health`, read-only `metrics`); do not publish it to the internet |
+| `LOG_FORMAT` | `ecs` | console log format (B0-10, `D-24`): `ecs` (default), `logstash` or `gelf` — JSON, every string value masked; `kz.optibuy.shared.logging.MaskedTextLogFormatter` — plain text for a developer, masked the same way. Spring Boot's own text format is unmasked: do not use it |
+| `LOGGING_LEVEL_KZ_OPTIBUY_REQUEST` | `info` | the one line per request (method, route pattern, status, duration, `user.id`); `warn` turns it off |
 | `SERVER_PORT` | `8080` | API port |
 
 ## Run locally

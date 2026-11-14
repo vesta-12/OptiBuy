@@ -42,13 +42,13 @@ class OutboundStore {
 
     /** Joins the caller's transaction: the row commits or rolls back with the business operation. */
     void insert(UUID id, Channel channel, String category, Locale language, OutboundCipher.Sealed sealed,
-            int maxAttempts, Duration timeToLive) {
+            int maxAttempts, Duration timeToLive, String requestId) {
         jdbc.update("""
                 insert into outbound_message (id, channel, category, language, status, key_id, payload, attempts,
-                                              max_attempts, due_at, created_at, expires_at)
-                values (?, ?, ?, ?, 'PENDING', ?, ?, 0, ?, now(), now(), now() + ? * interval '1 millisecond')""",
+                                              max_attempts, due_at, created_at, expires_at, request_id)
+                values (?, ?, ?, ?, 'PENDING', ?, ?, 0, ?, now(), now(), now() + ? * interval '1 millisecond', ?)""",
                 id, channel.name(), category, language.getLanguage(), sealed.keyId(), sealed.bytes(), maxAttempts,
-                timeToLive.toMillis());
+                timeToLive.toMillis(), requestId);
     }
 
     /**
@@ -90,7 +90,7 @@ class OutboundStore {
                         due_at = now() + ? * interval '1 millisecond'
                     from picked where m.id = picked.id
                     returning m.id, m.channel, m.category, m.language, m.key_id, m.payload, m.lease_token, m.attempts,
-                              m.max_attempts, m.due_at, m.expires_at""",
+                              m.max_attempts, m.due_at, m.expires_at, m.request_id""",
                     OutboundStore::claimed, (Object) channels.stream().map(Channel::name).toArray(String[]::new), limit,
                     lease.toMillis());
         });
@@ -172,6 +172,7 @@ class OutboundStore {
         return new ClaimedMessage(row.getObject("id", UUID.class), Channel.valueOf(row.getString("channel")),
                 row.getString("category"), Locale.of(row.getString("language")), row.getString("key_id"),
                 row.getBytes("payload"), row.getObject("lease_token", UUID.class), row.getInt("attempts"),
-                row.getInt("max_attempts"), row.getTimestamp("due_at").toInstant(), row.getTimestamp("expires_at").toInstant());
+                row.getInt("max_attempts"), row.getTimestamp("due_at").toInstant(), row.getTimestamp("expires_at").toInstant(),
+                row.getString("request_id"));
     }
 }

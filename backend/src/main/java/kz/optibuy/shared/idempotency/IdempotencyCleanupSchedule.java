@@ -5,6 +5,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 
+import kz.optibuy.shared.logging.LogContext;
+
 /**
  * Runs {@link IdempotencyCleanup} every {@code optibuy.idempotency.cleanup.interval}. Off when
  * {@code optibuy.idempotency.cleanup.enabled=false}: the tests do that, because a job that deletes rows at a
@@ -24,6 +26,8 @@ class IdempotencyCleanupSchedule {
     @Scheduled(fixedDelayString = "${optibuy.idempotency.cleanup.interval}",
             initialDelayString = "${optibuy.idempotency.cleanup.interval}")
     void run() {
-        cleanup.removeExpired();
+        try (LogContext.Scope ignored = LogContext.job("idempotency-cleanup")) {
+            cleanup.removeExpired();
+        }
     }
 }

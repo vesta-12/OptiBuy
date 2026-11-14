@@ -33,6 +33,8 @@ services:
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
       MANAGEMENT_PORT: "8081"
+      # B0-10: JSON (ECS) by default; LOG_FORMAT=kz.optibuy.shared.logging.MaskedTextLogFormatter for plain text
+      LOG_FORMAT: ${LOG_FORMAT:-ecs}
       RATE_LIMIT_SECRET: ${RATE_LIMIT_SECRET:?set RATE_LIMIT_SECRET in .env}
       # B0-08: only the Nuxt proxy's fixed address may name the client in X-Forwarded-For. The host port
       # (127.0.0.1:8080) arrives from the network gateway, which is not trusted.

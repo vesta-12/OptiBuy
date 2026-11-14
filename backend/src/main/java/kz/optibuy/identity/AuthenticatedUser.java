@@ -11,6 +11,8 @@ import org.springframework.security.core.CredentialsContainer;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import kz.optibuy.shared.logging.UserLogFilter;
+
 /**
  * The authenticated principal stored in the HTTP session. Controllers of any module read it with
  * {@code @AuthenticationPrincipal AuthenticatedUser user} and use {@link #id()} for access checks
@@ -22,7 +24,7 @@ import org.springframework.security.core.userdetails.UserDetails;
  * {@link #getUsername()} returns the user id, not the e-mail: it becomes the session's principal
  * name (indexed column of 100 characters) and stays stable if the e-mail ever changes.
  */
-public final class AuthenticatedUser implements UserDetails, CredentialsContainer, Serializable {
+public final class AuthenticatedUser implements UserDetails, CredentialsContainer, Serializable, UserLogFilter.UserIdentity {
 
     @Serial
     private static final long serialVersionUID = 1L;

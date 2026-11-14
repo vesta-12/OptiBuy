@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET /api/organizations/{orgId}",
+  "status": 404,
+  "type": "Problem",
+  "description": "Объект не найден или чужой",
+  "body": {
+    "status": 404,
+    "title": "Not Found",
+    "detail": "Организация не найдена.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000999",
+    "code": "NOT_FOUND",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f1f"
+  }
+}

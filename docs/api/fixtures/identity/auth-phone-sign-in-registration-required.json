@@ -1,0 +1,15 @@
+{
+  "endpoint": "POST /api/auth/phone/sign-in",
+  "status": 200,
+  "type": "SignInResult",
+  "description": "Аккаунта нет, нужна регистрация; имя и e-mail неизвестны",
+  "body": {
+    "result": "REGISTRATION_REQUIRED",
+    "source": "PHONE",
+    "prefill": {
+      "email": null,
+      "phone": "+77010000006",
+      "displayName": null
+    }
+  }
+}

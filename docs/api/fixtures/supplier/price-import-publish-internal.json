@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST …/supplier/price-imports/{id}/publish",
+  "status": 500,
+  "type": "Problem",
+  "description": "Внутренняя ошибка сервера.",
+  "body": {
+    "title": "Internal Server Error",
+    "status": 500,
+    "detail": "Непредвиденная ошибка. Назовите поддержке код запроса.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000002/supplier/price-imports/0192f0a0-7c3e-7a10-8b11-000000000624/publish",
+    "code": "INTERNAL_ERROR",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000043"
+  }
+}

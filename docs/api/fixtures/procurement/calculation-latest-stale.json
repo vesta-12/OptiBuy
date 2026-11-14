@@ -1,0 +1,517 @@
+{
+  "endpoint": "GET …/carts/{cartId}/calculations/latest",
+  "status": 200,
+  "type": "Calculation",
+  "description": "Последний расчёт устарел (stale = true): потребность изменили после расчёта.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000421",
+    "cartId": "0192f0a0-7c3e-7a10-8b11-000000000401",
+    "cartVersion": 5,
+    "outcome": "COMPLETE",
+    "variants": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000431",
+        "strategies": [
+          "LOWEST_CONFIRMED_TOTAL"
+        ],
+        "preliminary": false,
+        "supplierCount": 2,
+        "parts": [
+          {
+            "supplier": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000211",
+              "name": "ТОО «Алатау Молоко»",
+              "verificationStatus": "VERIFIED",
+              "managed": true,
+              "isMySupplier": true,
+              "isPrivateRecord": false
+            },
+            "lines": [
+              {
+                "itemId": "0192f0a0-7c3e-7a10-8b11-000000000411",
+                "offerId": "0192f0a0-7c3e-7a10-8b11-000000000321",
+                "offerSnapshot": {
+                  "id": "0192f0a0-7c3e-7a10-8b11-000000000321",
+                  "supplier": {
+                    "id": "0192f0a0-7c3e-7a10-8b11-000000000211",
+                    "name": "ТОО «Алатау Молоко»",
+                    "verificationStatus": "VERIFIED",
+                    "managed": true,
+                    "isMySupplier": true,
+                    "isPrivateRecord": false
+                  },
+                  "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
+                  "title": "Молоко «Алатау» 3,2 %, ящик 10 × 1 л",
+                  "brand": "Алатау",
+                  "attributes": [
+                    {
+                      "key": "fat",
+                      "name": "Жирность",
+                      "value": "3.2",
+                      "display": "3,2 %"
+                    }
+                  ],
+                  "match": {
+                    "status": "EXACT",
+                    "differences": []
+                  },
+                  "pack": {
+                    "kind": "CRATE",
+                    "innerCount": 10,
+                    "content": {
+                      "value": "1",
+                      "unit": "L"
+                    },
+                    "label": "ящик 10 × 1 л"
+                  },
+                  "price": {
+                    "amount": {
+                      "amount": "7200.00",
+                      "currency": "KZT"
+                    },
+                    "per": "PACK"
+                  },
+                  "unitPrice": {
+                    "amount": {
+                      "amount": "720.00",
+                      "currency": "KZT"
+                    },
+                    "per": "L"
+                  },
+                  "priceStatus": "FROM_SOURCE",
+                  "priceUpdatedAt": "2026-11-10T08:00:00Z",
+                  "priceValidUntil": "2026-11-30",
+                  "availability": "CONFIRMED",
+                  "availabilityUpdatedAt": "2026-11-10T08:00:00Z",
+                  "zoneCoverage": "YES",
+                  "visibility": "PUBLIC",
+                  "source": {
+                    "kind": "DEMO",
+                    "label": "Демонстрационный прайс",
+                    "url": null
+                  },
+                  "isDemo": true
+                },
+                "match": {
+                  "status": "EXACT",
+                  "differences": []
+                },
+                "packs": 2,
+                "purchasedQuantity": {
+                  "value": "20",
+                  "unit": "L"
+                },
+                "neededQuantity": {
+                  "value": "20",
+                  "unit": "L"
+                },
+                "overbuy": null,
+                "overbuyCost": null,
+                "lineTotal": {
+                  "amount": "14400.00",
+                  "currency": "KZT"
+                }
+              }
+            ],
+            "goodsTotal": {
+              "amount": "14400.00",
+              "currency": "KZT"
+            },
+            "delivery": {
+              "kind": "KNOWN",
+              "cost": {
+                "amount": "1500.00",
+                "currency": "KZT"
+              }
+            },
+            "minimumOrder": {
+              "rule": {
+                "kind": "AMOUNT",
+                "amount": {
+                  "amount": "10000.00",
+                  "currency": "KZT"
+                },
+                "includesDelivery": "NO"
+              },
+              "met": "YES",
+              "shortfall": null
+            },
+            "total": {
+              "amount": "15900.00",
+              "currency": "KZT"
+            },
+            "unknownParts": []
+          },
+          {
+            "supplier": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000212",
+              "name": "ИП «Горные зёрна»",
+              "verificationStatus": "VERIFIED",
+              "managed": true,
+              "isMySupplier": false,
+              "isPrivateRecord": false
+            },
+            "lines": [
+              {
+                "itemId": "0192f0a0-7c3e-7a10-8b11-000000000412",
+                "offerId": "0192f0a0-7c3e-7a10-8b11-000000000323",
+                "offerSnapshot": {
+                  "id": "0192f0a0-7c3e-7a10-8b11-000000000323",
+                  "supplier": {
+                    "id": "0192f0a0-7c3e-7a10-8b11-000000000212",
+                    "name": "ИП «Горные зёрна»",
+                    "verificationStatus": "VERIFIED",
+                    "managed": true,
+                    "isMySupplier": false,
+                    "isPrivateRecord": false
+                  },
+                  "productId": "0192f0a0-7c3e-7a10-8b11-000000000302",
+                  "title": "Кофе в зёрнах «Горный», мешок 5 кг",
+                  "brand": "Горный",
+                  "attributes": [],
+                  "match": {
+                    "status": "EXACT",
+                    "differences": []
+                  },
+                  "pack": {
+                    "kind": "BAG",
+                    "innerCount": 1,
+                    "content": {
+                      "value": "5",
+                      "unit": "KG"
+                    },
+                    "label": "мешок 5 кг"
+                  },
+                  "price": {
+                    "amount": {
+                      "amount": "21000.00",
+                      "currency": "KZT"
+                    },
+                    "per": "PACK"
+                  },
+                  "unitPrice": {
+                    "amount": {
+                      "amount": "4200.00",
+                      "currency": "KZT"
+                    },
+                    "per": "KG"
+                  },
+                  "priceStatus": "FROM_SOURCE",
+                  "priceUpdatedAt": "2026-11-10T08:00:00Z",
+                  "priceValidUntil": "2026-11-30",
+                  "availability": "CONFIRMED",
+                  "availabilityUpdatedAt": "2026-11-10T08:00:00Z",
+                  "zoneCoverage": "YES",
+                  "visibility": "PUBLIC",
+                  "source": {
+                    "kind": "DEMO",
+                    "label": "Демонстрационный прайс",
+                    "url": null
+                  },
+                  "isDemo": true
+                },
+                "match": {
+                  "status": "EXACT",
+                  "differences": []
+                },
+                "packs": 2,
+                "purchasedQuantity": {
+                  "value": "10",
+                  "unit": "KG"
+                },
+                "neededQuantity": {
+                  "value": "10",
+                  "unit": "KG"
+                },
+                "overbuy": null,
+                "overbuyCost": null,
+                "lineTotal": {
+                  "amount": "42000.00",
+                  "currency": "KZT"
+                }
+              }
+            ],
+            "goodsTotal": {
+              "amount": "42000.00",
+              "currency": "KZT"
+            },
+            "delivery": {
+              "kind": "FREE"
+            },
+            "minimumOrder": {
+              "rule": {
+                "kind": "NONE"
+              },
+              "met": "YES",
+              "shortfall": null
+            },
+            "total": {
+              "amount": "42000.00",
+              "currency": "KZT"
+            },
+            "unknownParts": []
+          }
+        ],
+        "totals": {
+          "goodsKnown": {
+            "amount": "56400.00",
+            "currency": "KZT"
+          },
+          "deliveryKnown": {
+            "amount": "1500.00",
+            "currency": "KZT"
+          },
+          "total": {
+            "amount": "57900.00",
+            "currency": "KZT"
+          },
+          "overbuyCost": null
+        },
+        "unknownParts": [],
+        "uncoveredItemIds": [],
+        "differenceFrom": null
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000432",
+        "strategies": [
+          "FEWEST_SUPPLIERS"
+        ],
+        "preliminary": false,
+        "supplierCount": 1,
+        "parts": [
+          {
+            "supplier": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000213",
+              "name": "ТОО «Степной рынок»",
+              "verificationStatus": "UNVERIFIED",
+              "managed": false,
+              "isMySupplier": false,
+              "isPrivateRecord": false
+            },
+            "lines": [
+              {
+                "itemId": "0192f0a0-7c3e-7a10-8b11-000000000411",
+                "offerId": "0192f0a0-7c3e-7a10-8b11-000000000322",
+                "offerSnapshot": {
+                  "id": "0192f0a0-7c3e-7a10-8b11-000000000322",
+                  "supplier": {
+                    "id": "0192f0a0-7c3e-7a10-8b11-000000000213",
+                    "name": "ТОО «Степной рынок»",
+                    "verificationStatus": "UNVERIFIED",
+                    "managed": false,
+                    "isMySupplier": false,
+                    "isPrivateRecord": false
+                  },
+                  "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
+                  "title": "Молоко «Степное» 3,2 %, ящик 10 × 1 л",
+                  "brand": "Степное",
+                  "attributes": [
+                    {
+                      "key": "fat",
+                      "name": "Жирность",
+                      "value": "3.2",
+                      "display": "3,2 %"
+                    }
+                  ],
+                  "match": {
+                    "status": "EXACT",
+                    "differences": []
+                  },
+                  "pack": {
+                    "kind": "CRATE",
+                    "innerCount": 10,
+                    "content": {
+                      "value": "1",
+                      "unit": "L"
+                    },
+                    "label": "ящик 10 × 1 л"
+                  },
+                  "price": {
+                    "amount": {
+                      "amount": "7500.00",
+                      "currency": "KZT"
+                    },
+                    "per": "PACK"
+                  },
+                  "unitPrice": {
+                    "amount": {
+                      "amount": "750.00",
+                      "currency": "KZT"
+                    },
+                    "per": "L"
+                  },
+                  "priceStatus": "FROM_SOURCE",
+                  "priceUpdatedAt": "2026-11-10T08:00:00Z",
+                  "priceValidUntil": "2026-11-30",
+                  "availability": "CONFIRMED",
+                  "availabilityUpdatedAt": "2026-11-10T08:00:00Z",
+                  "zoneCoverage": "YES",
+                  "visibility": "PUBLIC",
+                  "source": {
+                    "kind": "DEMO",
+                    "label": "Демонстрационный прайс",
+                    "url": null
+                  },
+                  "isDemo": true
+                },
+                "match": {
+                  "status": "EXACT",
+                  "differences": []
+                },
+                "packs": 2,
+                "purchasedQuantity": {
+                  "value": "20",
+                  "unit": "L"
+                },
+                "neededQuantity": {
+                  "value": "20",
+                  "unit": "L"
+                },
+                "overbuy": null,
+                "overbuyCost": null,
+                "lineTotal": {
+                  "amount": "15000.00",
+                  "currency": "KZT"
+                }
+              },
+              {
+                "itemId": "0192f0a0-7c3e-7a10-8b11-000000000412",
+                "offerId": "0192f0a0-7c3e-7a10-8b11-000000000324",
+                "offerSnapshot": {
+                  "id": "0192f0a0-7c3e-7a10-8b11-000000000324",
+                  "supplier": {
+                    "id": "0192f0a0-7c3e-7a10-8b11-000000000213",
+                    "name": "ТОО «Степной рынок»",
+                    "verificationStatus": "UNVERIFIED",
+                    "managed": false,
+                    "isMySupplier": false,
+                    "isPrivateRecord": false
+                  },
+                  "productId": "0192f0a0-7c3e-7a10-8b11-000000000302",
+                  "title": "Кофе в зёрнах «Степной», мешок 5 кг",
+                  "brand": "Степной",
+                  "attributes": [],
+                  "match": {
+                    "status": "EXACT",
+                    "differences": []
+                  },
+                  "pack": {
+                    "kind": "BAG",
+                    "innerCount": 1,
+                    "content": {
+                      "value": "5",
+                      "unit": "KG"
+                    },
+                    "label": "мешок 5 кг"
+                  },
+                  "price": {
+                    "amount": {
+                      "amount": "21500.00",
+                      "currency": "KZT"
+                    },
+                    "per": "PACK"
+                  },
+                  "unitPrice": {
+                    "amount": {
+                      "amount": "4300.00",
+                      "currency": "KZT"
+                    },
+                    "per": "KG"
+                  },
+                  "priceStatus": "FROM_SOURCE",
+                  "priceUpdatedAt": "2026-11-10T08:00:00Z",
+                  "priceValidUntil": "2026-11-30",
+                  "availability": "CONFIRMED",
+                  "availabilityUpdatedAt": "2026-11-10T08:00:00Z",
+                  "zoneCoverage": "YES",
+                  "visibility": "PUBLIC",
+                  "source": {
+                    "kind": "DEMO",
+                    "label": "Демонстрационный прайс",
+                    "url": null
+                  },
+                  "isDemo": true
+                },
+                "match": {
+                  "status": "EXACT",
+                  "differences": []
+                },
+                "packs": 2,
+                "purchasedQuantity": {
+                  "value": "10",
+                  "unit": "KG"
+                },
+                "neededQuantity": {
+                  "value": "10",
+                  "unit": "KG"
+                },
+                "overbuy": null,
+                "overbuyCost": null,
+                "lineTotal": {
+                  "amount": "43000.00",
+                  "currency": "KZT"
+                }
+              }
+            ],
+            "goodsTotal": {
+              "amount": "58000.00",
+              "currency": "KZT"
+            },
+            "delivery": {
+              "kind": "KNOWN",
+              "cost": {
+                "amount": "2000.00",
+                "currency": "KZT"
+              }
+            },
+            "minimumOrder": {
+              "rule": {
+                "kind": "AMOUNT",
+                "amount": {
+                  "amount": "30000.00",
+                  "currency": "KZT"
+                },
+                "includesDelivery": "NO"
+              },
+              "met": "YES",
+              "shortfall": null
+            },
+            "total": {
+              "amount": "60000.00",
+              "currency": "KZT"
+            },
+            "unknownParts": []
+          }
+        ],
+        "totals": {
+          "goodsKnown": {
+            "amount": "58000.00",
+            "currency": "KZT"
+          },
+          "deliveryKnown": {
+            "amount": "2000.00",
+            "currency": "KZT"
+          },
+          "total": {
+            "amount": "60000.00",
+            "currency": "KZT"
+          },
+          "overbuyCost": null
+        },
+        "unknownParts": [],
+        "uncoveredItemIds": [],
+        "differenceFrom": {
+          "variantId": "0192f0a0-7c3e-7a10-8b11-000000000431",
+          "amount": {
+            "amount": "2100.00",
+            "currency": "KZT"
+          }
+        }
+      }
+    ],
+    "reasons": [],
+    "openItemIds": [],
+    "createdAt": "2026-11-14T08:00:00Z",
+    "stale": true
+  }
+}

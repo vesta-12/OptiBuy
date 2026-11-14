@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET /api/reference/units",
+  "status": 500,
+  "type": "Problem",
+  "description": "Непредвиденная ошибка; по requestId находят строки лога.",
+  "body": {
+    "title": "Internal Server Error",
+    "status": 500,
+    "detail": "Что-то пошло не так. Назовите поддержке код запроса.",
+    "instance": "/api/reference/units",
+    "code": "INTERNAL_ERROR",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000905"
+  }
+}

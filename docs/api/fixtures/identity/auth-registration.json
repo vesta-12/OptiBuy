@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET /api/auth/registration",
+  "status": 200,
+  "type": "{ source: SignInMethod; prefill: { email: string | null; phone: string | null; displayName: string | null } }",
+  "description": "Незавершённая регистрация через Google",
+  "body": {
+    "source": "GOOGLE",
+    "prefill": {
+      "email": "nurlan@example.kz",
+      "phone": null,
+      "displayName": "Нурлан А."
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "endpoint": "GET /api/organizations/{orgId}",
+  "status": 200,
+  "type": "Organization",
+  "description": "Поставщик, верификация на проверке",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000002",
+    "type": "SUPPLIER",
+    "name": "ТОО «Алма Фрукт»",
+    "legalName": "ТОО «Алма Фрукт»",
+    "bin": "020202600456",
+    "legalAddress": "г. Алматы, ул. Тестовая, 5",
+    "contactEmail": "sales@example.kz",
+    "contactPhone": "+77010000005",
+    "verificationStatus": "PENDING",
+    "myRole": "OWNER",
+    "myPermissions": [
+      "ORGANIZATION_READ",
+      "ORGANIZATION_UPDATE",
+      "PROFILE_MANAGE",
+      "ORGANIZATION_DELETE",
+      "MEMBERS_READ",
+      "MEMBERS_MANAGE",
+      "SUPPLIER_DATA_READ",
+      "CATALOG_MANAGE",
+      "DELIVERY_MANAGE",
+      "DOCUMENTS_MANAGE",
+      "REPORTS_READ"
+    ],
+    "version": 4,
+    "createdAt": "2026-10-15T07:00:00Z",
+    "updatedAt": "2026-11-02T12:00:00Z"
+  }
+}

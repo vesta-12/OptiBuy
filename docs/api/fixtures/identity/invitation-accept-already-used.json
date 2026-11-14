@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST /api/invitations/{token}/accept",
+  "status": 409,
+  "type": "Problem",
+  "description": "Приглашение уже принято",
+  "body": {
+    "status": 409,
+    "title": "Conflict",
+    "detail": "Приглашение уже принято.",
+    "instance": "/api/invitations/tkn-used/accept",
+    "code": "INVITATION_ALREADY_USED",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f16"
+  }
+}

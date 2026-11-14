@@ -1,0 +1,14 @@
+{
+  "endpoint": "PATCH /api/organizations/{orgId}",
+  "status": 403,
+  "type": "Problem",
+  "description": "Участник без нужного права",
+  "body": {
+    "status": 403,
+    "title": "Forbidden",
+    "detail": "Недостаточно прав для этого действия.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001",
+    "code": "ACCESS_DENIED",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f1d"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "endpoint": "PUT …/supplier/price-imports/{id}/mapping",
+  "status": 400,
+  "type": "Problem",
+  "description": "Не выбрана колонка цены.",
+  "body": {
+    "title": "Bad Request",
+    "status": 400,
+    "detail": "Некорректные данные запроса.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000002/supplier/price-imports/0192f0a0-7c3e-7a10-8b11-000000000624/mapping",
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "field": "mapping.price",
+        "message": "Укажите колонку с ценой"
+      }
+    ],
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000037"
+  }
+}

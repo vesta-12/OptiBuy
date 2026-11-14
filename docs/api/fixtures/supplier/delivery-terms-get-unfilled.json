@@ -1,0 +1,15 @@
+{
+  "endpoint": "GET …/supplier/delivery-terms",
+  "status": 200,
+  "type": "DeliveryTerms",
+  "description": "Поставщик ещё не заполнил условия: зон нет, минимальный заказ неизвестен (не «нет минимума»).",
+  "body": {
+    "zones": [],
+    "minimumOrder": {
+      "kind": "UNKNOWN"
+    },
+    "notes": null,
+    "updatedAt": null,
+    "version": 0
+  }
+}

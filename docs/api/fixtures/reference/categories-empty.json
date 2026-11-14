@@ -1,0 +1,7 @@
+{
+  "endpoint": "GET /api/reference/categories",
+  "status": 200,
+  "type": "Category[]",
+  "description": "Справочник категорий пуст (например, свежая база без наполнения).",
+  "body": []
+}

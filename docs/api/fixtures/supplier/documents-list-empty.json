@@ -1,0 +1,13 @@
+{
+  "endpoint": "GET …/supplier/documents",
+  "status": 200,
+  "type": "Page<SupplierDocument>",
+  "description": "Документов ещё нет.",
+  "body": {
+    "items": [],
+    "page": 0,
+    "size": 20,
+    "totalElements": 0,
+    "totalPages": 0
+  }
+}

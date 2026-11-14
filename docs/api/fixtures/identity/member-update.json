@@ -1,0 +1,19 @@
+{
+  "endpoint": "PATCH /api/organizations/{orgId}/members/{membershipId}",
+  "status": 200,
+  "type": "Member",
+  "description": "Закупщику открыты оба филиала",
+  "body": {
+    "membershipId": "0192f0a0-7c3e-7a10-8b11-0000000000b5",
+    "userId": "0192f0a0-7c3e-7a10-8b11-0000000000a3",
+    "displayName": "Мадина К.",
+    "email": null,
+    "phone": "+77010000003",
+    "role": "PURCHASER",
+    "branchScope": {
+      "all": true
+    },
+    "joinedAt": "2026-10-30T11:20:00Z",
+    "version": 1
+  }
+}

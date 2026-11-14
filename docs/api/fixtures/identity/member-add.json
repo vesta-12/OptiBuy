@@ -1,0 +1,19 @@
+{
+  "endpoint": "POST /api/organizations/{orgId}/members",
+  "status": 201,
+  "type": "Member",
+  "description": "Прямое добавление зарегистрированного пользователя (будет удалено после приглашений; ответ в контракте не описан, форма взята из реализации)",
+  "body": {
+    "membershipId": "0192f0a0-7c3e-7a10-8b11-0000000000b7",
+    "userId": "0192f0a0-7c3e-7a10-8b11-0000000000a6",
+    "displayName": "Нурлан А.",
+    "email": "nurlan@example.kz",
+    "phone": null,
+    "role": "ANALYST",
+    "branchScope": {
+      "all": true
+    },
+    "joinedAt": "2026-11-14T09:20:00Z",
+    "version": 0
+  }
+}

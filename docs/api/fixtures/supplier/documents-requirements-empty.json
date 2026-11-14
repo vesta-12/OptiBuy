@@ -1,0 +1,7 @@
+{
+  "endpoint": "GET …/supplier/documents/requirements",
+  "status": 200,
+  "type": "{ categoryId: Uuid; categoryName: string; documentType: string; typeName: string; mandatory: boolean; satisfiedByDocumentIds: Uuid[] }[]",
+  "description": "Категории не выбраны: требований нет.",
+  "body": []
+}

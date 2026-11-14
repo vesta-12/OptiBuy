@@ -1,0 +1,24 @@
+{
+  "endpoint": "POST …/supplier/offers",
+  "status": 400,
+  "type": "Problem",
+  "description": "Ошибки полей предложения.",
+  "body": {
+    "title": "Bad Request",
+    "status": 400,
+    "detail": "Некорректные данные запроса.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000002/supplier/offers",
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "field": "pack.innerCount",
+        "message": "Значение должно быть больше нуля"
+      },
+      {
+        "field": "title",
+        "message": "Укажите название"
+      }
+    ],
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000028"
+  }
+}

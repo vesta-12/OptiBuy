@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST /api/organizations/{orgId}/files",
+  "status": 413,
+  "type": "Problem",
+  "description": "Превышен лимит размера для DOCUMENT.",
+  "body": {
+    "title": "Content Too Large",
+    "status": 413,
+    "detail": "Файл больше 10 МБ.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/files",
+    "code": "PAYLOAD_TOO_LARGE",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000917"
+  }
+}

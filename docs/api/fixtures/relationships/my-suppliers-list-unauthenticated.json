@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET …/my-suppliers",
+  "status": 401,
+  "type": "Problem",
+  "description": "Нет сессии.",
+  "body": {
+    "title": "Unauthorized",
+    "status": 401,
+    "detail": "Нужно войти в систему.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/my-suppliers",
+    "code": "UNAUTHENTICATED",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000005"
+  }
+}

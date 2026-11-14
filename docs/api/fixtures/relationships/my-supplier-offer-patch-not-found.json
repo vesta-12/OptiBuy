@@ -1,0 +1,14 @@
+{
+  "endpoint": "PATCH …/my-suppliers/{id}/offers/{offerId}",
+  "status": 404,
+  "type": "Problem",
+  "description": "Предложение чужого кафе.",
+  "body": {
+    "title": "Not Found",
+    "status": 404,
+    "detail": "Предложение не найдено.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/my-suppliers/0192f0a0-7c3e-7a10-8b11-000000000501/offers/0192f0a0-7c3e-7a10-8b11-000000000399",
+    "code": "NOT_FOUND",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000013"
+  }
+}

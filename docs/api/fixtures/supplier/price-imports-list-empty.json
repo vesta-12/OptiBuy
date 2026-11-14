@@ -1,0 +1,13 @@
+{
+  "endpoint": "GET …/supplier/price-imports",
+  "status": 200,
+  "type": "Page<PriceImport>",
+  "description": "Импортов ещё не было.",
+  "body": {
+    "items": [],
+    "page": 0,
+    "size": 20,
+    "totalElements": 0,
+    "totalPages": 0
+  }
+}

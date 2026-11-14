@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET /api/supplier-profiles/unmanaged?q=",
+  "status": 403,
+  "type": "Problem",
+  "description": "Аккаунт не типа SUPPLIER.",
+  "body": {
+    "title": "Forbidden",
+    "status": 403,
+    "detail": "Раздел доступен только поставщикам.",
+    "instance": "/api/supplier-profiles/unmanaged",
+    "code": "ACCESS_DENIED",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000051"
+  }
+}

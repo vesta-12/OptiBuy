@@ -1,0 +1,29 @@
+{
+  "endpoint": "GET /api/reference/delivery-zones",
+  "status": 200,
+  "type": "DeliveryZone[]",
+  "description": "Зоны доставки Алматы; description может быть null.",
+  "body": [
+    {
+      "id": "0192f0a0-7c3e-7a10-8b11-00000000121",
+      "city": "ALMATY",
+      "name": "Алмалинский район",
+      "description": "Центр города между пр. Абая и ул. Райымбека",
+      "sortOrder": 10
+    },
+    {
+      "id": "0192f0a0-7c3e-7a10-8b11-00000000122",
+      "city": "ALMATY",
+      "name": "Бостандыкский район",
+      "description": null,
+      "sortOrder": 20
+    },
+    {
+      "id": "0192f0a0-7c3e-7a10-8b11-00000000123",
+      "city": "ALMATY",
+      "name": "Медеуский район",
+      "description": "Предгорья и центр восточной части",
+      "sortOrder": 30
+    }
+  ]
+}

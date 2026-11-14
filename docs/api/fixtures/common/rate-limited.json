@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST /api/auth/login",
+  "status": 429,
+  "type": "Problem",
+  "description": "Слишком частые запросы",
+  "body": {
+    "status": 429,
+    "title": "Too Many Requests",
+    "detail": "Слишком много попыток входа. Повторите позже.",
+    "instance": "/api/auth/login",
+    "code": "RATE_LIMITED",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f25"
+  }
+}

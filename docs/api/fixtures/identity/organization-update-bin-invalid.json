@@ -1,0 +1,14 @@
+{
+  "endpoint": "PATCH /api/organizations/{orgId}",
+  "status": 400,
+  "type": "Problem",
+  "description": "БИН не прошёл проверку",
+  "body": {
+    "status": 400,
+    "title": "Bad Request",
+    "detail": "БИН должен состоять из 12 цифр.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001",
+    "code": "BIN_INVALID",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f0f"
+  }
+}

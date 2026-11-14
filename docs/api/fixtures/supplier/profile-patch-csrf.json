@@ -1,0 +1,14 @@
+{
+  "endpoint": "PATCH …/supplier/profile",
+  "status": 403,
+  "type": "Problem",
+  "description": "Запрос без CSRF-токена.",
+  "body": {
+    "title": "Forbidden",
+    "status": 403,
+    "detail": "Нет или неверный CSRF-токен.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000002/supplier/profile",
+    "code": "CSRF_INVALID",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000025"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "endpoint": "GET /api/reference/document-types",
+  "status": 200,
+  "type": "DocumentType[]",
+  "description": "Типы документов не заведены.",
+  "body": []
+}

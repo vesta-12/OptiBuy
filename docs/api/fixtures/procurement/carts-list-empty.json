@@ -1,0 +1,13 @@
+{
+  "endpoint": "GET …/carts",
+  "status": 200,
+  "type": "Page<CartSummary>",
+  "description": "Пустая страница списка потребностей.",
+  "body": {
+    "items": [],
+    "page": 0,
+    "size": 20,
+    "totalElements": 0,
+    "totalPages": 0
+  }
+}

@@ -1,0 +1,492 @@
+{
+  "endpoint": "GET …/purchases/{purchaseId}",
+  "status": 200,
+  "type": "Purchase",
+  "description": "Закупка с тремя подзаказами в разных ручных статусах: подтверждён, изменён, отклонён. Условия изменены — нужен пересчёт; «вся закупка подтверждена» не выводится.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000441",
+    "cartId": "0192f0a0-7c3e-7a10-8b11-000000000401",
+    "branch": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000011",
+      "name": "Кофейня «Тополь» на Абая",
+      "address": {
+        "city": "ALMATY",
+        "street": "проспект Абая",
+        "building": "150",
+        "unit": null,
+        "comment": "Разгрузка со двора",
+        "location": {
+          "lat": 43.2389,
+          "lng": 76.8897
+        }
+      }
+    },
+    "desiredDeliveryDate": "2026-11-17",
+    "variantSnapshot": {
+      "strategies": [
+        "LOWEST_CONFIRMED_TOTAL"
+      ],
+      "preliminary": false,
+      "totals": {
+        "goodsKnown": {
+          "amount": "62200.00",
+          "currency": "KZT"
+        },
+        "deliveryKnown": {
+          "amount": "2500.00",
+          "currency": "KZT"
+        },
+        "total": {
+          "amount": "64700.00",
+          "currency": "KZT"
+        },
+        "overbuyCost": null
+      }
+    },
+    "subOrders": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000451",
+        "supplier": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000211",
+          "name": "ТОО «Алатау Молоко»",
+          "verificationStatus": "VERIFIED",
+          "managed": true,
+          "isMySupplier": true,
+          "isPrivateRecord": false
+        },
+        "contacts": [
+          {
+            "kind": "WHATSAPP",
+            "value": "+77015550101",
+            "label": "Отдел продаж",
+            "preferred": true
+          }
+        ],
+        "lines": [
+          {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000461",
+            "itemId": "0192f0a0-7c3e-7a10-8b11-000000000411",
+            "name": "Молоко 3,2 %",
+            "pack": {
+              "kind": "CRATE",
+              "innerCount": 10,
+              "content": {
+                "value": "1",
+                "unit": "L"
+              },
+              "label": "ящик 10 × 1 л"
+            },
+            "packs": 2,
+            "purchasedQuantity": {
+              "value": "20",
+              "unit": "L"
+            },
+            "neededQuantity": {
+              "value": "20",
+              "unit": "L"
+            },
+            "overbuy": null,
+            "price": {
+              "amount": {
+                "amount": "7200.00",
+                "currency": "KZT"
+              },
+              "per": "PACK"
+            },
+            "lineTotal": {
+              "amount": "14400.00",
+              "currency": "KZT"
+            },
+            "match": {
+              "status": "EXACT",
+              "differences": []
+            }
+          }
+        ],
+        "goodsTotal": {
+          "amount": "14400.00",
+          "currency": "KZT"
+        },
+        "delivery": {
+          "kind": "KNOWN",
+          "cost": {
+            "amount": "1500.00",
+            "currency": "KZT"
+          }
+        },
+        "minimumOrder": {
+          "rule": {
+            "kind": "AMOUNT",
+            "amount": {
+              "amount": "10000.00",
+              "currency": "KZT"
+            },
+            "includesDelivery": "NO"
+          },
+          "met": "YES"
+        },
+        "total": {
+          "amount": "15900.00",
+          "currency": "KZT"
+        },
+        "openQuestions": [],
+        "status": "CONFIRMED_BY_USER",
+        "requestText": "Здравствуйте! Кофейня «Тополь» просит подтвердить заказ.\n\n1. Молоко «Алатау» 3,2 %, ящик 10 × 1 л — 2 уп. (20 л)\n\nЖелаемая дата доставки: 17.11.2026.\nАдрес: Алматы, проспект Абая, 150 (разгрузка со двора).\n\nПожалуйста, подтвердите наличие, цену и время доставки.",
+        "requestTextEdited": false,
+        "termsChanged": false,
+        "events": [
+          {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000471",
+            "type": "CREATED",
+            "at": "2026-11-14T08:30:00Z",
+            "by": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+              "displayName": "Айгерим Сатыбалдина"
+            },
+            "markedByUser": true,
+            "comment": null,
+            "previousTerms": null,
+            "newTerms": null
+          },
+          {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000475",
+            "type": "MARKED_SENT",
+            "at": "2026-11-14T09:10:00Z",
+            "by": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+              "displayName": "Айгерим Сатыбалдина"
+            },
+            "markedByUser": true,
+            "comment": "Отправил в WhatsApp",
+            "previousTerms": null,
+            "newTerms": null
+          },
+          {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000476",
+            "type": "MARKED_CONFIRMED",
+            "at": "2026-11-14T11:30:00Z",
+            "by": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+              "displayName": "Айгерим Сатыбалдина"
+            },
+            "markedByUser": true,
+            "comment": "Поставщик подтвердил по телефону",
+            "previousTerms": null,
+            "newTerms": null
+          }
+        ],
+        "version": 3
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000452",
+        "supplier": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000212",
+          "name": "ИП «Горные зёрна»",
+          "verificationStatus": "VERIFIED",
+          "managed": true,
+          "isMySupplier": false,
+          "isPrivateRecord": false
+        },
+        "contacts": [
+          {
+            "kind": "TELEGRAM",
+            "value": "@gornye_zerna",
+            "label": null,
+            "preferred": true
+          },
+          {
+            "kind": "EMAIL",
+            "value": "sales@gornye-zerna.example",
+            "label": "Заказы",
+            "preferred": false
+          }
+        ],
+        "lines": [
+          {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000462",
+            "itemId": "0192f0a0-7c3e-7a10-8b11-000000000412",
+            "name": "Кофе в зёрнах",
+            "pack": {
+              "kind": "BAG",
+              "innerCount": 1,
+              "content": {
+                "value": "5",
+                "unit": "KG"
+              },
+              "label": "мешок 5 кг"
+            },
+            "packs": 2,
+            "purchasedQuantity": {
+              "value": "10",
+              "unit": "KG"
+            },
+            "neededQuantity": {
+              "value": "10",
+              "unit": "KG"
+            },
+            "overbuy": null,
+            "price": {
+              "amount": {
+                "amount": "21000.00",
+                "currency": "KZT"
+              },
+              "per": "PACK"
+            },
+            "lineTotal": {
+              "amount": "42000.00",
+              "currency": "KZT"
+            },
+            "match": {
+              "status": "EXACT",
+              "differences": []
+            }
+          }
+        ],
+        "goodsTotal": {
+          "amount": "42000.00",
+          "currency": "KZT"
+        },
+        "delivery": {
+          "kind": "FREE"
+        },
+        "minimumOrder": {
+          "rule": {
+            "kind": "NONE"
+          },
+          "met": "YES"
+        },
+        "total": {
+          "amount": "42000.00",
+          "currency": "KZT"
+        },
+        "openQuestions": [],
+        "status": "CHANGED_BY_USER",
+        "requestText": "Здравствуйте! Кофейня «Тополь» просит подтвердить заказ.\n\n1. Кофе в зёрнах «Горный», мешок 5 кг — 2 уп. (10 кг)\n\nЖелаемая дата доставки: 17.11.2026.\nАдрес: Алматы, проспект Абая, 150 (разгрузка со двора).\n\nПожалуйста, подтвердите наличие, цену и время доставки.",
+        "requestTextEdited": false,
+        "termsChanged": true,
+        "events": [
+          {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000472",
+            "type": "CREATED",
+            "at": "2026-11-14T08:30:00Z",
+            "by": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+              "displayName": "Айгерим Сатыбалдина"
+            },
+            "markedByUser": true,
+            "comment": null,
+            "previousTerms": null,
+            "newTerms": null
+          },
+          {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000477",
+            "type": "MARKED_SENT",
+            "at": "2026-11-14T09:10:00Z",
+            "by": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+              "displayName": "Айгерим Сатыбалдина"
+            },
+            "markedByUser": true,
+            "comment": null,
+            "previousTerms": null,
+            "newTerms": null
+          },
+          {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000478",
+            "type": "MARKED_CHANGED",
+            "at": "2026-11-14T11:30:00Z",
+            "by": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+              "displayName": "Айгерим Сатыбалдина"
+            },
+            "markedByUser": true,
+            "comment": "Цена выросла, доставка платная, срок — на день позже",
+            "previousTerms": {
+              "lines": [
+                {
+                  "lineId": "0192f0a0-7c3e-7a10-8b11-000000000462",
+                  "price": {
+                    "amount": {
+                      "amount": "21000.00",
+                      "currency": "KZT"
+                    },
+                    "per": "PACK"
+                  },
+                  "packs": 2
+                }
+              ],
+              "delivery": {
+                "kind": "FREE"
+              },
+              "deliveryDate": "2026-11-17"
+            },
+            "newTerms": {
+              "lines": [
+                {
+                  "lineId": "0192f0a0-7c3e-7a10-8b11-000000000462",
+                  "price": {
+                    "amount": {
+                      "amount": "22000.00",
+                      "currency": "KZT"
+                    },
+                    "per": "PACK"
+                  }
+                }
+              ],
+              "delivery": {
+                "kind": "KNOWN",
+                "cost": {
+                  "amount": "2000.00",
+                  "currency": "KZT"
+                }
+              },
+              "deliveryDate": "2026-11-18"
+            }
+          }
+        ],
+        "version": 3
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000453",
+        "supplier": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000213",
+          "name": "ТОО «Степной рынок»",
+          "verificationStatus": "UNVERIFIED",
+          "managed": false,
+          "isMySupplier": false,
+          "isPrivateRecord": false
+        },
+        "contacts": [
+          {
+            "kind": "PHONE",
+            "value": "+77015550103",
+            "label": null,
+            "preferred": true
+          }
+        ],
+        "lines": [
+          {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000463",
+            "itemId": "0192f0a0-7c3e-7a10-8b11-000000000415",
+            "name": "Сахар-песок",
+            "pack": {
+              "kind": "BAG",
+              "innerCount": 1,
+              "content": {
+                "value": "5",
+                "unit": "KG"
+              },
+              "label": "мешок 5 кг"
+            },
+            "packs": 2,
+            "purchasedQuantity": {
+              "value": "10",
+              "unit": "KG"
+            },
+            "neededQuantity": {
+              "value": "10",
+              "unit": "KG"
+            },
+            "overbuy": null,
+            "price": {
+              "amount": {
+                "amount": "2900.00",
+                "currency": "KZT"
+              },
+              "per": "PACK"
+            },
+            "lineTotal": {
+              "amount": "5800.00",
+              "currency": "KZT"
+            },
+            "match": {
+              "status": "EXACT",
+              "differences": []
+            }
+          }
+        ],
+        "goodsTotal": {
+          "amount": "5800.00",
+          "currency": "KZT"
+        },
+        "delivery": {
+          "kind": "KNOWN",
+          "cost": {
+            "amount": "1000.00",
+            "currency": "KZT"
+          }
+        },
+        "minimumOrder": {
+          "rule": {
+            "kind": "NONE"
+          },
+          "met": "YES"
+        },
+        "total": {
+          "amount": "6800.00",
+          "currency": "KZT"
+        },
+        "openQuestions": [],
+        "status": "DECLINED_BY_USER",
+        "requestText": "Здравствуйте! Кофейня «Тополь» просит подтвердить заказ.\n\n1. Сахар-песок, мешок 5 кг — 2 уп. (10 кг)\n\nЖелаемая дата доставки: 17.11.2026.\nАдрес: Алматы, проспект Абая, 150 (разгрузка со двора).\n\nПожалуйста, подтвердите наличие, цену и время доставки.",
+        "requestTextEdited": false,
+        "termsChanged": false,
+        "events": [
+          {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000473",
+            "type": "CREATED",
+            "at": "2026-11-14T08:30:00Z",
+            "by": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+              "displayName": "Айгерим Сатыбалдина"
+            },
+            "markedByUser": true,
+            "comment": null,
+            "previousTerms": null,
+            "newTerms": null
+          },
+          {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000479",
+            "type": "MARKED_SENT",
+            "at": "2026-11-14T09:10:00Z",
+            "by": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+              "displayName": "Айгерим Сатыбалдина"
+            },
+            "markedByUser": true,
+            "comment": null,
+            "previousTerms": null,
+            "newTerms": null
+          },
+          {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000480",
+            "type": "MARKED_DECLINED",
+            "at": "2026-11-14T11:30:00Z",
+            "by": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+              "displayName": "Айгерим Сатыбалдина"
+            },
+            "markedByUser": true,
+            "comment": "Нет в наличии на эту дату",
+            "previousTerms": null,
+            "newTerms": null
+          }
+        ],
+        "version": 3
+      }
+    ],
+    "statusCounts": {
+      "PREPARED": 0,
+      "AWAITING_CONFIRMATION": 0,
+      "CONFIRMED_BY_USER": 1,
+      "CHANGED_BY_USER": 1,
+      "DECLINED_BY_USER": 1
+    },
+    "needsRecalculation": true,
+    "createdBy": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+      "displayName": "Айгерим Сатыбалдина"
+    },
+    "createdAt": "2026-11-14T08:30:00Z"
+  }
+}

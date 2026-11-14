@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET /api/invitations/{token}",
+  "status": 200,
+  "type": "{ organizationName: string; organizationType: OrganizationType; role: MembershipRole; invitedBy: string; expiresAt: Instant; status: Invitation['status'] }",
+  "description": "Просмотр приглашения без входа",
+  "body": {
+    "organizationName": "Кофейня «Тополь»",
+    "organizationType": "CAFE",
+    "role": "PURCHASER",
+    "invitedBy": "Айгерим С.",
+    "expiresAt": "2026-11-10T09:15:00Z",
+    "status": "PENDING"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET /api/reference/categories",
+  "status": 401,
+  "type": "Problem",
+  "description": "Справочники читает только вошедший пользователь.",
+  "body": {
+    "title": "Unauthorized",
+    "status": 401,
+    "detail": "Нужно войти в аккаунт.",
+    "instance": "/api/reference/categories",
+    "code": "UNAUTHENTICATED",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000901"
+  }
+}

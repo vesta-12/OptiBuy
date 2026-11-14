@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST …/supplier/verification-requests",
+  "status": 409,
+  "type": "Problem",
+  "description": "Вторая открытая заявка того же вида.",
+  "body": {
+    "title": "Conflict",
+    "status": 409,
+    "detail": "Заявка этого вида уже на рассмотрении.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000002/supplier/verification-requests",
+    "code": "REQUEST_ALREADY_PENDING",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000018"
+  }
+}

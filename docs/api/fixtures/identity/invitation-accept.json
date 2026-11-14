@@ -1,0 +1,26 @@
+{
+  "endpoint": "POST /api/invitations/{token}/accept",
+  "status": 200,
+  "type": "Membership",
+  "description": "Приглашение принято",
+  "body": {
+    "membershipId": "0192f0a0-7c3e-7a10-8b11-0000000000b6",
+    "organizationId": "0192f0a0-7c3e-7a10-8b11-000000000001",
+    "organizationName": "Кофейня «Тополь»",
+    "organizationType": "CAFE",
+    "role": "PURCHASER",
+    "permissions": [
+      "ORGANIZATION_READ",
+      "CATALOG_READ",
+      "PURCHASES_READ",
+      "PURCHASES_EDIT",
+      "SUPPLIERS_READ"
+    ],
+    "branchScope": {
+      "all": false,
+      "branchIds": [
+        "0192f0a0-7c3e-7a10-8b11-0000000000c2"
+      ]
+    }
+  }
+}

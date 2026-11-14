@@ -1,0 +1,9 @@
+{
+  "endpoint": "POST …/supplier/price-imports/{id}/rows/bulk",
+  "status": 200,
+  "type": "{ updated: number }",
+  "description": "Массовая операция применена к 3 строкам.",
+  "body": {
+    "updated": 3
+  }
+}

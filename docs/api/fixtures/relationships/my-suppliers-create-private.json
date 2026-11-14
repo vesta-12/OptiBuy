@@ -1,0 +1,43 @@
+{
+  "endpoint": "POST …/my-suppliers",
+  "status": 201,
+  "type": "MySupplier",
+  "description": "Создана личная запись о поставщике вне платформы.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000502",
+    "kind": "PRIVATE",
+    "supplier": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000503",
+      "name": "Рынок «Барлык», менеджер Руслан",
+      "verificationStatus": "UNVERIFIED",
+      "managed": false,
+      "isMySupplier": true,
+      "isPrivateRecord": true
+    },
+    "publicContacts": [],
+    "personalContacts": [
+      {
+        "kind": "WHATSAPP",
+        "value": "+77010000003",
+        "label": "Руслан",
+        "preferred": true
+      }
+    ],
+    "categories": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000101",
+        "name": "Фрукты и овощи"
+      }
+    ],
+    "note": null,
+    "privateTerms": null,
+    "privateOffersCount": 0,
+    "lastPurchaseAt": null,
+    "addedBy": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000011",
+      "displayName": "Асель Нурланова"
+    },
+    "addedAt": "2026-11-02T12:00:00Z",
+    "version": 0
+  }
+}

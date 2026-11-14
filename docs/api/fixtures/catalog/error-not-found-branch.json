@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET …/catalog/products/{productId}/offers",
+  "status": 404,
+  "type": "Problem",
+  "description": "Ошибка NOT_FOUND.",
+  "body": {
+    "status": 404,
+    "title": "Not Found",
+    "detail": "Филиал не найден.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/catalog/products/0192f0a0-7c3e-7a10-8b11-000000000301/offers",
+    "code": "NOT_FOUND",
+    "requestId": "0192f0a0-7c3e-7a10-8c22-000000000409"
+  }
+}

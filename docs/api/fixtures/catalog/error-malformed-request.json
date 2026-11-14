@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET …/catalog/products/{productId}/offers",
+  "status": 400,
+  "type": "Problem",
+  "description": "Ошибка MALFORMED_REQUEST.",
+  "body": {
+    "status": 400,
+    "title": "Bad Request",
+    "detail": "Параметр branchId не является идентификатором.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/catalog/products/0192f0a0-7c3e-7a10-8b11-000000000301/offers",
+    "code": "MALFORMED_REQUEST",
+    "requestId": "0192f0a0-7c3e-7a10-8c22-000000000403"
+  }
+}

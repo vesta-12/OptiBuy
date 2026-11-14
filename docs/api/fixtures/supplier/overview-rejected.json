@@ -1,0 +1,21 @@
+{
+  "endpoint": "GET …/supplier/overview",
+  "status": 200,
+  "type": "SupplierOverview",
+  "description": "Заявка отклонена оператором: нужно подать новую.",
+  "body": {
+    "verificationStatus": "REJECTED",
+    "offers": {
+      "total": 10,
+      "published": 0,
+      "draft": 10,
+      "needsUpdate": 0,
+      "unknownPrice": 0,
+      "unmatched": 2
+    },
+    "missingRequiredDocuments": [],
+    "lastImport": null,
+    "deliveryTermsUpdatedAt": null,
+    "dataFacts": null
+  }
+}

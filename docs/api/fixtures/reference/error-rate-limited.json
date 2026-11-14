@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET /api/reference/categories",
+  "status": 429,
+  "type": "Problem",
+  "description": "Слишком частые запросы; заголовок Retry-After в секундах.",
+  "body": {
+    "title": "Too Many Requests",
+    "status": 429,
+    "detail": "Слишком много запросов. Повторите позже.",
+    "instance": "/api/reference/categories",
+    "code": "RATE_LIMITED",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000904"
+  }
+}

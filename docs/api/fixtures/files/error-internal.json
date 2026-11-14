@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST /api/organizations/{orgId}/files",
+  "status": 500,
+  "type": "Problem",
+  "description": "Непредвиденная ошибка при загрузке.",
+  "body": {
+    "title": "Internal Server Error",
+    "status": 500,
+    "detail": "Что-то пошло не так. Назовите поддержке код запроса.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/files",
+    "code": "INTERNAL_ERROR",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000920"
+  }
+}

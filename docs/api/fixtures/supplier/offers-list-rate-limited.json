@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET …/supplier/offers",
+  "status": 429,
+  "type": "Problem",
+  "description": "Превышена частота запросов (заголовок Retry-After).",
+  "body": {
+    "title": "Too Many Requests",
+    "status": 429,
+    "detail": "Слишком много запросов. Повторите позже.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000002/supplier/offers",
+    "code": "RATE_LIMITED",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000027"
+  }
+}

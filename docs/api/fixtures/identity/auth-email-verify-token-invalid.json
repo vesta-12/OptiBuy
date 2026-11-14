@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST /api/auth/email/verify",
+  "status": 400,
+  "type": "Problem",
+  "description": "Ссылка из письма недействительна",
+  "body": {
+    "status": 400,
+    "title": "Bad Request",
+    "detail": "Ссылка неверна, уже использована или истекла.",
+    "instance": "/api/auth/email/verify",
+    "code": "TOKEN_INVALID",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f04"
+  }
+}

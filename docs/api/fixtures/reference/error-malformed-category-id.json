@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET /api/reference/categories/{categoryId}/required-documents",
+  "status": 400,
+  "type": "Problem",
+  "description": "categoryId не является UUID.",
+  "body": {
+    "title": "Bad Request",
+    "status": 400,
+    "detail": "Идентификатор категории указан неверно.",
+    "instance": "/api/reference/categories/not-a-uuid/required-documents",
+    "code": "MALFORMED_REQUEST",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000903"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET …/my-suppliers/{id}",
+  "status": 404,
+  "type": "Problem",
+  "description": "Чужая или несуществующая запись: существование не раскрывается.",
+  "body": {
+    "title": "Not Found",
+    "status": 404,
+    "detail": "Поставщик не найден.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/my-suppliers/0192f0a0-7c3e-7a10-8b11-000000000599",
+    "code": "NOT_FOUND",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000008"
+  }
+}

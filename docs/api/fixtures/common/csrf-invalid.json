@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST /api/auth/logout",
+  "status": 403,
+  "type": "Problem",
+  "description": "Нет CSRF-токена",
+  "body": {
+    "status": 403,
+    "title": "Forbidden",
+    "detail": "Токен защиты запроса отсутствует или неверен. Обновите страницу.",
+    "instance": "/api/auth/logout",
+    "code": "CSRF_INVALID",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f1e"
+  }
+}

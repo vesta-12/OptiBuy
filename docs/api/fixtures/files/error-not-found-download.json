@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET /api/files/{fileId}/download?inline=false",
+  "status": 404,
+  "type": "Problem",
+  "description": "Нет доступа к объекту, к которому привязан файл, или файла нет: существование не раскрывается.",
+  "body": {
+    "title": "Not Found",
+    "status": 404,
+    "detail": "Файл не найден.",
+    "instance": "/api/files/0192f0a0-7c3e-7a10-8b11-00000000799/download",
+    "code": "NOT_FOUND",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000923"
+  }
+}

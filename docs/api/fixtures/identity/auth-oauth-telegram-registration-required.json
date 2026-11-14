@@ -1,0 +1,15 @@
+{
+  "endpoint": "POST /api/auth/oauth/telegram",
+  "status": 200,
+  "type": "SignInResult",
+  "description": "Telegram: нужна регистрация, телефон неизвестен",
+  "body": {
+    "result": "REGISTRATION_REQUIRED",
+    "source": "TELEGRAM",
+    "prefill": {
+      "email": null,
+      "phone": null,
+      "displayName": "Нурлан А."
+    }
+  }
+}

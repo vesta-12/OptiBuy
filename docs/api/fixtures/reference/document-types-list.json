@@ -1,0 +1,23 @@
+{
+  "endpoint": "GET /api/reference/document-types",
+  "status": 200,
+  "type": "DocumentType[]",
+  "description": "Типы документов поставщика.",
+  "body": [
+    {
+      "code": "QUALITY_CERTIFICATE",
+      "name": "Сертификат качества",
+      "description": "Подтверждает соответствие продукции стандарту"
+    },
+    {
+      "code": "VETERINARY_CERTIFICATE",
+      "name": "Ветеринарное свидетельство",
+      "description": null
+    },
+    {
+      "code": "SANITARY_CONCLUSION",
+      "name": "Санитарно-эпидемиологическое заключение",
+      "description": "Выдаётся на производство или склад"
+    }
+  ]
+}

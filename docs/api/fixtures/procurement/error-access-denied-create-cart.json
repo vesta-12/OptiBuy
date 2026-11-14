@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST …/carts",
+  "status": 403,
+  "type": "Problem",
+  "description": "Участник без PURCHASES_EDIT.",
+  "body": {
+    "title": "Forbidden",
+    "status": 403,
+    "detail": "У вас нет права изменять закупки.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/carts",
+    "code": "ACCESS_DENIED",
+    "requestId": "d3b07384-d9a0-4c9e-a6b1-000000000005"
+  }
+}

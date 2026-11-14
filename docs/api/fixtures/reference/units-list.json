@@ -1,0 +1,101 @@
+{
+  "endpoint": "GET /api/reference/units",
+  "status": 200,
+  "type": "{ units: UnitInfo[]; packKinds: PackKindInfo[] }",
+  "description": "Все единицы измерения и виды фасовки; toBase пересчитывает в базовую единицу измерения.",
+  "body": {
+    "units": [
+      {
+        "code": "L",
+        "label": "Литр",
+        "shortLabel": "л",
+        "dimension": "VOLUME",
+        "toBase": "1"
+      },
+      {
+        "code": "ML",
+        "label": "Миллилитр",
+        "shortLabel": "мл",
+        "dimension": "VOLUME",
+        "toBase": "0.001"
+      },
+      {
+        "code": "KG",
+        "label": "Килограмм",
+        "shortLabel": "кг",
+        "dimension": "MASS",
+        "toBase": "1"
+      },
+      {
+        "code": "G",
+        "label": "Грамм",
+        "shortLabel": "г",
+        "dimension": "MASS",
+        "toBase": "0.001"
+      },
+      {
+        "code": "PCS",
+        "label": "Штука",
+        "shortLabel": "шт",
+        "dimension": "COUNT",
+        "toBase": "1"
+      },
+      {
+        "code": "BUNCH",
+        "label": "Пучок",
+        "shortLabel": "пуч.",
+        "dimension": "COUNT",
+        "toBase": "1"
+      },
+      {
+        "code": "BUNDLE",
+        "label": "Связка",
+        "shortLabel": "связ.",
+        "dimension": "COUNT",
+        "toBase": "1"
+      }
+    ],
+    "packKinds": [
+      {
+        "code": "PIECE",
+        "label": "Штучно"
+      },
+      {
+        "code": "PACK",
+        "label": "Пачка"
+      },
+      {
+        "code": "BOX",
+        "label": "Коробка"
+      },
+      {
+        "code": "CRATE",
+        "label": "Ящик"
+      },
+      {
+        "code": "BAG",
+        "label": "Мешок"
+      },
+      {
+        "code": "BOTTLE",
+        "label": "Бутылка"
+      },
+      {
+        "code": "CAN",
+        "label": "Банка жестяная"
+      },
+      {
+        "code": "JAR",
+        "label": "Банка стеклянная"
+      },
+      {
+        "code": "BUNCH",
+        "label": "Пучок"
+      },
+      {
+        "code": "BUNDLE",
+        "label": "Связка"
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST /api/auth/oauth/telegram",
+  "status": 404,
+  "type": "Problem",
+  "description": "Способ входа выключен на стенде",
+  "body": {
+    "status": 404,
+    "title": "Not Found",
+    "detail": "Этот способ входа сейчас недоступен.",
+    "instance": "/api/auth/oauth/telegram",
+    "code": "PROVIDER_DISABLED",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f07"
+  }
+}

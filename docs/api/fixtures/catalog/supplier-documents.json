@@ -1,0 +1,89 @@
+{
+  "endpoint": "GET …/catalog/suppliers/{supplierId}/documents",
+  "status": 200,
+  "type": "DocumentView[]",
+  "description": "Документы: проверенный, предоставленный (не «проверено»), просроченный по запросу без файла.",
+  "body": [
+    {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000361",
+      "title": "Сертификат соответствия на молочную продукцию",
+      "type": "CONFORMITY_CERTIFICATE",
+      "typeName": "Сертификат соответствия",
+      "categories": [
+        {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000311",
+          "name": "Молочные продукты"
+        }
+      ],
+      "offerIds": [
+        "0192f0a0-7c3e-7a10-8b11-000000000331",
+        "0192f0a0-7c3e-7a10-8b11-000000000334"
+      ],
+      "issuedAt": "2026-01-15",
+      "validUntil": "2027-01-14",
+      "status": "VERIFIED",
+      "verification": {
+        "checkedAt": "2026-10-21T09:00:00Z",
+        "registry": "Реестр сертификатов"
+      },
+      "visibility": "PUBLIC",
+      "file": {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000351",
+        "name": "sertifikat-sootvetstviya.pdf",
+        "contentType": "application/pdf",
+        "size": 482113,
+        "purpose": "DOCUMENT",
+        "status": "READY",
+        "uploadedAt": "2026-10-20T11:00:00Z"
+      }
+    },
+    {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000362",
+      "title": "Декларация о соответствии",
+      "type": "DECLARATION",
+      "typeName": "Декларация",
+      "categories": [
+        {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000311",
+          "name": "Молочные продукты"
+        }
+      ],
+      "offerIds": [],
+      "issuedAt": null,
+      "validUntil": "2027-03-01",
+      "status": "PROVIDED",
+      "verification": null,
+      "visibility": "PUBLIC",
+      "file": {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000352",
+        "name": "deklaratsiya.pdf",
+        "contentType": "application/pdf",
+        "size": 482113,
+        "purpose": "DOCUMENT",
+        "status": "READY",
+        "uploadedAt": "2026-10-20T11:00:00Z"
+      }
+    },
+    {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000363",
+      "title": "Ветеринарное свидетельство",
+      "type": "VET_CERTIFICATE",
+      "typeName": "Ветеринарное свидетельство",
+      "categories": [
+        {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000311",
+          "name": "Молочные продукты"
+        }
+      ],
+      "offerIds": [
+        "0192f0a0-7c3e-7a10-8b11-000000000331"
+      ],
+      "issuedAt": "2025-05-10",
+      "validUntil": "2026-05-10",
+      "status": "EXPIRED",
+      "verification": null,
+      "visibility": "ON_REQUEST",
+      "file": null
+    }
+  ]
+}

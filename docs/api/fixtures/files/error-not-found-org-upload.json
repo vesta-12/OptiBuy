@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST /api/organizations/{orgId}/files",
+  "status": 404,
+  "type": "Problem",
+  "description": "Чужая или несуществующая организация.",
+  "body": {
+    "title": "Not Found",
+    "status": 404,
+    "detail": "Организация не найдена.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-00000000798/files",
+    "code": "NOT_FOUND",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000916"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "endpoint": "GET /api/auth/me/identities",
+  "status": 200,
+  "type": "{ method: SignInMethod; label: string; linkedAt: Instant }[]",
+  "description": "Пароль и Google",
+  "body": [
+    {
+      "method": "PASSWORD",
+      "label": "aigerim@example.kz",
+      "linkedAt": "2026-10-20T08:00:00Z"
+    },
+    {
+      "method": "GOOGLE",
+      "label": "aigerim@example.kz",
+      "linkedAt": "2026-10-28T14:05:00Z"
+    }
+  ]
+}

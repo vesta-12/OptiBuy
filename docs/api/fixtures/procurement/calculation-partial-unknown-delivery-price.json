@@ -1,0 +1,268 @@
+{
+  "endpoint": "POST …/carts/{cartId}/calculations",
+  "status": 201,
+  "type": "Calculation",
+  "description": "PARTIAL: доставка «по договорённости», цена и наличие в личном прайсе неизвестны. Итог null, вариант предварительный; неизвестное не превращено в 0.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000424",
+    "cartId": "0192f0a0-7c3e-7a10-8b11-000000000401",
+    "cartVersion": 5,
+    "outcome": "PARTIAL",
+    "variants": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000434",
+        "strategies": [
+          "LOWEST_CONFIRMED_TOTAL"
+        ],
+        "preliminary": true,
+        "supplierCount": 2,
+        "parts": [
+          {
+            "supplier": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000211",
+              "name": "ТОО «Алатау Молоко»",
+              "verificationStatus": "VERIFIED",
+              "managed": true,
+              "isMySupplier": true,
+              "isPrivateRecord": false
+            },
+            "lines": [
+              {
+                "itemId": "0192f0a0-7c3e-7a10-8b11-000000000411",
+                "offerId": "0192f0a0-7c3e-7a10-8b11-000000000321",
+                "offerSnapshot": {
+                  "id": "0192f0a0-7c3e-7a10-8b11-000000000321",
+                  "supplier": {
+                    "id": "0192f0a0-7c3e-7a10-8b11-000000000211",
+                    "name": "ТОО «Алатау Молоко»",
+                    "verificationStatus": "VERIFIED",
+                    "managed": true,
+                    "isMySupplier": true,
+                    "isPrivateRecord": false
+                  },
+                  "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
+                  "title": "Молоко «Алатау» 3,2 %, ящик 10 × 1 л",
+                  "brand": "Алатау",
+                  "attributes": [
+                    {
+                      "key": "fat",
+                      "name": "Жирность",
+                      "value": "3.2",
+                      "display": "3,2 %"
+                    }
+                  ],
+                  "match": {
+                    "status": "EXACT",
+                    "differences": []
+                  },
+                  "pack": {
+                    "kind": "CRATE",
+                    "innerCount": 10,
+                    "content": {
+                      "value": "1",
+                      "unit": "L"
+                    },
+                    "label": "ящик 10 × 1 л"
+                  },
+                  "price": {
+                    "amount": {
+                      "amount": "7200.00",
+                      "currency": "KZT"
+                    },
+                    "per": "PACK"
+                  },
+                  "unitPrice": {
+                    "amount": {
+                      "amount": "720.00",
+                      "currency": "KZT"
+                    },
+                    "per": "L"
+                  },
+                  "priceStatus": "FROM_SOURCE",
+                  "priceUpdatedAt": "2026-11-10T08:00:00Z",
+                  "priceValidUntil": "2026-11-30",
+                  "availability": "CONFIRMED",
+                  "availabilityUpdatedAt": "2026-11-10T08:00:00Z",
+                  "zoneCoverage": "YES",
+                  "visibility": "PUBLIC",
+                  "source": {
+                    "kind": "DEMO",
+                    "label": "Демонстрационный прайс",
+                    "url": null
+                  },
+                  "isDemo": true
+                },
+                "match": {
+                  "status": "EXACT",
+                  "differences": []
+                },
+                "packs": 2,
+                "purchasedQuantity": {
+                  "value": "20",
+                  "unit": "L"
+                },
+                "neededQuantity": {
+                  "value": "20",
+                  "unit": "L"
+                },
+                "overbuy": null,
+                "overbuyCost": null,
+                "lineTotal": {
+                  "amount": "14400.00",
+                  "currency": "KZT"
+                }
+              }
+            ],
+            "goodsTotal": {
+              "amount": "14400.00",
+              "currency": "KZT"
+            },
+            "delivery": {
+              "kind": "UNKNOWN",
+              "reason": "BY_AGREEMENT"
+            },
+            "minimumOrder": {
+              "rule": {
+                "kind": "AMOUNT",
+                "amount": {
+                  "amount": "10000.00",
+                  "currency": "KZT"
+                },
+                "includesDelivery": "NO"
+              },
+              "met": "YES",
+              "shortfall": null
+            },
+            "total": null,
+            "unknownParts": [
+              "DELIVERY"
+            ]
+          },
+          {
+            "supplier": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000214",
+              "name": "ИП Нурланов (личный контакт)",
+              "verificationStatus": "UNVERIFIED",
+              "managed": false,
+              "isMySupplier": true,
+              "isPrivateRecord": true
+            },
+            "lines": [
+              {
+                "itemId": "0192f0a0-7c3e-7a10-8b11-000000000412",
+                "offerId": "0192f0a0-7c3e-7a10-8b11-000000000325",
+                "offerSnapshot": {
+                  "id": "0192f0a0-7c3e-7a10-8b11-000000000325",
+                  "supplier": {
+                    "id": "0192f0a0-7c3e-7a10-8b11-000000000214",
+                    "name": "ИП Нурланов (личный контакт)",
+                    "verificationStatus": "UNVERIFIED",
+                    "managed": false,
+                    "isMySupplier": true,
+                    "isPrivateRecord": true
+                  },
+                  "productId": "0192f0a0-7c3e-7a10-8b11-000000000302",
+                  "title": "Кофе в зёрнах, мешок 5 кг (личный прайс)",
+                  "brand": null,
+                  "attributes": [],
+                  "match": {
+                    "status": "EXACT",
+                    "differences": []
+                  },
+                  "pack": {
+                    "kind": "BAG",
+                    "innerCount": 1,
+                    "content": {
+                      "value": "5",
+                      "unit": "KG"
+                    },
+                    "label": "мешок 5 кг"
+                  },
+                  "price": {
+                    "amount": null,
+                    "per": "PACK"
+                  },
+                  "unitPrice": null,
+                  "priceStatus": "UNKNOWN",
+                  "priceUpdatedAt": null,
+                  "priceValidUntil": null,
+                  "availability": "UNKNOWN",
+                  "availabilityUpdatedAt": null,
+                  "zoneCoverage": "YES",
+                  "visibility": "PRIVATE",
+                  "source": {
+                    "kind": "CAFE_PRIVATE",
+                    "label": "Личная запись кафе",
+                    "url": null
+                  },
+                  "isDemo": true
+                },
+                "match": {
+                  "status": "EXACT",
+                  "differences": []
+                },
+                "packs": 2,
+                "purchasedQuantity": {
+                  "value": "10",
+                  "unit": "KG"
+                },
+                "neededQuantity": {
+                  "value": "10",
+                  "unit": "KG"
+                },
+                "overbuy": null,
+                "overbuyCost": null,
+                "lineTotal": null
+              }
+            ],
+            "goodsTotal": null,
+            "delivery": {
+              "kind": "KNOWN",
+              "cost": {
+                "amount": "1800.00",
+                "currency": "KZT"
+              }
+            },
+            "minimumOrder": {
+              "rule": {
+                "kind": "UNKNOWN"
+              },
+              "met": "UNKNOWN",
+              "shortfall": null
+            },
+            "total": null,
+            "unknownParts": [
+              "PRICE",
+              "AVAILABILITY",
+              "MINIMUM_ORDER"
+            ]
+          }
+        ],
+        "totals": {
+          "goodsKnown": {
+            "amount": "14400.00",
+            "currency": "KZT"
+          },
+          "deliveryKnown": {
+            "amount": "1800.00",
+            "currency": "KZT"
+          },
+          "total": null,
+          "overbuyCost": null
+        },
+        "unknownParts": [
+          "PRICE",
+          "DELIVERY",
+          "AVAILABILITY",
+          "MINIMUM_ORDER"
+        ],
+        "uncoveredItemIds": [],
+        "differenceFrom": null
+      }
+    ],
+    "reasons": [],
+    "openItemIds": [],
+    "createdAt": "2026-11-14T08:00:00Z",
+    "stale": false
+  }
+}

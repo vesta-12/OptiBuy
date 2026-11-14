@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST /api/auth/registration/complete",
+  "status": 410,
+  "type": "Problem",
+  "description": "Незавершённая регистрация истекла",
+  "body": {
+    "status": 410,
+    "title": "Gone",
+    "detail": "Регистрация истекла. Начните вход заново.",
+    "instance": "/api/auth/registration/complete",
+    "code": "REGISTRATION_EXPIRED",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f09"
+  }
+}

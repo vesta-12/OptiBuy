@@ -1,0 +1,87 @@
+{
+  "endpoint": "GET /api/reference/categories",
+  "status": 200,
+  "type": "Category[]",
+  "description": "Плоский список категорий на русском; дерево строится по parentId, у молока есть атрибуты, у корневых категорий атрибутов нет.",
+  "body": [
+    {
+      "id": "0192f0a0-7c3e-7a10-8b11-00000000101",
+      "parentId": null,
+      "name": "Овощи",
+      "slug": "vegetables",
+      "sortOrder": 10,
+      "attributeDefs": []
+    },
+    {
+      "id": "0192f0a0-7c3e-7a10-8b11-00000000102",
+      "parentId": null,
+      "name": "Молочная продукция",
+      "slug": "dairy",
+      "sortOrder": 20,
+      "attributeDefs": []
+    },
+    {
+      "id": "0192f0a0-7c3e-7a10-8b11-00000000103",
+      "parentId": "0192f0a0-7c3e-7a10-8b11-00000000101",
+      "name": "Томаты",
+      "slug": "tomatoes",
+      "sortOrder": 10,
+      "attributeDefs": [
+        {
+          "key": "variety",
+          "name": "Сорт",
+          "type": "ENUM",
+          "unit": null,
+          "options": [
+            {
+              "value": "cherry",
+              "label": "Черри"
+            },
+            {
+              "value": "pink",
+              "label": "Розовые"
+            }
+          ],
+          "filterable": true,
+          "matchRelevant": true
+        }
+      ]
+    },
+    {
+      "id": "0192f0a0-7c3e-7a10-8b11-00000000104",
+      "parentId": "0192f0a0-7c3e-7a10-8b11-00000000102",
+      "name": "Молоко",
+      "slug": "milk",
+      "sortOrder": 10,
+      "attributeDefs": [
+        {
+          "key": "fat_percent",
+          "name": "Жирность",
+          "type": "NUMBER",
+          "unit": "%",
+          "options": null,
+          "filterable": true,
+          "matchRelevant": true
+        },
+        {
+          "key": "brand",
+          "name": "Бренд",
+          "type": "TEXT",
+          "unit": null,
+          "options": null,
+          "filterable": true,
+          "matchRelevant": false
+        },
+        {
+          "key": "lactose_free",
+          "name": "Без лактозы",
+          "type": "BOOLEAN",
+          "unit": null,
+          "options": null,
+          "filterable": true,
+          "matchRelevant": true
+        }
+      ]
+    }
+  ]
+}

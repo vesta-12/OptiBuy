@@ -1,0 +1,7 @@
+{
+  "endpoint": "GET /api/reference/delivery-zones",
+  "status": 200,
+  "type": "DeliveryZone[]",
+  "description": "Зоны доставки ещё не заведены.",
+  "body": []
+}

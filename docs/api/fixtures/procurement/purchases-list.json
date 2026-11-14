@@ -1,0 +1,100 @@
+{
+  "endpoint": "GET …/purchases",
+  "status": 200,
+  "type": "Page<PurchaseSummary>",
+  "description": "История закупок: одна с изменёнными условиями (итог известен), одна предварительная (итог null).",
+  "body": {
+    "items": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000441",
+        "branch": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000011",
+          "name": "Кофейня «Тополь» на Абая",
+          "address": {
+            "city": "ALMATY",
+            "street": "проспект Абая",
+            "building": "150",
+            "unit": null,
+            "comment": "Разгрузка со двора",
+            "location": {
+              "lat": 43.2389,
+              "lng": 76.8897
+            }
+          }
+        },
+        "desiredDeliveryDate": "2026-11-17",
+        "statusCounts": {
+          "PREPARED": 0,
+          "AWAITING_CONFIRMATION": 0,
+          "CONFIRMED_BY_USER": 1,
+          "CHANGED_BY_USER": 1,
+          "DECLINED_BY_USER": 1
+        },
+        "needsRecalculation": true,
+        "createdAt": "2026-11-14T08:30:00Z",
+        "createdBy": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+          "displayName": "Айгерим Сатыбалдина"
+        },
+        "supplierNames": [
+          "ТОО «Алатау Молоко»",
+          "ИП «Горные зёрна»",
+          "ТОО «Степной рынок»"
+        ],
+        "totalKnown": {
+          "amount": "64700.00",
+          "currency": "KZT"
+        },
+        "total": {
+          "amount": "64700.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000442",
+        "branch": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000011",
+          "name": "Кофейня «Тополь» на Абая",
+          "address": {
+            "city": "ALMATY",
+            "street": "проспект Абая",
+            "building": "150",
+            "unit": null,
+            "comment": "Разгрузка со двора",
+            "location": {
+              "lat": 43.2389,
+              "lng": 76.8897
+            }
+          }
+        },
+        "desiredDeliveryDate": "2026-11-17",
+        "statusCounts": {
+          "PREPARED": 2,
+          "AWAITING_CONFIRMATION": 0,
+          "CONFIRMED_BY_USER": 0,
+          "CHANGED_BY_USER": 0,
+          "DECLINED_BY_USER": 0
+        },
+        "needsRecalculation": false,
+        "createdAt": "2026-11-12T09:00:00Z",
+        "createdBy": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+          "displayName": "Айгерим Сатыбалдина"
+        },
+        "supplierNames": [
+          "ТОО «Алатау Молоко»",
+          "ИП Нурланов (личный контакт)"
+        ],
+        "totalKnown": {
+          "amount": "16200.00",
+          "currency": "KZT"
+        },
+        "total": null
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 2,
+    "totalPages": 1
+  }
+}

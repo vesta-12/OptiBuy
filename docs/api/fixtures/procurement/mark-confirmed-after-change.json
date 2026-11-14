@@ -1,0 +1,188 @@
+{
+  "endpoint": "POST …/purchases/{purchaseId}/sub-orders/{subOrderId}/marks",
+  "status": 200,
+  "type": "SubOrder",
+  "description": "CHANGED_BY_USER → CONFIRMED_BY_USER: подтверждена новая версия условий; termsChanged остаётся true.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000452",
+    "supplier": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000212",
+      "name": "ИП «Горные зёрна»",
+      "verificationStatus": "VERIFIED",
+      "managed": true,
+      "isMySupplier": false,
+      "isPrivateRecord": false
+    },
+    "contacts": [
+      {
+        "kind": "TELEGRAM",
+        "value": "@gornye_zerna",
+        "label": null,
+        "preferred": true
+      },
+      {
+        "kind": "EMAIL",
+        "value": "sales@gornye-zerna.example",
+        "label": "Заказы",
+        "preferred": false
+      }
+    ],
+    "lines": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000462",
+        "itemId": "0192f0a0-7c3e-7a10-8b11-000000000412",
+        "name": "Кофе в зёрнах",
+        "pack": {
+          "kind": "BAG",
+          "innerCount": 1,
+          "content": {
+            "value": "5",
+            "unit": "KG"
+          },
+          "label": "мешок 5 кг"
+        },
+        "packs": 2,
+        "purchasedQuantity": {
+          "value": "10",
+          "unit": "KG"
+        },
+        "neededQuantity": {
+          "value": "10",
+          "unit": "KG"
+        },
+        "overbuy": null,
+        "price": {
+          "amount": {
+            "amount": "21000.00",
+            "currency": "KZT"
+          },
+          "per": "PACK"
+        },
+        "lineTotal": {
+          "amount": "42000.00",
+          "currency": "KZT"
+        },
+        "match": {
+          "status": "EXACT",
+          "differences": []
+        }
+      }
+    ],
+    "goodsTotal": {
+      "amount": "42000.00",
+      "currency": "KZT"
+    },
+    "delivery": {
+      "kind": "FREE"
+    },
+    "minimumOrder": {
+      "rule": {
+        "kind": "NONE"
+      },
+      "met": "YES"
+    },
+    "total": {
+      "amount": "42000.00",
+      "currency": "KZT"
+    },
+    "openQuestions": [],
+    "status": "CONFIRMED_BY_USER",
+    "requestText": "Здравствуйте! Кофейня «Тополь» просит подтвердить заказ.\n\n1. Кофе в зёрнах «Горный», мешок 5 кг — 2 уп. (10 кг)\n\nЖелаемая дата доставки: 17.11.2026.\nАдрес: Алматы, проспект Абая, 150 (разгрузка со двора).\n\nПожалуйста, подтвердите наличие, цену и время доставки.",
+    "requestTextEdited": false,
+    "termsChanged": true,
+    "events": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000472",
+        "type": "CREATED",
+        "at": "2026-11-14T08:30:00Z",
+        "by": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+          "displayName": "Айгерим Сатыбалдина"
+        },
+        "markedByUser": true,
+        "comment": null,
+        "previousTerms": null,
+        "newTerms": null
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000477",
+        "type": "MARKED_SENT",
+        "at": "2026-11-14T09:10:00Z",
+        "by": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+          "displayName": "Айгерим Сатыбалдина"
+        },
+        "markedByUser": true,
+        "comment": null,
+        "previousTerms": null,
+        "newTerms": null
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000478",
+        "type": "MARKED_CHANGED",
+        "at": "2026-11-14T11:30:00Z",
+        "by": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+          "displayName": "Айгерим Сатыбалдина"
+        },
+        "markedByUser": true,
+        "comment": "Цена выросла, доставка платная, срок — на день позже",
+        "previousTerms": {
+          "lines": [
+            {
+              "lineId": "0192f0a0-7c3e-7a10-8b11-000000000462",
+              "price": {
+                "amount": {
+                  "amount": "21000.00",
+                  "currency": "KZT"
+                },
+                "per": "PACK"
+              },
+              "packs": 2
+            }
+          ],
+          "delivery": {
+            "kind": "FREE"
+          },
+          "deliveryDate": "2026-11-17"
+        },
+        "newTerms": {
+          "lines": [
+            {
+              "lineId": "0192f0a0-7c3e-7a10-8b11-000000000462",
+              "price": {
+                "amount": {
+                  "amount": "22000.00",
+                  "currency": "KZT"
+                },
+                "per": "PACK"
+              }
+            }
+          ],
+          "delivery": {
+            "kind": "KNOWN",
+            "cost": {
+              "amount": "2000.00",
+              "currency": "KZT"
+            }
+          },
+          "deliveryDate": "2026-11-18"
+        }
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000483",
+        "type": "MARKED_CONFIRMED",
+        "at": "2026-11-14T12:00:00Z",
+        "by": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+          "displayName": "Айгерим Сатыбалдина"
+        },
+        "markedByUser": true,
+        "comment": "Согласен с новыми условиями",
+        "previousTerms": null,
+        "newTerms": null
+      }
+    ],
+    "version": 4
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "endpoint": "GET …/supplier/documents/requirements",
+  "status": 200,
+  "type": "{ categoryId: Uuid; categoryName: string; documentType: string; typeName: string; mandatory: boolean; satisfiedByDocumentIds: Uuid[] }[]",
+  "description": "Требования к документам по категориям: одно выполнено, одно нет.",
+  "body": [
+    {
+      "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000102",
+      "categoryName": "Молочная продукция",
+      "documentType": "DECLARATION_OF_CONFORMITY",
+      "typeName": "Декларация соответствия",
+      "mandatory": true,
+      "satisfiedByDocumentIds": [
+        "0192f0a0-7c3e-7a10-8b11-000000000641"
+      ]
+    },
+    {
+      "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000103",
+      "categoryName": "Бакалея",
+      "documentType": "CERTIFICATE",
+      "typeName": "Сертификат",
+      "mandatory": true,
+      "satisfiedByDocumentIds": []
+    },
+    {
+      "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000101",
+      "categoryName": "Фрукты и овощи",
+      "documentType": "DECLARATION_OF_CONFORMITY",
+      "typeName": "Декларация соответствия",
+      "mandatory": false,
+      "satisfiedByDocumentIds": []
+    }
+  ]
+}

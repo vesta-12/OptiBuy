@@ -1,0 +1,14 @@
+{
+  "endpoint": "PATCH …/supplier/offers/{offerId}",
+  "status": 409,
+  "type": "Problem",
+  "description": "Устаревший version.",
+  "body": {
+    "title": "Conflict",
+    "status": 409,
+    "detail": "Предложение уже изменили. Обновите страницу и повторите.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000002/supplier/offers/0192f0a0-7c3e-7a10-8b11-000000000611",
+    "code": "CONCURRENT_MODIFICATION",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000032"
+  }
+}

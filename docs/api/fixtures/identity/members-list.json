@@ -1,0 +1,56 @@
+{
+  "endpoint": "GET /api/organizations/{orgId}/members",
+  "status": 200,
+  "type": "Page<Member>",
+  "description": "Владелец, администратор и закупщик с ограничением по филиалу",
+  "body": {
+    "items": [
+      {
+        "membershipId": "0192f0a0-7c3e-7a10-8b11-0000000000b1",
+        "userId": "0192f0a0-7c3e-7a10-8b11-0000000000a1",
+        "displayName": "Айгерим С.",
+        "email": "aigerim@example.kz",
+        "phone": null,
+        "role": "OWNER",
+        "branchScope": {
+          "all": true
+        },
+        "joinedAt": "2026-10-20T08:00:00Z",
+        "version": 0
+      },
+      {
+        "membershipId": "0192f0a0-7c3e-7a10-8b11-0000000000b4",
+        "userId": "0192f0a0-7c3e-7a10-8b11-0000000000a2",
+        "displayName": "Данияр Т.",
+        "email": "daniyar@example.kz",
+        "phone": "+77010000002",
+        "role": "ADMIN",
+        "branchScope": {
+          "all": true
+        },
+        "joinedAt": "2026-10-22T09:00:00Z",
+        "version": 1
+      },
+      {
+        "membershipId": "0192f0a0-7c3e-7a10-8b11-0000000000b5",
+        "userId": "0192f0a0-7c3e-7a10-8b11-0000000000a3",
+        "displayName": "Мадина К.",
+        "email": null,
+        "phone": "+77010000003",
+        "role": "PURCHASER",
+        "branchScope": {
+          "all": false,
+          "branchIds": [
+            "0192f0a0-7c3e-7a10-8b11-0000000000c1"
+          ]
+        },
+        "joinedAt": "2026-10-30T11:20:00Z",
+        "version": 0
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 3,
+    "totalPages": 1
+  }
+}

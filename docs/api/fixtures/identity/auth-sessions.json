@@ -1,0 +1,22 @@
+{
+  "endpoint": "GET /api/auth/sessions",
+  "status": 200,
+  "type": "{ id: Uuid; current: boolean; createdAt: Instant; lastSeenAt: Instant; device: string }[]",
+  "description": "Текущая сессия и ещё одна",
+  "body": [
+    {
+      "id": "0192f0a0-7c3e-7a10-8b11-0000000000e1",
+      "current": true,
+      "createdAt": "2026-11-14T08:00:00Z",
+      "lastSeenAt": "2026-11-14T09:30:00Z",
+      "device": "Chrome, Windows"
+    },
+    {
+      "id": "0192f0a0-7c3e-7a10-8b11-0000000000e2",
+      "current": false,
+      "createdAt": "2026-11-10T17:20:00Z",
+      "lastSeenAt": "2026-11-12T06:45:00Z",
+      "device": "Safari, iPhone"
+    }
+  ]
+}

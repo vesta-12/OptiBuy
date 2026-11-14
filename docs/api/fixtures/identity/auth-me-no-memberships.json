@@ -1,0 +1,22 @@
+{
+  "endpoint": "GET /api/auth/me",
+  "status": 200,
+  "type": "Me",
+  "description": "Новый аккаунт без организаций, телефон не подтверждён",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-0000000000a5",
+    "displayName": "Нурлан А.",
+    "email": "nurlan@example.kz",
+    "emailVerified": true,
+    "phone": "+77010000006",
+    "phoneVerified": false,
+    "accountType": "CAFE",
+    "locale": "ru",
+    "signInMethods": [
+      "PASSWORD"
+    ],
+    "staffRole": null,
+    "memberships": [],
+    "version": 0
+  }
+}

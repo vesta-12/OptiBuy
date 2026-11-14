@@ -1,0 +1,53 @@
+{
+  "endpoint": "PATCH …/supplier/price-imports/{id}/rows/{rowId}",
+  "status": 200,
+  "type": "ImportRow",
+  "description": "Предупреждение принято: цена по запросу будет опубликована как неизвестная.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000642",
+    "rowNumber": 3,
+    "raw": {
+      "Наименование": "Помидоры",
+      "Артикул": "TM-6",
+      "Фасовка": "ящик 6 кг",
+      "Цена": ""
+    },
+    "parsed": {
+      "title": "Помидоры",
+      "brand": null,
+      "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000101",
+      "pack": {
+        "kind": "CRATE",
+        "innerCount": 1,
+        "content": {
+          "value": "6",
+          "unit": "KG"
+        },
+        "label": "ящик 6 кг"
+      },
+      "price": {
+        "amount": null,
+        "per": "PACK"
+      },
+      "availability": "UNKNOWN"
+    },
+    "status": "WARNING",
+    "issues": [
+      {
+        "code": "PRICE_MISSING",
+        "field": "price",
+        "message": "Цена не указана; можно принять как «цена по запросу»"
+      }
+    ],
+    "match": {
+      "productId": null,
+      "productName": null,
+      "status": "NEEDS_CONFIRMATION",
+      "candidates": []
+    },
+    "action": "CREATE",
+    "existingOfferId": null,
+    "acknowledged": true,
+    "version": 1
+  }
+}

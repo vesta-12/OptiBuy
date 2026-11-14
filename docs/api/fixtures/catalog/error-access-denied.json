@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET …/catalog/suppliers",
+  "status": 403,
+  "type": "Problem",
+  "description": "Ошибка ACCESS_DENIED.",
+  "body": {
+    "status": 403,
+    "title": "Forbidden",
+    "detail": "Нет права на просмотр каталога.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/catalog/suppliers",
+    "code": "ACCESS_DENIED",
+    "requestId": "0192f0a0-7c3e-7a10-8c22-000000000405"
+  }
+}

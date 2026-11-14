@@ -1,0 +1,78 @@
+{
+  "endpoint": "GET …/catalog/suppliers/{supplierId}",
+  "status": 200,
+  "type": "SupplierProfileView",
+  "description": "Неизвестные условия: стоимость доставки UNKNOWN, минимум UNKNOWN, контактов нет, dataFacts = null, покрытие филиала UNKNOWN. Не «бесплатно» и не «условий нет».",
+  "body": {
+    "supplier": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000322",
+      "name": "ИП «Сочные грядки»",
+      "verificationStatus": "UNVERIFIED",
+      "managed": false,
+      "isMySupplier": false,
+      "isPrivateRecord": false
+    },
+    "legalName": null,
+    "bin": null,
+    "description": null,
+    "categories": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000312",
+        "name": "Овощи"
+      }
+    ],
+    "logoUrl": null,
+    "contacts": [],
+    "deliveryTerms": {
+      "zones": [
+        {
+          "zoneId": "0192f0a0-7c3e-7a10-8b11-000000000341",
+          "zoneName": "Алатауский район",
+          "cost": {
+            "kind": "UNKNOWN"
+          },
+          "leadTimeDays": null,
+          "deliveryDays": null,
+          "cutoffTime": null
+        },
+        {
+          "zoneId": "0192f0a0-7c3e-7a10-8b11-000000000342",
+          "zoneName": "Бостандыкский район",
+          "cost": {
+            "kind": "FREE_FROM",
+            "threshold": {
+              "amount": "50000.00",
+              "currency": "KZT"
+            },
+            "otherwise": null
+          },
+          "leadTimeDays": 3,
+          "deliveryDays": null,
+          "cutoffTime": null
+        }
+      ],
+      "minimumOrder": {
+        "kind": "UNKNOWN"
+      },
+      "notes": null,
+      "updatedAt": null,
+      "source": {
+        "kind": "OPERATOR",
+        "label": "Внесено оператором",
+        "url": null
+      },
+      "forBranch": {
+        "coverage": "UNKNOWN",
+        "terms": null
+      }
+    },
+    "dataFacts": null,
+    "source": {
+      "kind": "OPERATOR",
+      "label": "Внесено оператором",
+      "url": null
+    },
+    "updatedAt": null,
+    "isDemo": false
+  }
+}

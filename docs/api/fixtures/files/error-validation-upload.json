@@ -1,0 +1,24 @@
+{
+  "endpoint": "POST /api/organizations/{orgId}/files",
+  "status": 400,
+  "type": "Problem",
+  "description": "Не передан файл или не указано назначение.",
+  "body": {
+    "title": "Bad Request",
+    "status": 400,
+    "detail": "Проверьте поля формы.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/files",
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "field": "file",
+        "message": "Файл не передан."
+      },
+      {
+        "field": "purpose",
+        "message": "Укажите назначение файла."
+      }
+    ],
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000911"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "endpoint": "GET …/supplier/offers",
+  "status": 200,
+  "type": "Page<SupplierOffer>",
+  "description": "Предложений пока нет.",
+  "body": {
+    "items": [],
+    "page": 0,
+    "size": 20,
+    "totalElements": 0,
+    "totalPages": 0
+  }
+}

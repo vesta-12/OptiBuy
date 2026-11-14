@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST /api/organizations",
+  "status": 422,
+  "type": "Problem",
+  "description": "Тот же ключ с другим телом",
+  "body": {
+    "status": 422,
+    "title": "Unprocessable Content",
+    "detail": "Этот ключ уже использован с другим запросом.",
+    "instance": "/api/organizations",
+    "code": "IDEMPOTENCY_KEY_REUSED",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f24"
+  }
+}

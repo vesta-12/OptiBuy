@@ -1,0 +1,14 @@
+{
+  "endpoint": "PUT …/my-suppliers/{id}/terms",
+  "status": 400,
+  "type": "Problem",
+  "description": "Неверное значение перечисления в теле.",
+  "body": {
+    "title": "Bad Request",
+    "status": 400,
+    "detail": "Тело запроса не удалось разобрать.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/my-suppliers/0192f0a0-7c3e-7a10-8b11-000000000501/terms",
+    "code": "MALFORMED_REQUEST",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000012"
+  }
+}

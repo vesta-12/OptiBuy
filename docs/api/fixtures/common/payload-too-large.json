@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST /api/organizations",
+  "status": 413,
+  "type": "Problem",
+  "description": "Тело больше лимита",
+  "body": {
+    "status": 413,
+    "title": "Content Too Large",
+    "detail": "Запрос слишком большой.",
+    "instance": "/api/organizations",
+    "code": "PAYLOAD_TOO_LARGE",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f22"
+  }
+}

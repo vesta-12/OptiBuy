@@ -1,0 +1,64 @@
+{
+  "endpoint": "GET …/supplier/offers/{offerId}",
+  "status": 200,
+  "type": "SupplierOffer",
+  "description": "Опубликованное предложение с известной ценой.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000611",
+    "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
+    "title": "Молоко 3,2 % 1 л, ящик 12 шт",
+    "brand": "Алма Молоко",
+    "attributes": [
+      {
+        "key": "fat",
+        "name": "Жирность",
+        "value": "3.2",
+        "display": "3,2 %"
+      }
+    ],
+    "match": {
+      "status": "EXACT",
+      "differences": []
+    },
+    "pack": {
+      "kind": "CRATE",
+      "innerCount": 12,
+      "content": {
+        "value": "1",
+        "unit": "L"
+      },
+      "label": "Ящик 12 × 1 л"
+    },
+    "price": {
+      "amount": {
+        "amount": "9600.00",
+        "currency": "KZT"
+      },
+      "per": "PACK"
+    },
+    "unitPrice": {
+      "amount": {
+        "amount": "800.00",
+        "currency": "KZT"
+      },
+      "per": "L"
+    },
+    "priceStatus": "CONFIRMED_BY_SUPPLIER",
+    "priceUpdatedAt": "2026-11-10T09:00:00Z",
+    "priceValidUntil": "2026-11-30",
+    "availability": "CONFIRMED",
+    "availabilityUpdatedAt": "2026-11-10T09:00:00Z",
+    "source": {
+      "kind": "SUPPLIER",
+      "label": "Прайс поставщика от 01.11.2026",
+      "url": null
+    },
+    "isDemo": true,
+    "status": "PUBLISHED",
+    "sku": "ML-032-12",
+    "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000102",
+    "matchReview": "AUTO",
+    "missingDocuments": [],
+    "version": 2
+  }
+}

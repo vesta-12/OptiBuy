@@ -1,0 +1,14 @@
+{
+  "endpoint": "DELETE /api/auth/me/identities/{method}",
+  "status": 409,
+  "type": "Problem",
+  "description": "Нельзя отвязать последний способ входа",
+  "body": {
+    "status": 409,
+    "title": "Conflict",
+    "detail": "Это единственный способ входа, отвязать его нельзя.",
+    "instance": "/api/auth/me/identities/PASSWORD",
+    "code": "LAST_SIGN_IN_METHOD",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f0b"
+  }
+}

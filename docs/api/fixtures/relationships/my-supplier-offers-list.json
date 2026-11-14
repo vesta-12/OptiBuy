@@ -1,0 +1,119 @@
+{
+  "endpoint": "GET …/my-suppliers/{id}/offers",
+  "status": 200,
+  "type": "Page<Offer>",
+  "description": "Личные предложения кафе: одно с ценой, одно с неизвестной ценой.",
+  "body": {
+    "items": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000311",
+        "supplier": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000002",
+          "name": "ТОО «Алма Фрукт»",
+          "verificationStatus": "VERIFIED",
+          "managed": true,
+          "isMySupplier": true,
+          "isPrivateRecord": false
+        },
+        "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
+        "title": "Молоко 3,2 % 1 л, ящик 12 шт",
+        "brand": null,
+        "attributes": [
+          {
+            "key": "fat",
+            "name": "Жирность",
+            "value": "3.2",
+            "display": "3,2 %"
+          }
+        ],
+        "match": {
+          "status": "EXACT",
+          "differences": []
+        },
+        "pack": {
+          "kind": "CRATE",
+          "innerCount": 12,
+          "content": {
+            "value": "1",
+            "unit": "L"
+          },
+          "label": "Ящик 12 × 1 л"
+        },
+        "price": {
+          "amount": {
+            "amount": "9100.00",
+            "currency": "KZT"
+          },
+          "per": "PACK"
+        },
+        "unitPrice": {
+          "amount": {
+            "amount": "758.33",
+            "currency": "KZT"
+          },
+          "per": "L"
+        },
+        "priceStatus": "FROM_SOURCE",
+        "priceUpdatedAt": "2026-11-05T09:00:00Z",
+        "priceValidUntil": "2026-12-01",
+        "availability": "UNKNOWN",
+        "availabilityUpdatedAt": null,
+        "zoneCoverage": null,
+        "visibility": "PRIVATE",
+        "source": {
+          "kind": "CAFE_PRIVATE",
+          "label": "Личный прайс кафе от 05.11.2026",
+          "url": null
+        },
+        "isDemo": true
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000312",
+        "supplier": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000002",
+          "name": "ТОО «Алма Фрукт»",
+          "verificationStatus": "VERIFIED",
+          "managed": true,
+          "isMySupplier": true,
+          "isPrivateRecord": false
+        },
+        "productId": null,
+        "title": "Помидоры тепличные, ящик 6 кг",
+        "brand": null,
+        "attributes": [],
+        "match": null,
+        "pack": {
+          "kind": "CRATE",
+          "innerCount": 1,
+          "content": {
+            "value": "6",
+            "unit": "KG"
+          },
+          "label": "Ящик 6 кг"
+        },
+        "price": {
+          "amount": null,
+          "per": "PACK"
+        },
+        "unitPrice": null,
+        "priceStatus": "UNKNOWN",
+        "priceUpdatedAt": null,
+        "priceValidUntil": null,
+        "availability": "UNKNOWN",
+        "availabilityUpdatedAt": null,
+        "zoneCoverage": null,
+        "visibility": "PRIVATE",
+        "source": {
+          "kind": "CAFE_PRIVATE",
+          "label": "Личный прайс кафе от 05.11.2026",
+          "url": null
+        },
+        "isDemo": true
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 2,
+    "totalPages": 1
+  }
+}

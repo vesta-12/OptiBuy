@@ -1,0 +1,20 @@
+{
+  "endpoint": "POST /api/organizations",
+  "status": 400,
+  "type": "Problem",
+  "description": "Пустое название организации",
+  "body": {
+    "status": 400,
+    "title": "Bad Request",
+    "detail": "Проверьте заполнение полей.",
+    "instance": "/api/organizations",
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "field": "name",
+        "message": "Название не может быть пустым."
+      }
+    ],
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f19"
+  }
+}

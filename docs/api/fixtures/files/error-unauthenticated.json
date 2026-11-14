@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST /api/organizations/{orgId}/files",
+  "status": 401,
+  "type": "Problem",
+  "description": "Загрузка без входа.",
+  "body": {
+    "title": "Unauthorized",
+    "status": 401,
+    "detail": "Нужно войти в аккаунт.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/files",
+    "code": "UNAUTHENTICATED",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000913"
+  }
+}

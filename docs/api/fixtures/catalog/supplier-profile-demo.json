@@ -1,0 +1,78 @@
+{
+  "endpoint": "GET …/catalog/suppliers/{supplierId}",
+  "status": 200,
+  "type": "SupplierProfileView",
+  "description": "Демо-поставщик (isDemo: true).",
+  "body": {
+    "supplier": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000324",
+      "name": "Демо-поставщик «Тест-Опт»",
+      "verificationStatus": "UNVERIFIED",
+      "managed": false,
+      "isMySupplier": false,
+      "isPrivateRecord": false
+    },
+    "legalName": null,
+    "bin": null,
+    "description": null,
+    "categories": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000312",
+        "name": "Овощи"
+      }
+    ],
+    "logoUrl": null,
+    "contacts": [],
+    "deliveryTerms": {
+      "zones": [
+        {
+          "zoneId": "0192f0a0-7c3e-7a10-8b11-000000000341",
+          "zoneName": "Алатауский район",
+          "cost": {
+            "kind": "UNKNOWN"
+          },
+          "leadTimeDays": null,
+          "deliveryDays": null,
+          "cutoffTime": null
+        },
+        {
+          "zoneId": "0192f0a0-7c3e-7a10-8b11-000000000342",
+          "zoneName": "Бостандыкский район",
+          "cost": {
+            "kind": "FREE_FROM",
+            "threshold": {
+              "amount": "50000.00",
+              "currency": "KZT"
+            },
+            "otherwise": null
+          },
+          "leadTimeDays": 3,
+          "deliveryDays": null,
+          "cutoffTime": null
+        }
+      ],
+      "minimumOrder": {
+        "kind": "UNKNOWN"
+      },
+      "notes": null,
+      "updatedAt": null,
+      "source": {
+        "kind": "DEMO",
+        "label": "Демонстрационные данные",
+        "url": null
+      },
+      "forBranch": {
+        "coverage": "UNKNOWN",
+        "terms": null
+      }
+    },
+    "dataFacts": null,
+    "source": {
+      "kind": "DEMO",
+      "label": "Демонстрационные данные",
+      "url": null
+    },
+    "updatedAt": null,
+    "isDemo": true
+  }
+}

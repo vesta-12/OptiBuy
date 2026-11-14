@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET …/catalog/suppliers/{supplierId}/documents",
+  "status": 500,
+  "type": "Problem",
+  "description": "Ошибка INTERNAL_ERROR.",
+  "body": {
+    "status": 500,
+    "title": "Internal Server Error",
+    "detail": "Непредвиденная ошибка. Назовите поддержке идентификатор запроса.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/catalog/suppliers/0192f0a0-7c3e-7a10-8b11-000000000321/documents",
+    "code": "INTERNAL_ERROR",
+    "requestId": "0192f0a0-7c3e-7a10-8c22-00000000040b"
+  }
+}

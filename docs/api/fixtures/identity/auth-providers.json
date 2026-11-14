@@ -1,0 +1,19 @@
+{
+  "endpoint": "GET /api/auth/providers",
+  "status": 200,
+  "type": "{ password: boolean; google: boolean; apple: boolean; telegram: { enabled: boolean; botUsername: string | null }; phone: { sms: boolean; whatsapp: boolean } }",
+  "description": "Стенд: пароль, Google и SMS; Telegram и WhatsApp выключены",
+  "body": {
+    "password": true,
+    "google": true,
+    "apple": false,
+    "telegram": {
+      "enabled": false,
+      "botUsername": null
+    },
+    "phone": {
+      "sms": true,
+      "whatsapp": false
+    }
+  }
+}

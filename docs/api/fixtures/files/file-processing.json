@@ -1,0 +1,15 @@
+{
+  "endpoint": "GET /api/organizations/{orgId}/files/{fileId}",
+  "status": 200,
+  "type": "FileRef",
+  "description": "Файл ещё обрабатывается.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-00000000701",
+    "name": "veterinary-certificate.pdf",
+    "contentType": "application/pdf",
+    "size": 483212,
+    "purpose": "DOCUMENT",
+    "status": "PROCESSING",
+    "uploadedAt": "2026-11-14T08:30:00Z"
+  }
+}

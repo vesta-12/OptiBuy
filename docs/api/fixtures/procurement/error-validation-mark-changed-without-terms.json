@@ -1,0 +1,20 @@
+{
+  "endpoint": "POST …/purchases/{purchaseId}/sub-orders/{subOrderId}/marks",
+  "status": 400,
+  "type": "Problem",
+  "description": "Отметка CHANGED без newTerms.",
+  "body": {
+    "title": "Bad Request",
+    "status": 400,
+    "detail": "Проверьте заполнение полей.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/purchases/0192f0a0-7c3e-7a10-8b11-000000000441/sub-orders/0192f0a0-7c3e-7a10-8b11-000000000451/marks",
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "field": "newTerms",
+        "message": "Для отметки «Условия изменены» укажите новые условия."
+      }
+    ],
+    "requestId": "d3b07384-d9a0-4c9e-a6b1-000000000003"
+  }
+}

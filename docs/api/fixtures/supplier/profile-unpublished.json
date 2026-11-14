@@ -1,0 +1,16 @@
+{
+  "endpoint": "GET …/supplier/profile",
+  "status": 200,
+  "type": "SupplierProfile",
+  "description": "Профиль до верификации: publishedAt = null, описание и логотип не заполнены.",
+  "body": {
+    "organizationId": "0192f0a0-7c3e-7a10-8b11-000000000002",
+    "description": null,
+    "categoryIds": [],
+    "contacts": [],
+    "logo": null,
+    "publishedAt": null,
+    "updatedAt": "2026-11-08T11:00:00Z",
+    "version": 0
+  }
+}

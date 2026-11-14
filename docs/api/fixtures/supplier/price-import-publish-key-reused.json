@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST …/supplier/price-imports/{id}/publish",
+  "status": 422,
+  "type": "Problem",
+  "description": "Тот же Idempotency-Key с другим телом.",
+  "body": {
+    "title": "Unprocessable Content",
+    "status": 422,
+    "detail": "Этот ключ уже использован с другим запросом.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000002/supplier/price-imports/0192f0a0-7c3e-7a10-8b11-000000000624/publish",
+    "code": "IDEMPOTENCY_KEY_REUSED",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000042"
+  }
+}

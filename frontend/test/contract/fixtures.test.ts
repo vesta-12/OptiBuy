@@ -4,13 +4,17 @@ import {
   endpointsWithoutFixture,
   envelopeProblems,
   errorCodeConflicts,
+  errorCodeMentions,
   errorCodes,
+  expectedSuccessStatus,
   extractContractTypes,
   hasJsonBody,
   loadFixtures,
   orphanFixtures,
+  problemCodeIssues,
   problemFixtureIssues,
   readDocs,
+  successStatusIssues,
   typecheck,
   uncoveredErrorCodes,
 } from '../../scripts/contract-fixtures.mjs'
@@ -86,6 +90,16 @@ describe('эталоны', () => {
     expect(errorCodeConflicts(docs).map(c => `${c.code}: ${c.places.join(', ')}`)).toEqual([])
   })
 
+  it('код каждого Problem-эталона объявлен в контракте, статус эталона равен объявленному', () => {
+    const issues = problemCodeIssues(fixtures, errorCodeMentions(docs))
+    expect(issues.map(item => `${item.path}: ${item.problems.join('; ')}`)).toEqual([])
+  })
+
+  it('статус каждого эталона 2xx равен статусу строки таблицы (не назван — 200)', () => {
+    const issues = successStatusIssues(fixtures, rows)
+    expect(issues.map(item => `${item.path}: ${item.problems.join('; ')}`)).toEqual([])
+  })
+
   it('Problem-эталоны соблюдают правила README', () => {
     const issues = problemFixtureIssues(fixtures)
     expect(issues.map(item => `${item.path}: ${item.problems.join('; ')}`)).toEqual([])
@@ -135,6 +149,52 @@ describe('самопроверка инфраструктуры', () => {
     expect(errorCodeConflicts({ 'X.md': md })).toEqual([
       { code: 'BOTH', statuses: [400, 403], places: ['400 X.md:4', '403 X.md:6'] },
     ])
+  })
+
+  it('извлекает код со статусом в скобках: `CODE` (400), `CODE` (409, пояснение)', () => {
+    const md = 'Ошибки: `BIN_INVALID` (400), `BIN_TAKEN` (409, у поставщиков БИН уникален). Не код: `Cart` (see).'
+    expect(errorCodeMentions({ 'X.md': md }).map(m => `${m.status} ${m.code}`)).toEqual(['400 BIN_INVALID', '409 BIN_TAKEN'])
+  })
+
+  it('находит Problem с чужим статусом и выдуманным кодом', () => {
+    const problem = (code: string, status: number) => fake({
+      type: 'Problem',
+      status,
+      body: { status, title: 'x', detail: 'x', instance: '/api/x', code, requestId: 'r-1' },
+    })
+    const mentions = errorCodeMentions(docs)
+    const declared = mentions.find(m => m.code === 'CART_CHECKED_OUT')!
+    expect(problemCodeIssues([problem('CART_CHECKED_OUT', declared.status)], mentions)).toEqual([])
+    const wrongStatus = problemCodeIssues([problem('CART_CHECKED_OUT', 422)], mentions)
+    expect(wrongStatus).toHaveLength(1)
+    expect(wrongStatus[0]!.problems[0]).toContain('CART_CHECKED_OUT')
+    const invented = problemCodeIssues([problem('TOTALLY_MADE_UP', 400)], mentions)
+    expect(invented[0]!.problems[0]).toContain('не объявлен')
+  })
+
+  it('код с несколькими статусами в контракте проверка статуса пропускает', () => {
+    const mentions = [
+      { code: 'X', status: 400, file: 'a.md', line: 1, source: 'table' as const },
+      { code: 'X', status: 403, file: 'a.md', line: 2, source: 'prose' as const },
+    ]
+    const body = { status: 500, title: 'x', detail: 'x', instance: '/', code: 'X', requestId: 'r' }
+    expect(problemCodeIssues([fake({ type: 'Problem', status: 500, body })], mentions)).toEqual([])
+  })
+
+  it('выводит статус успеха из строки таблицы', () => {
+    expect(expectedSuccessStatus('`201 Cart`')).toBe(201)
+    expect(expectedSuccessStatus('`202 {resendAfterSeconds}`')).toBe(202)
+    expect(expectedSuccessStatus('`Page<Member>`; сортировка')).toBe(200)
+    expect(expectedSuccessStatus('`Me`')).toBe(200)
+  })
+
+  it('находит эталон 2xx с неверным статусом', () => {
+    const row = { endpoint: 'GET /api/fake', file: 'X.md', responseText: '`201 Money`', hasBody: true, exception: false }
+    expect(successStatusIssues([fake({ status: 201 })], [row])).toEqual([])
+    expect(successStatusIssues([fake({ status: 200 })], [row])).toHaveLength(1)
+    const plain = { ...row, responseText: '`Money`' }
+    expect(successStatusIssues([fake({ status: 201 })], [plain])).toHaveLength(1)
+    expect(successStatusIssues([fake({ status: 200 })], [plain])).toEqual([])
   })
 
   it('находит эталон-сироту', () => {

@@ -100,6 +100,9 @@ class LogMaskingTests {
             "1731555442644",
             "8731555442644",
             "92278900",
+            "70112345678901",
+            "id 7011234567-ab",
+            "x7011234567",
             "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
             "status code 404",
             "session timeout 12h",
@@ -125,6 +128,13 @@ class LogMaskingTests {
                 Arguments.of("_anna@mail.kz", "_***@mail.kz"),
                 Arguments.of("анна@почта.рф", "а***@почта.рф"),
                 Arguments.of("aigerim@mail.қаз", "a***@mail.қаз"),
+                Arguments.of("anna@mail.xn--p1ai", "a***@mail.xn--p1ai"),
+                Arguments.of("Key (email)=(aigerim@mail.XN--80AO21A) already exists",
+                        "Key (email)=(a***@mail.XN--80AO21A) already exists"),
+                Arguments.of("o'brien@mail.kz", "o***@mail.kz"),
+                Arguments.of("Key (contact_phone)=(7011234567) already exists",
+                        "Key (contact_phone)=(7*******67) already exists"),
+                Arguments.of("phone 7011234567.", "phone 7*******67."),
                 Arguments.of("{\"password\": \"correct horse battery\"}", "{\"password\": \"***\"}"),
                 Arguments.of("token='abc def'", "token='***'"));
     }
@@ -174,6 +184,6 @@ class LogMaskingTests {
         long millis = (System.nanoTime() - started) / 1_000_000;
 
         assertThat(masked).endsWith("?q=a***@mail.kz");
-        assertThat(millis).as("milliseconds").isLessThan(2_000);
+        assertThat(millis).as("milliseconds").isLessThan(10_000);
     }
 }

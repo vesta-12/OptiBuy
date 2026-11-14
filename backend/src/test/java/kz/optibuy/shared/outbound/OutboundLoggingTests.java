@@ -106,7 +106,7 @@ class OutboundLoggingTests extends OutboundTestSupport {
         app.enqueueCommitted(email("gauge-1"));
         double before = gauge(registry, "PENDING");
         assertThat(before).isGreaterThanOrEqualTo(1);
-        assertThat(registry.get("optibuy.outbound.oldest.waiting.age").gauge().value()).isGreaterThanOrEqualTo(0);
+        assertThat(registry.get("optibuy.outbound.oldest.due.age").gauge().value()).isGreaterThanOrEqualTo(0);
 
         app.enqueueCommitted(email("gauge-2"));
         assertThat(gauge(registry, "PENDING")).as("cached within the refresh").isEqualTo(before);
@@ -119,15 +119,22 @@ class OutboundLoggingTests extends OutboundTestSupport {
     }
 
     @Test
-    void theOldestWaitingAgeGrowsWithTheOldestMessage() {
+    void theOldestDueAgeCountsOnlyWhatIsOverdue() {
         MutableClock clock = new MutableClock(Instant.parse("2026-11-14T10:00:00Z"));
         OutboundMetrics metrics = new OutboundMetrics(jdbc, clock);
         MeterRegistry registry = new SimpleMeterRegistry();
         metrics.bindTo(registry);
         UUID id = local().enqueueCommitted(email("old"));
-        jdbc.update("update outbound_message set created_at = now() - interval '2 hours' where id = ?", id);
+        jdbc.update("update outbound_message set status = 'PENDING', created_at = now() - interval '2 hours',"
+                + " due_at = now() + interval '1 hour' where id = ?", id);
+        jdbc.update("update outbound_message set due_at = now() + interval '1 hour' where status in ('PENDING', 'PROCESSING')");
 
-        assertThat(registry.get("optibuy.outbound.oldest.waiting.age").gauge().value())
+        assertThat(registry.get("optibuy.outbound.oldest.due.age").gauge().value())
+                .as("an old message waiting out a retry delay is not overdue").isEqualTo(0);
+
+        clock.advance(OutboundMetrics.REFRESH);
+        jdbc.update("update outbound_message set due_at = now() - interval '2 hours' where id = ?", id);
+        assertThat(registry.get("optibuy.outbound.oldest.due.age").gauge().value())
                 .isGreaterThanOrEqualTo(Duration.ofHours(2).toSeconds());
     }
 
@@ -139,7 +146,7 @@ class OutboundLoggingTests extends OutboundTestSupport {
         metrics.bindTo(registry);
 
         assertThat(gauge(registry, "PENDING")).isNaN();
-        assertThat(registry.get("optibuy.outbound.oldest.waiting.age").gauge().value()).isNaN();
+        assertThat(registry.get("optibuy.outbound.oldest.due.age").gauge().value()).isNaN();
     }
 
     @Test

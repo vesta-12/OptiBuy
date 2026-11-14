@@ -256,7 +256,8 @@ export const endpoints = (docs = readDocs()) => {
 /**
  * Все упоминания кодов ошибок: [{ code, status, file, line, source }].
  * source 'table' — таблица ошибок (заголовок «| `code` |», статус из столбца HTTP);
- * source 'prose' — фрагмент `409 CODE` в любом месте текста (статус и код в одном code span).
+ * source 'prose' — фрагмент `409 CODE` (статус и код в одном code span) или `CODE` (409) (код в code span,
+ * статус в скобках следом) в любом месте текста.
  */
 export const errorCodeMentions = (docs = readDocs()) => {
   const result = []
@@ -265,6 +266,9 @@ export const errorCodeMentions = (docs = readDocs()) => {
     lines.forEach((text, index) => {
       for (const match of text.matchAll(/`([1-5][0-9]{2}) ([A-Z][A-Z0-9_]+)`/g)) {
         result.push({ code: match[2], status: Number(match[1]), file, line: index + 1, source: 'prose' })
+      }
+      for (const match of text.matchAll(/`([A-Z][A-Z0-9_]+)`\s*\(([1-5][0-9]{2})[,)\s]/g)) {
+        result.push({ code: match[1], status: Number(match[2]), file, line: index + 1, source: 'prose' })
       }
       if (!/^\|\s*`code`\s*\|\s*HTTP\s*\|/.test(text)) return
       for (let row = index + 2; row < lines.length && lines[row].trim().startsWith('|'); row += 1) {
@@ -332,6 +336,49 @@ export const problemFixtureIssues = fixtures =>
     return problems.length > 0 ? [{ path: fixture.path, problems }] : []
   })
 
+/**
+ * Problem-эталоны, чей код не объявлен в контракте или чей статус не равен объявленному.
+ * Код с несколькими статусами пропускается: конфликт сообщает errorCodeConflicts.
+ * mentions — результат errorCodeMentions. Возвращает [{ path, problems: string[] }].
+ */
+export const problemCodeIssues = (fixtures, mentions) => {
+  const declared = new Map()
+  for (const mention of mentions) {
+    if (!declared.has(mention.code)) declared.set(mention.code, new Set())
+    declared.get(mention.code).add(mention.status)
+  }
+  return fixtures.filter(isProblem).flatMap((fixture) => {
+    const code = fixture.body?.code
+    if (typeof code !== 'string') return []
+    const statuses = declared.get(code)
+    if (!statuses) return [{ path: fixture.path, problems: [`код ${code} не объявлен в контракте`] }]
+    if (statuses.size === 1 && !statuses.has(fixture.status)) {
+      return [{ path: fixture.path, problems: [`код ${code}: статус эталона ${fixture.status}, контракт объявляет ${[...statuses][0]}`] }]
+    }
+    return []
+  })
+}
+
+/** Статус успеха строки таблицы: явный (`201 Cart`, `202 {…}`) из начала ответа или 200, если он не назван. */
+export const expectedSuccessStatus = (responseText) => {
+  const match = responseText.trim().match(/^`(\d{3})(?:[\s`])/)
+  return match ? Number(match[1]) : 200
+}
+
+/** Эталоны 2xx, чей статус не равен статусу строки таблицы. Возвращает [{ path, problems }]. */
+export const successStatusIssues = (fixtures, endpointRows) => {
+  const byEndpoint = new Map()
+  for (const row of endpointRows) if (!byEndpoint.has(row.endpoint)) byEndpoint.set(row.endpoint, row)
+  return fixtures.filter(f => f.status >= 200 && f.status < 300).flatMap((fixture) => {
+    const row = byEndpoint.get(fixture.endpoint)
+    if (!row) return [] // сирот ловит orphanFixtures
+    const expected = expectedSuccessStatus(row.responseText)
+    return expected === fixture.status
+      ? []
+      : [{ path: fixture.path, problems: [`статус эталона ${fixture.status}, строка контракта (${row.file}) задаёт ${expected}`] }]
+  })
+}
+
 /** Эндпоинты с телом JSON без эталона со статусом 2xx. */
 export const endpointsWithoutFixture = (fixtures, endpointRows) => {
   const covered = new Set(fixtures.filter(f => f.status >= 200 && f.status < 300).map(f => f.endpoint))
@@ -368,6 +415,8 @@ const main = () => {
   const orphans = orphanFixtures(fixtures, rows)
   const uncodes = uncoveredErrorCodes(fixtures, codes)
   const conflicts = errorCodeConflicts(docs)
+  const codeIssues = problemCodeIssues(fixtures, errorCodeMentions(docs))
+  const statusIssues = successStatusIssues(fixtures, rows)
 
   console.log(`Эталонов: ${fixtures.length}; эндпоинтов в таблицах: ${rows.length}; кодов ошибок: ${codes.length}`)
   report('Исключения «есть ли тело» (BODY_EXCEPTIONS)', rows.filter(r => r.exception),
@@ -378,8 +427,10 @@ const main = () => {
   report('Эталоны-сироты', orphans, f => `${f.path}: ${f.endpoint}`)
   report('Коды ошибок без Problem-эталона', uncodes, c => `${c.status} ${c.code} (${c.file}:${c.line})`)
   report('Коды с разными статусами в контракте', conflicts, c => `${c.code}: ${c.places.join(', ')}`)
+  report('Problem: код не объявлен или статус не как в контракте', codeIssues, p => `${p.path}: ${p.problems.join('; ')}`)
+  report('Эталоны 2xx со статусом не как в контракте', statusIssues, p => `${p.path}: ${p.problems.join('; ')}`)
 
-  const failed = [diagnostics, problems, uncoveredEndpoints, orphans, uncodes, conflicts].some(list => list.length > 0)
+  const failed = [diagnostics, problems, uncoveredEndpoints, orphans, uncodes, conflicts, codeIssues, statusIssues].some(list => list.length > 0)
   process.exitCode = failed ? 1 : 0
 }
 

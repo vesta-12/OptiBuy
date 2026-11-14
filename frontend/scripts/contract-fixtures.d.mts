@@ -35,3 +35,6 @@ export function problemFixtureIssues(fixtures: Fixture[]): { path: string, probl
 export function endpointsWithoutFixture(fixtures: Fixture[], rows: EndpointRow[]): EndpointRow[]
 export function orphanFixtures(fixtures: Fixture[], rows: EndpointRow[]): Fixture[]
 export function uncoveredErrorCodes(fixtures: Fixture[], codes: ErrorCode[]): ErrorCode[]
+export function problemCodeIssues(fixtures: Fixture[], mentions: ErrorCode[]): { path: string, problems: string[] }[]
+export function expectedSuccessStatus(responseText: string): number
+export function successStatusIssues(fixtures: Fixture[], rows: EndpointRow[]): { path: string, problems: string[] }[]

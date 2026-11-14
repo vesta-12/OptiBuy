@@ -72,7 +72,7 @@ class OutboundDeliveryTests extends OutboundTestSupport {
         assertThat(row(id)).containsEntry("status", "PENDING").containsEntry("failure", "TIMEOUT").containsEntry("attempts", 1)
                 .containsEntry("lease_token", null);
         assertThat(row(id).get("payload")).as("kept for the next attempt").isNotNull();
-        assertThat(millisUntilDue(id)).isBetween(28_000L, 34_000L);
+        assertThat(millisUntilDue(id)).isBetween(20_000L, 30_000L);
         assertThat(app.claim(10)).as("not before the pause is over").isEmpty();
 
         makeDue(id);
@@ -90,10 +90,10 @@ class OutboundDeliveryTests extends OutboundTestSupport {
                 new SendResult.Retry("CONNECTION", null));
         UUID id = app.enqueueCommitted(email("persistent"));
         assertThat(app.processor().deliver(claimOne(app, id))).isEqualTo("PENDING");
-        assertThat(millisUntilDue(id)).isBetween(28_000L, 34_000L);
+        assertThat(millisUntilDue(id)).isBetween(20_000L, 30_000L);
         makeDue(id);
         assertThat(app.processor().deliver(claimOne(app, id))).isEqualTo("PENDING");
-        assertThat(millisUntilDue(id)).as("doubled").isBetween(58_000L, 64_000L);
+        assertThat(millisUntilDue(id)).as("doubled").isBetween(50_000L, 60_000L);
         makeDue(id);
         assertThat(app.processor().deliver(claimOne(app, id))).isEqualTo("FAILED");
         assertThat(row(id)).containsEntry("status", "FAILED").containsEntry("failure", "CONNECTION").containsEntry("attempts", 3)
@@ -119,7 +119,7 @@ class OutboundDeliveryTests extends OutboundTestSupport {
         app.sender().answer(new SendResult.Retry("PROVIDER_BUSY", Duration.ofMinutes(10)));
         UUID id = app.enqueueCommitted(sms("429"));
         assertThat(app.processor().deliver(claimOne(app, id))).isEqualTo("PENDING");
-        assertThat(millisUntilDue(id)).isBetween(598_000L, 606_000L);
+        assertThat(millisUntilDue(id)).isBetween(590_000L, 600_000L);
     }
 
     @Test

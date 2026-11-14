@@ -14,6 +14,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.scheduling.annotation.Scheduled;
 
+import kz.optibuy.shared.logging.LogContext;
+
 /**
  * The background sender of this instance. Every {@code poll-interval} it claims as many due messages as it has idle
  * threads ({@code concurrency}, at most 32) and sends each on its own thread. Nothing waits in memory: a message is
@@ -26,6 +28,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 class OutboundWorker implements DisposableBean {
 
     static final Duration SHUTDOWN_WAIT = Duration.ofSeconds(8);
+    static final String JOB = "outbound-worker";
     private static final Logger log = LoggerFactory.getLogger(OutboundWorker.class);
 
     private final OutboundProcessor processor;
@@ -50,6 +53,12 @@ class OutboundWorker implements DisposableBean {
     /** Only this method takes permits, and it runs on one scheduler thread, so the permits it sees are its own. */
     @Scheduled(fixedDelayString = "${optibuy.outbound.worker.poll-interval}")
     void poll() {
+        try (LogContext.Scope ignored = LogContext.job(JOB)) {
+            pollOnce();
+        }
+    }
+
+    private void pollOnce() {
         if (stopping) {
             return;
         }
@@ -95,7 +104,7 @@ class OutboundWorker implements DisposableBean {
 
         @Override
         public void run() {
-            try {
+            try (LogContext.Scope ignored = LogContext.job(JOB)) {
                 processor.deliver(message);
             } catch (RuntimeException e) {
                 // the lease runs out and another attempt follows; the text may quote SQL with values, not logged

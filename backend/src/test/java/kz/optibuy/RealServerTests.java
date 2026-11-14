@@ -105,6 +105,22 @@ class RealServerTests {
         assertThat(reply.contentType()).startsWith("application/problem+json");
         assertThat((String) JsonPath.read(reply.body(), "$.code")).isEqualTo("BAD_REQUEST");
         assertThat(reply.body()).doesNotContain("Exception").doesNotContain("firewall");
+        // B0-10: the error dispatch of the container keeps the id the request got before it was refused
+        assertThat(reply.requestId()).isNotBlank();
+        assertThat((String) JsonPath.read(reply.body(), "$.requestId")).isEqualTo(reply.requestId());
+    }
+
+    @Test
+    void everyResponseOverRealHttpCarriesARequestId() throws Exception {
+        Reply csrf = send("GET", main("/api/auth/csrf"), null, new LinkedHashMap<>());
+        Reply anonymous = send("GET", main("/api/organizations"), null, new LinkedHashMap<>());
+        Reply unknown = send("GET", main("/nothing-here"), null, new LinkedHashMap<>());
+
+        for (Reply reply : List.of(csrf, anonymous, unknown)) {
+            assertThat(reply.requestId()).as(reply.toString()).matches("[0-9a-f-]{36}");
+        }
+        assertThat((String) JsonPath.read(anonymous.body(), "$.requestId")).isEqualTo(anonymous.requestId());
+        assertThat(csrf.requestId()).isNotEqualTo(anonymous.requestId());
     }
 
     // ---------------------------------------------------------------- actuator
@@ -136,12 +152,30 @@ class RealServerTests {
     @Test
     void noOtherEndpointIsExposed() throws Exception {
         for (String path : List.of("/actuator", "/actuator/info", "/actuator/env", "/actuator/beans",
-                "/actuator/metrics", "/actuator/mappings", "/actuator/loggers", "/actuator/heapdump",
+                "/actuator/mappings", "/actuator/loggers", "/actuator/heapdump",
                 "/actuator/configprops", "/actuator/sessions", "/actuator/threaddump", "/actuator/prometheus")) {
             Reply reply = send("GET", management(path), null, new LinkedHashMap<>());
 
             assertThat(reply.status()).as(path).isIn(401, 403, 404);
         }
+    }
+
+    /** B0-10: the queue metrics, read-only, on the management port only. */
+    @Test
+    void theOutboundQueueMetricsAreReadableOnTheManagementPortOnly() throws Exception {
+        Reply messages = send("GET", management("/actuator/metrics/optibuy.outbound.messages?tag=status:FAILED"), null,
+                new LinkedHashMap<>());
+        Reply age = send("GET", management("/actuator/metrics/optibuy.outbound.oldest.due.age"), null,
+                new LinkedHashMap<>());
+        Reply attempts = send("GET", management("/actuator/metrics/optibuy.outbound.attempts"), null, new LinkedHashMap<>());
+
+        assertThat(messages.status()).isEqualTo(200);
+        assertThat((Double) JsonPath.read(messages.body(), "$.measurements[0].value")).isGreaterThanOrEqualTo(0);
+        assertThat(age.status()).isEqualTo(200);
+        assertThat(attempts.status()).isEqualTo(200);
+        assertThat(send("GET", main("/actuator/metrics"), null, new LinkedHashMap<>()).status()).isEqualTo(401);
+        assertThat(send("GET", main("/actuator/metrics/optibuy.outbound.messages"), null, new LinkedHashMap<>()).status())
+                .isEqualTo(401);
     }
 
     @Test
@@ -189,7 +223,8 @@ class RealServerTests {
         HttpResponse<String> response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
         remember(jar, response);
         return new Reply(response.statusCode(), response.headers().firstValue("Content-Type").orElse(""),
-                response.headers().allValues("Set-Cookie"), response.body());
+                response.headers().allValues("Set-Cookie"), response.body(),
+                response.headers().firstValue("X-Request-Id").orElse(null));
     }
 
     private static void remember(Map<String, String> jar, HttpResponse<String> response) {
@@ -205,7 +240,7 @@ class RealServerTests {
         }
     }
 
-    private record Reply(int status, String contentType, List<String> setCookies, String body) {
+    private record Reply(int status, String contentType, List<String> setCookies, String body, String requestId) {
 
         List<String> setCookie(String name) {
             return setCookies.stream().filter(header -> header.startsWith(name + "=")).toList();

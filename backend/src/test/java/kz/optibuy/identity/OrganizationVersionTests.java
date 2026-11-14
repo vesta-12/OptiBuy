@@ -172,8 +172,8 @@ class OrganizationVersionTests extends IntegrationTestSupport {
     @Test
     void anOutsiderLearnsNothingAboutTheVersion() throws Exception {
         TestUser outsider = registerAndLogin("version-outsider");
-        String right = body(outsider.client().patch(uri, Map.of("name", "X", "version", 0)).andExpect(status().isNotFound()));
-        String wrong = body(outsider.client().patch(uri, Map.of("name", "X", "version", 7)).andExpect(status().isNotFound()));
+        String right = bodyWithoutRequestId(outsider.client().patch(uri, Map.of("name", "X", "version", 0)).andExpect(status().isNotFound()));
+        String wrong = bodyWithoutRequestId(outsider.client().patch(uri, Map.of("name", "X", "version", 7)).andExpect(status().isNotFound()));
 
         assertThat(right).isEqualTo(wrong);
         assertUnchanged("Before", 0);

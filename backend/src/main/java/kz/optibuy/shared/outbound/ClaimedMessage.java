@@ -9,9 +9,10 @@ import java.util.UUID;
  * ran out and another worker took the message, the token no longer matches and the late result is dropped.
  *
  * @param attempt the number of this attempt, from 1
+ * @param requestId the id of the request that queued it ({@code B0-10}), {@code null} if none
  */
 record ClaimedMessage(UUID id, Channel channel, String category, Locale language, String keyId, byte[] ciphertext,
-        UUID leaseToken, int attempt, int maxAttempts, Instant leaseUntil, Instant expiresAt) {
+        UUID leaseToken, int attempt, int maxAttempts, Instant leaseUntil, Instant expiresAt, String requestId) {
 
     @Override
     public String toString() {

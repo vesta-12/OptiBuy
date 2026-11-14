@@ -174,13 +174,13 @@ curl -c jar -b jar -X POST http://localhost:8080/api/auth/login \
 
 ### CORS
 
-По умолчанию кросс-доменный доступ выключен: фронтенд ходит через same-origin прокси (`/api/**`), ни один ответ не содержит `Access-Control-*`. Если нужен прямой вызов из браузера — `CORS_ALLOWED_ORIGINS=https://app.example.kz,https://…` (точные origin; `*` запрещён, приложение не стартует). Для `/api/**` разрешены: `GET, POST, PUT, PATCH, DELETE`, заголовки `Content-Type`, `X-XSRF-TOKEN` и `Idempotency-Key`, credentials, `Max-Age` 1 час. Скриптам открыт `Retry-After` (`Access-Control-Expose-Headers`). Запрос с другого origin, заголовка или метода вне списка получает `403 ACCESS_DENIED` в формате problem+json (`ProblemCorsProcessor`; стандартный текст Spring «Invalid CORS request» заменён). Разрешён и `Idempotency-Key` (`B0-07`). Новый заголовок добавляется в `SecurityConfig.corsConfigurationSource`. Cookie `SameSite=Lax` не отправляются при запросах с другого *сайта* (не origin), поэтому работает схема «одно семейство доменов» либо прокси.
+По умолчанию кросс-доменный доступ выключен: фронтенд ходит через same-origin прокси (`/api/**`), ни один ответ не содержит `Access-Control-*`. Если нужен прямой вызов из браузера — `CORS_ALLOWED_ORIGINS=https://app.example.kz,https://…` (точные origin; `*` запрещён, приложение не стартует). Для `/api/**` разрешены: `GET, POST, PUT, PATCH, DELETE`, заголовки `Content-Type`, `X-XSRF-TOKEN`, `Idempotency-Key` и `X-Request-Id`, credentials, `Max-Age` 1 час. Скриптам открыты `Retry-After` и `X-Request-Id` (`Access-Control-Expose-Headers`). Запрос с другого origin, заголовка или метода вне списка получает `403 ACCESS_DENIED` в формате problem+json (`ProblemCorsProcessor`; стандартный текст Spring «Invalid CORS request» заменён). Разрешён и `Idempotency-Key` (`B0-07`). Новый заголовок добавляется в `SecurityConfig.corsConfigurationSource`. Cookie `SameSite=Lax` не отправляются при запросах с другого *сайта* (не origin), поэтому работает схема «одно семейство доменов» либо прокси.
 
 ### Actuator
 
 * Отдельный порт `management.server.port` (env `MANAGEMENT_PORT`, по умолчанию 8081); наружу (compose) он не публикуется.
-* Включён только `health` (`management.endpoints.access.default=none`, `exposure.include=health`), `show-details=never`, пробы `/actuator/health/liveness` и `/readiness`.
-* Отдельная цепочка `SecurityFilterChain` для `EndpointRequest.toAnyEndpoint()`: разрешён только `HealthEndpoint`, остальное `denyAll`.
+* Включены только `health` и, только на чтение, `metrics` (`B0-10`): `management.endpoints.access.default=none`, `exposure.include=health,metrics`, `show-details=never`, пробы `/actuator/health/liveness` и `/readiness`.
+* Отдельная цепочка `SecurityFilterChain` для `EndpointRequest.toAnyEndpoint()`: разрешены только `HealthEndpoint` и `MetricsEndpoint`, остальное `denyAll`. Метрики не публикуются наружу вместе с портом.
 * На основном порту `/actuator/**` недоступен (401). Проверено `RealServerTests`.
 * Healthcheck контейнера (в JRE-образе нет `curl`): `bash -c "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /actuator/health HTTP/1.0\r\n\r\n' >&3 && grep -q '\"status\":\"UP\"' <&3"` (проверено в собранном образе под непривилегированным пользователем).
 
@@ -194,6 +194,7 @@ curl -c jar -b jar -X POST http://localhost:8080/api/auth/login \
 | `SESSION_COOKIE_SECURE` | `true` | флаг `Secure` обеих cookie |
 | `CORS_ALLOWED_ORIGINS` | пусто | список origin через запятую |
 | `MANAGEMENT_PORT` | `8081` | порт actuator |
+| `LOG_FORMAT` | `ecs` | формат логов: `ecs`, `logstash`, `gelf` (JSON с маскированием) или `kz.optibuy.shared.logging.MaskedTextLogFormatter` (текст с маскированием) |
 | `SERVER_PORT` | `8080` | порт API (стандартная переменная Boot) |
 
 За TLS-терминирующим прокси добавьте `SERVER_FORWARD_HEADERS_STRATEGY=native` (чтобы `request.isSecure()` отражал HTTPS). Флаги `Secure` cookie от этого не зависят.
@@ -358,6 +359,17 @@ ResponseEntity<byte[]> checkout(@PathVariable UUID orgId, @PathVariable UUID car
 - **Шифрование:** адресат, тема и текст — AES-256-GCM, ключи `OUTBOUND_KEYS` (`id:base64`, по 32 байта), активный `OUTBOUND_ACTIVE_KEY`; AAD связывает шифртекст с `id`, каналом и ключом. После `SENT`/`FAILED`/`EXPIRED` шифртекст стирается, строка хранится 30 дней.
 - **Отправка:** `OutboundWorker` — короткая транзакция захвата (`FOR UPDATE SKIP LOCKED`, аренда 2 мин, новый `lease_token`), отправка без транзакции, запись результата только при совпадении токена. Повторы с паузой 30 с ×2 до 15 мин, до 6 попыток, в пределах времени жизни. Доставка **не менее одного раза**: падение после приёма провайдером даёт повтор с тем же `id`. `SENT` — «провайдер принял», не «доставлено».
 - **Провайдеры:** `EmailSender` (SMTP, `MAIL_ENABLED`, на стенде Mailpit), `SmsSender` (провайдера нет; `SMS_ENABLED=true` останавливает запуск). В тестах воркер и очистка выключены, тесты вызывают `OutboundProcessor` сами.
+
+## Логи и id запроса
+`kz.optibuy.shared.logging` (`B0-10`, решение `D-24`, подробно — `tasks/B0-10.md`).
+
+- **Формат:** JSON по Elastic Common Schema, одна строка на событие (`logging.structured.format.console=${LOG_FORMAT:ecs}`). Для консоли разработчика — `LOG_FORMAT=kz.optibuy.shared.logging.MaskedTextLogFormatter` (текст, маскирование то же). Встроенный текстовый формат Spring Boot не маскирует: не включать.
+- **Id запроса:** `RequestLogFilter` — первый фильтр (`HIGHEST_PRECEDENCE`). Берёт `X-Request-Id` клиента, если это `[A-Za-z0-9._-]{1,64}`, иначе создаёт UUID; пишет его в ответ, в MDC (`http.request.id`) и в атрибут запроса, откуда его берёт error-dispatch контейнера. `ApiProblems.of` кладёт его в `requestId` каждой ошибки. Получить в коде — `RequestIds.current()`.
+- **Пользователь:** `UserLogFilter` в цепочке Spring Security кладёт `user.id` — внутренний UUID принципала (`UserLogFilter.UserIdentity`). E-mail и телефон полями логов не бывают.
+- **Строка на запрос:** логгер `kz.optibuy.request`, уровень INFO: метод, шаблон маршрута (`http.route`, например `/api/organizations/{organizationId}`; путь без контроллера — `/**` или `UNMATCHED`), статус (исключение, вылетевшее из цепочки, — `500`), длительность (`event.duration`, нс), `user.id`. Ни query, ни заголовков, ни тела, ни самого пути. Выключить — `LOGGING_LEVEL_KZ_OPTIBUY_REQUEST=warn`.
+- **Фоновые задачи:** `LogContext.job("…")` кладёт `optibuy.job` на время работы, `LogContext.with(…)` — свои поля; прежние значения возвращаются. Попытка письма несёт `optibuy.outbound.message_id` и `http.request.id` запроса, который его поставил (`outbound_message.request_id`, `V006`).
+- **Маскирование** (`LogMasking`, второй рубеж; первый — не логировать персональные данные и секреты): во всех строковых значениях JSON, включая стек и MDC, e-mail → `a***@mail.kz`, телефон → `+7********67`, значение после `password`, `secret`, `token`, `cookie`, `session`, `authorization`, `otp`… → `***`, `Bearer …` и JWT → `***`; поле с «секретным» именем (`password`, `session.id`) — `***` целиком. Шаблоны сознательно широкие. Файл логов, если его включить (`logging.file.name`), пишется в том же формате.
+- **Метрики очереди:** `optibuy.outbound.messages{status}`, `optibuy.outbound.oldest.due.age` (секунды), `optibuy.outbound.attempts{channel,result}` на `/actuator/metrics` порта управления. Датчики читают базу не чаще раза в 30 с, ошибка чтения — `NaN`.
 
 ## Реестр маршрутов
 

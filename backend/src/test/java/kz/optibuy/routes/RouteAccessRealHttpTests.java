@@ -30,7 +30,9 @@ class RouteAccessRealHttpTests {
      */
     private static final String[] FILTERS = {"characterEncodingFilter", "formContentFilter", "requestContextFilter",
         "springSessionRepositoryFilter", "springSecurityFilterChain", "webMvcObservationFilter",
-        "Tomcat WebSocket (JSR356) Filter", "requestBodyLimitFilter"};
+        "Tomcat WebSocket (JSR356) Filter", "requestBodyLimitFilter",
+        // B0-10: sets X-Request-Id and logs the request; it never answers by itself
+        "requestLogFilter"};
 
     @LocalServerPort
     int port;

@@ -32,7 +32,9 @@ class RouteRegistryCoverageTests extends IntegrationTestSupport {
     private static final String[] SECURITY_FILTERS = {
         "DisableEncodeUrlFilter", "WebAsyncManagerIntegrationFilter", "SecurityContextHolderFilter", "HeaderWriterFilter",
         "CorsFilter", "CsrfFilter", "LogoutFilter", "RequestCacheAwareFilter", "SecurityContextHolderAwareRequestFilter",
-        "AnonymousAuthenticationFilter", "SessionManagementFilter", "ExceptionTranslationFilter", "AuthorizationFilter"};
+        "AnonymousAuthenticationFilter", "SessionManagementFilter", "ExceptionTranslationFilter", "AuthorizationFilter",
+        // B0-10: puts user.id into the log fields; it never answers by itself
+        "UserLogFilter"};
 
     @Autowired
     ApplicationContext context;

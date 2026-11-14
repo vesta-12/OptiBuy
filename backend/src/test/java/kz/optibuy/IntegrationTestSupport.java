@@ -66,6 +66,19 @@ public abstract class IntegrationTestSupport {
         return result.andReturn().getResponse().getContentAsString();
     }
 
+    /**
+     * The body with its {@code requestId} (B0-10) replaced by {@code REQUEST_ID}, after checking that it is the id of
+     * the response header. For tests that compare two answers: every request has its own id, the rest must be equal.
+     */
+    protected static String bodyWithoutRequestId(ResultActions result) throws Exception {
+        String body = body(result);
+        String id = result.andReturn().getResponse().getHeader("X-Request-Id");
+        org.assertj.core.api.Assertions.assertThat(id).isNotBlank();
+        String field = "\"requestId\":\"" + id + "\"";
+        org.assertj.core.api.Assertions.assertThat(body).contains(field);
+        return body.replace(field, "\"requestId\":\"REQUEST_ID\"");
+    }
+
     public record TestUser(ApiClient client, UUID id, String email) {
     }
 }

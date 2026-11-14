@@ -160,7 +160,7 @@ class ApiExceptionTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"type", "title", "status", "detail", "instance", "code", "errors"})
+    @ValueSource(strings = {"type", "title", "status", "detail", "instance", "code", "errors", "requestId"})
     void standardFieldsCannotBeOverwritten(String name) {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> ApiException.conflict("SOME_CODE", "m").withProperty(name, "x"))

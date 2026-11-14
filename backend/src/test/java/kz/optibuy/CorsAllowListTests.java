@@ -72,7 +72,7 @@ class CorsAllowListTests extends IntegrationTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin", "https://admin.optibuy.test"))
                 .andExpect(header().string("Access-Control-Allow-Credentials", "true"))
-                .andExpect(header().string("Access-Control-Expose-Headers", "Retry-After"));
+                .andExpect(header().string("Access-Control-Expose-Headers", "Retry-After, X-Request-Id"));
     }
 
     @Test

@@ -1,17 +1,28 @@
 package kz.optibuy.shared.outbound;
 
+import java.time.Clock;
+
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 
-/** Settings, the SMTP sender, the worker and the cleanup of the outbound queue ({@code B0-09}). */
+import kz.optibuy.shared.logging.LogContext;
+
+/** Settings, the SMTP sender, the worker and the cleanup of the outbound queue ({@code B0-09}), its metrics ({@code B0-10}). */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(OutboundProperties.class)
 class OutboundConfig {
+
+    /** Registered by Spring Boot in the meter registry: {@code /actuator/metrics} on the management port. */
+    @Bean
+    OutboundMetrics outboundMetrics(JdbcTemplate jdbc) {
+        return new OutboundMetrics(jdbc, Clock.systemUTC());
+    }
 
     /** Without {@code spring.mail.host} there is no {@link JavaMailSender}, and the start fails here, visibly. */
     @Bean
@@ -46,7 +57,9 @@ class OutboundConfig {
         @Scheduled(fixedDelayString = "${optibuy.outbound.cleanup.interval}",
                 initialDelayString = "${optibuy.outbound.cleanup.interval}")
         void run() {
-            cleanup.removeFinished();
+            try (LogContext.Scope ignored = LogContext.job("outbound-cleanup")) {
+                cleanup.removeFinished();
+            }
         }
     }
 }

@@ -118,18 +118,17 @@ class MeasureHttpTests extends IntegrationTestSupport {
         "{\"name\":{\"ru\":\"Молоко\",\"kk\":\"\"}}                       | name.kk",
     })
     void aBadValueIsAFieldErrorInTheLanguageOfTheRequest(String json, String field) throws Exception {
-        client().withHeader("Accept-Language", "kk").postRaw(URI, json)
+        var result = client().withHeader("Accept-Language", "kk").postRaw(URI, json)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.detail").value("Сұрау тексеруден өтпеді"))
                 .andExpect(jsonPath("$.errors.length()").value(1))
                 .andExpect(jsonPath("$.errors[0].field").value(field))
                 .andExpect(jsonPath("$.errors[0].message").value("Мән жарамсыз"))
-                .andExpect(header().string("Content-Language", "kk"))
-                .andExpect(content().string(not(containsString("kz.optibuy"))))
-                .andExpect(content().string(not(containsString("javascript"))))
-                .andExpect(content().string(not(containsString("abc"))))
-                .andExpect(content().string(not(containsString("Exception"))));
+                .andExpect(header().string("Content-Language", "kk"));
+        // without the random requestId (B0-10): a UUID may itself contain "abc"
+        assertThat(bodyWithoutRequestId(result))
+                .doesNotContain("kz.optibuy", "javascript", "abc", "Exception");
     }
 
     /** A request type of a later task, with every shared value in it. */

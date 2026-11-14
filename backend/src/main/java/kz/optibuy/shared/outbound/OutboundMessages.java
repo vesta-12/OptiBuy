@@ -8,6 +8,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import kz.optibuy.shared.logging.RequestIds;
+
 /**
  * Puts an e-mail or SMS in the queue as part of the caller's transaction (details: {@code tasks/B0-09.md}).
  * <pre>{@code
@@ -68,8 +70,10 @@ public class OutboundMessages {
         UUID id = UUID.randomUUID();
         byte[] plaintext = new Payload(message.recipient(), message.subject(), message.body()).encode();
         OutboundCipher.Sealed sealed = cipher.seal(id, message.channel(), plaintext);
+        // B0-10: the worker logs each attempt under this id; a stored value must fit the column's check
+        String requestId = RequestIds.current().filter(RequestIds::isValid).orElse(null);
         store.insert(id, message.channel(), message.category(), message.language(), sealed,
-                properties.retry().maxAttempts(), ttl);
+                properties.retry().maxAttempts(), ttl, requestId);
         log.debug("outbound message {} queued: channel={} category={}", id, message.channel(), message.category());
         return id;
     }

@@ -24,6 +24,8 @@ import kz.optibuy.shared.i18n.ApiLanguages;
 class OutboundUnitTests {
 
     private static final OutboundProperties.Retry RETRY = OutboundTestSupport.RETRY;
+    /** Fixed: a random UUID in toString() would now and then contain the "7701" or "123456" looked for. */
+    private static final java.util.UUID FIXED_ID = java.util.UUID.fromString("00000000-0000-4000-8000-00000000000f");
 
     @Test
     void aMessageAcceptsPlainAddressesAndE164() {
@@ -74,9 +76,9 @@ class OutboundUnitTests {
     void aMessageNeverPrintsItsSecrets() {
         OutboundMessage message = OutboundMessage.email("buyer@example.test", "Тема", "Код 123456", ApiLanguages.RU, "auth.code", null);
         assertThat(message.toString()).doesNotContain("buyer").doesNotContain("Тема").doesNotContain("123456").contains("auth.code");
-        assertThat(new EmailSender.Email(java.util.UUID.randomUUID(), "buyer@example.test", "Тема", "Код 123456", ApiLanguages.RU)
+        assertThat(new EmailSender.Email(FIXED_ID, "buyer@example.test", "Тема", "Код 123456", ApiLanguages.RU)
                 .toString()).doesNotContain("buyer").doesNotContain("123456");
-        assertThat(new SmsSender.Sms(java.util.UUID.randomUUID(), "+77011234567", "Код 123456", ApiLanguages.RU).toString())
+        assertThat(new SmsSender.Sms(FIXED_ID, "+77011234567", "Код 123456", ApiLanguages.RU).toString())
                 .doesNotContain("7701").doesNotContain("123456");
     }
 

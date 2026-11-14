@@ -27,3 +27,8 @@ fake fixtures with currency USD / an extra property / an orphan endpoint / a pro
 
 ### Defect found by the shape check
 common/unsupported-media-type: the 415 of POST /api/auth/login had no requestId (Spring-built problem bypassed ApiProblems.of). Fixed in ApiExceptionHandler.handleExceptionInternal; the fixture now matches.
+
+### CI on b6c89bf (PR #14 head before the DONE commit)
+https://github.com/vesta-12/OptiBuy/actions/runs/43566487880
+backend	pass	4m52s
+frontend	pass	2m28s

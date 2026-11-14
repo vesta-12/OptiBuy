@@ -1,0 +1,29 @@
+B0-13 evidence (2026-11-14). Windows 11, JDK 25.0.2, Node per frontend/package.json.
+
+### npm run contract:check (frontend)
+Эталонов: 332; эндпоинтов в таблицах: 124; кодов ошибок: 42
+Исключения «есть ли тело» (BODY_EXCEPTIONS): 1
+  - GET …/purchases?supplierId={supplier.id} → тело: false (05-relationships.md)
+Ошибки типов: 0
+Некорректные Problem: 0
+Эндпоинты с телом без эталона 2xx: 0
+Эталоны-сироты: 0
+Коды ошибок без Problem-эталона: 0
+Коды с разными статусами в контракте: 0
+
+### npm run check (frontend)
+lint, typecheck OK; Test Files 39 passed, Tests 370 passed (was 351; test/contract adds 19)
+
+### ./mvnw -B test -Dtest='JsonShapeTests,ContractShapeTests'
+Tests run: 31, Failures: 0 (JsonShapeTests 11, ContractShapeTests 20)
+
+### ./mvnw -B clean verify
+base fab5d48: 1473; with B0-13 (subagent run, before the 415 fix): 1503; final: Tests run: 1504, Failures: 0, Errors: 0, Skipped: 0 -- BUILD SUCCESS
+
+### Mutations
+identity/auth-me removed from ContractDivergences -> fails: 'diverges from the contract', first difference $.accountType: missing
+identity/auth-csrf added to ContractDivergences -> fails: 'now matches the contract: remove it from ContractDivergences'
+fake fixtures with currency USD / an extra property / an orphan endpoint / a prose code / a status conflict -> reported (self-tests in test/contract)
+
+### Defect found by the shape check
+common/unsupported-media-type: the 415 of POST /api/auth/login had no requestId (Spring-built problem bypassed ApiProblems.of). Fixed in ApiExceptionHandler.handleExceptionInternal; the fixture now matches.

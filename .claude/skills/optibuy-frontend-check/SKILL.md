@@ -13,6 +13,7 @@ description: Прогнать проверки фронтенда OptiBuy (eslin
 | Линт + автоисправление | `npm run lint:fix` затем `npm run lint` | 0 errors |
 | Типы | `npm run typecheck` | без ошибок (`nuxt typecheck` = vue-tsc) |
 | Тесты | `npm run test` | все зелёные; конкретный файл: `npx vitest run test/components/OButton.test.ts` |
+| Эталоны контрактов | `npm run contract:check` | все счётчики 0; то же проверяет `test/contract` внутри `npm run test` (`B0-13`). Правка `docs/api/*.md` правит и `docs/api/fixtures` |
 | Всё сразу | `npm run check` | lint + typecheck + test |
 | Прод-сборка | `npm run build` | `.output/` собран |
 

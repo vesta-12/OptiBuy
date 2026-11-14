@@ -47,3 +47,13 @@ LOG_FORMAT=kz.optibuy.shared.logging.MaskedTextLogFormatter, backend restarted:
   2026-11-14T04:09:05.350Z  INFO [http-nio-8080-exec-1] k.o.request : GET UNMATCHED 401 28 ms  event.duration=28930575  http.request.id=stand-text  http.request.method=GET  http.response.status_code=401  http.route=UNMATCHED
   (the request was /api/organizations?email=anna%40mail.kz; neither the query nor the address is in the log)
 Stand stopped: docker compose -p optibuy-b010 down (volume kept)
+
+### CI on 02c7534 (first PR #13 head)
+https://github.com/vesta-12/OptiBuy/actions/runs/43557351058
+frontend pass; backend 1473 runs, 1 failure: MeasureHttpTests.aBadValueIsAFieldErrorInTheLanguageOfTheRequest[17]
+  the body must not contain "abc"; its random requestId was "efabc2f3-9c85-4fa6-9a13-103dd3d4a7bc". Test fixed in dbf6eed.
+
+### CI on dbf6eed (PR #13 head before the DONE commit)
+https://github.com/vesta-12/OptiBuy/actions/runs/43561438785
+backend	pass	4m43s
+frontend	pass	2m46s

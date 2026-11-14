@@ -27,16 +27,18 @@ public final class LogMasking {
      * {@code @} may be URL-encoded ({@code anna%40mail.kz}, as in a query string that Tomcat quotes). Audit A2.
      */
     private static final Pattern EMAIL = Pattern.compile(
-            "(?<![\\p{L}\\p{N}._%+-])([\\p{L}\\p{N}_])[\\p{L}\\p{N}._%+-]*(?:@|%40)"
-                    + "((?:[\\p{L}\\p{N}](?:[\\p{L}\\p{N}-]*[\\p{L}\\p{N}])?\\.)+\\p{L}{2,})(?![\\p{L}\\p{N}_-])");
+            "(?<![\\p{L}\\p{N}._%+'-])([\\p{L}\\p{N}_])[\\p{L}\\p{N}._%+'-]*(?:@|%40)"
+                    + "((?:[\\p{L}\\p{N}](?:[\\p{L}\\p{N}-]*[\\p{L}\\p{N}])?\\.)+(?:\\p{L}{2,}|(?i:xn--[a-z0-9-]+)))"
+                    + "(?![\\p{L}\\p{N}_-])");
 
     /**
      * A Kazakhstan number in the usual spellings ({@code +77011234567}, {@code 77011234567} as in a WhatsApp link,
-     * {@code 8 (701) 123-45-67}) and any international one of 10 to 15 digits written with {@code +}. Not inside a
-     * word, a UUID or a longer number.
+     * {@code 8 (701) 123-45-67}, the bare 10 digits {@code 7011234567} of a database key) and any international
+     * one of 10 to 15 digits written with {@code +}. Not inside a word, a UUID or a longer number.
      */
     private static final Pattern PHONE = Pattern.compile(
             "(?<![\\w+-])(?:\\+?7|8)[\\s-]?\\(?\\d{3}\\)?[\\s-]?\\d{3}[\\s-]?\\d{2}[\\s-]?\\d{2}(?![\\w-])"
+                    + "|(?<![\\w+-])7\\d{9}(?![\\w-])"
                     + "|(?<![\\w+-])\\+\\d(?:[\\s-]?\\d){9,14}(?![\\w-])");
 
     private static final Pattern BEARER = Pattern.compile("(?i)\\b(bearer|basic)\\s+[A-Za-z0-9._~+/=-]+");

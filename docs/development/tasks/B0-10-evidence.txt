@@ -1,0 +1,49 @@
+B0-10 evidence (2026-11-14). Windows 11, JDK 25.0.2, Docker Desktop 29.2.0.
+
+### Baseline: ./mvnw -B clean verify on b62627b (B0-09 head, before any change)
+Tests run: 1349, Failures: 0, Errors: 0, Skipped: 0 -- BUILD SUCCESS
+
+### First run with the code (before the test updates)
+Tests run: 1350, Failures: 7
+  CorsAllowListTests.secondAllowedOriginWorksToo            Expose-Headers now "Retry-After, X-Request-Id"
+  AuthFlowTests.wrongPasswordAndUnknownEmailGiveTheSameResponse   bodies differ only by requestId
+  OrganizationIsolationTests.foreignAndMissingOrganizationsAreIndistinguishable   same
+  OrganizationVersionTests.anOutsiderLearnsNothingAboutTheVersion  same
+  RealServerTests.noOtherEndpointIsExposed                   /actuator/metrics is now exposed (on purpose)
+  RouteAccessRealHttpTests.noRoutesHideInServletsOrFilters   new servlet filter requestLogFilter
+  RouteRegistryCoverageTests.noRoutesHideInTheSecurityFilters new security filter UserLogFilter
+
+### After the test updates
+Tests run: 1441, Failures: 0, Errors: 0, Skipped: 0 -- BUILD SUCCESS
+
+### After the audit fixes A1-A10 (final working tree)
+Tests run: 1473, Failures: 0, Errors: 0, Skipped: 0 -- BUILD SUCCESS
+  LogMaskingTests 62, RequestIdsTests 14, LogContextTests 6, MaskedTextLogFormatterTests 7,
+  RequestLogFilterTests 4, RequestLoggingTests 20, OutboundLoggingTests 8, RealServerTests 9
+
+### Frontend: npm run check
+Test Files 38 passed, Tests 351 passed (was 335); lint, typecheck, build OK
+
+### Mutations (each applied by hand, then reverted)
+logging.structured.json.customizer=""          -> RequestLoggingTests.personalDataAndSecretsAreMaskedInMessagesAndStackTraces FAILS
+UserLogFilter removed from the security chain   -> 4 RequestLoggingTests FAIL
+request_id not stored (null)                    -> OutboundLoggingTests.theRequestIdIsStoredWithTheMessageAndLoggedWithEveryAttempt FAILS
+
+### Stand: BACKEND_PORT=18080 docker compose -p optibuy-b010 up --build -d (fresh volume)
+(port 8080 of this machine is taken by an unrelated project)
+GET /api/auth/csrf                         x-request-id: 6eebb474-8bb3-4e38-90a6-072492e7de87
+  with X-Request-Id: stand-check-1         x-request-id: stand-check-1
+  with X-Request-Id: "a b"                 x-request-id: cc53d717-c899-4972-afe9-30ee5b13355b
+GET /api/organizations (anonymous)         401, body requestId == header 5fcafb26-8d78-4714-b8be-991918de854d
+POST 1.1 MB to /api/auth/login, id stand-413   413 from the Nitro proxy, header and body requestId stand-413
+register 201, login 200 (stand-login), GET /api/organizations?q=<email>&token=t0k3n 200 (stand-orgs), foreign org 404 (stand-404)
+backend lines:
+  "message":"POST /api/auth/login 200 238 ms","http":{"request":{"id":"stand-login","method":"POST"},"route":"/api/auth/login",...},"user":{"id":"01a1d83e-..."}
+  "message":"GET /api/organizations/{organizationId} 404 35 ms","http":{"request":{"id":"stand-404",...},"route":"/api/organizations/{organizationId}",...}
+lines containing the e-mail of the test user: 0; lines containing t0k3n: 0
+metrics inside the container, port 8081: /actuator/metrics/optibuy.outbound.messages?tag=status:PENDING -> value 0.0
+  /actuator/env on 8081 -> 401; /actuator/metrics on the main port 18080 -> 401; 8081 not published on the host
+LOG_FORMAT=kz.optibuy.shared.logging.MaskedTextLogFormatter, backend restarted:
+  2026-11-14T04:09:05.350Z  INFO [http-nio-8080-exec-1] k.o.request : GET UNMATCHED 401 28 ms  event.duration=28930575  http.request.id=stand-text  http.request.method=GET  http.response.status_code=401  http.route=UNMATCHED
+  (the request was /api/organizations?email=anna%40mail.kz; neither the query nor the address is in the log)
+Stand stopped: docker compose -p optibuy-b010 down (volume kept)

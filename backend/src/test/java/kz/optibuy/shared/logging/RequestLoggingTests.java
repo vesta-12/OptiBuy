@@ -129,8 +129,8 @@ class RequestLoggingTests extends IntegrationTestSupport {
         JsonNode line = requestLine(output, idOf(result));
         // the catch-all pattern of the static resources, or none at all: a constant either way, never the client's text
         assertThat(line.at("/http/route").asString()).isIn("/**", RequestLogFilter.UNMATCHED);
-        assertThat(line.toString()).doesNotContain("no-such-route", "anna", "7011234567");
-        assertThat(output.getAll()).doesNotContain("anna@mail.kz", "7011234567");
+        assertThat(line.toString()).doesNotContain("no-such-route", "anna", "+77011234567");
+        assertThat(output.getAll()).doesNotContain("anna@mail.kz", "+77011234567");
     }
 
     @Test

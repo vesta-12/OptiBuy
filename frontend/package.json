@@ -15,6 +15,7 @@
     "typecheck": "nuxt typecheck",
     "test": "vitest run",
     "test:watch": "vitest",
+    "contract:check": "node scripts/contract-fixtures.mjs",
     "check": "npm run lint && npm run typecheck && npm run test"
   },
   "dependencies": {

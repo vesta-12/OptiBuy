@@ -32,6 +32,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import org.springframework.context.i18n.LocaleContextHolder;
 
 import kz.optibuy.shared.i18n.ApiMessages;
+import kz.optibuy.shared.logging.RequestIds;
 import tools.jackson.core.JacksonException;
 
 /**
@@ -206,6 +207,10 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 problem.setProperty(ApiProblems.CODE, code);
                 problem.setDetail(detail.text());
                 detail.addTo(responseHeaders);
+            }
+            // a problem Spring built itself (415, 405, 406…) did not pass ApiProblems.of (B0-13 found it)
+            if (problem.getProperties() == null || !problem.getProperties().containsKey(RequestIds.PROBLEM_PROPERTY)) {
+                RequestIds.current().ifPresent(id -> problem.setProperty(RequestIds.PROBLEM_PROPERTY, id));
             }
             responseHeaders.setContentType(MediaType.APPLICATION_PROBLEM_JSON);
         }

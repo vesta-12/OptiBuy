@@ -165,7 +165,7 @@ class RealServerTests {
     void theOutboundQueueMetricsAreReadableOnTheManagementPortOnly() throws Exception {
         Reply messages = send("GET", management("/actuator/metrics/optibuy.outbound.messages?tag=status:FAILED"), null,
                 new LinkedHashMap<>());
-        Reply age = send("GET", management("/actuator/metrics/optibuy.outbound.oldest.waiting.age"), null,
+        Reply age = send("GET", management("/actuator/metrics/optibuy.outbound.oldest.due.age"), null,
                 new LinkedHashMap<>());
         Reply attempts = send("GET", management("/actuator/metrics/optibuy.outbound.attempts"), null, new LinkedHashMap<>());
 

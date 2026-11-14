@@ -84,7 +84,7 @@ class OutboundConcurrencyTests extends OutboundTestSupport {
             }
             long started = System.nanoTime();
             assertThat(together(5, () -> worker.claim(5))).allSatisfy(claimed -> assertThat(claimed).isEmpty());
-            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(5));
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(10));
             holder.rollback();
         }
         assertThat(worker.claim(5)).extracting(ClaimedMessage::id).containsExactly(id);

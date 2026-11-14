@@ -22,8 +22,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * <ul>
  *   <li>{@code optibuy.outbound.messages{status}} — rows per status; the share of {@code FAILED} among the finished
  *       ones is {@code FAILED / (SENT + FAILED + EXPIRED)} over the retention period;</li>
- *   <li>{@code optibuy.outbound.oldest.waiting.age} — seconds since the oldest {@code PENDING} or {@code PROCESSING}
- *       message was queued, 0 if none waits; a growing value means nothing is being sent;</li>
+ *   <li>{@code optibuy.outbound.oldest.due.age} — seconds the most overdue message has been waiting to be claimed:
+ *       since the smallest {@code due_at} among {@code PENDING} or {@code PROCESSING} rows that are already due,
+ *       0 if none is due; a message waiting out a retry delay does not count; a growing value means nothing is
+ *       being sent;</li>
  *   <li>{@code optibuy.outbound.attempts{channel, result}} — attempts of this instance by the status they ended in
  *       ({@code SENT}, {@code PENDING} for a retry, {@code FAILED}, {@code EXPIRED}, {@code STALE}).</li>
  * </ul>
@@ -59,9 +61,9 @@ class OutboundMetrics implements MeterBinder {
                     .description("Outbound messages in the table, by status")
                     .register(registry);
         }
-        Gauge.builder("optibuy.outbound.oldest.waiting.age", this, metrics -> metrics.current().oldestWaitingSeconds())
+        Gauge.builder("optibuy.outbound.oldest.due.age", this, metrics -> metrics.current().oldestDueSeconds())
                 .baseUnit("seconds")
-                .description("Age of the oldest message still waiting to be sent")
+                .description("Seconds the most overdue message has been waiting to be claimed; growing value means nothing is being sent")
                 .register(registry);
         for (Channel channel : Channel.values()) {
             Map<String, Counter> byResult = new HashMap<>();
@@ -110,8 +112,8 @@ class OutboundMetrics implements MeterBinder {
                         counts.put(row.getString(1), (double) row.getLong(2));
                     });
             Double oldest = jdbc.queryForObject("""
-                    select coalesce(extract(epoch from now() - min(created_at)), 0)::float8 from outbound_message
-                    where status in ('PENDING', 'PROCESSING')""", Double.class);
+                    select coalesce(extract(epoch from now() - min(due_at)), 0)::float8 from outbound_message
+                    where status in ('PENDING', 'PROCESSING') and due_at <= now()""", Double.class);
             return new Snapshot(now, counts, oldest == null ? 0 : oldest);
         } catch (RuntimeException e) {
             log.warn("outbound metrics could not be read: {}", e.getClass().getName());
@@ -119,7 +121,7 @@ class OutboundMetrics implements MeterBinder {
         }
     }
 
-    private record Snapshot(Instant readAt, Map<String, Double> counts, double oldestWaitingSeconds) {
+    private record Snapshot(Instant readAt, Map<String, Double> counts, double oldestDueSeconds) {
 
         static Snapshot failed(Instant at) {
             return new Snapshot(at, Map.of(), Double.NaN);

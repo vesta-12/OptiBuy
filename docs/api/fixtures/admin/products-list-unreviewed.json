@@ -2,7 +2,7 @@
   "endpoint": "GET /api/admin/products",
   "status": 200,
   "type": "Page<AdminProduct>",
-  "description": "Очередь оператора: reviewStatus=UNREVIEWED, старые сверху.",
+  "description": "Очередь оператора: reviewStatus=UNREVIEWED, старые сверху; оператор видит и товары поставщиков, чей профиль ещё не опубликован.",
   "body": {
     "items": [
       {

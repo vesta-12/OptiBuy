@@ -1,0 +1,20 @@
+{
+  "endpoint": "PATCH /api/organizations/{orgId}/branches/{branchId}",
+  "status": 400,
+  "type": "Problem",
+  "description": "isDefault: false не снимает основной филиал: основной меняется только установкой isDefault: true у другого (G-12).",
+  "body": {
+    "status": 400,
+    "title": "Bad Request",
+    "detail": "Проверьте заполнение полей.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/branches/0192f0a0-7c3e-7a10-8b11-0000000000c1",
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "field": "isDefault",
+        "message": "Основной филиал меняется назначением другого филиала основным."
+      }
+    ],
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f27"
+  }
+}

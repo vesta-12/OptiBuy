@@ -14,7 +14,7 @@
 
 - Пользователь без служебной роли, **включая `OWNER` любой организации**, получает `404 NOT_FOUND` на любой путь `/api/admin/**`, в том числе на несуществующий: служебные пути не раскрываются. Без входа — `401 UNAUTHENTICATED`.
 - `OPERATOR` на путях `PLATFORM_ADMIN` получает `403 ACCESS_DENIED`: он служебный пользователь и о существовании путей знает.
-- Первый `PLATFORM_ADMIN` назначается переменной окружения при запуске, и только пока служебных пользователей нет (`B1-11`). Назначение пишется в журнал; `grantedBy` у него `null`.
+- Первый `PLATFORM_ADMIN` назначается переменной окружения при запуске, и только пока служебных пользователей нет (`B1-11`). Назначение пишется в журнал без действующего лица: у записи `actor: null`, у `StaffMember` `grantedBy: null`.
 
 **Приватность (§10).** Служебный API **не возвращает** личные прайсы, условия, корзины и закупки кафе. Доступ оператора к ним — отдельное решение команды.
 
@@ -47,6 +47,19 @@ type AuditEntityType =
   | 'STAFF' | 'CATEGORY' | 'DELIVERY_ZONE' | 'DOCUMENT_TYPE' | 'PRODUCT'
   | 'SUPPLIER_PROFILE' | 'OFFER' | 'PRICE_IMPORT' | 'DELIVERY_TERMS'
 
+/** Код действия: <ОБЪЕКТ>_<ГЛАГОЛ>, объект — значение AuditEntityType. Полный перечень — в таблице ниже. */
+type AuditAction =
+  | 'CATEGORY_CREATED' | 'CATEGORY_UPDATED' | 'CATEGORY_ARCHIVED' | 'CATEGORY_RESTORED' | 'CATEGORY_REQUIRED_DOCUMENTS_REPLACED'
+  | 'DELIVERY_ZONE_CREATED' | 'DELIVERY_ZONE_UPDATED' | 'DELIVERY_ZONE_ARCHIVED' | 'DELIVERY_ZONE_RESTORED'
+  | 'DOCUMENT_TYPE_CREATED' | 'DOCUMENT_TYPE_UPDATED' | 'DOCUMENT_TYPE_ARCHIVED' | 'DOCUMENT_TYPE_RESTORED'
+  | 'PRODUCT_CREATED' | 'PRODUCT_UPDATED' | 'PRODUCT_ARCHIVED' | 'PRODUCT_RESTORED' | 'PRODUCT_VERIFIED' | 'PRODUCT_MERGED'
+  | 'SUPPLIER_PROFILE_CREATED' | 'SUPPLIER_PROFILE_UPDATED' | 'SUPPLIER_PROFILE_ARCHIVED' | 'SUPPLIER_PROFILE_RESTORED'
+  | 'OFFER_CREATED' | 'OFFER_UPDATED' | 'OFFER_PUBLISHED' | 'OFFER_ARCHIVED' | 'OFFER_ACTUALITY_CONFIRMED'
+  | 'PRICE_IMPORT_CREATED' | 'PRICE_IMPORT_MAPPING_CHANGED' | 'PRICE_IMPORT_ROW_UPDATED'
+  | 'PRICE_IMPORT_ROWS_BULK_UPDATED' | 'PRICE_IMPORT_PUBLISHED' | 'PRICE_IMPORT_CANCELLED'
+  | 'DELIVERY_TERMS_REPLACED'
+  | 'STAFF_ROLE_GRANTED' | 'STAFF_ROLE_CHANGED' | 'STAFF_ROLE_REVOKED'
+
 type AuditValue = string | number | boolean | null | AuditValue[] | { [key: string]: AuditValue }
 
 /**
@@ -60,17 +73,18 @@ type AuditChange =
 type AuditEntry = {
   id: Uuid
   at: Instant
-  actor: UserRef
-  action: string                               // UPPER_SNAKE: CATEGORY_CREATED, ZONE_ARCHIVED, STAFF_ROLE_GRANTED…
+  actor: UserRef | null                        // null — система при запуске: только первое назначение PLATFORM_ADMIN переменной окружения
+  action: AuditAction
   entity: { type: AuditEntityType; id: Uuid }  // для DELIVERY_TERMS — id профиля поставщика
   changes: AuditChange[]
 }
 ```
-Код действия строится как `<ОБЪЕКТ>_<ГЛАГОЛ>`:
+Код действия строится как `<ОБЪЕКТ>_<ГЛАГОЛ>`, объект — имя из `AuditEntityType` (`DELIVERY_ZONE_ARCHIVED`, не `ZONE_ARCHIVED`). В таблице все действия; тип `AuditAction` их перечисляет:
 
 | Объект | Действия |
 |---|---|
-| `CATEGORY`, `DELIVERY_ZONE`, `DOCUMENT_TYPE`, `PRODUCT`, `SUPPLIER_PROFILE`, `OFFER` | `_CREATED`, `_UPDATED`, `_ARCHIVED`, `_RESTORED` |
+| `CATEGORY`, `DELIVERY_ZONE`, `DOCUMENT_TYPE`, `PRODUCT`, `SUPPLIER_PROFILE` | `_CREATED`, `_UPDATED`, `_ARCHIVED`, `_RESTORED` |
+| `OFFER` | `OFFER_CREATED`, `OFFER_UPDATED`, `OFFER_ARCHIVED` (восстановления предложения нет) |
 | `CATEGORY` | `CATEGORY_REQUIRED_DOCUMENTS_REPLACED` |
 | `PRODUCT` | `PRODUCT_VERIFIED`, `PRODUCT_MERGED` (запись на исходном товаре; `changes` содержит `mergedIntoProductId` и число перенесённых предложений) |
 | `OFFER` | `OFFER_PUBLISHED`, `OFFER_ACTUALITY_CONFIRMED` |
@@ -78,7 +92,7 @@ type AuditEntry = {
 | `DELIVERY_TERMS` | `DELIVERY_TERMS_REPLACED` |
 | `STAFF` | `STAFF_ROLE_GRANTED`, `STAFF_ROLE_CHANGED`, `STAFF_ROLE_REVOKED` |
 
-Запись журнала не изменяется и не удаляется.
+Запись журнала не изменяется и не удаляется. В `changes` попадает только поле, значение которого действительно изменилось (`before` не равно `after`): неизменившееся поле, например `name.kk` со значением `null` до и после, не перечисляется. При создании `before = null`, а поле, оставшееся `null`, не перечисляется тоже.
 
 ## Служебные роли и журнал (`B1-11`)
 ```ts
@@ -195,7 +209,7 @@ type DocumentTypeInput = { code: string; name: LocalizedText; description?: Loca
 `code` — `A–Z`, цифры и `_`, уникален (`409 CONFLICT`). Архивный тип остаётся у загруженных документов, но новый документ такого типа поставщик загрузить не может (`409 ARCHIVED_REFERENCE`).
 
 ## Товары (`B1-14`, `U-05`)
-Товар, созданный поставщиком, кафе видят сразу, но он помечен как непроверенный оператором (`reviewStatus: 'UNREVIEWED'`, тип `ProductReviewStatus` из [03](03-catalog.md)). Пока оператор его не проверил, предложения других поставщиков к нему не привязываются. Оператор проверяет товар (`verify`), правит его или объединяет с существующим (`merge`).
+Товар, созданный поставщиком, помечен как непроверенный оператором (`reviewStatus: 'UNREVIEWED'`, тип `ProductReviewStatus` из [03](03-catalog.md)). Кафе видят его только после публикации профиля этого поставщика, по тому же правилу, что и его предложения (`D-07`); пока профиль не опубликован, товар видят только сам поставщик и операторы. Пока оператор товар не проверил, предложения других поставщиков к нему не привязываются. Оператор проверяет товар (`verify`), правит его или объединяет с существующим (`merge`).
 
 ```ts
 /** Кто создал товар. Только в служебном API: кафе происхождение не видит. */
@@ -240,18 +254,19 @@ type ProductMergeResult = { source: AdminProduct; target: AdminProduct; movedOff
 | `POST /api/admin/products/{id}/archive` | → `AdminProduct` | `OPERATOR` | план | F-OPS-01 |
 | `POST /api/admin/products/{id}/restore` | → `AdminProduct` | `OPERATOR` | план | F-OPS-01 |
 | `POST /api/admin/products/{id}/verify` | → `AdminProduct` (`VERIFIED`) | `OPERATOR` | план | F-OPS-01 |
-| `POST /api/admin/products/{id}/merge` | `{intoProductId}` → `ProductMergeResult` | `OPERATOR` | план | F-OPS-04 |
+| `POST /api/admin/products/{id}/merge` | `{intoProductId, version}` (`version` исходного товара) → `ProductMergeResult` | `OPERATOR` | план | F-OPS-04 |
 
 Правила:
 - **Очередь оператора:** `GET /api/admin/products?reviewStatus=UNREVIEWED` (`sort=createdAt` — старые сверху).
 - `verify` ставит `VERIFIED`, `reviewedAt`, `reviewedBy`. Уже проверенный товар — `200` без нового события. Архивный товар проверить нельзя (`409 ARCHIVED_REFERENCE`).
 - Правка товара оператором сама по себе его не проверяет. Правка товара, на который уже ссылаются предложения, не меняет сохранённые снимки расчётов и истории.
-- `merge`: предложения исходного товара переходят к целевому, `origin` исходного сохраняется в журнале, снимки истории не меняются. Исходный товар становится архивным с `mergedIntoProductId`. Целевой товар архивный → `409 ARCHIVED_REFERENCE`; исходный уже архивный — то же; слияние товара с самим собой → `400 VALIDATION_FAILED`.
+- `merge`: предложения исходного товара переходят к целевому, `origin` исходного сохраняется в журнале, снимки истории не меняются. Исходный товар становится архивным с `mergedIntoProductId`. Целевой товар архивный → `409 ARCHIVED_REFERENCE`; слияние товара с самим собой → `400 VALIDATION_FAILED`.
+- **`merge` не идемпотентен**, в отличие от остальных повторных действий (они отвечают `200`). После слияния исходный товар архивный, поэтому повтор даёт `409 ARCHIVED_REFERENCE` (`entity: PRODUCT`) и записи в журнал не создаёт. `version` — версия исходного товара: слияние не должно затереть параллельную правку (`PATCH`) этого товара; устаревшая версия → `409 CONCURRENT_MODIFICATION`.
 - `baseUnit` нельзя менять у товара с предложениями: `409 CONFLICT`. Категория товара — действующая (`409 ARCHIVED_REFERENCE`), ключи `attributes` — из `attributeDefs` категории (`400 VALIDATION_FAILED`).
-- Товар поставщика попадает в эту очередь с `origin.kind = 'SUPPLIER'` в момент создания; как он создаётся из кабинета — в [06](06-supplier.md).
+- Товар поставщика попадает в эту очередь с `origin.kind = 'SUPPLIER'` в момент создания, даже если профиль поставщика ещё не опубликован и кафе товара не видят; как он создаётся из кабинета — в [06](06-supplier.md). После `verify` товар обычный (`VERIFIED`) и виден кафе независимо от профиля создателя.
 
 ## Профили поставщиков без регистрации (`B1-13`)
-Профиль создаёт оператор для поставщика, который ещё не зарегистрирован (`managed: false`). Его видят кафе, с указанным источником сведений. Когда организация получит профиль по заявке `CLAIM_PROFILE` ([06](06-supplier.md)), профиль станет управляемым (`managed: true`) и из служебных путей этого раздела исчезнет: они отвечают `404 NOT_FOUND`.
+Профиль создаёт оператор для поставщика, который ещё не зарегистрирован (`managed: false`). Его видят кафе, с указанным источником сведений. Когда организация получит профиль по заявке `CLAIM_PROFILE` ([06](06-supplier.md)), профиль станет управляемым (`managed: true`) и из служебных путей этого раздела исчезнет: они отвечают `404 NOT_FOUND`. Архивный неуправляемый профиль остаётся доступным, см. правила ниже.
 
 ```ts
 type AdminSupplierProfile = AdminRecord & {
@@ -291,7 +306,7 @@ type AdminSupplierInput = {
 
 Правила:
 - `bin` — 12 цифр; занятый другим профилем → `409 CONFLICT`. Неизвестные реквизиты — `null`, а не пустая строка.
-- Архивный профиль скрыт от кафе; его предложения и условия остаются в снимках расчётов. Новое предложение к архивному профилю — `409 ARCHIVED_REFERENCE`.
+- Архивный профиль скрыт от кафе; его предложения и условия остаются в снимках расчётов. Архивный неуправляемый профиль остаётся доступным оператору: `GET` и `restore` работают, любая запись (`PATCH` профиля, новые и изменяемые предложения, импорт, условия доставки) → `409 ARCHIVED_REFERENCE` с `entity: SUPPLIER_PROFILE`; сначала профиль восстанавливают. `404` бывает только у несуществующего или управляемого (`managed: true`) профиля.
 - `categoryIds` — действующие категории.
 - Изменения `contacts` пишутся в журнал как `{redacted: true, field: 'contacts'}`.
 
@@ -324,7 +339,7 @@ type AdminOfferInput = OfferInput & { source?: DataSource }
 | `PUT /api/admin/suppliers/{supplierId}/delivery-terms` | `{zones: Omit<ZoneTerms,'zoneName'>[], minimumOrder, notes, version}` → `DeliveryTerms` | `OPERATOR` | план | F-OPS-01 |
 
 Отличия от [06](06-supplier.md):
-- Право — служебная роль, а не право в организации. Чужого и архивного профиля путь не открывает: `404 NOT_FOUND`.
+- Право — служебная роль, а не право в организации. Несуществующего или управляемого (`managed: true`) профиля путь не открывает: `404 NOT_FOUND`. Архивный неуправляемый профиль открывается: чтение работает, записи — `409 ARCHIVED_REFERENCE` (см. правила профилей выше).
 - `target` импорта всегда `SUPPLIER_PUBLIC`. Источник опубликованных предложений — `DataSource` профиля или `source` из `AdminOfferInput`; вид `DEMO` ставится только у записей с `isDemo: true`.
 - Причина `NOT_VERIFIED` при публикации не применяется: у профиля без регистрации нет верификации, видимость задаёт правило профиля выше.
 - Предложение привязывается к товару по правилам [03](03-catalog.md): к непроверенному товару другого поставщика предложение не привязывается (`409 PRODUCT_NOT_REVIEWED`): оператор сначала проверяет товар (`verify`) или объединяет его с проверенным.
@@ -337,7 +352,7 @@ type AdminOfferInput = OfferInput & { source?: DataSource }
 
 | `code` | HTTP | Когда |
 |---|---|---|
-| `ARCHIVED_REFERENCE` | 409 | Выбрана архивная запись для нового: категория, зона, тип документа, товар или профиль. Поле `entity` — `ReferenceEntity` |
+| `ARCHIVED_REFERENCE` | 409 | Выбрана архивная запись для нового (категория, зона, тип документа, товар, профиль), запись в архивный профиль или повтор `merge` по уже объединённому товару. Поле `entity` — `ReferenceEntity` |
 | `LAST_PLATFORM_ADMIN` | 409 | Снятие или понижение последнего `PLATFORM_ADMIN` |
 | `SELF_ROLE_CHANGE` | 409 | Служебный пользователь меняет или снимает свою роль |
 
@@ -361,3 +376,4 @@ type AdminOfferInput = OfferInput & { source?: DataSource }
 |---|---|---|
 | 0.1 | 2026-11-03 | Первая версия: перечень служебных путей |
 | 0.1 | 2026-11-14 | Подробный контракт этапа 1: доступ, журнал, служебные роли, справочники, товары, профили без регистрации (`B1-00`) |
+| 0.1 | 2026-11-14 | Ревью PR #15: архивный профиль (чтение и `restore` открыты, записи — `409`), `actor: null` у первого назначения, `AuditAction` и имена действий по `AuditEntityType`, товар поставщика виден кафе после публикации профиля, `merge` с `version` и не идемпотентен, неизменённые поля не попадают в журнал (`B1-00`) |

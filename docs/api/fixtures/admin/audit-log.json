@@ -2,7 +2,7 @@
   "endpoint": "GET /api/admin/audit-log",
   "status": 200,
   "type": "Page<AuditEntry>",
-  "description": "Создание категории, архивация зоны, назначение роли.",
+  "description": "Создание категории (name.kk не менялось и не перечислено), архивация зоны, назначение роли.",
   "body": {
     "items": [
       {
@@ -33,7 +33,7 @@
           "id": "0192f0a0-7c3e-7a10-8b11-000000000801",
           "displayName": "Оператор Данияр К."
         },
-        "action": "ZONE_ARCHIVED",
+        "action": "DELIVERY_ZONE_ARCHIVED",
         "entity": {
           "type": "DELIVERY_ZONE",
           "id": "0192f0a0-7c3e-7a10-8b11-000000000823"
@@ -65,12 +65,6 @@
             "field": "name.ru",
             "before": null,
             "after": "Молоко и сливки"
-          },
-          {
-            "redacted": false,
-            "field": "name.kk",
-            "before": null,
-            "after": null
           },
           {
             "redacted": false,

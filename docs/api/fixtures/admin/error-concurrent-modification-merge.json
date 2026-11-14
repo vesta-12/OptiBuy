@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST /api/admin/products/{id}/merge",
+  "status": 409,
+  "type": "Problem",
+  "description": "Устаревший version исходного товара: его успели изменить (PATCH) до слияния.",
+  "body": {
+    "status": 409,
+    "title": "Conflict",
+    "detail": "Данные уже изменены. Обновите страницу и повторите.",
+    "instance": "/api/admin/products/0192f0a0-7c3e-7a10-8b11-000000000843/merge",
+    "code": "CONCURRENT_MODIFICATION",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-0000000008e7"
+  }
+}

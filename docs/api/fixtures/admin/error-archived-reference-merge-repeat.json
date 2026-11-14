@@ -1,0 +1,15 @@
+{
+  "endpoint": "POST /api/admin/products/{id}/merge",
+  "status": 409,
+  "type": "Problem",
+  "description": "Повтор слияния: исходный товар уже объединён и архивный, merge не идемпотентен.",
+  "body": {
+    "status": 409,
+    "title": "Conflict",
+    "detail": "Товар уже объединён с другим и находится в архиве.",
+    "instance": "/api/admin/products/0192f0a0-7c3e-7a10-8b11-000000000843/merge",
+    "code": "ARCHIVED_REFERENCE",
+    "entity": "PRODUCT",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-0000000008e6"
+  }
+}

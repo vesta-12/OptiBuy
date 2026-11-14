@@ -1,0 +1,15 @@
+{
+  "endpoint": "POST /api/auth/phone/sign-in",
+  "status": 400,
+  "type": "Problem",
+  "description": "Неверный код, осталось две попытки",
+  "body": {
+    "status": 400,
+    "title": "Bad Request",
+    "detail": "Неверный или истёкший код. Осталось попыток: 2.",
+    "instance": "/api/auth/phone/sign-in",
+    "code": "CODE_INVALID",
+    "attemptsLeft": 2,
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f05"
+  }
+}

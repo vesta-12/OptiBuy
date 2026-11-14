@@ -1,0 +1,42 @@
+{
+  "endpoint": "GET /api/supplier-profiles/unmanaged?q=",
+  "status": 200,
+  "type": "Page<{ id: Uuid; name: string; bin: string | null; categories: { id: Uuid; name: string }[]; offersCount: number }>",
+  "description": "Профили, созданные оператором и не имеющие владельца.",
+  "body": {
+    "items": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000661",
+        "name": "Алма Фрукт (профиль оператора)",
+        "bin": "990140000123",
+        "categories": [
+          {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000101",
+            "name": "Фрукты и овощи"
+          },
+          {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000102",
+            "name": "Молочная продукция"
+          }
+        ],
+        "offersCount": 14
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000662",
+        "name": "Базар-Опт",
+        "bin": null,
+        "categories": [
+          {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000103",
+            "name": "Бакалея"
+          }
+        ],
+        "offersCount": 0
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 2,
+    "totalPages": 1
+  }
+}

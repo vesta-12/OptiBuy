@@ -1,0 +1,56 @@
+{
+  "endpoint": "GET …/catalog/suppliers",
+  "status": 200,
+  "type": "Page<SupplierSummary>",
+  "description": "Поставщики: подтверждённый (мой) и неподтверждённый; у второго нет предложений и неизвестна зона.",
+  "body": {
+    "items": [
+      {
+        "supplier": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000321",
+          "name": "ТОО «Алатау Молоко»",
+          "verificationStatus": "VERIFIED",
+          "managed": true,
+          "isMySupplier": true,
+          "isPrivateRecord": false
+        },
+        "categories": [
+          {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000311",
+            "name": "Молочные продукты"
+          }
+        ],
+        "logoUrl": "https://cdn.optibuy.example/logo/alatau-moloko.webp",
+        "offersCount": 14,
+        "zoneCoverage": "YES",
+        "updatedAt": "2026-11-01T08:30:00Z",
+        "isDemo": false
+      },
+      {
+        "supplier": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000322",
+          "name": "ИП «Сочные грядки»",
+          "verificationStatus": "UNVERIFIED",
+          "managed": false,
+          "isMySupplier": false,
+          "isPrivateRecord": false
+        },
+        "categories": [
+          {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000312",
+            "name": "Овощи"
+          }
+        ],
+        "logoUrl": null,
+        "offersCount": 0,
+        "zoneCoverage": "UNKNOWN",
+        "updatedAt": null,
+        "isDemo": false
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 2,
+    "totalPages": 1
+  }
+}

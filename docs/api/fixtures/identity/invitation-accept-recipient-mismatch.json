@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST /api/invitations/{token}/accept",
+  "status": 403,
+  "type": "Problem",
+  "description": "Контакты аккаунта не совпадают с адресатом",
+  "body": {
+    "status": 403,
+    "title": "Forbidden",
+    "detail": "Приглашение отправлено на другой адрес или номер.",
+    "instance": "/api/invitations/tkn-other/accept",
+    "code": "INVITATION_RECIPIENT_MISMATCH",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f17"
+  }
+}

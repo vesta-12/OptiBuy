@@ -1,0 +1,30 @@
+{
+  "endpoint": "GET …/catalog/suppliers",
+  "status": 200,
+  "type": "Page<SupplierSummary>",
+  "description": "Демо-поставщик (isDemo: true), без branchId zoneCoverage = null.",
+  "body": {
+    "items": [
+      {
+        "supplier": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000324",
+          "name": "Демо-поставщик «Тест-Опт»",
+          "verificationStatus": "UNVERIFIED",
+          "managed": false,
+          "isMySupplier": false,
+          "isPrivateRecord": false
+        },
+        "categories": [],
+        "logoUrl": null,
+        "offersCount": 3,
+        "zoneCoverage": null,
+        "updatedAt": null,
+        "isDemo": true
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 1,
+    "totalPages": 1
+  }
+}

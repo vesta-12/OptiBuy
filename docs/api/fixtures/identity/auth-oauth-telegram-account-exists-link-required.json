@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST /api/auth/oauth/telegram",
+  "status": 409,
+  "type": "Problem",
+  "description": "E-mail уже у другого аккаунта, автопривязки нет",
+  "body": {
+    "status": 409,
+    "title": "Conflict",
+    "detail": "Аккаунт с этим e-mail уже есть. Войдите прежним способом и привяжите вход в настройках аккаунта.",
+    "instance": "/api/auth/oauth/telegram",
+    "code": "ACCOUNT_EXISTS_LINK_REQUIRED",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f08"
+  }
+}

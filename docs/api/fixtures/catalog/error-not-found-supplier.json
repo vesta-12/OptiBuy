@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET …/catalog/suppliers/{supplierId}",
+  "status": 404,
+  "type": "Problem",
+  "description": "Ошибка NOT_FOUND.",
+  "body": {
+    "status": 404,
+    "title": "Not Found",
+    "detail": "Поставщик не найден.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/catalog/suppliers/0192f0a0-7c3e-7a10-8b11-0000000003f3",
+    "code": "NOT_FOUND",
+    "requestId": "0192f0a0-7c3e-7a10-8c22-000000000408"
+  }
+}

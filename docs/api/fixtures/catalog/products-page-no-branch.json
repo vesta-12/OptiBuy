@@ -1,0 +1,45 @@
+{
+  "endpoint": "GET …/catalog/products",
+  "status": 200,
+  "type": "Page<ProductSummary>",
+  "description": "Список без branchId: покрытие зоной неизвестно, inZoneCount = null.",
+  "body": {
+    "items": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000301",
+        "name": "Молоко 3,2 %",
+        "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000311",
+        "categoryName": "Молочные продукты",
+        "brand": null,
+        "attributes": [
+          {
+            "key": "fat_percent",
+            "name": "Жирность",
+            "value": "3.2",
+            "display": "3,2 %"
+          }
+        ],
+        "baseUnit": "L",
+        "imageUrl": null,
+        "isDemo": false,
+        "offers": {
+          "count": 5,
+          "inZoneCount": null,
+          "priceFrom": {
+            "amount": {
+              "amount": "1100.00",
+              "currency": "KZT"
+            },
+            "per": "L",
+            "offerId": "0192f0a0-7c3e-7a10-8b11-000000000334"
+          },
+          "hasPrivate": true
+        }
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 1,
+    "totalPages": 1
+  }
+}

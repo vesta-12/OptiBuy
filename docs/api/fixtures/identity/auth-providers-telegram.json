@@ -1,0 +1,19 @@
+{
+  "endpoint": "GET /api/auth/providers",
+  "status": 200,
+  "type": "{ password: boolean; google: boolean; apple: boolean; telegram: { enabled: boolean; botUsername: string | null }; phone: { sms: boolean; whatsapp: boolean } }",
+  "description": "Все способы входа включены",
+  "body": {
+    "password": true,
+    "google": true,
+    "apple": true,
+    "telegram": {
+      "enabled": true,
+      "botUsername": "optibuy_test_bot"
+    },
+    "phone": {
+      "sms": true,
+      "whatsapp": true
+    }
+  }
+}

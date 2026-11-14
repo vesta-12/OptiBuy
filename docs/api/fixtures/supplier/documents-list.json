@@ -1,0 +1,138 @@
+{
+  "endpoint": "GET …/supplier/documents",
+  "status": 200,
+  "type": "Page<SupplierDocument>",
+  "description": "Документы: не проверен, проверен, отклонён при проверке, в архиве.",
+  "body": {
+    "items": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000641",
+        "file": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000651",
+          "name": "deklaratsiya.pdf",
+          "contentType": "application/pdf",
+          "size": 307200,
+          "purpose": "DOCUMENT",
+          "status": "READY",
+          "uploadedAt": "2026-11-10T08:30:00Z"
+        },
+        "title": "Декларация соответствия на молочную продукцию",
+        "type": "DECLARATION_OF_CONFORMITY",
+        "categoryIds": [
+          "0192f0a0-7c3e-7a10-8b11-000000000102"
+        ],
+        "offerIds": [
+          "0192f0a0-7c3e-7a10-8b11-000000000611"
+        ],
+        "issuedAt": "2026-06-01",
+        "validUntil": "2027-06-01",
+        "visibility": "PUBLIC",
+        "verification": {
+          "status": "NOT_CHECKED",
+          "registry": null,
+          "checkedAt": null,
+          "reason": null
+        },
+        "archived": false,
+        "createdAt": "2026-11-04T10:00:00Z",
+        "version": 0
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000642",
+        "file": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000652",
+          "name": "deklaratsiya.pdf",
+          "contentType": "application/pdf",
+          "size": 307200,
+          "purpose": "DOCUMENT",
+          "status": "READY",
+          "uploadedAt": "2026-11-10T08:30:00Z"
+        },
+        "title": "Сертификат на муку",
+        "type": "CERTIFICATE",
+        "categoryIds": [
+          "0192f0a0-7c3e-7a10-8b11-000000000103"
+        ],
+        "offerIds": [],
+        "issuedAt": "2026-06-01",
+        "validUntil": "2026-10-01",
+        "visibility": "ON_REQUEST",
+        "verification": {
+          "status": "VERIFIED",
+          "registry": "Реестр сертификатов",
+          "checkedAt": "2026-11-05T12:00:00Z",
+          "reason": null
+        },
+        "archived": false,
+        "createdAt": "2026-11-04T10:00:00Z",
+        "version": 1
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000643",
+        "file": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000653",
+          "name": "deklaratsiya.pdf",
+          "contentType": "application/pdf",
+          "size": 307200,
+          "purpose": "DOCUMENT",
+          "status": "READY",
+          "uploadedAt": "2026-11-10T08:30:00Z"
+        },
+        "title": "Декларация на овощи",
+        "type": "DECLARATION_OF_CONFORMITY",
+        "categoryIds": [
+          "0192f0a0-7c3e-7a10-8b11-000000000101"
+        ],
+        "offerIds": [],
+        "issuedAt": null,
+        "validUntil": null,
+        "visibility": "PUBLIC",
+        "verification": {
+          "status": "REJECTED",
+          "registry": "Реестр деклараций",
+          "checkedAt": "2026-11-06T12:00:00Z",
+          "reason": "Документ не найден в реестре"
+        },
+        "archived": false,
+        "createdAt": "2026-11-04T10:00:00Z",
+        "version": 1
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000644",
+        "file": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000654",
+          "name": "deklaratsiya.pdf",
+          "contentType": "application/pdf",
+          "size": 307200,
+          "purpose": "DOCUMENT",
+          "status": "READY",
+          "uploadedAt": "2026-11-10T08:30:00Z"
+        },
+        "title": "Старая декларация",
+        "type": "DECLARATION_OF_CONFORMITY",
+        "categoryIds": [
+          "0192f0a0-7c3e-7a10-8b11-000000000102"
+        ],
+        "offerIds": [
+          "0192f0a0-7c3e-7a10-8b11-000000000611"
+        ],
+        "issuedAt": "2026-06-01",
+        "validUntil": "2027-06-01",
+        "visibility": "PUBLIC",
+        "verification": {
+          "status": "NOT_CHECKED",
+          "registry": null,
+          "checkedAt": null,
+          "reason": null
+        },
+        "archived": true,
+        "createdAt": "2026-11-04T10:00:00Z",
+        "version": 2
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 4,
+    "totalPages": 1
+  }
+}

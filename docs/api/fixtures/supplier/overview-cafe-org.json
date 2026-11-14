@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET …/supplier/overview",
+  "status": 404,
+  "type": "Problem",
+  "description": "Организация — кафе, а не поставщик: 404.",
+  "body": {
+    "title": "Not Found",
+    "status": 404,
+    "detail": "Организация не найдена.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000002/supplier/overview",
+    "code": "NOT_FOUND",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000021"
+  }
+}

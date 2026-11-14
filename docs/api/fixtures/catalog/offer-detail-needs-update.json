@@ -1,0 +1,74 @@
+{
+  "endpoint": "GET …/catalog/offers/{offerId}",
+  "status": 200,
+  "type": "Offer",
+  "description": "Срок актуальности цены истёк: NEEDS_UPDATE; товара нет в наличии, филиал вне зоны.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000334",
+    "supplier": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000321",
+      "name": "ТОО «Алатау Молоко»",
+      "verificationStatus": "VERIFIED",
+      "managed": true,
+      "isMySupplier": true,
+      "isPrivateRecord": false
+    },
+    "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
+    "brand": "Алатау",
+    "attributes": [
+      {
+        "key": "fat_percent",
+        "name": "Жирность",
+        "value": "3.2",
+        "display": "3,2 %"
+      },
+      {
+        "key": "treatment",
+        "name": "Обработка",
+        "value": "pasteurized",
+        "display": "пастеризованное"
+      }
+    ],
+    "match": {
+      "status": "EXACT",
+      "differences": []
+    },
+    "pack": {
+      "kind": "CRATE",
+      "innerCount": 12,
+      "content": {
+        "value": "0.5",
+        "unit": "L"
+      },
+      "label": "ящик 12 × 0,5 л"
+    },
+    "price": {
+      "amount": {
+        "amount": "6600.00",
+        "currency": "KZT"
+      },
+      "per": "PACK"
+    },
+    "unitPrice": {
+      "amount": {
+        "amount": "1100.00",
+        "currency": "KZT"
+      },
+      "per": "L"
+    },
+    "priceStatus": "NEEDS_UPDATE",
+    "priceUpdatedAt": "2026-09-20T10:00:00Z",
+    "priceValidUntil": "2026-10-20",
+    "availability": "ABSENT",
+    "availabilityUpdatedAt": "2026-11-10T07:00:00Z",
+    "zoneCoverage": "NO",
+    "visibility": "PUBLIC",
+    "source": {
+      "kind": "SUPPLIER",
+      "label": "Прайс поставщика от 01.11.2026",
+      "url": null
+    },
+    "isDemo": false,
+    "title": "Молоко 3,2 %, ящик 12 × 0,5 л"
+  }
+}

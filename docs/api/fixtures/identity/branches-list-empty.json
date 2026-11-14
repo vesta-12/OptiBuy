@@ -1,0 +1,7 @@
+{
+  "endpoint": "GET /api/organizations/{orgId}/branches?archived=false",
+  "status": 200,
+  "type": "Branch[]",
+  "description": "Филиалов пока нет",
+  "body": []
+}

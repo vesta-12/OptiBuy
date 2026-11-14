@@ -1,0 +1,310 @@
+{
+  "endpoint": "GET …/supplier/price-imports/{id}/rows",
+  "status": 200,
+  "type": "Page<ImportRow>",
+  "description": "Строки импорта: корректная, с ценой по запросу, с ошибкой цены, с неразобранной фасовкой, исключённая и с неуверенным сопоставлением.",
+  "body": {
+    "items": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000641",
+        "rowNumber": 2,
+        "raw": {
+          "Наименование": "Молоко 3,2 % 1 л",
+          "Артикул": "ML-032",
+          "Фасовка": "12х1 л",
+          "Цена": "9600"
+        },
+        "parsed": {
+          "title": "Молоко 3,2 % 1 л",
+          "brand": null,
+          "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000102",
+          "pack": {
+            "kind": "CRATE",
+            "innerCount": 12,
+            "content": {
+              "value": "1",
+              "unit": "L"
+            },
+            "label": "12х1 л"
+          },
+          "price": {
+            "amount": {
+              "amount": "9600.00",
+              "currency": "KZT"
+            },
+            "per": "PACK"
+          },
+          "availability": "UNKNOWN"
+        },
+        "status": "VALID",
+        "issues": [],
+        "match": {
+          "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
+          "productName": "Молоко 3,2 % 1 л",
+          "status": "EXACT",
+          "candidates": []
+        },
+        "action": "UPDATE",
+        "existingOfferId": "0192f0a0-7c3e-7a10-8b11-000000000611",
+        "acknowledged": false,
+        "version": 0
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000642",
+        "rowNumber": 3,
+        "raw": {
+          "Наименование": "Помидоры",
+          "Артикул": "TM-6",
+          "Фасовка": "ящик 6 кг",
+          "Цена": ""
+        },
+        "parsed": {
+          "title": "Помидоры",
+          "brand": null,
+          "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000101",
+          "pack": {
+            "kind": "CRATE",
+            "innerCount": 1,
+            "content": {
+              "value": "6",
+              "unit": "KG"
+            },
+            "label": "ящик 6 кг"
+          },
+          "price": {
+            "amount": null,
+            "per": "PACK"
+          },
+          "availability": "UNKNOWN"
+        },
+        "status": "WARNING",
+        "issues": [
+          {
+            "code": "PRICE_MISSING",
+            "field": "price",
+            "message": "Цена не указана; можно принять как «цена по запросу»"
+          }
+        ],
+        "match": {
+          "productId": null,
+          "productName": null,
+          "status": "NEEDS_CONFIRMATION",
+          "candidates": []
+        },
+        "action": "CREATE",
+        "existingOfferId": null,
+        "acknowledged": false,
+        "version": 0
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000643",
+        "rowNumber": 4,
+        "raw": {
+          "Наименование": "Картофель мытый",
+          "Артикул": "PT-25",
+          "Фасовка": "мешок 25 кг",
+          "Цена": "договорная"
+        },
+        "parsed": {
+          "title": "Картофель мытый",
+          "brand": null,
+          "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000101",
+          "pack": {
+            "kind": "BAG",
+            "innerCount": 1,
+            "content": {
+              "value": "25",
+              "unit": "KG"
+            },
+            "label": "мешок 25 кг"
+          },
+          "price": null,
+          "availability": "UNKNOWN"
+        },
+        "status": "ERROR",
+        "issues": [
+          {
+            "code": "PRICE_NOT_NUMBER",
+            "field": "price",
+            "message": "Значение «договорная» не является числом"
+          }
+        ],
+        "match": {
+          "productId": null,
+          "productName": null,
+          "status": "NEEDS_CONFIRMATION",
+          "candidates": []
+        },
+        "action": "SKIP",
+        "existingOfferId": null,
+        "acknowledged": false,
+        "version": 0
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000644",
+        "rowNumber": 5,
+        "raw": {
+          "Наименование": "Масло подсолнечное",
+          "Артикул": "OL-1",
+          "Фасовка": "короб",
+          "Цена": "14000"
+        },
+        "parsed": {
+          "title": "Масло подсолнечное",
+          "brand": null,
+          "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000103",
+          "pack": null,
+          "price": {
+            "amount": {
+              "amount": "14000.00",
+              "currency": "KZT"
+            },
+            "per": "PACK"
+          },
+          "availability": "UNKNOWN"
+        },
+        "status": "ERROR",
+        "issues": [
+          {
+            "code": "PACK_UNPARSED",
+            "field": "pack",
+            "message": "Не удалось разобрать фасовку «короб»"
+          },
+          {
+            "code": "PRICE_BASIS_AMBIGUOUS",
+            "field": "price",
+            "message": "Цена за коробку или за бутылку?"
+          }
+        ],
+        "match": {
+          "productId": null,
+          "productName": null,
+          "status": "NEEDS_CONFIRMATION",
+          "candidates": [
+            {
+              "productId": "0192f0a0-7c3e-7a10-8b11-000000000305",
+              "name": "Масло подсолнечное 1 л"
+            },
+            {
+              "productId": "0192f0a0-7c3e-7a10-8b11-000000000307",
+              "name": "Масло подсолнечное 5 л"
+            }
+          ]
+        },
+        "action": "SKIP",
+        "existingOfferId": null,
+        "acknowledged": false,
+        "version": 0
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000645",
+        "rowNumber": 6,
+        "raw": {
+          "Наименование": "Молоко 3,2 % 1 л",
+          "Артикул": "ML-032",
+          "Фасовка": "12х1 л",
+          "Цена": "9600"
+        },
+        "parsed": {
+          "title": "Молоко 3,2 % 1 л",
+          "brand": null,
+          "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000102",
+          "pack": {
+            "kind": "CRATE",
+            "innerCount": 12,
+            "content": {
+              "value": "1",
+              "unit": "L"
+            },
+            "label": "12х1 л"
+          },
+          "price": {
+            "amount": {
+              "amount": "9600.00",
+              "currency": "KZT"
+            },
+            "per": "PACK"
+          },
+          "availability": "UNKNOWN"
+        },
+        "status": "EXCLUDED",
+        "issues": [
+          {
+            "code": "DUPLICATE_ROW",
+            "field": null,
+            "message": "Строка повторяет строку 2"
+          }
+        ],
+        "match": {
+          "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
+          "productName": "Молоко 3,2 % 1 л",
+          "status": "EXACT",
+          "candidates": []
+        },
+        "action": "SKIP",
+        "existingOfferId": "0192f0a0-7c3e-7a10-8b11-000000000611",
+        "acknowledged": false,
+        "version": 0
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000646",
+        "rowNumber": 7,
+        "raw": {
+          "Наименование": "Молоко 2,5 % 1 л",
+          "Артикул": "ML-025",
+          "Фасовка": "12х1 л",
+          "Цена": "9100"
+        },
+        "parsed": {
+          "title": "Молоко 2,5 % 1 л",
+          "brand": null,
+          "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000102",
+          "pack": {
+            "kind": "CRATE",
+            "innerCount": 12,
+            "content": {
+              "value": "1",
+              "unit": "L"
+            },
+            "label": "12х1 л"
+          },
+          "price": {
+            "amount": {
+              "amount": "9100.00",
+              "currency": "KZT"
+            },
+            "per": "PACK"
+          },
+          "availability": "UNKNOWN"
+        },
+        "status": "WARNING",
+        "issues": [
+          {
+            "code": "MATCH_UNCERTAIN",
+            "field": null,
+            "message": "Сопоставление с товаром каталога неточное"
+          }
+        ],
+        "match": {
+          "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
+          "productName": "Молоко 3,2 % 1 л",
+          "status": "NEEDS_CONFIRMATION",
+          "candidates": [
+            {
+              "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
+              "name": "Молоко 3,2 % 1 л"
+            }
+          ]
+        },
+        "action": "CREATE",
+        "existingOfferId": null,
+        "acknowledged": true,
+        "version": 0
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 6,
+    "totalPages": 1
+  }
+}

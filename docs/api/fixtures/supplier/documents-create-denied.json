@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST …/supplier/documents",
+  "status": 403,
+  "type": "Problem",
+  "description": "Нет права DOCUMENTS_MANAGE.",
+  "body": {
+    "title": "Forbidden",
+    "status": 403,
+    "detail": "Недостаточно прав для загрузки документов.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000002/supplier/documents",
+    "code": "ACCESS_DENIED",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000048"
+  }
+}

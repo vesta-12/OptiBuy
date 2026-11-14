@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET /api/invitations/{token}",
+  "status": 410,
+  "type": "Problem",
+  "description": "Приглашение истекло",
+  "body": {
+    "status": 410,
+    "title": "Gone",
+    "detail": "Приглашение истекло или отозвано.",
+    "instance": "/api/invitations/tkn-expired",
+    "code": "INVITATION_EXPIRED",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f15"
+  }
+}

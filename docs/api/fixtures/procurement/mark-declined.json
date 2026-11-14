@@ -1,0 +1,134 @@
+{
+  "endpoint": "POST …/purchases/{purchaseId}/sub-orders/{subOrderId}/marks",
+  "status": 200,
+  "type": "SubOrder",
+  "description": "Отметка DECLINED: AWAITING_CONFIRMATION → DECLINED_BY_USER.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000453",
+    "supplier": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000213",
+      "name": "ТОО «Степной рынок»",
+      "verificationStatus": "UNVERIFIED",
+      "managed": false,
+      "isMySupplier": false,
+      "isPrivateRecord": false
+    },
+    "contacts": [
+      {
+        "kind": "PHONE",
+        "value": "+77015550103",
+        "label": null,
+        "preferred": true
+      }
+    ],
+    "lines": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000463",
+        "itemId": "0192f0a0-7c3e-7a10-8b11-000000000415",
+        "name": "Сахар-песок",
+        "pack": {
+          "kind": "BAG",
+          "innerCount": 1,
+          "content": {
+            "value": "5",
+            "unit": "KG"
+          },
+          "label": "мешок 5 кг"
+        },
+        "packs": 2,
+        "purchasedQuantity": {
+          "value": "10",
+          "unit": "KG"
+        },
+        "neededQuantity": {
+          "value": "10",
+          "unit": "KG"
+        },
+        "overbuy": null,
+        "price": {
+          "amount": {
+            "amount": "2900.00",
+            "currency": "KZT"
+          },
+          "per": "PACK"
+        },
+        "lineTotal": {
+          "amount": "5800.00",
+          "currency": "KZT"
+        },
+        "match": {
+          "status": "EXACT",
+          "differences": []
+        }
+      }
+    ],
+    "goodsTotal": {
+      "amount": "5800.00",
+      "currency": "KZT"
+    },
+    "delivery": {
+      "kind": "KNOWN",
+      "cost": {
+        "amount": "1000.00",
+        "currency": "KZT"
+      }
+    },
+    "minimumOrder": {
+      "rule": {
+        "kind": "NONE"
+      },
+      "met": "YES"
+    },
+    "total": {
+      "amount": "6800.00",
+      "currency": "KZT"
+    },
+    "openQuestions": [],
+    "status": "DECLINED_BY_USER",
+    "requestText": "Здравствуйте! Кофейня «Тополь» просит подтвердить заказ.\n\n1. Сахар-песок, мешок 5 кг — 2 уп. (10 кг)\n\nЖелаемая дата доставки: 17.11.2026.\nАдрес: Алматы, проспект Абая, 150 (разгрузка со двора).\n\nПожалуйста, подтвердите наличие, цену и время доставки.",
+    "requestTextEdited": false,
+    "termsChanged": false,
+    "events": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000473",
+        "type": "CREATED",
+        "at": "2026-11-14T08:30:00Z",
+        "by": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+          "displayName": "Айгерим Сатыбалдина"
+        },
+        "markedByUser": true,
+        "comment": null,
+        "previousTerms": null,
+        "newTerms": null
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000479",
+        "type": "MARKED_SENT",
+        "at": "2026-11-14T09:10:00Z",
+        "by": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+          "displayName": "Айгерим Сатыбалдина"
+        },
+        "markedByUser": true,
+        "comment": null,
+        "previousTerms": null,
+        "newTerms": null
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000480",
+        "type": "MARKED_DECLINED",
+        "at": "2026-11-14T11:30:00Z",
+        "by": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+          "displayName": "Айгерим Сатыбалдина"
+        },
+        "markedByUser": true,
+        "comment": "Нет в наличии на эту дату",
+        "previousTerms": null,
+        "newTerms": null
+      }
+    ],
+    "version": 3
+  }
+}

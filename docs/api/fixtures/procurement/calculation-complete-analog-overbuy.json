@@ -1,0 +1,183 @@
+{
+  "endpoint": "POST …/carts/{cartId}/calculations",
+  "status": 201,
+  "type": "Calculation",
+  "description": "COMPLETE: единственное решение отвечает двум стратегиям; аналог и лишний объём 2 л допущены явным согласием пользователя по позиции.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000422",
+    "cartId": "0192f0a0-7c3e-7a10-8b11-000000000401",
+    "cartVersion": 3,
+    "outcome": "COMPLETE",
+    "variants": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000433",
+        "strategies": [
+          "LOWEST_CONFIRMED_TOTAL",
+          "FEWEST_SUPPLIERS"
+        ],
+        "preliminary": false,
+        "supplierCount": 1,
+        "parts": [
+          {
+            "supplier": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000211",
+              "name": "ТОО «Алатау Молоко»",
+              "verificationStatus": "VERIFIED",
+              "managed": true,
+              "isMySupplier": true,
+              "isPrivateRecord": false
+            },
+            "lines": [
+              {
+                "itemId": "0192f0a0-7c3e-7a10-8b11-000000000414",
+                "offerId": "0192f0a0-7c3e-7a10-8b11-000000000326",
+                "offerSnapshot": {
+                  "id": "0192f0a0-7c3e-7a10-8b11-000000000326",
+                  "supplier": {
+                    "id": "0192f0a0-7c3e-7a10-8b11-000000000211",
+                    "name": "ТОО «Алатау Молоко»",
+                    "verificationStatus": "VERIFIED",
+                    "managed": true,
+                    "isMySupplier": true,
+                    "isPrivateRecord": false
+                  },
+                  "productId": "0192f0a0-7c3e-7a10-8b11-000000000304",
+                  "title": "Овсяный напиток «Лесной овёс», ящик 7 × 1 л",
+                  "brand": "Лесной овёс",
+                  "attributes": [],
+                  "match": {
+                    "status": "ALLOWED_ANALOG",
+                    "differences": [
+                      {
+                        "key": "brand",
+                        "name": "Бренд",
+                        "expected": null,
+                        "actual": "Лесной овёс"
+                      }
+                    ]
+                  },
+                  "pack": {
+                    "kind": "CRATE",
+                    "innerCount": 7,
+                    "content": {
+                      "value": "1",
+                      "unit": "L"
+                    },
+                    "label": "ящик 7 × 1 л"
+                  },
+                  "price": {
+                    "amount": {
+                      "amount": "5600.00",
+                      "currency": "KZT"
+                    },
+                    "per": "PACK"
+                  },
+                  "unitPrice": {
+                    "amount": {
+                      "amount": "800.00",
+                      "currency": "KZT"
+                    },
+                    "per": "L"
+                  },
+                  "priceStatus": "FROM_SOURCE",
+                  "priceUpdatedAt": "2026-11-10T08:00:00Z",
+                  "priceValidUntil": "2026-11-30",
+                  "availability": "CONFIRMED",
+                  "availabilityUpdatedAt": "2026-11-10T08:00:00Z",
+                  "zoneCoverage": "YES",
+                  "visibility": "PUBLIC",
+                  "source": {
+                    "kind": "DEMO",
+                    "label": "Демонстрационный прайс",
+                    "url": null
+                  },
+                  "isDemo": true
+                },
+                "match": {
+                  "status": "ALLOWED_ANALOG",
+                  "differences": [
+                    {
+                      "key": "brand",
+                      "name": "Бренд",
+                      "expected": null,
+                      "actual": "Лесной овёс"
+                    }
+                  ]
+                },
+                "packs": 2,
+                "purchasedQuantity": {
+                  "value": "14",
+                  "unit": "L"
+                },
+                "neededQuantity": {
+                  "value": "12",
+                  "unit": "L"
+                },
+                "overbuy": {
+                  "value": "2",
+                  "unit": "L"
+                },
+                "overbuyCost": {
+                  "amount": "1600.00",
+                  "currency": "KZT"
+                },
+                "lineTotal": {
+                  "amount": "11200.00",
+                  "currency": "KZT"
+                }
+              }
+            ],
+            "goodsTotal": {
+              "amount": "11200.00",
+              "currency": "KZT"
+            },
+            "delivery": {
+              "kind": "KNOWN",
+              "cost": {
+                "amount": "1500.00",
+                "currency": "KZT"
+              }
+            },
+            "minimumOrder": {
+              "rule": {
+                "kind": "NONE"
+              },
+              "met": "YES",
+              "shortfall": null
+            },
+            "total": {
+              "amount": "12700.00",
+              "currency": "KZT"
+            },
+            "unknownParts": []
+          }
+        ],
+        "totals": {
+          "goodsKnown": {
+            "amount": "11200.00",
+            "currency": "KZT"
+          },
+          "deliveryKnown": {
+            "amount": "1500.00",
+            "currency": "KZT"
+          },
+          "total": {
+            "amount": "12700.00",
+            "currency": "KZT"
+          },
+          "overbuyCost": {
+            "amount": "1600.00",
+            "currency": "KZT"
+          }
+        },
+        "unknownParts": [],
+        "uncoveredItemIds": [],
+        "differenceFrom": null
+      }
+    ],
+    "reasons": [],
+    "openItemIds": [],
+    "createdAt": "2026-11-14T08:00:00Z",
+    "stale": false
+  }
+}

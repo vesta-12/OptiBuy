@@ -1,0 +1,13 @@
+{
+  "endpoint": "GET …/catalog/products",
+  "status": 200,
+  "type": "Page<ProductSummary>",
+  "description": "Пустой результат поиска — пустая страница, не ошибка.",
+  "body": {
+    "items": [],
+    "page": 0,
+    "size": 20,
+    "totalElements": 0,
+    "totalPages": 0
+  }
+}

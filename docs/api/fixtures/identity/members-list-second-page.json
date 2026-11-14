@@ -1,0 +1,30 @@
+{
+  "endpoint": "GET /api/organizations/{orgId}/members",
+  "status": 200,
+  "type": "Page<Member>",
+  "description": "Вторая страница (size=2)",
+  "body": {
+    "items": [
+      {
+        "membershipId": "0192f0a0-7c3e-7a10-8b11-0000000000b5",
+        "userId": "0192f0a0-7c3e-7a10-8b11-0000000000a3",
+        "displayName": "Мадина К.",
+        "email": null,
+        "phone": "+77010000003",
+        "role": "PURCHASER",
+        "branchScope": {
+          "all": false,
+          "branchIds": [
+            "0192f0a0-7c3e-7a10-8b11-0000000000c1"
+          ]
+        },
+        "joinedAt": "2026-10-30T11:20:00Z",
+        "version": 0
+      }
+    ],
+    "page": 1,
+    "size": 2,
+    "totalElements": 3,
+    "totalPages": 2
+  }
+}

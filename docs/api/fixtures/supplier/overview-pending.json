@@ -1,0 +1,32 @@
+{
+  "endpoint": "GET …/supplier/overview",
+  "status": 200,
+  "type": "SupplierOverview",
+  "description": "Заявка на верификацию на рассмотрении; данные готовятся, но кафе их не видят.",
+  "body": {
+    "verificationStatus": "PENDING",
+    "offers": {
+      "total": 24,
+      "published": 0,
+      "draft": 24,
+      "needsUpdate": 0,
+      "unknownPrice": 3,
+      "unmatched": 5
+    },
+    "missingRequiredDocuments": [
+      {
+        "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000102",
+        "categoryName": "Молочная продукция",
+        "documentType": "DECLARATION_OF_CONFORMITY",
+        "typeName": "Декларация соответствия"
+      }
+    ],
+    "lastImport": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000621",
+      "status": "READY_FOR_REVIEW",
+      "createdAt": "2026-11-12T10:00:00Z"
+    },
+    "deliveryTermsUpdatedAt": null,
+    "dataFacts": null
+  }
+}

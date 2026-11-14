@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST /api/organizations/{orgId}/files",
+  "status": 403,
+  "type": "Problem",
+  "description": "Участник без DOCUMENTS_MANAGE пытается загрузить DOCUMENT.",
+  "body": {
+    "title": "Forbidden",
+    "status": 403,
+    "detail": "Недостаточно прав для загрузки файла с таким назначением.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/files",
+    "code": "ACCESS_DENIED",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000914"
+  }
+}

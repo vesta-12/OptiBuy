@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST …/my-suppliers/{id}/price-imports",
+  "status": 415,
+  "type": "Problem",
+  "description": "Загружен файл неподдерживаемого типа.",
+  "body": {
+    "title": "Unsupported Media Type",
+    "status": 415,
+    "detail": "Допустимы только файлы XLSX и CSV.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/my-suppliers/0192f0a0-7c3e-7a10-8b11-000000000501/price-imports",
+    "code": "UNSUPPORTED_MEDIA_TYPE",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000016"
+  }
+}

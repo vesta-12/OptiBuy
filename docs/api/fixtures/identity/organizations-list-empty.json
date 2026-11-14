@@ -1,0 +1,13 @@
+{
+  "endpoint": "GET /api/organizations",
+  "status": 200,
+  "type": "Page<Organization>",
+  "description": "Пустой список: организаций ещё нет",
+  "body": {
+    "items": [],
+    "page": 0,
+    "size": 20,
+    "totalElements": 0,
+    "totalPages": 0
+  }
+}

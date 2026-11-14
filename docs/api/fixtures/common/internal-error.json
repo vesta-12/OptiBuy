@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET /api/organizations/{orgId}",
+  "status": 500,
+  "type": "Problem",
+  "description": "Непредвиденная ошибка",
+  "body": {
+    "status": 500,
+    "title": "Internal Server Error",
+    "detail": "Непредвиденная ошибка. Назовите поддержке номер запроса.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001",
+    "code": "INTERNAL_ERROR",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f26"
+  }
+}

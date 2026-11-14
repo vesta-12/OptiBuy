@@ -1,0 +1,14 @@
+{
+  "endpoint": "DELETE /api/auth/me",
+  "status": 409,
+  "type": "Problem",
+  "description": "Единственный владелец не может удалить аккаунт",
+  "body": {
+    "status": 409,
+    "title": "Conflict",
+    "detail": "Вы единственный владелец организации с другими участниками. Передайте владение или удалите организацию.",
+    "instance": "/api/auth/me",
+    "code": "SOLE_OWNER",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f0c"
+  }
+}

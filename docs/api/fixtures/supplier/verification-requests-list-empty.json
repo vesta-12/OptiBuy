@@ -1,0 +1,7 @@
+{
+  "endpoint": "GET …/supplier/verification-requests",
+  "status": 200,
+  "type": "VerificationRequest[]",
+  "description": "Заявок ещё не было.",
+  "body": []
+}

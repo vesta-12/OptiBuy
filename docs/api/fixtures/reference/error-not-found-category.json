@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET /api/reference/categories/{categoryId}/required-documents",
+  "status": 404,
+  "type": "Problem",
+  "description": "Категории с таким id нет.",
+  "body": {
+    "title": "Not Found",
+    "status": 404,
+    "detail": "Категория не найдена.",
+    "instance": "/api/reference/categories/0192f0a0-7c3e-7a10-8b11-00000000199/required-documents",
+    "code": "NOT_FOUND",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000902"
+  }
+}

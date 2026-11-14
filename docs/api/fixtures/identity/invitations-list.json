@@ -1,0 +1,33 @@
+{
+  "endpoint": "GET /api/organizations/{orgId}/invitations?status=PENDING",
+  "status": 200,
+  "type": "Page<Invitation>",
+  "description": "Одно ожидающее приглашение",
+  "body": {
+    "items": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-0000000000d1",
+        "email": "nurlan@example.kz",
+        "phone": null,
+        "role": "PURCHASER",
+        "branchScope": {
+          "all": false,
+          "branchIds": [
+            "0192f0a0-7c3e-7a10-8b11-0000000000c2"
+          ]
+        },
+        "status": "PENDING",
+        "invitedBy": {
+          "id": "0192f0a0-7c3e-7a10-8b11-0000000000a1",
+          "displayName": "Айгерим С."
+        },
+        "createdAt": "2026-11-03T09:15:00Z",
+        "expiresAt": "2026-11-10T09:15:00Z"
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 1,
+    "totalPages": 1
+  }
+}

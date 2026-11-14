@@ -1,0 +1,7 @@
+{
+  "endpoint": "GET …/catalog/suppliers/{supplierId}/documents",
+  "status": 200,
+  "type": "DocumentView[]",
+  "description": "Документы не загружены — пустой массив.",
+  "body": []
+}

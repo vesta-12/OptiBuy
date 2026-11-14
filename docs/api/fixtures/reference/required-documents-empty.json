@@ -1,0 +1,7 @@
+{
+  "endpoint": "GET /api/reference/categories/{categoryId}/required-documents",
+  "status": 200,
+  "type": "RequiredDocument[]",
+  "description": "Для категории обязательные документы не заданы.",
+  "body": []
+}

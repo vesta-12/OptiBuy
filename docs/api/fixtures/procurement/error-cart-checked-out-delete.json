@@ -1,0 +1,15 @@
+{
+  "endpoint": "DELETE …/carts/{cartId}",
+  "status": 409,
+  "type": "Problem",
+  "description": "Удаление оформленной потребности.",
+  "body": {
+    "title": "Conflict",
+    "status": 409,
+    "detail": "Оформленную потребность нельзя удалить.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/carts/0192f0a0-7c3e-7a10-8b11-000000000401",
+    "code": "CART_CHECKED_OUT",
+    "purchaseId": "0192f0a0-7c3e-7a10-8b11-000000000441",
+    "requestId": "d3b07384-d9a0-4c9e-a6b1-00000000000b"
+  }
+}

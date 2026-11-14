@@ -1,0 +1,28 @@
+{
+  "endpoint": "GET …/supplier/overview",
+  "status": 200,
+  "type": "SupplierOverview",
+  "description": "Новый поставщик: не верифицирован, предложений нет.",
+  "body": {
+    "verificationStatus": "UNVERIFIED",
+    "offers": {
+      "total": 0,
+      "published": 0,
+      "draft": 0,
+      "needsUpdate": 0,
+      "unknownPrice": 0,
+      "unmatched": 0
+    },
+    "missingRequiredDocuments": [
+      {
+        "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000102",
+        "categoryName": "Молочная продукция",
+        "documentType": "DECLARATION_OF_CONFORMITY",
+        "typeName": "Декларация соответствия"
+      }
+    ],
+    "lastImport": null,
+    "deliveryTermsUpdatedAt": null,
+    "dataFacts": null
+  }
+}

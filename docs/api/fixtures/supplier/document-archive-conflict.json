@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST …/supplier/documents/{id}/archive",
+  "status": 409,
+  "type": "Problem",
+  "description": "Документ изменён другим участником.",
+  "body": {
+    "title": "Conflict",
+    "status": 409,
+    "detail": "Документ уже изменили. Обновите страницу и повторите.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000002/supplier/documents/0192f0a0-7c3e-7a10-8b11-000000000641/archive",
+    "code": "CONCURRENT_MODIFICATION",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000050"
+  }
+}

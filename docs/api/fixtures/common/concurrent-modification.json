@@ -1,0 +1,14 @@
+{
+  "endpoint": "PATCH /api/organizations/{orgId}",
+  "status": 409,
+  "type": "Problem",
+  "description": "Устаревший version",
+  "body": {
+    "status": 409,
+    "title": "Conflict",
+    "detail": "Данные уже изменены. Обновите страницу и повторите.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001",
+    "code": "CONCURRENT_MODIFICATION",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f20"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST …/supplier/verification-requests/{id}/withdraw",
+  "status": 404,
+  "type": "Problem",
+  "description": "Чужая заявка.",
+  "body": {
+    "title": "Not Found",
+    "status": 404,
+    "detail": "Заявка не найдена.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000002/supplier/verification-requests/0192f0a0-7c3e-7a10-8b11-000000000699/withdraw",
+    "code": "NOT_FOUND",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000020"
+  }
+}

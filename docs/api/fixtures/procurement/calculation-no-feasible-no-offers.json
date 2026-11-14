@@ -1,0 +1,51 @@
+{
+  "endpoint": "POST …/carts/{cartId}/calculations",
+  "status": 201,
+  "type": "Calculation",
+  "description": "NO_FEASIBLE_OPTION: на одну позицию нет предложений, другая не покрыта зоной доставки.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000426",
+    "cartId": "0192f0a0-7c3e-7a10-8b11-000000000401",
+    "cartVersion": 5,
+    "outcome": "NO_FEASIBLE_OPTION",
+    "variants": [],
+    "reasons": [
+      {
+        "code": "NO_OFFERS_FOR_ITEM",
+        "itemIds": [
+          "0192f0a0-7c3e-7a10-8b11-000000000413"
+        ],
+        "supplierIds": [],
+        "message": "Для позиции «Сироп фундук 1 л» нет подходящих предложений.",
+        "suggestion": null
+      },
+      {
+        "code": "ZONE_NOT_COVERED",
+        "itemIds": [
+          "0192f0a0-7c3e-7a10-8b11-000000000411"
+        ],
+        "supplierIds": [
+          "0192f0a0-7c3e-7a10-8b11-000000000211"
+        ],
+        "message": "Поставщик «ТОО «Алатау Молоко»» не доставляет в зону вашего филиала.",
+        "suggestion": "CHANGE_SUPPLIERS"
+      },
+      {
+        "code": "SUPPLIER_EXCLUDED",
+        "itemIds": [
+          "0192f0a0-7c3e-7a10-8b11-000000000411"
+        ],
+        "supplierIds": [
+          "0192f0a0-7c3e-7a10-8b11-000000000213"
+        ],
+        "message": "Единственный другой поставщик молока исключён вами из расчёта.",
+        "suggestion": "CHANGE_SUPPLIERS"
+      }
+    ],
+    "openItemIds": [
+      "0192f0a0-7c3e-7a10-8b11-000000000413"
+    ],
+    "createdAt": "2026-11-14T08:00:00Z",
+    "stale": false
+  }
+}

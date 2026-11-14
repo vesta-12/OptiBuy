@@ -1,0 +1,14 @@
+{
+  "endpoint": "PATCH /api/organizations/{orgId}/members/{membershipId}",
+  "status": 403,
+  "type": "Problem",
+  "description": "ADMIN назначает OWNER",
+  "body": {
+    "status": 403,
+    "title": "Forbidden",
+    "detail": "Администратор не может назначать владельцев.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/members/0192f0a0-7c3e-7a10-8b11-0000000000b4",
+    "code": "ROLE_NOT_ALLOWED",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f13"
+  }
+}

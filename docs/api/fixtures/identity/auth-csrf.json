@@ -1,0 +1,11 @@
+{
+  "endpoint": "GET /api/auth/csrf",
+  "status": 200,
+  "type": "{ headerName: string; parameterName: string; token: string }",
+  "description": "Токен CSRF для заголовка X-XSRF-TOKEN",
+  "body": {
+    "headerName": "X-XSRF-TOKEN",
+    "parameterName": "_csrf",
+    "token": "Zr3k8m1Qv0pLwYtN5cHbXeUaJdGfS2oI7nVx9AqRyTz4MuKi6B"
+  }
+}

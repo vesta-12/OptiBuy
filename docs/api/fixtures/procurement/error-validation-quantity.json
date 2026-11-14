@@ -1,0 +1,20 @@
+{
+  "endpoint": "POST …/carts/{cartId}/items",
+  "status": 400,
+  "type": "Problem",
+  "description": "Ошибка проверки: количество равно 0.",
+  "body": {
+    "title": "Bad Request",
+    "status": 400,
+    "detail": "Проверьте заполнение полей.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/carts/0192f0a0-7c3e-7a10-8b11-000000000401/items",
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "field": "quantity.value",
+        "message": "Количество должно быть больше 0."
+      }
+    ],
+    "requestId": "d3b07384-d9a0-4c9e-a6b1-000000000001"
+  }
+}

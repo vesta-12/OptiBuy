@@ -1,0 +1,43 @@
+{
+  "endpoint": "PATCH …/supplier/profile",
+  "status": 200,
+  "type": "SupplierProfile",
+  "description": "Профиль после правки описания.",
+  "body": {
+    "organizationId": "0192f0a0-7c3e-7a10-8b11-000000000002",
+    "description": {
+      "ru": "Овощи, фрукты, молочная продукция. Доставка по Алматы.",
+      "kk": "Көкөністер, жемістер, сүт өнімдері. Алматы бойынша жеткізу."
+    },
+    "categoryIds": [
+      "0192f0a0-7c3e-7a10-8b11-000000000101",
+      "0192f0a0-7c3e-7a10-8b11-000000000102"
+    ],
+    "contacts": [
+      {
+        "kind": "PHONE",
+        "value": "+77010000001",
+        "label": "Отдел продаж",
+        "preferred": true
+      },
+      {
+        "kind": "WHATSAPP",
+        "value": "+77010000002",
+        "label": null,
+        "preferred": false
+      }
+    ],
+    "logo": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000651",
+      "name": "logo.png",
+      "contentType": "image/png",
+      "size": 18432,
+      "purpose": "LOGO",
+      "status": "READY",
+      "uploadedAt": "2026-11-10T08:30:00Z"
+    },
+    "publishedAt": "2026-11-03T08:00:00Z",
+    "updatedAt": "2026-11-14T09:00:00Z",
+    "version": 5
+  }
+}

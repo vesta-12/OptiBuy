@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST /api/organizations/{orgId}/files",
+  "status": 403,
+  "type": "Problem",
+  "description": "Нет или неверен CSRF-токен.",
+  "body": {
+    "title": "Forbidden",
+    "status": 403,
+    "detail": "Сессия устарела. Обновите страницу и повторите.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/files",
+    "code": "CSRF_INVALID",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000915"
+  }
+}

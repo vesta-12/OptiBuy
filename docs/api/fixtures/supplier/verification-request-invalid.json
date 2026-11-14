@@ -1,0 +1,20 @@
+{
+  "endpoint": "POST …/supplier/verification-requests",
+  "status": 400,
+  "type": "Problem",
+  "description": "Не приложены документы.",
+  "body": {
+    "title": "Bad Request",
+    "status": 400,
+    "detail": "Некорректные данные запроса.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000002/supplier/verification-requests",
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "field": "fileIds",
+        "message": "Приложите хотя бы один документ"
+      }
+    ],
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000019"
+  }
+}

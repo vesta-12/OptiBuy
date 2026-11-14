@@ -1,0 +1,60 @@
+{
+  "endpoint": "GET /api/auth/me",
+  "status": 200,
+  "type": "Me",
+  "description": "Закупщик с доступом только к одному филиалу, без e-mail",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-0000000000a3",
+    "displayName": "Мадина К.",
+    "email": null,
+    "emailVerified": false,
+    "phone": "+77010000003",
+    "phoneVerified": true,
+    "accountType": "CAFE",
+    "locale": "ru",
+    "signInMethods": [
+      "PHONE"
+    ],
+    "staffRole": null,
+    "memberships": [
+      {
+        "membershipId": "0192f0a0-7c3e-7a10-8b11-0000000000b5",
+        "organizationId": "0192f0a0-7c3e-7a10-8b11-000000000001",
+        "organizationName": "Кофейня «Тополь»",
+        "organizationType": "CAFE",
+        "role": "PURCHASER",
+        "permissions": [
+          "ORGANIZATION_READ",
+          "CATALOG_READ",
+          "PURCHASES_READ",
+          "PURCHASES_EDIT",
+          "SUPPLIERS_READ"
+        ],
+        "branchScope": {
+          "all": false,
+          "branchIds": [
+            "0192f0a0-7c3e-7a10-8b11-0000000000c1"
+          ]
+        }
+      },
+      {
+        "membershipId": "0192f0a0-7c3e-7a10-8b11-0000000000b3",
+        "organizationId": "0192f0a0-7c3e-7a10-8b11-000000000003",
+        "organizationName": "Пекарня «Весна»",
+        "organizationType": "CAFE",
+        "role": "ANALYST",
+        "permissions": [
+          "ORGANIZATION_READ",
+          "CATALOG_READ",
+          "PURCHASES_READ",
+          "SUPPLIERS_READ",
+          "REPORTS_READ"
+        ],
+        "branchScope": {
+          "all": true
+        }
+      }
+    ],
+    "version": 2
+  }
+}

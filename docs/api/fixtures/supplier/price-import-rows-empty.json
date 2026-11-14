@@ -1,0 +1,13 @@
+{
+  "endpoint": "GET …/supplier/price-imports/{id}/rows",
+  "status": 200,
+  "type": "Page<ImportRow>",
+  "description": "Нет строк с выбранным статусом.",
+  "body": {
+    "items": [],
+    "page": 0,
+    "size": 20,
+    "totalElements": 0,
+    "totalPages": 0
+  }
+}

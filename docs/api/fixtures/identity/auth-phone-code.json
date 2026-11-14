@@ -1,0 +1,10 @@
+{
+  "endpoint": "POST /api/auth/phone/code",
+  "status": 202,
+  "type": "{ resendAfterSeconds: number; expiresInSeconds: number }",
+  "description": "Код отправлен по SMS",
+  "body": {
+    "resendAfterSeconds": 60,
+    "expiresInSeconds": 300
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "endpoint": "POST …/carts/{cartId}/checkout",
+  "status": 409,
+  "type": "Problem",
+  "description": "При оформлении изменились предложения.",
+  "body": {
+    "title": "Conflict",
+    "status": 409,
+    "detail": "Цены или условия поставщиков изменились. Выполните пересчёт.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/carts/0192f0a0-7c3e-7a10-8b11-000000000401/checkout",
+    "code": "OFFERS_CHANGED",
+    "changedOfferIds": [
+      "0192f0a0-7c3e-7a10-8b11-000000000321",
+      "0192f0a0-7c3e-7a10-8b11-000000000323"
+    ],
+    "requestId": "d3b07384-d9a0-4c9e-a6b1-00000000000f"
+  }
+}

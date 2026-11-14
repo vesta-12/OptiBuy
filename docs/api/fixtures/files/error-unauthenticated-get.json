@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET /api/organizations/{orgId}/files/{fileId}",
+  "status": 401,
+  "type": "Problem",
+  "description": "Чтение метаданных без входа.",
+  "body": {
+    "title": "Unauthorized",
+    "status": 401,
+    "detail": "Нужно войти в аккаунт.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/files/0192f0a0-7c3e-7a10-8b11-00000000701",
+    "code": "UNAUTHENTICATED",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000921"
+  }
+}

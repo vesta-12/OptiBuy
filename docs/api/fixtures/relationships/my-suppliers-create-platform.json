@@ -1,0 +1,53 @@
+{
+  "endpoint": "POST …/my-suppliers",
+  "status": 201,
+  "type": "MySupplier",
+  "description": "Добавлен поставщик платформы: личных условий, контактов и предложений пока нет.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000504",
+    "kind": "PLATFORM",
+    "supplier": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000002",
+      "name": "ТОО «Алма Фрукт»",
+      "verificationStatus": "VERIFIED",
+      "managed": true,
+      "isMySupplier": true,
+      "isPrivateRecord": false
+    },
+    "publicContacts": [
+      {
+        "kind": "PHONE",
+        "value": "+77010000001",
+        "label": "Отдел продаж",
+        "preferred": true
+      },
+      {
+        "kind": "EMAIL",
+        "value": "sales@almafrukt.example.kz",
+        "label": null,
+        "preferred": false
+      }
+    ],
+    "personalContacts": [],
+    "categories": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000101",
+        "name": "Фрукты и овощи"
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000102",
+        "name": "Молочная продукция"
+      }
+    ],
+    "note": null,
+    "privateTerms": null,
+    "privateOffersCount": 0,
+    "lastPurchaseAt": null,
+    "addedBy": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000011",
+      "displayName": "Асель Нурланова"
+    },
+    "addedAt": "2026-11-14T09:00:00Z",
+    "version": 0
+  }
+}

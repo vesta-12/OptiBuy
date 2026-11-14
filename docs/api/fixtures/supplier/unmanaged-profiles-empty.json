@@ -1,0 +1,13 @@
+{
+  "endpoint": "GET /api/supplier-profiles/unmanaged?q=",
+  "status": 200,
+  "type": "Page<{ id: Uuid; name: string; bin: string | null; categories: { id: Uuid; name: string }[]; offersCount: number }>",
+  "description": "Ничего не найдено по запросу.",
+  "body": {
+    "items": [],
+    "page": 0,
+    "size": 20,
+    "totalElements": 0,
+    "totalPages": 0
+  }
+}

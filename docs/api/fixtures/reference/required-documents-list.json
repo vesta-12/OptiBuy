@@ -1,0 +1,23 @@
+{
+  "endpoint": "GET /api/reference/categories/{categoryId}/required-documents",
+  "status": 200,
+  "type": "RequiredDocument[]",
+  "description": "Документы, которые поставщик молочной продукции должен предоставить; примечание может быть null.",
+  "body": [
+    {
+      "documentType": "VETERINARY_CERTIFICATE",
+      "mandatory": true,
+      "note": "На каждую партию"
+    },
+    {
+      "documentType": "QUALITY_CERTIFICATE",
+      "mandatory": true,
+      "note": null
+    },
+    {
+      "documentType": "SANITARY_CONCLUSION",
+      "mandatory": false,
+      "note": "Желательно приложить к профилю"
+    }
+  ]
+}

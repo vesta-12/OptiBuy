@@ -1,0 +1,59 @@
+{
+  "endpoint": "GET …/supplier/offers/{offerId}",
+  "status": 200,
+  "type": "SupplierOffer",
+  "description": "Предложение с истёкшим сроком актуальности цены и недостающим документом.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000614",
+    "productId": "0192f0a0-7c3e-7a10-8b11-000000000304",
+    "title": "Мука пшеничная в/с, мешок 50 кг",
+    "brand": null,
+    "attributes": [],
+    "match": {
+      "status": "EXACT",
+      "differences": []
+    },
+    "pack": {
+      "kind": "BAG",
+      "innerCount": 1,
+      "content": {
+        "value": "50",
+        "unit": "KG"
+      },
+      "label": "Мешок 50 кг"
+    },
+    "price": {
+      "amount": {
+        "amount": "16500.00",
+        "currency": "KZT"
+      },
+      "per": "PACK"
+    },
+    "unitPrice": {
+      "amount": {
+        "amount": "330.00",
+        "currency": "KZT"
+      },
+      "per": "KG"
+    },
+    "priceStatus": "NEEDS_UPDATE",
+    "priceUpdatedAt": "2026-09-20T09:00:00Z",
+    "priceValidUntil": "2026-10-20",
+    "availability": "CONFIRMED",
+    "availabilityUpdatedAt": "2026-11-10T09:00:00Z",
+    "source": {
+      "kind": "SUPPLIER",
+      "label": "Прайс поставщика от 01.11.2026",
+      "url": null
+    },
+    "isDemo": true,
+    "status": "PUBLISHED",
+    "sku": "FL-50",
+    "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000103",
+    "matchReview": "AUTO",
+    "missingDocuments": [
+      "DECLARATION_OF_CONFORMITY"
+    ],
+    "version": 2
+  }
+}

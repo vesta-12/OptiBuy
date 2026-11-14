@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET …/my-suppliers",
+  "status": 403,
+  "type": "Problem",
+  "description": "Участник без права SUPPLIERS_READ.",
+  "body": {
+    "title": "Forbidden",
+    "status": 403,
+    "detail": "Недостаточно прав для просмотра поставщиков.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/my-suppliers",
+    "code": "ACCESS_DENIED",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000006"
+  }
+}

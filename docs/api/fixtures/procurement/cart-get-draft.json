@@ -1,0 +1,98 @@
+{
+  "endpoint": "GET …/carts/{cartId}",
+  "status": 200,
+  "type": "Cart",
+  "description": "Черновик с каталожными позициями и свободной позицией; расчёта ещё не было. Замены и лишний объём выключены.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000401",
+    "title": "Закупка на неделю",
+    "branch": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000011",
+      "name": "Кофейня «Тополь» на Абая",
+      "deliveryZoneId": "0192f0a0-7c3e-7a10-8b11-000000000051"
+    },
+    "status": "DRAFT",
+    "items": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000411",
+        "kind": "CATALOG",
+        "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
+        "name": "Молоко 3,2 %",
+        "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000061",
+        "quantity": {
+          "value": "20",
+          "unit": "L"
+        },
+        "requiredBrands": [],
+        "requiredAttributes": [
+          {
+            "key": "fat",
+            "value": "3.2"
+          }
+        ],
+        "allowAnalogs": false,
+        "allowOverbuy": false,
+        "maxOverbuy": null,
+        "note": null,
+        "coverage": "NOT_CALCULATED",
+        "version": 1
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000412",
+        "kind": "CATALOG",
+        "productId": "0192f0a0-7c3e-7a10-8b11-000000000302",
+        "name": "Кофе в зёрнах",
+        "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000062",
+        "quantity": {
+          "value": "10",
+          "unit": "KG"
+        },
+        "requiredBrands": [],
+        "requiredAttributes": [],
+        "allowAnalogs": false,
+        "allowOverbuy": false,
+        "maxOverbuy": null,
+        "note": null,
+        "coverage": "NOT_CALCULATED",
+        "version": 1
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000413",
+        "kind": "CUSTOM",
+        "productId": null,
+        "name": "Сироп фундук 1 л",
+        "categoryId": null,
+        "quantity": {
+          "value": "3",
+          "unit": "L"
+        },
+        "requiredBrands": [],
+        "requiredAttributes": [],
+        "allowAnalogs": false,
+        "allowOverbuy": false,
+        "maxOverbuy": null,
+        "note": "Нужен без красителей",
+        "coverage": "NOT_CALCULATED",
+        "version": 1
+      }
+    ],
+    "constraints": {
+      "desiredDeliveryDate": "2026-11-17",
+      "supplierMode": "ANY",
+      "selectedSupplierIds": [],
+      "excludedSupplierIds": [],
+      "maxSuppliers": null
+    },
+    "missingForCalculation": [],
+    "latestCalculation": null,
+    "repeatedFromPurchaseId": null,
+    "purchaseId": null,
+    "createdBy": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+      "displayName": "Айгерим Сатыбалдина"
+    },
+    "createdAt": "2026-11-14T07:30:00Z",
+    "updatedAt": "2026-11-14T07:45:00Z",
+    "version": 4
+  }
+}

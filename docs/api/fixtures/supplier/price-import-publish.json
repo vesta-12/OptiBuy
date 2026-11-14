@@ -1,0 +1,85 @@
+{
+  "endpoint": "POST …/supplier/price-imports/{id}/publish",
+  "status": 200,
+  "type": "PriceImport",
+  "description": "Импорт опубликован.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000626",
+    "target": "SUPPLIER_PUBLIC",
+    "status": "PUBLISHED",
+    "file": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000636",
+      "name": "price-nov-2026.xlsx",
+      "contentType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "size": 48213,
+      "purpose": "PRICE_LIST",
+      "status": "READY",
+      "uploadedAt": "2026-11-10T08:30:00Z"
+    },
+    "sheets": [
+      "Прайс",
+      "Архив"
+    ],
+    "sheet": "Прайс",
+    "headerRow": 1,
+    "columns": [
+      {
+        "index": 0,
+        "header": "Наименование",
+        "samples": [
+          "Молоко 3,2 % 1 л",
+          "Картофель мытый"
+        ]
+      },
+      {
+        "index": 1,
+        "header": "Артикул",
+        "samples": [
+          "ML-032",
+          "PT-25"
+        ]
+      },
+      {
+        "index": 2,
+        "header": "Фасовка",
+        "samples": [
+          "12х1 л",
+          "мешок 25 кг"
+        ]
+      },
+      {
+        "index": 3,
+        "header": "Цена",
+        "samples": [
+          "9600",
+          "7500"
+        ]
+      }
+    ],
+    "mapping": {
+      "title": 0,
+      "sku": 1,
+      "packText": 2,
+      "price": 3,
+      "pricePer": {
+        "fixed": "PACK"
+      }
+    },
+    "stats": {
+      "total": 120,
+      "valid": 100,
+      "warnings": 12,
+      "errors": 5,
+      "excluded": 3,
+      "published": 110
+    },
+    "failure": null,
+    "createdBy": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+      "displayName": "Данияр Сейткали"
+    },
+    "createdAt": "2026-11-12T10:00:00Z",
+    "publishedAt": "2026-11-12T11:30:00Z",
+    "version": 4
+  }
+}

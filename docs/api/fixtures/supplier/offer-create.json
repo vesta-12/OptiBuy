@@ -1,0 +1,48 @@
+{
+  "endpoint": "POST …/supplier/offers",
+  "status": 201,
+  "type": "SupplierOffer",
+  "description": "Создано предложение с неизвестной ценой («цена по запросу»), статус DRAFT.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000613",
+    "productId": "0192f0a0-7c3e-7a10-8b11-000000000303",
+    "title": "Помидоры тепличные, ящик 6 кг",
+    "brand": null,
+    "attributes": [],
+    "match": {
+      "status": "EXACT",
+      "differences": []
+    },
+    "pack": {
+      "kind": "CRATE",
+      "innerCount": 1,
+      "content": {
+        "value": "6",
+        "unit": "KG"
+      },
+      "label": "Ящик 6 кг"
+    },
+    "price": {
+      "amount": null,
+      "per": "PACK"
+    },
+    "unitPrice": null,
+    "priceStatus": "UNKNOWN",
+    "priceUpdatedAt": null,
+    "priceValidUntil": null,
+    "availability": "UNKNOWN",
+    "availabilityUpdatedAt": null,
+    "source": {
+      "kind": "SUPPLIER",
+      "label": "Прайс поставщика от 01.11.2026",
+      "url": null
+    },
+    "isDemo": true,
+    "status": "DRAFT",
+    "sku": null,
+    "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000101",
+    "matchReview": "AUTO",
+    "missingDocuments": [],
+    "version": 0
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "endpoint": "GET …/purchases",
+  "status": 200,
+  "type": "Page<PurchaseSummary>",
+  "description": "Пустая страница истории: фильтр ничего не нашёл.",
+  "body": {
+    "items": [],
+    "page": 0,
+    "size": 20,
+    "totalElements": 0,
+    "totalPages": 0
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "endpoint": "GET …/catalog/offers/{offerId}",
+  "status": 200,
+  "type": "Offer",
+  "description": "Личный прайс кафе: visibility PRIVATE, виден только этому кафе.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000335",
+    "supplier": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000323",
+      "name": "Базар у Райымбека (личная запись)",
+      "verificationStatus": "UNVERIFIED",
+      "managed": false,
+      "isMySupplier": true,
+      "isPrivateRecord": true
+    },
+    "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
+    "brand": "Алатау",
+    "attributes": [
+      {
+        "key": "fat_percent",
+        "name": "Жирность",
+        "value": "3.2",
+        "display": "3,2 %"
+      },
+      {
+        "key": "treatment",
+        "name": "Обработка",
+        "value": "pasteurized",
+        "display": "пастеризованное"
+      }
+    ],
+    "match": {
+      "status": "EXACT",
+      "differences": []
+    },
+    "pack": {
+      "kind": "CRATE",
+      "innerCount": 6,
+      "content": {
+        "value": "1",
+        "unit": "L"
+      },
+      "label": "ящик 6 × 1 л"
+    },
+    "price": {
+      "amount": {
+        "amount": "6900.00",
+        "currency": "KZT"
+      },
+      "per": "PACK"
+    },
+    "unitPrice": {
+      "amount": {
+        "amount": "1150.00",
+        "currency": "KZT"
+      },
+      "per": "L"
+    },
+    "priceStatus": "FROM_SOURCE",
+    "priceUpdatedAt": "2026-11-01T08:30:00Z",
+    "priceValidUntil": null,
+    "availability": "UNKNOWN",
+    "availabilityUpdatedAt": null,
+    "zoneCoverage": "UNKNOWN",
+    "visibility": "PRIVATE",
+    "source": {
+      "kind": "CAFE_PRIVATE",
+      "label": "Личный прайс кафе",
+      "url": null
+    },
+    "isDemo": false,
+    "title": "Молоко 3,2 % (договорная цена кафе)"
+  }
+}

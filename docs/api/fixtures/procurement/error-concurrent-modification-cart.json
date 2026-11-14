@@ -1,0 +1,14 @@
+{
+  "endpoint": "PATCH …/carts/{cartId}",
+  "status": 409,
+  "type": "Problem",
+  "description": "Устаревший version потребности.",
+  "body": {
+    "title": "Conflict",
+    "status": 409,
+    "detail": "Потребность уже изменили. Обновите страницу и повторите.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/carts/0192f0a0-7c3e-7a10-8b11-000000000401",
+    "code": "CONCURRENT_MODIFICATION",
+    "requestId": "d3b07384-d9a0-4c9e-a6b1-000000000010"
+  }
+}

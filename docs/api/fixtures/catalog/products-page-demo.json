@@ -1,0 +1,45 @@
+{
+  "endpoint": "GET …/catalog/products",
+  "status": 200,
+  "type": "Page<ProductSummary>",
+  "description": "Демо-товар с демо-ценой (isDemo: true); цена не рыночная.",
+  "body": {
+    "items": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000303",
+        "name": "Мука пшеничная высшего сорта",
+        "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000313",
+        "categoryName": "Бакалея",
+        "brand": "Алатау Зерно",
+        "attributes": [
+          {
+            "key": "grade",
+            "name": "Сорт",
+            "value": "premium",
+            "display": "высший"
+          }
+        ],
+        "baseUnit": "KG",
+        "imageUrl": "https://cdn.optibuy.example/img/flour-premium.webp",
+        "isDemo": true,
+        "offers": {
+          "count": 1,
+          "inZoneCount": 1,
+          "priceFrom": {
+            "amount": {
+              "amount": "420.00",
+              "currency": "KZT"
+            },
+            "per": "KG",
+            "offerId": "0192f0a0-7c3e-7a10-8b11-00000000033a"
+          },
+          "hasPrivate": false
+        }
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 1,
+    "totalPages": 1
+  }
+}

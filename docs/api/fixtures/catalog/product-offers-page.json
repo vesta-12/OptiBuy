@@ -1,0 +1,345 @@
+{
+  "endpoint": "GET …/catalog/products/{productId}/offers",
+  "status": 200,
+  "type": "Page<Offer>",
+  "description": "Предложения: цена за упаковку (PACK) и за литр, подтверждённая и устаревшая цена, наличие CONFIRMED/UNKNOWN/ABSENT, вне зоны, личное предложение кафе, неизвестная цена — в конце.",
+  "body": {
+    "items": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000331",
+        "supplier": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000321",
+          "name": "ТОО «Алатау Молоко»",
+          "verificationStatus": "VERIFIED",
+          "managed": true,
+          "isMySupplier": true,
+          "isPrivateRecord": false
+        },
+        "title": "Молоко 3,2 % пастеризованное, ящик 6 × 1 л",
+        "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
+        "brand": "Алатау",
+        "attributes": [
+          {
+            "key": "fat_percent",
+            "name": "Жирность",
+            "value": "3.2",
+            "display": "3,2 %"
+          },
+          {
+            "key": "treatment",
+            "name": "Обработка",
+            "value": "pasteurized",
+            "display": "пастеризованное"
+          }
+        ],
+        "match": {
+          "status": "EXACT",
+          "differences": []
+        },
+        "pack": {
+          "kind": "CRATE",
+          "innerCount": 6,
+          "content": {
+            "value": "1",
+            "unit": "L"
+          },
+          "label": "ящик 6 × 1 л"
+        },
+        "price": {
+          "amount": {
+            "amount": "7200.00",
+            "currency": "KZT"
+          },
+          "per": "PACK"
+        },
+        "unitPrice": {
+          "amount": {
+            "amount": "1200.00",
+            "currency": "KZT"
+          },
+          "per": "L"
+        },
+        "priceStatus": "CONFIRMED_BY_SUPPLIER",
+        "priceUpdatedAt": "2026-11-01T08:30:00Z",
+        "priceValidUntil": "2026-11-15",
+        "availability": "CONFIRMED",
+        "availabilityUpdatedAt": "2026-11-13T07:00:00Z",
+        "zoneCoverage": "YES",
+        "visibility": "PUBLIC",
+        "source": {
+          "kind": "SUPPLIER",
+          "label": "Прайс поставщика от 01.11.2026",
+          "url": null
+        },
+        "isDemo": false
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000332",
+        "supplier": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000322",
+          "name": "ИП «Сочные грядки»",
+          "verificationStatus": "UNVERIFIED",
+          "managed": false,
+          "isMySupplier": false,
+          "isPrivateRecord": false
+        },
+        "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
+        "brand": "Домашнее",
+        "attributes": [
+          {
+            "key": "fat_percent",
+            "name": "Жирность",
+            "value": "3.2",
+            "display": "3,2 %"
+          },
+          {
+            "key": "treatment",
+            "name": "Обработка",
+            "value": "pasteurized",
+            "display": "пастеризованное"
+          }
+        ],
+        "match": {
+          "status": "EXACT",
+          "differences": []
+        },
+        "pack": {
+          "kind": "BOTTLE",
+          "innerCount": 1,
+          "content": {
+            "value": "1",
+            "unit": "L"
+          },
+          "label": "бутылка 1 л"
+        },
+        "price": {
+          "amount": {
+            "amount": "1350.00",
+            "currency": "KZT"
+          },
+          "per": "L"
+        },
+        "unitPrice": {
+          "amount": {
+            "amount": "1350.00",
+            "currency": "KZT"
+          },
+          "per": "L"
+        },
+        "priceStatus": "FROM_SOURCE",
+        "priceUpdatedAt": "2026-11-01T08:30:00Z",
+        "priceValidUntil": null,
+        "availability": "CONFIRMED",
+        "availabilityUpdatedAt": "2026-11-13T07:00:00Z",
+        "zoneCoverage": "UNKNOWN",
+        "visibility": "PUBLIC",
+        "source": {
+          "kind": "IMPORT",
+          "label": "Импорт прайса от 28.10.2026",
+          "url": null
+        },
+        "isDemo": false,
+        "title": "Молоко коровье 3,2 %, 1 л"
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000335",
+        "supplier": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000323",
+          "name": "Базар у Райымбека (личная запись)",
+          "verificationStatus": "UNVERIFIED",
+          "managed": false,
+          "isMySupplier": true,
+          "isPrivateRecord": true
+        },
+        "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
+        "brand": "Алатау",
+        "attributes": [
+          {
+            "key": "fat_percent",
+            "name": "Жирность",
+            "value": "3.2",
+            "display": "3,2 %"
+          },
+          {
+            "key": "treatment",
+            "name": "Обработка",
+            "value": "pasteurized",
+            "display": "пастеризованное"
+          }
+        ],
+        "match": {
+          "status": "EXACT",
+          "differences": []
+        },
+        "pack": {
+          "kind": "CRATE",
+          "innerCount": 6,
+          "content": {
+            "value": "1",
+            "unit": "L"
+          },
+          "label": "ящик 6 × 1 л"
+        },
+        "price": {
+          "amount": {
+            "amount": "6900.00",
+            "currency": "KZT"
+          },
+          "per": "PACK"
+        },
+        "unitPrice": {
+          "amount": {
+            "amount": "1150.00",
+            "currency": "KZT"
+          },
+          "per": "L"
+        },
+        "priceStatus": "FROM_SOURCE",
+        "priceUpdatedAt": "2026-11-01T08:30:00Z",
+        "priceValidUntil": null,
+        "availability": "UNKNOWN",
+        "availabilityUpdatedAt": null,
+        "zoneCoverage": "UNKNOWN",
+        "visibility": "PRIVATE",
+        "source": {
+          "kind": "CAFE_PRIVATE",
+          "label": "Личный прайс кафе",
+          "url": null
+        },
+        "isDemo": false,
+        "title": "Молоко 3,2 % (договорная цена кафе)"
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000334",
+        "supplier": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000321",
+          "name": "ТОО «Алатау Молоко»",
+          "verificationStatus": "VERIFIED",
+          "managed": true,
+          "isMySupplier": true,
+          "isPrivateRecord": false
+        },
+        "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
+        "brand": "Алатау",
+        "attributes": [
+          {
+            "key": "fat_percent",
+            "name": "Жирность",
+            "value": "3.2",
+            "display": "3,2 %"
+          },
+          {
+            "key": "treatment",
+            "name": "Обработка",
+            "value": "pasteurized",
+            "display": "пастеризованное"
+          }
+        ],
+        "match": {
+          "status": "EXACT",
+          "differences": []
+        },
+        "pack": {
+          "kind": "CRATE",
+          "innerCount": 12,
+          "content": {
+            "value": "0.5",
+            "unit": "L"
+          },
+          "label": "ящик 12 × 0,5 л"
+        },
+        "price": {
+          "amount": {
+            "amount": "6600.00",
+            "currency": "KZT"
+          },
+          "per": "PACK"
+        },
+        "unitPrice": {
+          "amount": {
+            "amount": "1100.00",
+            "currency": "KZT"
+          },
+          "per": "L"
+        },
+        "priceStatus": "NEEDS_UPDATE",
+        "priceUpdatedAt": "2026-09-20T10:00:00Z",
+        "priceValidUntil": "2026-10-20",
+        "availability": "ABSENT",
+        "availabilityUpdatedAt": "2026-11-10T07:00:00Z",
+        "zoneCoverage": "NO",
+        "visibility": "PUBLIC",
+        "source": {
+          "kind": "SUPPLIER",
+          "label": "Прайс поставщика от 01.11.2026",
+          "url": null
+        },
+        "isDemo": false,
+        "title": "Молоко 3,2 %, ящик 12 × 0,5 л"
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000333",
+        "supplier": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000322",
+          "name": "ИП «Сочные грядки»",
+          "verificationStatus": "UNVERIFIED",
+          "managed": false,
+          "isMySupplier": false,
+          "isPrivateRecord": false
+        },
+        "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
+        "brand": null,
+        "attributes": [
+          {
+            "key": "fat_percent",
+            "name": "Жирность",
+            "value": "3.2",
+            "display": "3,2 %"
+          },
+          {
+            "key": "treatment",
+            "name": "Обработка",
+            "value": "pasteurized",
+            "display": "пастеризованное"
+          }
+        ],
+        "match": {
+          "status": "EXACT",
+          "differences": []
+        },
+        "pack": {
+          "kind": "CAN",
+          "innerCount": 1,
+          "content": {
+            "value": "5",
+            "unit": "L"
+          },
+          "label": "канистра 5 л"
+        },
+        "price": {
+          "amount": null,
+          "per": "PACK"
+        },
+        "unitPrice": null,
+        "priceStatus": "UNKNOWN",
+        "priceUpdatedAt": null,
+        "priceValidUntil": null,
+        "availability": "UNKNOWN",
+        "availabilityUpdatedAt": null,
+        "zoneCoverage": "UNKNOWN",
+        "visibility": "PUBLIC",
+        "source": {
+          "kind": "OPERATOR",
+          "label": "Внесено оператором",
+          "url": null
+        },
+        "isDemo": false,
+        "title": "Молоко 3,2 %, канистра 5 л"
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 5,
+    "totalPages": 1
+  }
+}

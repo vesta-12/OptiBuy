@@ -1,0 +1,14 @@
+{
+  "endpoint": "DELETE /api/organizations/{orgId}/members/{membershipId}",
+  "status": 409,
+  "type": "Problem",
+  "description": "Попытка исключить последнего владельца",
+  "body": {
+    "status": 409,
+    "title": "Conflict",
+    "detail": "Нельзя исключить или понизить последнего владельца.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/members/0192f0a0-7c3e-7a10-8b11-0000000000b1",
+    "code": "LAST_OWNER",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f12"
+  }
+}

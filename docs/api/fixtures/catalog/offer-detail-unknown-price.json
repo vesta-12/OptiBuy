@@ -1,0 +1,65 @@
+{
+  "endpoint": "GET …/catalog/offers/{offerId}",
+  "status": 200,
+  "type": "Offer",
+  "description": "Неизвестные цена и наличие: amount = null, unitPrice = null, priceStatus UNKNOWN; не 0 и не «доступно».",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000333",
+    "supplier": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000322",
+      "name": "ИП «Сочные грядки»",
+      "verificationStatus": "UNVERIFIED",
+      "managed": false,
+      "isMySupplier": false,
+      "isPrivateRecord": false
+    },
+    "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
+    "brand": null,
+    "attributes": [
+      {
+        "key": "fat_percent",
+        "name": "Жирность",
+        "value": "3.2",
+        "display": "3,2 %"
+      },
+      {
+        "key": "treatment",
+        "name": "Обработка",
+        "value": "pasteurized",
+        "display": "пастеризованное"
+      }
+    ],
+    "match": {
+      "status": "EXACT",
+      "differences": []
+    },
+    "pack": {
+      "kind": "CAN",
+      "innerCount": 1,
+      "content": {
+        "value": "5",
+        "unit": "L"
+      },
+      "label": "канистра 5 л"
+    },
+    "price": {
+      "amount": null,
+      "per": "PACK"
+    },
+    "unitPrice": null,
+    "priceStatus": "UNKNOWN",
+    "priceUpdatedAt": null,
+    "priceValidUntil": null,
+    "availability": "UNKNOWN",
+    "availabilityUpdatedAt": null,
+    "zoneCoverage": "UNKNOWN",
+    "visibility": "PUBLIC",
+    "source": {
+      "kind": "OPERATOR",
+      "label": "Внесено оператором",
+      "url": null
+    },
+    "isDemo": false,
+    "title": "Молоко 3,2 %, канистра 5 л"
+  }
+}

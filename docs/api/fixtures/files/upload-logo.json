@@ -1,0 +1,15 @@
+{
+  "endpoint": "POST /api/organizations/{orgId}/files",
+  "status": 201,
+  "type": "FileRef",
+  "description": "Загружен логотип PNG.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-00000000702",
+    "name": "logo.png",
+    "contentType": "image/png",
+    "size": 52410,
+    "purpose": "LOGO",
+    "status": "PROCESSING",
+    "uploadedAt": "2026-11-14T08:31:10Z"
+  }
+}

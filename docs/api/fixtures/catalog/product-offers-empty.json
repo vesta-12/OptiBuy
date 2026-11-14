@@ -1,0 +1,13 @@
+{
+  "endpoint": "GET …/catalog/products/{productId}/offers",
+  "status": 200,
+  "type": "Page<Offer>",
+  "description": "У товара нет подходящих предложений — пустая страница.",
+  "body": {
+    "items": [],
+    "page": 0,
+    "size": 20,
+    "totalElements": 0,
+    "totalPages": 0
+  }
+}

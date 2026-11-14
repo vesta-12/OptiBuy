@@ -1,0 +1,33 @@
+{
+  "endpoint": "GET …/supplier/overview",
+  "status": 200,
+  "type": "SupplierOverview",
+  "description": "Верифицированный поставщик с опубликованными предложениями и фактами об актуальности данных.",
+  "body": {
+    "verificationStatus": "VERIFIED",
+    "offers": {
+      "total": 120,
+      "published": 108,
+      "draft": 6,
+      "needsUpdate": 9,
+      "unknownPrice": 4,
+      "unmatched": 7
+    },
+    "missingRequiredDocuments": [],
+    "lastImport": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000626",
+      "status": "PUBLISHED",
+      "createdAt": "2026-11-10T09:00:00Z"
+    },
+    "deliveryTermsUpdatedAt": "2026-11-03T08:00:00Z",
+    "dataFacts": {
+      "priceListUpdatedAt": "2026-11-10T09:30:00Z",
+      "offersTotal": 120,
+      "offersWithKnownPrice": 116,
+      "offersNeedingUpdate": 9,
+      "deliveryTermsUpdatedAt": "2026-11-03T08:00:00Z",
+      "documentsProvided": 4,
+      "documentsVerified": 2
+    }
+  }
+}

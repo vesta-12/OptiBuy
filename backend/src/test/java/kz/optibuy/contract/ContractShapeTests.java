@@ -103,6 +103,13 @@ class ContractShapeTests extends IntegrationTestSupport {
                 // contract: `POST /api/auth/logout` -> `204`
                 bodyless("identity/auth-logout", "POST /api/auth/logout", 204, HttpMethod.POST, "/api/auth/logout",
                         t -> t.registerAndLogin("shape-logout").client().post("/api/auth/logout", null)),
+                fixture("identity/auth-register-email-taken", HttpMethod.POST, "/api/auth/register", t -> {
+                    String email = uniqueEmail("shape-taken");
+                    Map<String, String> body = Map.of("email", email, "password", PASSWORD,
+                            "displayName", "Shape Taken");
+                    t.newClient().post("/api/auth/register", body);
+                    return t.newClient().post("/api/auth/register", body);
+                }),
                 fixture("identity/organizations-list", HttpMethod.GET, "/api/organizations", t -> {
                     TestUser user = t.registerAndLogin("shape-orgs");
                     t.createOrganization(user, "Cafe One", "CAFE");

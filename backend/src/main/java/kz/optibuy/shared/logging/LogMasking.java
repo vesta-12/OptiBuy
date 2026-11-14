@@ -27,7 +27,7 @@ public final class LogMasking {
      * {@code @} may be URL-encoded ({@code anna%40mail.kz}, as in a query string that Tomcat quotes). Audit A2.
      */
     private static final Pattern EMAIL = Pattern.compile(
-            "(?<![\\p{L}\\p{N}._%+'-])([\\p{L}\\p{N}_])[\\p{L}\\p{N}._%+'-]*(?:@|%40)"
+            "(?<![\\p{L}\\p{N}._%+-])([\\p{L}\\p{N}_])[\\p{L}\\p{N}._%+'-]*(?:@|%40)"
                     + "((?:[\\p{L}\\p{N}](?:[\\p{L}\\p{N}-]*[\\p{L}\\p{N}])?\\.)+(?:\\p{L}{2,}|(?i:xn--[a-z0-9-]+)))"
                     + "(?![\\p{L}\\p{N}_-])");
 

@@ -60,11 +60,8 @@ final class ContractDivergences {
                     missing("$.", ORGANIZATION_FIELDS))),
             Map.entry("identity/members-list", shape("B1-10", MEMBER_REASON,
                     missing("$.items[].", "phone", "branchScope", "version"))),
-            // the contract row has no response, so the fixture says 200; the code answers 201 (RouteRegistry too)
-            Map.entry("identity/member-add", new Divergence("B1-10",
-                    "STATUS 201 instead of the contract's default 200 (01-identity.md:242 names no response); "
-                            + MEMBER_REASON,
-                    201, Set.of(missing("$.", "phone", "branchScope", "version")))),
+            Map.entry("identity/member-add", shape("B1-10", MEMBER_REASON,
+                    missing("$.", "phone", "branchScope", "version"))),
             // the contract: `POST /api/auth/register` -> `202` without a body; the code answers 201 with the user
             Map.entry("identity/auth-register", new Divergence("B1-02",
                     "STATUS 201 with the new user in the body instead of 202 without a body", 201,

@@ -242,7 +242,7 @@ type Invitation = {
 | `GET /api/organizations/{orgId}/members` | → `Page<Member>`; сортировка `displayName`, `role`, `joinedAt` | `MEMBERS_READ` | изменение (+`branchScope`, `phone`, `version`) |
 | `PATCH /api/organizations/{orgId}/members/{membershipId}` | `{role?, branchScope?, version}` → `Member` | `MEMBERS_MANAGE` | план |
 | `DELETE /api/organizations/{orgId}/members/{membershipId}` | → `204` | `MEMBERS_MANAGE`, или сам участник при выходе из организации | есть (выход из организации — план) |
-| `POST /api/organizations/{orgId}/members` | `{email, role}` — прямое добавление зарегистрированного пользователя | `MEMBERS_MANAGE` | есть, **удаляется** после приглашений: раскрывает, зарегистрирован ли e-mail |
+| `POST /api/organizations/{orgId}/members` | `{email, role}` → `201 Member` — прямое добавление зарегистрированного пользователя | `MEMBERS_MANAGE` | есть, **удаляется** после приглашений: раскрывает, зарегистрирован ли e-mail |
 | `GET /api/organizations/{orgId}/invitations?status=PENDING` | → `Page<Invitation>` | `MEMBERS_MANAGE` | план |
 | `POST /api/organizations/{orgId}/invitations` | `{email?, phone?, role, branchScope}` → `201 Invitation`; письмо или SMS со ссылкой `/invite/{token}` | `MEMBERS_MANAGE` | план |
 | `DELETE /api/organizations/{orgId}/invitations/{id}` | → `204` | `MEMBERS_MANAGE` | план |

@@ -71,7 +71,7 @@ class OutboundStore {
                         for update skip locked)
                     update outbound_message m set
                         status = case when m.expires_at <= now() then 'EXPIRED' else 'FAILED' end,
-                        failure = case when m.expires_at <= now() then 'EXPIRED'
+                        failure = case when m.expires_at <= now() then coalesce(m.failure, 'EXPIRED')
                                        when m.status = 'PROCESSING' then 'LEASE_EXPIRED'
                                        else coalesce(m.failure, 'ATTEMPTS_EXHAUSTED') end,
                         key_id = null, payload = null, lease_token = null, due_at = null, finished_at = now()
@@ -128,7 +128,8 @@ class OutboundStore {
 
     /**
      * Back to {@code PENDING} after {@code delay}, unless that was the last attempt ({@code FAILED}) or the next one
-     * would come too late ({@code EXPIRED}).
+     * would come too late ({@code EXPIRED}). Either way {@code failure} keeps the code of the attempt that just
+     * failed: the status already says the message expired, the code says why it never got through.
      *
      * @return the new status, or {@code null} if the lease was taken over
      */
@@ -141,7 +142,7 @@ class OutboundStore {
                     from outbound_message where id = ?)
                 update outbound_message m set
                     status = d.next,
-                    failure = case when d.next = 'EXPIRED' then 'EXPIRED' else ? end,
+                    failure = ?,
                     lease_token = null,
                     due_at = case when d.next = 'PENDING' then now() + ? * interval '1 millisecond' end,
                     key_id = case when d.next = 'PENDING' then m.key_id end,

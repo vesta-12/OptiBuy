@@ -93,7 +93,8 @@ class OutboundProcessor {
 
     private SendResult send(ClaimedMessage message, Payload payload) {
         if (!properties.enabled(message.channel())) {
-            // switched off after the message was queued: wait, within its attempts, for it to come back
+            // defensive: claim() only hands out messages of enabled channels and the properties are fixed at start, so
+            // this cannot happen today; if it ever does, wait within the attempts rather than send through a dead channel
             return new SendResult.Retry("CHANNEL_DISABLED", null);
         }
         try {

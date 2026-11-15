@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST /api/organizations",
+  "status": 400,
+  "type": "Problem",
+  "description": "Нет заголовка Idempotency-Key или он не UUID",
+  "body": {
+    "status": 400,
+    "title": "Bad Request",
+    "detail": "Нет заголовка Idempotency-Key",
+    "instance": "/api/organizations",
+    "code": "BAD_REQUEST",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f30"
+  }
+}

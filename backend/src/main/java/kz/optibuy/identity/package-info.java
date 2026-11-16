@@ -12,9 +12,10 @@
  * &mdash; the only way for other modules to check access to an organization's data.
  * Sub-packages ({@code api}, {@code service}, {@code persistence}) are internal.
  * <p>
- * <b>May depend on:</b> {@code reference} (the delivery zone of a branch), {@code shared}.
+ * <b>May depend on:</b> {@code reference} (the delivery zone of a branch), {@code staff} (the service role in {@code Me}),
+ * {@code shared}.
  */
-@ApplicationModule(displayName = "Identity", allowedDependencies = {"reference", "shared"})
+@ApplicationModule(displayName = "Identity", allowedDependencies = {"reference", "staff", "shared"})
 package kz.optibuy.identity;
 
 import org.springframework.modulith.ApplicationModule;

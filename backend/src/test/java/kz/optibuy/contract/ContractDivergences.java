@@ -29,12 +29,12 @@ final class ContractDivergences {
     }
 
     private static final String ME_REASON = "Me has 4 fields; the contract adds accountType, emailVerified, locale, "
-            + "phone, phoneVerified, signInMethods, staffRole, version and memberships[].membershipId/permissions/"
+            + "phone, phoneVerified, signInMethods, version and memberships[].membershipId/permissions/"
             + "branchScope";
 
     private static final String[] ME_DIFFERENCES = {
         "$.accountType: missing", "$.emailVerified: missing", "$.locale: missing", "$.phone: missing",
-        "$.phoneVerified: missing", "$.signInMethods: missing", "$.staffRole: missing", "$.version: missing",
+        "$.phoneVerified: missing", "$.signInMethods: missing", "$.version: missing",
         "$.memberships[].membershipId: missing", "$.memberships[].permissions: missing",
         "$.memberships[].branchScope: missing"};
 

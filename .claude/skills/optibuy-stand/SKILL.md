@@ -28,6 +28,9 @@ description: Поднять, пересобрать, проверить или �
 ## Логи и отладка
 
 - `ports are not available ... 5432` — на машине уже работает свой PostgreSQL: поставить в `.env` `POSTGRES_PORT=55432` (на этой машине так и сделано) и повторить `docker compose up -d`.
+- `Bind for 0.0.0.0:8080 failed: port is already allocated` — порт занят другим проектом (на этой машине — контейнеры `vympel-*`, их не останавливать): поставить в `.env` `BACKEND_PORT=8081` (так и сделано с 2026-11-16).
+- `Found non-empty schema(s) "public" but no schema history table` и данные терять нельзя — не делать `down -v`, а создать рядом пустую базу: `docker compose exec -T postgres psql -U optibuy -d optibuy -c "CREATE DATABASE optibuy_v2 OWNER optibuy"`, в `.env` поставить `POSTGRES_DB=optibuy_v2`, затем `docker compose up -d`. Старая база `optibuy` остаётся нетронутой. На этой машине стенд работает на `optibuy_v2` с 2026-11-16.
+- `POST /api/organizations` требует заголовок `Idempotency-Key: <uuid>` (`D-21`), иначе `400 BAD_REQUEST`.
 - Кириллица в `curl -d '…'` из Git Bash на Windows приходит искажённой (сервер честно отвечает 400). Тело с кириллицей писать в файл и отправлять `--data-binary @file.json`.
 
 - `docker compose logs -f backend` / `frontend` / `postgres`

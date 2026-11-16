@@ -30,6 +30,8 @@ public record RouteEntry(HttpMethod method, String template, RouteAccess access,
      * How the organization is named in a path: {@code organizationId} in the code, the others as the contracts
      * write them (01, 03, 06). Anything else is a nested object.
      */
+    static final String SHARED_LIST = "items";
+
     static final Set<String> ORGANIZATION_VARIABLES = Set.of("organizationId", "orgId", "cafeOrgId", "supplierOrgId");
 
     public static RouteEntry publicRoute(HttpMethod method, String template, int success, Function<RouteWorld, RouteRequest> request) {
@@ -73,6 +75,14 @@ public record RouteEntry(HttpMethod method, String template, RouteAccess access,
         Set<String> shared = new HashSet<>(sharedObjects);
         shared.add(variable);
         return new RouteEntry(method, template, access, permission, success, request, filterRoute, branchScoped, notVersioned, Set.copyOf(shared), versionField);
+    }
+
+    /**
+     * M-02 catalog: a list of objects that belong to no organization (the product catalog). It need not hold the
+     * objects of this check, because none of them is an organization's. Never use it for a list of an organization's data.
+     */
+    public RouteEntry sharedList() {
+        return sharedObject(SHARED_LIST);
     }
 
     public RouteKey key() {

@@ -244,6 +244,35 @@ class ContractShapeTests extends IntegrationTestSupport {
                     owner.client().post("/api/organizations/" + org + "/branches/" + branch + "/archive", null);
                     return owner.client().post("/api/organizations/" + org + "/branches/" + branch + "/restore", null);
                 }),
+                // M-02 catalog: the product list and the card; the error fixtures are of the offers endpoint but of the same shape
+                fixture("catalog/products-page", HttpMethod.GET, ORG + "/catalog/products", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.productsUrl() + "?categoryId=" + seed.category() + "&branchId=" + seed.branch());
+                }),
+                fixture("catalog/products-page-no-branch", HttpMethod.GET, ORG + "/catalog/products", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.productsUrl() + "?categoryId=" + seed.category());
+                }),
+                fixture("catalog/products-page-empty", HttpMethod.GET, ORG + "/catalog/products", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.productsUrl() + "?q=zq" + UUID.randomUUID().toString().replace("-", ""));
+                }),
+                fixture("catalog/product-detail", HttpMethod.GET, ORG + "/catalog/products/{productId}", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.productsUrl() + "/" + seed.product() + "?branchId=" + seed.branch());
+                }),
+                fixture("catalog/error-not-found-product", HttpMethod.GET, ORG + "/catalog/products/{productId}", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.productsUrl() + "/" + UUID.randomUUID());
+                }),
+                fixture("catalog/error-not-found-branch", HttpMethod.GET, ORG + "/catalog/products", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.productsUrl() + "?branchId=" + UUID.randomUUID());
+                }),
+                fixture("catalog/error-invalid-sort", HttpMethod.GET, ORG + "/catalog/products", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.productsUrl() + "?sort=price");
+                }),
                 fixture("common/unauthenticated", HttpMethod.GET, "/api/auth/me", t -> t.newClient().get("/api/auth/me")),
                 fixture("common/validation-failed", HttpMethod.POST, "/api/organizations",
                         t -> t.registerAndLogin("shape-validation").client()
@@ -268,6 +297,48 @@ class ContractShapeTests extends IntegrationTestSupport {
                 // logout is handled by the Spring Security filter chain, not a controller
                 fixture("common/csrf-invalid", HttpMethod.POST, "/api/auth/logout",
                         t -> t.registerAndLogin("shape-csrf").client().postWithoutCsrf("/api/auth/logout", null)));
+    }
+
+    /** M-02 catalog: a café with a branch in a zone and one product of its own category, with a known and an unknown price. */
+    private record CatalogSeed(TestUser owner, UUID org, UUID branch, UUID category, UUID product) {
+        String productsUrl() {
+            return "/api/organizations/" + org + "/catalog/products";
+        }
+    }
+
+    private CatalogSeed seedCatalog() throws Exception {
+        TestUser owner = registerAndLogin("shape-catalog");
+        UUID org = createOrganization(owner, "Cafe", "CAFE");
+        UUID zone = insertDeliveryZone("Shape zone " + UUID.randomUUID(), null, false);
+        UUID branch = UUID.fromString(com.jayway.jsonpath.JsonPath.read(body(owner.client().post(
+                "/api/organizations/" + org + "/branches", Map.of("name", "Филиал",
+                        "address", Map.of("city", "ALMATY", "street", "ул. Абая", "building", "10"), "deliveryZoneId", zone))),
+                "$.id"));
+        UUID category = UUID.randomUUID();
+        jdbc.update("insert into category (id, slug, name_ru, name_kk, attribute_defs, created_at, updated_at, version) "
+                + "values (?, ?, 'Молочные продукты', 'Сүт өнімдері', cast(? as jsonb), now(), now(), 0)", category, "c-" + category,
+                "[{\"key\":\"fat_percent\",\"name\":{\"ru\":\"Жирность\"},\"type\":\"NUMBER\",\"unit\":\"%\",\"options\":null,"
+                        + "\"filterable\":true,\"matchRelevant\":true},{\"key\":\"treatment\",\"name\":{\"ru\":\"Обработка\"},"
+                        + "\"type\":\"ENUM\",\"options\":[{\"value\":\"uht\",\"label\":{\"ru\":\"ультрапастеризованное\"}}],"
+                        + "\"filterable\":true,\"matchRelevant\":false}]");
+        UUID supplier = UUID.randomUUID();
+        jdbc.update("insert into supplier (id, name, published_at, source_kind, created_at, updated_at, version) "
+                + "values (?, 'Поставщик', now(), 'OPERATOR', now(), now(), 0)", supplier);
+        jdbc.update("insert into delivery_terms (supplier_id, source_kind, created_at, updated_at, version) "
+                + "values (?, 'OPERATOR', now(), now(), 0)", supplier);
+        jdbc.update("insert into delivery_zone_terms (id, supplier_id, zone_id) values (?, ?, ?)", UUID.randomUUID(), supplier, zone);
+        UUID product = UUID.randomUUID();
+        jdbc.update("insert into product (id, category_id, name_ru, brand, base_unit, description_ru, attributes, created_at, "
+                + "updated_at, version) values (?, ?, 'Молоко 3,2 %', 'Алатау', 'L', 'Описание', "
+                + "cast('[{\"key\":\"fat_percent\",\"value\":\"3.2\"}]' as jsonb), now(), now(), 0)", product, category);
+        for (String price : new String[] {"1100.00", null}) {
+            jdbc.update("insert into offer (id, supplier_id, product_id, title, pack_kind, pack_inner_count, pack_content_value, "
+                    + "pack_content_unit, price_amount, price_currency, price_per, price_status, status, visibility, source_kind, "
+                    + "created_at, updated_at, version) values (?, ?, ?, 'Молоко', 'BOX', 1, 1, 'L', cast(? as numeric), ?, 'PACK', ?, "
+                    + "'PUBLISHED', 'PUBLIC', 'SUPPLIER', now(), now(), 0)", UUID.randomUUID(), supplier, product, price,
+                    price == null ? null : "KZT", price == null ? "UNKNOWN" : "FROM_SOURCE");
+        }
+        return new CatalogSeed(owner, org, branch, category, product);
     }
 
     @ParameterizedTest(name = "{0}")

@@ -65,7 +65,12 @@ public final class RouteRegistry {
             RouteEntry.organization(POST, BRANCHES + "/{branchId}/archive", Permission.BRANCHES_MANAGE, 200,
                     w -> RouteRequest.of("/api/organizations/" + w.organization + "/branches/" + w.disposableBranch() + "/archive")),
             RouteEntry.organization(POST, BRANCHES + "/{branchId}/restore", Permission.BRANCHES_MANAGE, 200,
-                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/branches/" + w.archivedBranch() + "/restore")));
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/branches/" + w.archivedBranch() + "/restore")),
+
+            // M-02 reference: dictionaries for any signed-in user, no organization data
+            RouteEntry.authenticated(GET, "/api/reference/categories", 200, w -> RouteRequest.of("/api/reference/categories")),
+            RouteEntry.authenticated(GET, "/api/reference/units", 200, w -> RouteRequest.of("/api/reference/units")),
+            RouteEntry.authenticated(GET, "/api/reference/delivery-zones", 200, w -> RouteRequest.of("/api/reference/delivery-zones")));
 
     private RouteRegistry() {
     }

@@ -244,6 +244,22 @@ class ContractShapeTests extends IntegrationTestSupport {
                     owner.client().post("/api/organizations/" + org + "/branches/" + branch + "/archive", null);
                     return owner.client().post("/api/organizations/" + org + "/branches/" + branch + "/restore", null);
                 }),
+                // M-02 reference (document-types and required-documents stay "план": no tables, not implemented)
+                fixture("reference/categories-list", HttpMethod.GET, "/api/reference/categories", t -> {
+                    t.insertShapeCategories();
+                    return t.registerAndLogin("shape-ref-cat").client().get("/api/reference/categories");
+                }),
+                fixture("reference/categories-list-kk", HttpMethod.GET, "/api/reference/categories", t -> {
+                    t.insertShapeCategories();
+                    return t.registerAndLogin("shape-ref-cat-kk").client().withHeader("Accept-Language", "kk")
+                            .get("/api/reference/categories");
+                }),
+                fixture("reference/units-list", HttpMethod.GET, "/api/reference/units",
+                        t -> t.registerAndLogin("shape-ref-units").client().get("/api/reference/units")),
+                fixture("reference/delivery-zones-list", HttpMethod.GET, "/api/reference/delivery-zones", t -> {
+                    t.insertDeliveryZone("Shape zone " + UUID.randomUUID(), null, "Описание", null, 10, false);
+                    return t.registerAndLogin("shape-ref-zones").client().get("/api/reference/delivery-zones");
+                }),
                 fixture("common/unauthenticated", HttpMethod.GET, "/api/auth/me", t -> t.newClient().get("/api/auth/me")),
                 fixture("common/validation-failed", HttpMethod.POST, "/api/organizations",
                         t -> t.registerAndLogin("shape-validation").client()
@@ -268,6 +284,18 @@ class ContractShapeTests extends IntegrationTestSupport {
                 // logout is handled by the Spring Security filter chain, not a controller
                 fixture("common/csrf-invalid", HttpMethod.POST, "/api/auth/logout",
                         t -> t.registerAndLogin("shape-csrf").client().postWithoutCsrf("/api/auth/logout", null)));
+    }
+
+    /** A root category and a child with one characteristic of each kind, so that every field is compared. */
+    private void insertShapeCategories() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        UUID root = insertCategory(null, "shape-root-" + suffix, "Молочная продукция", "Сүт өнімдері", 20, "[]", false);
+        insertCategory(root, "shape-milk-" + suffix, "Молоко", "Сүт", 10, """
+                [{"key":"fat_percent","name":{"ru":"Жирность","kk":"Майлылығы"},"type":"NUMBER","unit":"%",
+                  "options":null,"filterable":true,"matchRelevant":true},
+                 {"key":"variety","name":{"ru":"Сорт","kk":"Сорт"},"type":"ENUM","unit":null,
+                  "options":[{"value":"a","label":{"ru":"А","kk":"А"}}],"filterable":true,"matchRelevant":false}]
+                """, false);
     }
 
     @ParameterizedTest(name = "{0}")

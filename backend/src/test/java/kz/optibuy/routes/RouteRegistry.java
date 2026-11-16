@@ -22,6 +22,7 @@ public final class RouteRegistry {
 
     private static final String ORGANIZATION = "/api/organizations/{organizationId}";
     private static final String BRANCHES = ORGANIZATION + "/branches";
+    private static final String CATALOG_PRODUCTS = ORGANIZATION + "/catalog/products"; // M-02 catalog
 
     public static final List<RouteEntry> ALL = List.of(
             // ------------------------------------------------------------ public
@@ -65,7 +66,20 @@ public final class RouteRegistry {
             RouteEntry.organization(POST, BRANCHES + "/{branchId}/archive", Permission.BRANCHES_MANAGE, 200,
                     w -> RouteRequest.of("/api/organizations/" + w.organization + "/branches/" + w.disposableBranch() + "/archive")),
             RouteEntry.organization(POST, BRANCHES + "/{branchId}/restore", Permission.BRANCHES_MANAGE, 200,
-                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/branches/" + w.archivedBranch() + "/restore")));
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/branches/" + w.archivedBranch() + "/restore")),
+
+            // M-02 reference: dictionaries for any signed-in user, no organization data
+            RouteEntry.authenticated(GET, "/api/reference/categories", 200, w -> RouteRequest.of("/api/reference/categories")),
+            RouteEntry.authenticated(GET, "/api/reference/units", 200, w -> RouteRequest.of("/api/reference/units")),
+            RouteEntry.authenticated(GET, "/api/reference/delivery-zones", 200, w -> RouteRequest.of("/api/reference/delivery-zones")),
+
+            // ------------------------------------------------------------ M-02 catalog: products of a café
+            // The products belong to nobody (a shared catalog); the branch in the query is the café's own and has a test of its own.
+            RouteEntry.organization(GET, CATALOG_PRODUCTS, Permission.CATALOG_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/catalog/products?branchId=" + w.branch())).sharedList(),
+            RouteEntry.organization(GET, CATALOG_PRODUCTS + "/{productId}", Permission.CATALOG_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/catalog/products/" + w.catalogProduct()
+                            + "?branchId=" + w.branch())).sharedObject("productId"));
 
     private RouteRegistry() {
     }

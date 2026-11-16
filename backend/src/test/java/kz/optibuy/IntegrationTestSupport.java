@@ -65,6 +65,28 @@ public abstract class IntegrationTestSupport {
         return id;
     }
 
+    // ---- M-02 reference ----
+
+    /** A category row (the dictionary has no write API); {@code attributeDefsJson} is the stored JSON array. */
+    protected UUID insertCategory(UUID parentId, String slug, String nameRu, String nameKk, int sortOrder,
+            String attributeDefsJson, boolean archived) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("insert into category (id, parent_id, slug, name_ru, name_kk, sort_order, attribute_defs, archived, "
+                + "created_at, updated_at, version) values (?, ?, ?, ?, ?, ?, ?::jsonb, ?, now(), now(), 0)",
+                id, parentId, slug, nameRu, nameKk, sortOrder, attributeDefsJson, archived);
+        return id;
+    }
+
+    /** A delivery zone with descriptions and an order. */
+    protected UUID insertDeliveryZone(String nameRu, String nameKk, String descriptionRu, String descriptionKk,
+            int sortOrder, boolean archived) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("insert into delivery_zone (id, city, name_ru, name_kk, description_ru, description_kk, sort_order, "
+                + "archived, created_at, updated_at, version) values (?, 'ALMATY', ?, ?, ?, ?, ?, ?, now(), now(), 0)",
+                id, nameRu, nameKk, descriptionRu, descriptionKk, sortOrder, archived);
+        return id;
+    }
+
     /** A branch with only the required fields; returns its id. */
     protected UUID createBranch(TestUser owner, UUID organizationId, String name) throws Exception {
         ResultActions created = owner.client().post("/api/organizations/" + organizationId + "/branches",

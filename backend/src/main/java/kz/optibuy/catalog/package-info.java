@@ -17,7 +17,9 @@
  * <b>May depend on:</b> {@code identity}, {@code supplier}, {@code delivery}, {@code reference},
  * {@code files}, {@code shared}.
  * <p>
- * Not implemented yet. The detailed contract is in {@code docs/architecture/backend.md}.
+ * Implemented so far (M-02): the product list and the product card of a café ({@code api}, {@code service},
+ * {@code persistence}); this package exposes nothing yet. Offers, suppliers and the rest: see
+ * {@code docs/architecture/backend.md}.
  */
 @ApplicationModule(displayName = "Catalog", allowedDependencies = {"identity", "supplier", "delivery", "reference", "files", "staff", "shared"})
 package kz.optibuy.catalog;

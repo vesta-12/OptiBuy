@@ -57,8 +57,17 @@ public final class RouteWorld {
     private final Person removablePerson;
     private final Person outsiderPerson;
 
+    /** M-02 catalog: for rows that no API creates yet; {@code null} in a world that needs none. */
+    private final DatabaseState database;
+    private UUID catalogProduct;
+
     public RouteWorld(RouteTransport transport) {
+        this(transport, null);
+    }
+
+    public RouteWorld(RouteTransport transport, DatabaseState database) {
         this.transport = transport;
+        this.database = database;
         ownerPerson = register();
         owner = logIn(ownerPerson.email());
         organization = createOrganization(owner, organizationName);
@@ -152,6 +161,25 @@ public final class RouteWorld {
                     null, Csrf.VALID), 200);
         }
         return archivedBranch;
+    }
+
+    /**
+     * M-02 catalog: a verified product of the common catalog. It belongs to no organization, so it is made by SQL, once
+     * per world, with a category of its own.
+     */
+    public UUID catalogProduct() {
+        if (catalogProduct == null) {
+            if (database == null) {
+                throw new IllegalStateException("This world has no database access: use RouteWorld(transport, database)");
+            }
+            UUID category = UUID.randomUUID();
+            database.jdbc().update("insert into category (id, slug, name_ru, created_at, updated_at, version) "
+                    + "values (?, ?, ?, now(), now(), 0)", category, "route-" + category, "Route category " + category);
+            catalogProduct = UUID.randomUUID();
+            database.jdbc().update("insert into product (id, category_id, name_ru, base_unit, created_at, updated_at, version) "
+                    + "values (?, ?, ?, 'L', now(), now(), 0)", catalogProduct, category, "Route product " + catalogProduct);
+        }
+        return catalogProduct;
     }
 
     /** The version a real client would have read. */

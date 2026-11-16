@@ -134,7 +134,8 @@ public final class RouteCoverage {
         if (variables.stream().filter(RouteEntry.ORGANIZATION_VARIABLES::contains).count() > 1) {
             problems.add("two organizations in one path: " + entry);
         }
-        if (!variables.containsAll(entry.sharedObjects())) {
+        // M-02 catalog: the marker of a shared list is not a variable of the path
+        if (!variables.containsAll(entry.sharedObjects().stream().filter(name -> !name.equals(RouteEntry.SHARED_LIST)).toList())) {
             problems.add("sharedObject() names a variable the path does not have: " + entry);
         }
         if (entry.request() == null) {

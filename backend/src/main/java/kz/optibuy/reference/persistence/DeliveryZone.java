@@ -18,11 +18,23 @@ public class DeliveryZone {
     @Id
     private UUID id;
 
+    @Column(nullable = false, length = 32)
+    private String city;
+
     @Column(name = "name_ru", nullable = false, length = 200)
     private String nameRu;
 
     @Column(name = "name_kk", length = 200)
     private String nameKk;
+
+    @Column(name = "description_ru", length = 1000)
+    private String descriptionRu;
+
+    @Column(name = "description_kk", length = 1000)
+    private String descriptionKk;
+
+    @Column(name = "sort_order", nullable = false)
+    private int sortOrder;
 
     @Column(nullable = false)
     private boolean archived;
@@ -34,12 +46,28 @@ public class DeliveryZone {
         return id;
     }
 
+    public String getCity() {
+        return city;
+    }
+
     public String getNameRu() {
         return nameRu;
     }
 
     public String getNameKk() {
         return nameKk;
+    }
+
+    public String getDescriptionRu() {
+        return descriptionRu;
+    }
+
+    public String getDescriptionKk() {
+        return descriptionKk;
+    }
+
+    public int getSortOrder() {
+        return sortOrder;
     }
 
     public boolean isArchived() {

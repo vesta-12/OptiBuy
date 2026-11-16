@@ -1,0 +1,400 @@
+package kz.optibuy.catalog.service;
+
+import static kz.optibuy.identity.Permission.CATALOG_READ;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import kz.optibuy.catalog.persistence.Offer;
+import kz.optibuy.catalog.persistence.OfferRepository;
+import kz.optibuy.catalog.persistence.Product;
+import kz.optibuy.catalog.persistence.Product.ReviewStatus;
+import kz.optibuy.catalog.persistence.Product.StoredAttribute;
+import kz.optibuy.catalog.persistence.ProductRepository;
+import kz.optibuy.catalog.persistence.ProductSearch;
+import kz.optibuy.catalog.persistence.ProductSearch.Found;
+import kz.optibuy.catalog.persistence.ProductSearch.Order;
+import kz.optibuy.catalog.persistence.ProductSearch.ProductFilter;
+import kz.optibuy.delivery.DeliveryCoverage;
+import kz.optibuy.identity.BranchRef;
+import kz.optibuy.identity.CafeBranches;
+import kz.optibuy.identity.OrganizationAccess;
+import kz.optibuy.reference.CategoryDirectory;
+import kz.optibuy.reference.CategoryRef;
+import kz.optibuy.reference.CategoryRef.AttributeDef;
+import kz.optibuy.reference.CategoryRef.AttributeType;
+import kz.optibuy.reference.CategoryRef.Option;
+import kz.optibuy.shared.api.ApiException;
+import kz.optibuy.shared.api.FieldValidationException;
+import kz.optibuy.shared.api.PageRequests;
+import kz.optibuy.shared.i18n.ApiLanguages;
+import kz.optibuy.shared.i18n.ApiMessages;
+import kz.optibuy.shared.measure.LocalizedText;
+import kz.optibuy.shared.measure.MeasureUnit;
+import kz.optibuy.shared.measure.Price;
+import kz.optibuy.shared.measure.Tri;
+import kz.optibuy.shared.money.Money;
+import kz.optibuy.supplier.SupplierDirectory;
+
+/**
+ * The product list and the product card of a café (F-CAT-01, F-CAT-02; C-02, C-03).
+ * <p>
+ * Every method starts with the access check. What a café sees is decided here and in the queries, not in the screen:
+ * <ul>
+ *   <li>products that are not archived and are {@code VERIFIED}, or {@code UNREVIEWED} with a creator whose profile is
+ *       published; a hidden product is "not found", like a missing one;</li>
+ *   <li>offers that are published, from a published supplier, and public or from this café's own private price list.
+ *       Another café's private offer is never counted.</li>
+ * </ul>
+ * Unknown prices never count towards "from …" and are never zero.
+ */
+@Service
+public class CatalogProducts {
+
+    static final int MAX_QUERY_LENGTH = 200;
+    static final int MAX_ATTRIBUTE_VALUE_LENGTH = 200;
+
+    private static final Pattern ATTRIBUTE_KEY = Pattern.compile("[a-z][a-z0-9_]{0,63}");
+    private static final Map<String, String> SORTABLE = Map.of("relevance", "relevance", "name", "name");
+
+    /** A product of the list, as in the contract ({@code ProductSummary}). Texts are in the language of the request. */
+    public record ProductSummary(UUID id, String name, UUID categoryId, String categoryName, String brand,
+            List<AttributeValue> attributes, MeasureUnit baseUnit, String imageUrl, ReviewStatus reviewStatus,
+            boolean isDemo, Offers offers) {
+    }
+
+    /** The card of a product ({@code ProductDetail}): the summary and what the category says about its characteristics. */
+    public record ProductDetail(UUID id, String name, UUID categoryId, String categoryName, String brand,
+            List<AttributeValue> attributes, MeasureUnit baseUnit, String imageUrl, ReviewStatus reviewStatus,
+            boolean isDemo, Offers offers, String description, List<AttributeDefinition> attributeDefs) {
+    }
+
+    /** {@code inZoneCount} is {@code null} when no branch was asked about. */
+    public record Offers(int count, Integer inZoneCount, PriceFrom priceFrom, boolean hasPrivate) {
+    }
+
+    /** The lowest known price per unit of the product, and the offer it comes from. */
+    public record PriceFrom(Money amount, MeasureUnit per, UUID offerId) {
+    }
+
+    public record AttributeValue(String key, String name, String value, String display) {
+    }
+
+    public record AttributeDefinition(String key, String name, AttributeType type, String unit,
+            List<OptionLabel> options, boolean filterable, boolean matchRelevant) {
+    }
+
+    public record OptionLabel(String value, String label) {
+    }
+
+    /**
+     * What the user asked for. {@code attributes} maps a key to the values that are alternatives of each other.
+     * {@code onlyMySuppliers}: "my suppliers" belong to {@code relationships}, which the MVP week does not build
+     * (D-27), so the set is empty and so is the answer. TEMPORARY: when {@code relationships} arrives, the answer
+     * is the products that have an offer of a supplier on the café's list.
+     */
+    public record ProductQuery(String text, UUID categoryId, List<String> brands, Map<String, List<String>> attributes,
+            UUID branchId, boolean onlyWithOffers, boolean onlyMySuppliers) {
+    }
+
+    private final OrganizationAccess access;
+    private final CafeBranches cafes;
+    private final SupplierDirectory suppliers;
+    private final DeliveryCoverage delivery;
+    private final CategoryDirectory categories;
+    private final ProductSearch search;
+    private final ProductRepository products;
+    private final OfferRepository offers;
+    private final ApiMessages messages;
+
+    CatalogProducts(OrganizationAccess access, CafeBranches cafes, SupplierDirectory suppliers,
+            DeliveryCoverage delivery, CategoryDirectory categories, ProductSearch search, ProductRepository products,
+            OfferRepository offers, ApiMessages messages) {
+        this.access = access;
+        this.cafes = cafes;
+        this.suppliers = suppliers;
+        this.delivery = delivery;
+        this.categories = categories;
+        this.search = search;
+        this.products = products;
+        this.offers = offers;
+        this.messages = messages;
+    }
+
+    /**
+     * @throws ApiException 404 for an organization that is not the user's or not a café, and for a branch that is
+     *         not the café's; 403 without the permission; 400 {@code INVALID_SORT}
+     */
+    @Transactional(readOnly = true)
+    public Page<ProductSummary> list(UUID organizationId, UUID userId, ProductQuery query, Pageable pageable,
+            Locale language) {
+        access.require(organizationId, userId, CATALOG_READ);
+        cafes.requireCafe(organizationId);
+        BranchRef branch = query.branchId() == null ? null : cafes.requireBranch(organizationId, query.branchId());
+
+        String text = normalized(query.text());
+        Pageable page = PageRequests.restrictSort(pageable, SORTABLE, Sort.by(text == null ? "name" : "relevance"));
+        if (query.onlyMySuppliers()) {
+            return new PageImpl<>(List.of(), page, 0);
+        }
+        Set<UUID> published = suppliers.publishedIds();
+        Order order = order(page.getSort(), text != null);
+        Found found = search.find(new ProductFilter(organizationId, published, null, text, query.categoryId(),
+                nonBlank(query.brands()), checkedAttributes(query.attributes()), query.onlyWithOffers(), order,
+                ApiLanguages.KK.getLanguage().equals(language.getLanguage())), page);
+
+        List<ProductSummary> items = cards(found.ids(), organizationId, published, branch, language).stream()
+                .map(Card::summary).toList();
+        return new PageImpl<>(items, page, found.total());
+    }
+
+    /** @throws ApiException 404 for a product that is missing or hidden from cafés, with the same answer */
+    @Transactional(readOnly = true)
+    public ProductDetail get(UUID organizationId, UUID userId, UUID productId, UUID branchId, Locale language) {
+        access.require(organizationId, userId, CATALOG_READ);
+        cafes.requireCafe(organizationId);
+        BranchRef branch = branchId == null ? null : cafes.requireBranch(organizationId, branchId);
+
+        Set<UUID> published = suppliers.publishedIds();
+        // the same search as the list, narrowed to one id: one place decides what a café may see
+        Found found = search.find(new ProductFilter(organizationId, published, productId, null, null, List.of(),
+                Map.of(), false, Order.NAME_ASC, false), Pageable.ofSize(1));
+        if (found.ids().isEmpty()) {
+            throw ApiException.notFound("Product not found").withMessage("NOT_FOUND.product");
+        }
+        return cards(found.ids(), organizationId, published, branch, language).getFirst().detail();
+    }
+
+    private static Order order(Sort sort, boolean hasText) {
+        for (Sort.Order requested : sort) {
+            if (requested.getProperty().equals("relevance")) {
+                return hasText ? Order.RELEVANCE : Order.NAME_ASC;
+            }
+            if (requested.getProperty().equals("name")) {
+                return requested.isDescending() ? Order.NAME_DESC : Order.NAME_ASC;
+            }
+        }
+        return hasText ? Order.RELEVANCE : Order.NAME_ASC;
+    }
+
+    /** Lower case, ё as е and single spaces: what the generated {@code search_text} of a product looks like. */
+    private static String normalized(String text) {
+        if (text == null) {
+            return null;
+        }
+        String value = text.strip().toLowerCase(Locale.ROOT).replace('ё', 'е').replaceAll("\\s+", " ");
+        if (value.isEmpty()) {
+            return null;
+        }
+        if (value.length() > MAX_QUERY_LENGTH) {
+            throw new FieldValidationException("q", "VALIDATION.tooLong");
+        }
+        return value;
+    }
+
+    private static List<String> nonBlank(List<String> values) {
+        return values.stream().filter(value -> !value.isBlank()).map(String::strip).toList();
+    }
+
+    private static Map<String, List<String>> checkedAttributes(Map<String, List<String>> attributes) {
+        Map<String, List<String>> checked = new LinkedHashMap<>();
+        attributes.forEach((key, values) -> {
+            if (!ATTRIBUTE_KEY.matcher(key).matches()) {
+                throw new FieldValidationException("attr." + key, "VALIDATION.invalid");
+            }
+            List<String> clean = nonBlank(values);
+            if (clean.isEmpty() || clean.stream().anyMatch(value -> value.length() > MAX_ATTRIBUTE_VALUE_LENGTH)) {
+                throw new FieldValidationException("attr." + key, "VALIDATION.invalid");
+            }
+            checked.put(key, clean);
+        });
+        return checked;
+    }
+
+    // ------------------------------------------------------------------------------------------ building the answer
+
+    private List<Card> cards(List<UUID> ids, UUID organizationId, Set<UUID> published, BranchRef branch, Locale language) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, Product> byId = new HashMap<>();
+        products.findAllById(ids).forEach(product -> byId.put(product.getId(), product));
+        Map<UUID, CategoryRef> categoryById = categories.findAll(
+                byId.values().stream().map(Product::getCategoryId).collect(java.util.stream.Collectors.toSet()));
+
+        Map<UUID, List<Offer>> offersByProduct = visibleOffers(ids, organizationId, published);
+        Map<UUID, Tri> coverage = branch == null ? null : delivery.coverage(
+                offersByProduct.values().stream().flatMap(Collection::stream).map(Offer::getSupplierId)
+                        .collect(java.util.stream.Collectors.toSet()), branch.deliveryZoneId());
+
+        List<Card> cards = new ArrayList<>();
+        for (UUID id : ids) {
+            Product product = byId.get(id);
+            cards.add(new Card(product, categoryById.get(product.getCategoryId()),
+                    offerStats(product, offersByProduct.getOrDefault(id, List.of()), coverage), language));
+        }
+        return cards;
+    }
+
+    private Map<UUID, List<Offer>> visibleOffers(List<UUID> productIds, UUID organizationId, Set<UUID> published) {
+        Map<UUID, List<Offer>> byProduct = new HashMap<>();
+        if (published.isEmpty()) {
+            return byProduct;
+        }
+        for (Offer offer : offers.findVisible(productIds, published, organizationId)) {
+            byProduct.computeIfAbsent(offer.getProductId(), id -> new ArrayList<>()).add(offer);
+        }
+        return byProduct;
+    }
+
+    private static Offers offerStats(Product product, List<Offer> visible, Map<UUID, Tri> coverage) {
+        boolean hasPrivate = visible.stream().anyMatch(Offer::isPrivate);
+        Integer inZone = coverage == null ? null
+                : (int) visible.stream().filter(offer -> coverage.get(offer.getSupplierId()) == Tri.YES).count();
+        return new Offers(visible.size(), inZone, priceFrom(product.getBaseUnit(), visible), hasPrivate);
+    }
+
+    /**
+     * The lowest known price per unit of the product. An offer counts only when its price is known and the unit of its
+     * pack converts to the unit of the product (litres and millilitres, kilograms and grams): a price per bottle of
+     * a product counted in kilograms says nothing here. A price that comes out as zero after the conversion does not
+     * count either: a price is never zero.
+     */
+    private static PriceFrom priceFrom(MeasureUnit base, List<Offer> visible) {
+        PriceFrom best = null;
+        for (Offer offer : visible) {
+            Price price = offer.price();
+            if (price == null) {
+                continue;
+            }
+            Money perUnit;
+            try {
+                perUnit = price.perUnit(base, offer.pack(), RoundingMode.HALF_UP).map(Price::amount).orElse(null);
+            } catch (IllegalArgumentException differentUnits) {
+                continue;
+            }
+            if (perUnit == null || !perUnit.isPositive()) {
+                continue;
+            }
+            if (best == null || perUnit.compareTo(best.amount()) < 0
+                    || perUnit.compareTo(best.amount()) == 0 && offer.getId().compareTo(best.offerId()) < 0) {
+                best = new PriceFrom(perUnit, base, offer.getId());
+            }
+        }
+        return best;
+    }
+
+    /** A product with what is needed to show it: its category, its offers' summary and the language. */
+    private final class Card {
+
+        private final Product product;
+        private final CategoryRef category;
+        private final Offers offers;
+        private final Locale language;
+
+        Card(Product product, CategoryRef category, Offers offers, Locale language) {
+            this.product = product;
+            this.category = category;
+            this.offers = offers;
+            this.language = language;
+        }
+
+        ProductSummary summary() {
+            return new ProductSummary(product.getId(), name(), product.getCategoryId(), categoryName(), product.getBrand(),
+                    attributes(), product.getBaseUnit(), product.getImageUrl(), product.getReviewStatus(),
+                    product.isDemo(), offers);
+        }
+
+        ProductDetail detail() {
+            return new ProductDetail(product.getId(), name(), product.getCategoryId(), categoryName(), product.getBrand(),
+                    attributes(), product.getBaseUnit(), product.getImageUrl(), product.getReviewStatus(),
+                    product.isDemo(), offers, localized(product.getDescriptionRu(), product.getDescriptionKk()),
+                    definitions());
+        }
+
+        private String name() {
+            return localized(product.getNameRu(), product.getNameKk());
+        }
+
+        private String localized(String ru, String kk) {
+            if (ru == null) {
+                return null;
+            }
+            return new LocalizedText(ru, kk == null || kk.isBlank() ? null : kk).in(language);
+        }
+
+        private String categoryName() {
+            return category == null ? "" : category.name(language);
+        }
+
+        private List<AttributeValue> attributes() {
+            List<AttributeValue> values = new ArrayList<>();
+            for (StoredAttribute stored : product.getAttributes()) {
+                AttributeDef def = category == null ? null : category.attributeDef(stored.key());
+                values.add(new AttributeValue(stored.key(), def == null ? stored.key() : def.name().in(language),
+                        stored.value(), display(def, stored.value())));
+            }
+            return values;
+        }
+
+        private List<AttributeDefinition> definitions() {
+            if (category == null) {
+                return List.of();
+            }
+            return category.attributeDefs().stream().map(def -> new AttributeDefinition(def.key(), def.name().in(language),
+                    def.type(), def.unit(),
+                    def.type() == AttributeType.ENUM
+                            ? def.options().stream().map(o -> new OptionLabel(o.value(), o.label().in(language))).toList()
+                            : null,
+                    def.filterable(), def.matchRelevant())).toList();
+        }
+
+        /** «3,2 %» for a number with a unit, the label of an option, «да»/«нет» for a flag, a text as it is. */
+        private String display(AttributeDef def, String value) {
+            if (def == null || value == null) {
+                return value;
+            }
+            return switch (def.type()) {
+                case NUMBER -> number(def, value);
+                case ENUM -> {
+                    Option option = def.option(value);
+                    yield option == null ? value : option.label().in(language);
+                }
+                case BOOLEAN -> "true".equalsIgnoreCase(value) ? text("ATTRIBUTE.yes")
+                        : "false".equalsIgnoreCase(value) ? text("ATTRIBUTE.no") : value;
+                case TEXT -> value;
+            };
+        }
+
+        private String number(AttributeDef def, String value) {
+            String shown;
+            try {
+                shown = new BigDecimal(value).stripTrailingZeros().toPlainString().replace('.', ',');
+            } catch (NumberFormatException notANumber) {
+                return value;
+            }
+            return def.unit() == null || def.unit().isBlank() ? shown : shown + " " + def.unit();
+        }
+
+        private String text(String key) {
+            return messages.text(key, new Object[0], language).text();
+        }
+    }
+}

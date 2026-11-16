@@ -171,6 +171,79 @@ class ContractShapeTests extends IntegrationTestSupport {
                     return owner.client().delete("/api/organizations/" + org + "/members/"
                             + t.membershipIdOf(owner, org, owner.id()));
                 }),
+                fixture("identity/branches-list", HttpMethod.GET, ORG + "/branches", t -> {
+                    TestUser owner = t.registerAndLogin("shape-br-list");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    UUID zone = t.insertDeliveryZone("Shape zone " + UUID.randomUUID(), null, false);
+                    owner.client().post("/api/organizations/" + org + "/branches", Map.of("name", "Кафе на Абая",
+                            "address", Map.of("city", "ALMATY", "street", "ул. Абая", "building", "10",
+                                    "location", Map.of("lat", 43.2389, "lng", 76.9455)),
+                            "deliveryZoneId", zone, "contactName", "Айгерим С."));
+                    t.createBranch(owner, org, "Кафе в Самале");
+                    return owner.client().get("/api/organizations/" + org + "/branches?archived=false");
+                }),
+                fixture("identity/branches-list-empty", HttpMethod.GET, ORG + "/branches", t -> {
+                    TestUser owner = t.registerAndLogin("shape-br-empty");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    return owner.client().get("/api/organizations/" + org + "/branches");
+                }),
+                fixture("identity/branches-list-supplier-not-found", HttpMethod.GET, ORG + "/branches", t -> {
+                    TestUser owner = t.registerAndLogin("shape-br-supplier");
+                    UUID org = t.createOrganization(owner, "Supplier", "SUPPLIER");
+                    return owner.client().get("/api/organizations/" + org + "/branches");
+                }),
+                fixture("identity/branch-create", HttpMethod.POST, ORG + "/branches", t -> {
+                    TestUser owner = t.registerAndLogin("shape-br-create");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    t.createBranch(owner, org, "Первый");
+                    return owner.client().post("/api/organizations/" + org + "/branches", Map.of("name", "Кафе в Самале",
+                            "address", Map.of("city", "ALMATY", "street", "мкр. Самал-2", "building", "33",
+                                    "unit", "пом. 4")));
+                }),
+                fixture("identity/branch-update", HttpMethod.PATCH, ORG + "/branches/{branchId}", t -> {
+                    TestUser owner = t.registerAndLogin("shape-br-update");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    t.createBranch(owner, org, "Первый");
+                    UUID branch = t.createBranch(owner, org, "Второй");
+                    UUID zone = t.insertDeliveryZone("Shape zone " + UUID.randomUUID(), null, false);
+                    return owner.client().patch("/api/organizations/" + org + "/branches/" + branch,
+                            Map.of("deliveryZoneId", zone, "version", 0));
+                }),
+                fixture("identity/branch-update-default-false", HttpMethod.PATCH, ORG + "/branches/{branchId}", t -> {
+                    TestUser owner = t.registerAndLogin("shape-br-default-false");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    UUID branch = t.createBranch(owner, org, "Первый");
+                    return owner.client().patch("/api/organizations/" + org + "/branches/" + branch,
+                            Map.of("isDefault", false, "version", 0));
+                }),
+                fixture("identity/branch-archive", HttpMethod.POST, ORG + "/branches/{branchId}/archive", t -> {
+                    TestUser owner = t.registerAndLogin("shape-br-archive");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    t.createBranch(owner, org, "Первый");
+                    UUID branch = t.createBranch(owner, org, "Второй");
+                    return owner.client().post("/api/organizations/" + org + "/branches/" + branch + "/archive", null);
+                }),
+                fixture("identity/branch-archive-is-default", HttpMethod.POST, ORG + "/branches/{branchId}/archive", t -> {
+                    TestUser owner = t.registerAndLogin("shape-br-archive-default");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    UUID first = t.createBranch(owner, org, "Первый");
+                    t.createBranch(owner, org, "Второй");
+                    return owner.client().post("/api/organizations/" + org + "/branches/" + first + "/archive", null);
+                }),
+                fixture("identity/branch-archive-last-active", HttpMethod.POST, ORG + "/branches/{branchId}/archive", t -> {
+                    TestUser owner = t.registerAndLogin("shape-br-archive-last");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    UUID only = t.createBranch(owner, org, "Единственный");
+                    return owner.client().post("/api/organizations/" + org + "/branches/" + only + "/archive", null);
+                }),
+                fixture("identity/branch-restore", HttpMethod.POST, ORG + "/branches/{branchId}/restore", t -> {
+                    TestUser owner = t.registerAndLogin("shape-br-restore");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    t.createBranch(owner, org, "Первый");
+                    UUID branch = t.createBranch(owner, org, "Второй");
+                    owner.client().post("/api/organizations/" + org + "/branches/" + branch + "/archive", null);
+                    return owner.client().post("/api/organizations/" + org + "/branches/" + branch + "/restore", null);
+                }),
                 fixture("common/unauthenticated", HttpMethod.GET, "/api/auth/me", t -> t.newClient().get("/api/auth/me")),
                 fixture("common/validation-failed", HttpMethod.POST, "/api/organizations",
                         t -> t.registerAndLogin("shape-validation").client()

@@ -21,6 +21,7 @@ import kz.optibuy.identity.Permission;
 public final class RouteRegistry {
 
     private static final String ORGANIZATION = "/api/organizations/{organizationId}";
+    private static final String BRANCHES = ORGANIZATION + "/branches";
 
     public static final List<RouteEntry> ALL = List.of(
             // ------------------------------------------------------------ public
@@ -49,7 +50,22 @@ public final class RouteRegistry {
                     w -> RouteRequest.of("/api/organizations/" + w.organization + "/members",
                             Map.of("email", w.registeredEmail, "role", "MEMBER"))),
             RouteEntry.organization(DELETE, ORGANIZATION + "/members/{membershipId}", Permission.MEMBERS_MANAGE, 204,
-                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/members/" + w.removableMembership)));
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/members/" + w.removableMembership)),
+
+            // ------------------------------------------------------------ branches of a cafe
+            RouteEntry.organization(GET, BRANCHES, Permission.ORGANIZATION_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/branches?archived=false")),
+            RouteEntry.organization(POST, BRANCHES, Permission.BRANCHES_MANAGE, 201,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/branches",
+                            Map.of("name", "Новый филиал " + UUID.randomUUID(),
+                                    "address", Map.of("city", "ALMATY", "street", "ул. Абая", "building", "10")))),
+            RouteEntry.organization(PATCH, BRANCHES + "/{branchId}", Permission.BRANCHES_MANAGE, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/branches/" + w.branch(),
+                            Map.of("name", "Переименован " + UUID.randomUUID(), "version", w.branchVersion(w.branch())))),
+            RouteEntry.organization(POST, BRANCHES + "/{branchId}/archive", Permission.BRANCHES_MANAGE, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/branches/" + w.disposableBranch() + "/archive")),
+            RouteEntry.organization(POST, BRANCHES + "/{branchId}/restore", Permission.BRANCHES_MANAGE, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/branches/" + w.archivedBranch() + "/restore")));
 
     private RouteRegistry() {
     }

@@ -68,6 +68,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return handleExceptionInternal(ex, problem, headers, ex.getStatus(), request);
     }
 
+    @ExceptionHandler(FieldValidationException.class)
+    ResponseEntity<Object> handleFieldValidation(FieldValidationException ex, WebRequest request) {
+        List<ApiFieldError> errors = List.of(new ApiFieldError(ex.getField(), text(ex.getMessageKey()).text()));
+        return validationFailed(ex, errors, new HttpHeaders(), request);
+    }
+
     /** Only reachable when an access check is thrown from inside a controller or service. */
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<Object> handleAccessDenied(AccessDeniedException ex, WebRequest request) {

@@ -33,6 +33,11 @@ public final class DatabaseState {
         this.jdbc = jdbc;
     }
 
+    /** For a world that needs a row no API creates yet (M-02 catalog: products are seeded by SQL). */
+    public JdbcTemplate jdbc() {
+        return jdbc;
+    }
+
     public String fingerprint() {
         List<String> tables = jdbc.queryForList("""
                 select table_name from information_schema.tables

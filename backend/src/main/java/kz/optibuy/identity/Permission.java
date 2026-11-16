@@ -10,5 +10,7 @@ public enum Permission {
     ORGANIZATION_UPDATE,
     MEMBERS_READ,
     MEMBERS_MANAGE,
-    BRANCHES_MANAGE
+    BRANCHES_MANAGE,
+    // M-02 catalog: reading the product catalog (every café role)
+    CATALOG_READ
 }

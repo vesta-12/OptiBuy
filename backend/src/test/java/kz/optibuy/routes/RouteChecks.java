@@ -71,7 +71,7 @@ public final class RouteChecks {
     }
 
     private void publicRoute() {
-        RouteWorld world = new RouteWorld(transport);
+        RouteWorld world = new RouteWorld(transport, database);
         succeeds("positive control, no session", world.anonymous(), request(world), world, Set.of(), Set.of());
         if (entry.changesState()) {
             csrfRefused(world.anonymous(), world);
@@ -79,7 +79,7 @@ public final class RouteChecks {
     }
 
     private void authenticatedRoute() {
-        RouteWorld world = new RouteWorld(transport);
+        RouteWorld world = new RouteWorld(transport, database);
         RouteRequest request = request(world);
         // the outsider is logged in like anyone else, and nothing of the other organization is theirs
         succeeds("positive control, logged in", world.outsider, request, world, world.victimMarkers(), world.outsiderMarkers());
@@ -104,12 +104,12 @@ public final class RouteChecks {
 
         // each allowed role in a world of its own: a positive control can use up its object
         for (MembershipRole role : allowed) {
-            RouteWorld world = new RouteWorld(transport);
+            RouteWorld world = new RouteWorld(transport, database);
             RouteRequest request = organizationRequest(world);
             succeeds("positive control, " + role, world.withRole(role), request, world, world.outsiderMarkers(), world.victimMarkers());
         }
 
-        RouteWorld world = new RouteWorld(transport);
+        RouteWorld world = new RouteWorld(transport, database);
         RouteRequest request = organizationRequest(world);
 
         refused("no session", world.anonymous(), request, Csrf.VALID, 401, "UNAUTHENTICATED", false, world);
@@ -206,6 +206,9 @@ public final class RouteChecks {
 
     /** A list without the objects of this check says nothing about whose objects it shows. */
     private void listHoldsTheObjectsOfThisCheck(String scenario, Answer answer, Set<String> theirs) {
+        if (entry.sharedObjects().contains(RouteEntry.SHARED_LIST)) {
+            return; // M-02 catalog: the list belongs to nobody
+        }
         if (answer.body().contains("\"items\":") && theirs.stream().noneMatch(answer.body()::contains)) {
             throw new AssertionError(entry + ": " + scenario + ": the list does not hold the objects of this check, "
                     + "so finding nothing foreign in it proves nothing: " + answer.body());

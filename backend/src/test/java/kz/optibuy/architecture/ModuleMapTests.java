@@ -28,12 +28,13 @@ class ModuleMapTests {
     private static Map<String, Set<String>> allowed() {
         Map<String, Set<String>> map = new LinkedHashMap<>();
         map.put("shared", Set.of());
-        map.put("reference", Set.of("shared"));
-        map.put("identity", Set.of("reference", "shared"));
+        map.put("staff", Set.of("shared"));
+        map.put("reference", Set.of("staff", "shared"));
+        map.put("identity", Set.of("reference", "staff", "shared"));
         map.put("files", Set.of("identity", "shared"));
-        map.put("supplier", Set.of("identity", "reference", "files", "shared"));
+        map.put("supplier", Set.of("identity", "reference", "files", "staff", "shared"));
         map.put("delivery", Set.of("identity", "supplier", "reference", "shared"));
-        map.put("catalog", Set.of("identity", "supplier", "delivery", "reference", "files", "shared"));
+        map.put("catalog", Set.of("identity", "supplier", "delivery", "reference", "files", "staff", "shared"));
         map.put("relationships", Set.of("identity", "supplier", "catalog", "delivery", "reference", "shared"));
         map.put("optimization", Set.of("shared"));
         map.put("procurement", Set.of("identity", "supplier", "catalog", "delivery", "relationships", "reference",
@@ -70,9 +71,9 @@ class ModuleMapTests {
     }
 
     @Test
-    void procurementMayUseEverythingExceptFiles() {
+    void procurementMayUseEverythingExceptFilesAndStaff() {
         Set<String> others = new HashSet<>(ALLOWED.keySet());
-        others.removeAll(List.of("procurement", "files"));
+        others.removeAll(List.of("procurement", "files", "staff"));
 
         assertThat(ALLOWED.get("procurement")).isEqualTo(others);
     }

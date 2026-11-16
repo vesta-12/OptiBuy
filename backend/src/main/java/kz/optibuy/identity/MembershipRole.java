@@ -1,5 +1,6 @@
 package kz.optibuy.identity;
 
+import static kz.optibuy.identity.Permission.BRANCHES_MANAGE;
 import static kz.optibuy.identity.Permission.MEMBERS_MANAGE;
 import static kz.optibuy.identity.Permission.MEMBERS_READ;
 import static kz.optibuy.identity.Permission.ORGANIZATION_READ;
@@ -12,7 +13,7 @@ import java.util.Set;
 /** The role of a user in one organization and the permissions it grants. */
 public enum MembershipRole {
 
-    OWNER(EnumSet.of(ORGANIZATION_READ, ORGANIZATION_UPDATE, MEMBERS_READ, MEMBERS_MANAGE)),
+    OWNER(EnumSet.of(ORGANIZATION_READ, ORGANIZATION_UPDATE, MEMBERS_READ, MEMBERS_MANAGE, BRANCHES_MANAGE)),
     MEMBER(EnumSet.of(ORGANIZATION_READ, MEMBERS_READ));
 
     private final Set<Permission> permissions;

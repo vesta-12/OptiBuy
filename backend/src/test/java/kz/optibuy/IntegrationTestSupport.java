@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -25,6 +26,9 @@ public abstract class IntegrationTestSupport {
 
     @Autowired
     protected JsonMapper json;
+
+    @Autowired
+    protected JdbcTemplate jdbc;
 
     protected ApiClient newClient() {
         return new ApiClient(mockMvc, json);
@@ -49,6 +53,22 @@ public abstract class IntegrationTestSupport {
     /** Creates an organization as the user and returns its id. */
     protected UUID createOrganization(TestUser owner, String name, String type) throws Exception {
         ResultActions created = owner.client().post("/api/organizations", Map.of("name", name, "type", type));
+        created.andExpect(status().isCreated());
+        return UUID.fromString(JsonPath.read(created.andReturn().getResponse().getContentAsString(), "$.id"));
+    }
+
+    /** Inserts a delivery zone (the dictionary has no API yet). The Russian name must be unique in the database. */
+    protected UUID insertDeliveryZone(String nameRu, String nameKk, boolean archived) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("insert into delivery_zone (id, city, name_ru, name_kk, archived, created_at, updated_at, version) "
+                + "values (?, 'ALMATY', ?, ?, ?, now(), now(), 0)", id, nameRu, nameKk, archived);
+        return id;
+    }
+
+    /** A branch with only the required fields; returns its id. */
+    protected UUID createBranch(TestUser owner, UUID organizationId, String name) throws Exception {
+        ResultActions created = owner.client().post("/api/organizations/" + organizationId + "/branches",
+                Map.of("name", name, "address", Map.of("city", "ALMATY", "street", "ул. Абая", "building", "10")));
         created.andExpect(status().isCreated());
         return UUID.fromString(JsonPath.read(created.andReturn().getResponse().getContentAsString(), "$.id"));
     }

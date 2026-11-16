@@ -46,6 +46,10 @@ public final class RouteWorld {
     /** Registered, in no organization. */
     public final String registeredEmail;
 
+    private UUID branch;
+    private UUID disposableBranch;
+    private UUID archivedBranch;
+
     private final Map<MembershipRole, Session> roles = new EnumMap<>(MembershipRole.class);
     private final String organizationName = "Route Org " + UUID.randomUUID();
     private final String outsiderOrganizationName = "Route Outsider Org " + UUID.randomUUID();
@@ -120,6 +124,48 @@ public final class RouteWorld {
     public long organizationVersion() {
         Answer answer = require(owner.call(HttpMethod.GET, "/api/organizations/" + organization, null, Csrf.VALID), 200);
         return ((Number) JsonPath.read(answer.body(), "$.version")).longValue();
+    }
+
+    /** The first branch of the organization, so its default one. Made on first use: most routes do not need it. */
+    public UUID branch() {
+        if (branch == null) {
+            branch = createBranch("Route Branch " + UUID.randomUUID());
+        }
+        return branch;
+    }
+
+    /** An active branch that is not the default one, for a route that archives. */
+    public UUID disposableBranch() {
+        if (disposableBranch == null) {
+            branch();
+            disposableBranch = createBranch("Route Disposable Branch " + UUID.randomUUID());
+        }
+        return disposableBranch;
+    }
+
+    /** An archived branch, for a route that restores. */
+    public UUID archivedBranch() {
+        if (archivedBranch == null) {
+            branch();
+            archivedBranch = createBranch("Route Archived Branch " + UUID.randomUUID());
+            require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/branches/" + archivedBranch + "/archive",
+                    null, Csrf.VALID), 200);
+        }
+        return archivedBranch;
+    }
+
+    /** The version a real client would have read. */
+    public long branchVersion(UUID branchId) {
+        Answer answer = require(owner.call(HttpMethod.GET, "/api/organizations/" + organization + "/branches", null, Csrf.VALID), 200);
+        java.util.List<Number> versions = JsonPath.read(answer.body(), "$[?(@.id=='" + branchId + "')].version");
+        return versions.getFirst().longValue();
+    }
+
+    private UUID createBranch(String name) {
+        Answer created = require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/branches",
+                Map.of("name", name, "address", Map.of("city", "ALMATY", "street", "ул. Проверки", "building", "1")),
+                Csrf.VALID), 201);
+        return UUID.fromString(JsonPath.read(created.body(), "$.id"));
     }
 
     private Person register() {

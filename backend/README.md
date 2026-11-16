@@ -105,6 +105,17 @@ Errors come in Russian or Kazakh (an unreviewed draft) by `Accept-Language`, Rus
 
 Integration tests use PostgreSQL 18 from Testcontainers (one shared container per run, plus one more for the migration tests in `FreshDatabase`; pools are kept small, see `TestcontainersConfiguration`) with the production Flyway migrations, and go through the real filter chain with a real session cookie and CSRF token. If Testcontainers cannot reach Docker, fix Docker instead of skipping the tests.
 
+## Granting an operator
+
+For the pilot an operator is granted by SQL (`D-27`); there is no API for it. The user has to be registered first.
+
+```sql
+INSERT INTO staff_member (user_id, role, created_at)
+SELECT id, 'OPERATOR', now() FROM user_account WHERE email = 'operator@example.com';
+```
+
+The e-mail is stored lower-case. To revoke: `DELETE FROM staff_member WHERE user_id = (SELECT id FROM user_account WHERE email = 'operator@example.com');`. `GET /api/auth/me` then returns `staffRole` `OPERATOR` or `null`; a session that is already open sees the change on the next request.
+
 ## Docker image
 
 ```bash

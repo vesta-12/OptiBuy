@@ -33,6 +33,7 @@ import kz.optibuy.identity.service.OrganizationService;
 import kz.optibuy.shared.api.ApiException;
 import kz.optibuy.shared.ratelimit.ClientAddress;
 import kz.optibuy.shared.ratelimit.RateLimiter;
+import kz.optibuy.staff.StaffAccess;
 
 /**
  * Registration, session login and the current user. Logout is not here: it is
@@ -54,6 +55,7 @@ class AuthController {
 
     private final AccountService accounts;
     private final OrganizationService organizations;
+    private final StaffAccess staffAccess;
     private final AuthenticationManager authenticationManager;
     private final SessionAuthenticationStrategy sessionAuthenticationStrategy;
     private final SecurityContextRepository securityContextRepository;
@@ -66,10 +68,11 @@ class AuthController {
             SecurityContextHolder.getContextHolderStrategy();
 
     AuthController(AccountService accounts, OrganizationService organizations,
-            AuthenticationManager authenticationManager, SessionAuthenticationStrategy sessionAuthenticationStrategy,
+            StaffAccess staffAccess, AuthenticationManager authenticationManager, SessionAuthenticationStrategy sessionAuthenticationStrategy,
             SecurityContextRepository securityContextRepository, RateLimiter rateLimiter, ClientAddress clientAddress) {
         this.accounts = accounts;
         this.organizations = organizations;
+        this.staffAccess = staffAccess;
         this.authenticationManager = authenticationManager;
         this.sessionAuthenticationStrategy = sessionAuthenticationStrategy;
         this.securityContextRepository = securityContextRepository;
@@ -123,6 +126,7 @@ class AuthController {
 
     @GetMapping("/me")
     MeResponse me(@AuthenticationPrincipal AuthenticatedUser user) {
-        return MeResponse.of(user, organizations.allForUser(user.id()));
+        return MeResponse.of(user, organizations.allForUser(user.id()),
+                staffAccess.roleOf(user.id()).orElse(null));
     }
 }

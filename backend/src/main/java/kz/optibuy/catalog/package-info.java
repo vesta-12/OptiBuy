@@ -19,7 +19,7 @@
  * <p>
  * Not implemented yet. The detailed contract is in {@code docs/architecture/backend.md}.
  */
-@ApplicationModule(displayName = "Catalog", allowedDependencies = {"identity", "supplier", "delivery", "reference", "files", "shared"})
+@ApplicationModule(displayName = "Catalog", allowedDependencies = {"identity", "supplier", "delivery", "reference", "files", "staff", "shared"})
 package kz.optibuy.catalog;
 
 import org.springframework.modulith.ApplicationModule;

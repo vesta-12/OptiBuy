@@ -10,7 +10,7 @@
  * <p>
  * Not implemented yet. See {@code docs/architecture/backend-plan.md} (section 3.2) and {@code docs/api/}.
  */
-@ApplicationModule(displayName = "Supplier", allowedDependencies = {"identity", "reference", "files", "shared"})
+@ApplicationModule(displayName = "Supplier", allowedDependencies = {"identity", "reference", "files", "staff", "shared"})
 package kz.optibuy.supplier;
 
 import org.springframework.modulith.ApplicationModule;

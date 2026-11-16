@@ -289,6 +289,69 @@ class ContractShapeTests extends IntegrationTestSupport {
                     CatalogSeed seed = t.seedCatalog();
                     return seed.owner().client().get(seed.productsUrl() + "?sort=price");
                 }),
+                // M-03 café catalog: offers and suppliers
+                fixture("catalog/product-offers-page", HttpMethod.GET, ORG + "/catalog/products/{productId}/offers", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.productsUrl() + "/" + seed.product() + "/offers?branchId=" + seed.branch());
+                }),
+                fixture("catalog/product-offers-empty", HttpMethod.GET, ORG + "/catalog/products/{productId}/offers", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.productsUrl() + "/" + seed.product() + "/offers?onlyMySuppliers=true");
+                }),
+                fixture("catalog/error-not-found-product-offers", HttpMethod.GET, ORG + "/catalog/products/{productId}/offers", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.productsUrl() + "/" + UUID.randomUUID() + "/offers");
+                }),
+                fixture("catalog/offer-detail", HttpMethod.GET, ORG + "/catalog/offers/{offerId}", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.catalogUrl() + "/offers/" + t.offerOf(seed, false) + "?branchId=" + seed.branch());
+                }),
+                fixture("catalog/offer-detail-unknown-price", HttpMethod.GET, ORG + "/catalog/offers/{offerId}", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.catalogUrl() + "/offers/" + t.offerOf(seed, true));
+                }),
+                fixture("catalog/error-not-found-offer", HttpMethod.GET, ORG + "/catalog/offers/{offerId}", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.catalogUrl() + "/offers/" + UUID.randomUUID());
+                }),
+                fixture("catalog/suppliers-page", HttpMethod.GET, ORG + "/catalog/suppliers", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.catalogUrl() + "/suppliers?branchId=" + seed.branch());
+                }),
+                fixture("catalog/suppliers-page-empty", HttpMethod.GET, ORG + "/catalog/suppliers", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.catalogUrl() + "/suppliers?q=zq" + UUID.randomUUID().toString().replace("-", ""));
+                }),
+                fixture("catalog/supplier-profile", HttpMethod.GET, ORG + "/catalog/suppliers/{supplierId}", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    UUID supplier = t.supplierOf(seed);
+                    t.describeSupplier(seed, supplier);
+                    return seed.owner().client().get(seed.catalogUrl() + "/suppliers/" + supplier + "?branchId=" + seed.branch());
+                }),
+                fixture("catalog/supplier-profile-unknown-terms", HttpMethod.GET, ORG + "/catalog/suppliers/{supplierId}", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    UUID bare = UUID.randomUUID();
+                    t.jdbc.update("insert into supplier (id, name, published_at, source_kind, created_at, updated_at, version) "
+                            + "values (?, 'ИП Сочные грядки', now(), 'OPERATOR', now(), now(), 0)", bare);
+                    return seed.owner().client().get(seed.catalogUrl() + "/suppliers/" + bare + "?branchId=" + seed.branch());
+                }),
+                fixture("catalog/error-not-found-supplier", HttpMethod.GET, ORG + "/catalog/suppliers/{supplierId}", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.catalogUrl() + "/suppliers/" + UUID.randomUUID());
+                }),
+                fixture("catalog/supplier-offers-page", HttpMethod.GET, ORG + "/catalog/suppliers/{supplierId}/offers", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.catalogUrl() + "/suppliers/" + t.supplierOf(seed) + "/offers?branchId=" + seed.branch());
+                }),
+                fixture("catalog/supplier-offers-empty", HttpMethod.GET, ORG + "/catalog/suppliers/{supplierId}/offers", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.catalogUrl() + "/suppliers/" + t.supplierOf(seed) + "/offers?q=zq"
+                            + UUID.randomUUID().toString().replace("-", ""));
+                }),
+                fixture("catalog/supplier-documents-empty", HttpMethod.GET, ORG + "/catalog/suppliers/{supplierId}/documents", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.catalogUrl() + "/suppliers/" + t.supplierOf(seed) + "/documents");
+                }),
                 // M-03 supplier: the profile and the delivery terms of the cabinet
                 fixture("supplier/profile-unpublished", HttpMethod.GET, SUPPLIER_PROFILE, t -> {
                     SupplierSeed seed = t.seedSupplier();
@@ -446,6 +509,39 @@ class ContractShapeTests extends IntegrationTestSupport {
         String productsUrl() {
             return "/api/organizations/" + org + "/catalog/products";
         }
+
+        String catalogUrl() { // M-03 café catalog
+            return "/api/organizations/" + org + "/catalog";
+        }
+    }
+
+    /** M-03 café catalog: the supplier of the seeded offers. */
+    private UUID supplierOf(CatalogSeed seed) {
+        return jdbc.queryForObject("select supplier_id from offer where product_id = ? limit 1", UUID.class, seed.product());
+    }
+
+    /** M-03 café catalog: an offer of the seeded product, the one with an unknown price or the one with a known price. */
+    private UUID offerOf(CatalogSeed seed, boolean unknownPrice) {
+        return jdbc.queryForObject("select id from offer where product_id = ? and (price_amount is null) = ? limit 1", UUID.class,
+                seed.product(), unknownPrice);
+    }
+
+    /**
+     * M-03 café catalog: fills in the profile and the delivery terms of the seeded supplier the way the contract shows them:
+     * free from a threshold, a minimum order, contacts, a category. The comparison takes the first element of the fixture's
+     * list for every element of the real one, and the cost rule is a union, so the zone is a {@code FREE_FROM}.
+     */
+    private void describeSupplier(CatalogSeed seed, UUID supplier) {
+        jdbc.update("update supplier set legal_name = 'ТОО Алатау Молоко', bin = '123456789012', description_ru = 'Молочная продукция', "
+                + "verification_status = 'VERIFIED', source_kind = 'SUPPLIER', contacts = cast(? as jsonb) where id = ?",
+                "[{\"kind\":\"WHATSAPP\",\"value\":\"+77010000001\",\"label\":\"Отдел продаж\",\"preferred\":true}]", supplier);
+        jdbc.update("insert into supplier_category (supplier_id, category_id) values (?, ?)", supplier, seed.category());
+        jdbc.update("update delivery_terms set min_order_kind = 'AMOUNT', min_order_amount = 15000, min_order_currency = 'KZT', "
+                + "min_order_includes_delivery = 'NO', notes_ru = 'Доставка по будням', source_kind = 'SUPPLIER' where supplier_id = ?",
+                supplier);
+        jdbc.update("update delivery_zone_terms set cost_kind = 'FREE_FROM', threshold_amount = 30000, otherwise_amount = 2000, "
+                + "currency = 'KZT', lead_time_days = 1, delivery_days = array['MON', 'WED']::varchar(3)[], cutoff_time = '14:00' "
+                + "where supplier_id = ?", supplier);
     }
 
     private CatalogSeed seedCatalog() throws Exception {

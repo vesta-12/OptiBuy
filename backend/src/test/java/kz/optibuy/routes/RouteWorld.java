@@ -62,6 +62,8 @@ public final class RouteWorld {
     private final String organizationType;
     private UUID catalogProduct;
     private UUID deliveryZone; // M-03 supplier
+    private UUID catalogSupplier; // M-03 café catalog
+    private UUID catalogOffer; // M-03 café catalog
 
     public RouteWorld(RouteTransport transport) {
         this(transport, null);
@@ -188,6 +190,38 @@ public final class RouteWorld {
                     + "values (?, ?, ?, 'L', now(), now(), 0)", catalogProduct, category, "Route product " + catalogProduct);
         }
         return catalogProduct;
+    }
+
+    /** M-03 café catalog: a supplier whose profile is published, made by SQL once per world. */
+    public UUID catalogSupplier() {
+        if (catalogSupplier == null) {
+            requireDatabase();
+            catalogSupplier = UUID.randomUUID();
+            database.jdbc().update("insert into supplier (id, name, published_at, source_kind, created_at, updated_at, version) "
+                    + "values (?, ?, now(), 'OPERATOR', now(), now(), 0)", catalogSupplier, "Route supplier " + catalogSupplier);
+        }
+        return catalogSupplier;
+    }
+
+    /** M-03 café catalog: a public offer of {@link #catalogSupplier()} for {@link #catalogProduct()}. */
+    public UUID catalogOffer() {
+        if (catalogOffer == null) {
+            UUID supplier = catalogSupplier();
+            UUID product = catalogProduct();
+            catalogOffer = UUID.randomUUID();
+            database.jdbc().update("insert into offer (id, supplier_id, product_id, title, pack_kind, pack_inner_count, "
+                    + "pack_content_value, pack_content_unit, price_amount, price_currency, price_per, price_status, status, "
+                    + "visibility, source_kind, created_at, updated_at, version) values (?, ?, ?, 'Route offer', 'BOX', 1, 1, 'L', "
+                    + "1000, 'KZT', 'PACK', 'FROM_SOURCE', 'PUBLISHED', 'PUBLIC', 'SUPPLIER', now(), now(), 0)",
+                    catalogOffer, supplier, product);
+        }
+        return catalogOffer;
+    }
+
+    private void requireDatabase() {
+        if (database == null) {
+            throw new IllegalStateException("This world has no database access: use RouteWorld(transport, database)");
+        }
     }
 
     /**

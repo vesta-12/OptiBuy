@@ -24,6 +24,7 @@ public final class RouteRegistry {
     private static final String ORGANIZATION = "/api/organizations/{organizationId}";
     private static final String BRANCHES = ORGANIZATION + "/branches";
     private static final String CATALOG_PRODUCTS = ORGANIZATION + "/catalog/products"; // M-02 catalog
+    private static final String CATALOG = ORGANIZATION + "/catalog"; // M-03 café catalog
     private static final String SUPPLIER_PROFILE = "/api/organizations/{supplierOrgId}/supplier/profile"; // M-03 supplier cabinet
     private static final String SUPPLIER_DELIVERY_TERMS = "/api/organizations/{supplierOrgId}/supplier/delivery-terms"; // M-03 supplier cabinet
 
@@ -83,6 +84,27 @@ public final class RouteRegistry {
             RouteEntry.organization(GET, CATALOG_PRODUCTS + "/{productId}", Permission.CATALOG_READ, 200,
                     w -> RouteRequest.of("/api/organizations/" + w.organization + "/catalog/products/" + w.catalogProduct()
                             + "?branchId=" + w.branch())).sharedObject("productId"),
+
+            // ------------------------------------------------------------ M-03 café catalog: offers and suppliers
+            // Offers, suppliers and their lists belong to nobody (a shared catalog; the café's own private offers are in
+            // CatalogOffersApiTests); the branch in the query is the café's own and has a test of its own.
+            RouteEntry.organization(GET, CATALOG_PRODUCTS + "/{productId}/offers", Permission.CATALOG_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/catalog/products/" + w.catalogProduct()
+                            + "/offers?branchId=" + w.branch())).sharedList().sharedObject("productId"),
+            RouteEntry.organization(GET, CATALOG + "/offers/{offerId}", Permission.CATALOG_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/catalog/offers/" + w.catalogOffer()
+                            + "?branchId=" + w.branch())).sharedObject("offerId"),
+            RouteEntry.organization(GET, CATALOG + "/suppliers", Permission.CATALOG_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/catalog/suppliers?branchId=" + w.branch())).sharedList(),
+            RouteEntry.organization(GET, CATALOG + "/suppliers/{supplierId}", Permission.CATALOG_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/catalog/suppliers/" + w.catalogSupplier()
+                            + "?branchId=" + w.branch())).sharedObject("supplierId"),
+            RouteEntry.organization(GET, CATALOG + "/suppliers/{supplierId}/offers", Permission.CATALOG_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/catalog/suppliers/" + w.catalogSupplier()
+                            + "/offers?branchId=" + w.branch())).sharedList().sharedObject("supplierId"),
+            RouteEntry.organization(GET, CATALOG + "/suppliers/{supplierId}/documents", Permission.CATALOG_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/catalog/suppliers/" + w.catalogSupplier()
+                            + "/documents")).sharedObject("supplierId"),
 
             // ------------------------------------------------------------ M-03 supplier cabinet
             // The world of these routes is a supplier organization (RouteChecks). The first read makes the profile, so a

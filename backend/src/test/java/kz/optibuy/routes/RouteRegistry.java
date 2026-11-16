@@ -27,6 +27,8 @@ public final class RouteRegistry {
     private static final String CATALOG = ORGANIZATION + "/catalog"; // M-03 café catalog
     private static final String SUPPLIER_PROFILE = "/api/organizations/{supplierOrgId}/supplier/profile"; // M-03 supplier cabinet
     private static final String SUPPLIER_DELIVERY_TERMS = "/api/organizations/{supplierOrgId}/supplier/delivery-terms"; // M-03 supplier cabinet
+    private static final String SUPPLIER_OFFERS = "/api/organizations/{supplierOrgId}/supplier/offers"; // M-03 supplier offers
+    private static final String SUPPLIER_OFFER = SUPPLIER_OFFERS + "/{offerId}"; // M-03 supplier offers
 
     public static final List<RouteEntry> ALL = List.of(
             // ------------------------------------------------------------ public
@@ -127,7 +129,43 @@ public final class RouteRegistry {
                     w -> RouteRequest.of("/api/organizations/" + w.organization + "/supplier/delivery-terms",
                             Map.of("zones", List.of(Map.of("zoneId", w.deliveryZone(), "cost", Map.of("kind", "UNKNOWN"))),
                                     "minimumOrder", Map.of("kind", "NONE"),
-                                    "version", w.deliveryTermsVersion()))));
+                                    "version", w.deliveryTermsVersion()))),
+
+            // ------------------------------------------------------------ M-03 supplier offers
+            // A write that changes nothing fails the check, so the bulk routes work on an offer made for the request;
+            // publishing needs a verified supplier, so the world is verified first.
+            RouteEntry.organization(GET, SUPPLIER_OFFERS, Permission.SUPPLIER_DATA_READ, 200,
+                    w -> {
+                        w.supplierOffer();
+                        return RouteRequest.of("/api/organizations/" + w.organization
+                                + "/supplier/offers?page=0&size=100&sort=priceUpdatedAt,desc");
+                    }),
+            RouteEntry.organization(POST, SUPPLIER_OFFERS, Permission.CATALOG_MANAGE, 201,
+                    w -> {
+                        w.supplierProfileVersion();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/supplier/offers", w.offerBody());
+                    }),
+            RouteEntry.organization(GET, SUPPLIER_OFFER, Permission.SUPPLIER_DATA_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/supplier/offers/" + w.supplierOffer())),
+            RouteEntry.organization(PATCH, SUPPLIER_OFFER, Permission.CATALOG_MANAGE, 200,
+                    w -> {
+                        UUID offer = w.supplierOffer();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/supplier/offers/" + offer,
+                                Map.of("title", "Route offer " + w.organization + " " + UUID.randomUUID(),
+                                        "version", w.offerVersion(offer)));
+                    }),
+            RouteEntry.organization(POST, SUPPLIER_OFFERS + "/publish", Permission.CATALOG_MANAGE, 200,
+                    w -> {
+                        w.verifySupplier();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/supplier/offers/publish",
+                                Map.of("offerIds", List.of(w.newSupplierOffer())));
+                    }),
+            RouteEntry.organization(POST, SUPPLIER_OFFERS + "/archive", Permission.CATALOG_MANAGE, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/supplier/offers/archive",
+                            Map.of("offerIds", List.of(w.newSupplierOffer())))),
+            RouteEntry.organization(POST, SUPPLIER_OFFERS + "/confirm-actuality", Permission.CATALOG_MANAGE, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/supplier/offers/confirm-actuality",
+                            Map.of("offerIds", List.of(w.newSupplierOffer())))));
 
     private RouteRegistry() {
     }

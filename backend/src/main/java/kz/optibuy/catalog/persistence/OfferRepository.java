@@ -2,13 +2,15 @@ package kz.optibuy.catalog.persistence;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface OfferRepository extends JpaRepository<Offer, UUID> {
+public interface OfferRepository extends JpaRepository<Offer, UUID>, JpaSpecificationExecutor<Offer> {
 
     /**
      * The offers of the products that a café may see: published, from a published supplier, and either public or
@@ -26,4 +28,12 @@ public interface OfferRepository extends JpaRepository<Offer, UUID> {
     List<Offer> findVisible(@Param("productIds") Collection<UUID> productIds,
             @Param("publishedSupplierIds") Collection<UUID> publishedSupplierIds,
             @Param("organizationId") UUID organizationId);
+
+    /** One public offer of this supplier, whatever its status; a private price list of a café is never the supplier's. */
+    @Query("select o from Offer o where o.id = :id and o.supplierId = :supplierId and o.visibility = 'PUBLIC'")
+    Optional<Offer> findOwn(@Param("id") UUID id, @Param("supplierId") UUID supplierId);
+
+    /** The public offers of this supplier among the ids; an id of another supplier or a missing one is simply not there. */
+    @Query("select o from Offer o where o.id in :ids and o.supplierId = :supplierId and o.visibility = 'PUBLIC'")
+    List<Offer> findOwnAll(@Param("ids") Collection<UUID> ids, @Param("supplierId") UUID supplierId);
 }

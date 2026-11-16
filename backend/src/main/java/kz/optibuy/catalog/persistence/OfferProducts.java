@@ -1,0 +1,37 @@
+package kz.optibuy.catalog.persistence;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+/**
+ * What an offer needs to know about the product it is bound to: that it exists and is not archived, whether an
+ * operator has checked it and which supplier created it (U-05). Read in SQL: the product entity is read-only and
+ * does not carry these columns.
+ */
+@Repository
+public class OfferProducts {
+
+    /** {@code createdBySupplierId} is {@code null} for a product of the common catalog. */
+    public record Bound(UUID id, boolean reviewed, UUID createdBySupplierId) {
+    }
+
+    private final NamedParameterJdbcTemplate jdbc;
+
+    OfferProducts(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /** Empty for a product that does not exist or is archived. */
+    public Optional<Bound> find(UUID productId) {
+        List<Bound> found = jdbc.query("select id, review_status, created_by_supplier_id from product "
+                + "where id = :id and not archived", new MapSqlParameterSource("id", productId),
+                (row, number) -> new Bound(row.getObject("id", UUID.class), "VERIFIED".equals(row.getString("review_status")),
+                        row.getObject("created_by_supplier_id", UUID.class)));
+        return found.stream().findFirst();
+    }
+}

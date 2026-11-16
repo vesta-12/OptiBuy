@@ -5,7 +5,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +43,16 @@ public class CategoryDirectory {
             categories.findAllById(ids).forEach(category -> found.put(category.getId(), toRef(category)));
         }
         return found;
+    }
+
+    /** Of these ids, the categories that exist and are not archived: the only kind that may be chosen anew (M-03). */
+    @Transactional(readOnly = true)
+    public Set<UUID> selectableIds(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Set.of();
+        }
+        return categories.findAllById(ids).stream().filter(category -> !category.isArchived())
+                .map(Category::getId).collect(Collectors.toUnmodifiableSet());
     }
 
     private static CategoryRef toRef(Category category) {

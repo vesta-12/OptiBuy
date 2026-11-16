@@ -70,8 +70,13 @@ public final class RouteChecks {
         }
     }
 
+    /** M-03 supplier: the routes of the supplier cabinet run in a world of supplier organizations, all others in a café's. */
+    private RouteWorld newWorld() {
+        return new RouteWorld(transport, database, entry.template().contains("/supplier/") ? "SUPPLIER" : "CAFE");
+    }
+
     private void publicRoute() {
-        RouteWorld world = new RouteWorld(transport, database);
+        RouteWorld world = newWorld();
         succeeds("positive control, no session", world.anonymous(), request(world), world, Set.of(), Set.of());
         if (entry.changesState()) {
             csrfRefused(world.anonymous(), world);
@@ -79,7 +84,7 @@ public final class RouteChecks {
     }
 
     private void authenticatedRoute() {
-        RouteWorld world = new RouteWorld(transport, database);
+        RouteWorld world = newWorld();
         RouteRequest request = request(world);
         // the outsider is logged in like anyone else, and nothing of the other organization is theirs
         succeeds("positive control, logged in", world.outsider, request, world, world.victimMarkers(), world.outsiderMarkers());
@@ -104,12 +109,12 @@ public final class RouteChecks {
 
         // each allowed role in a world of its own: a positive control can use up its object
         for (MembershipRole role : allowed) {
-            RouteWorld world = new RouteWorld(transport, database);
+            RouteWorld world = newWorld();
             RouteRequest request = organizationRequest(world);
             succeeds("positive control, " + role, world.withRole(role), request, world, world.outsiderMarkers(), world.victimMarkers());
         }
 
-        RouteWorld world = new RouteWorld(transport, database);
+        RouteWorld world = newWorld();
         RouteRequest request = organizationRequest(world);
 
         refused("no session", world.anonymous(), request, Csrf.VALID, 401, "UNAUTHENTICATED", false, world);

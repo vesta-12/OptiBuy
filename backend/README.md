@@ -116,6 +116,24 @@ SELECT id, 'OPERATOR', now() FROM user_account WHERE email = 'operator@example.c
 
 The e-mail is stored lower-case. To revoke: `DELETE FROM staff_member WHERE user_id = (SELECT id FROM user_account WHERE email = 'operator@example.com');`. `GET /api/auth/me` then returns `staffRole` `OPERATOR` or `null`; a session that is already open sees the change on the next request.
 
+## Publishing a supplier (pilot)
+
+A supplier profile is made on the first visit to its cabinet and is not shown to cafés (`published_at` is `NULL`, status `UNVERIFIED`). For the pilot an operator verifies and publishes it by SQL (`D-27`); there is no API for it yet. Only a published profile, its offers and its products reach cafés (`D-07`).
+
+```sql
+UPDATE supplier SET verification_status = 'VERIFIED', published_at = now()
+WHERE organization_id = (SELECT id FROM organization WHERE name = 'Supplier name' AND type = 'SUPPLIER');
+```
+
+Check that exactly one row changed: organization names are not unique, so look the organization up first (`SELECT id, name FROM organization WHERE type = 'SUPPLIER';`) and use its `id` if two share a name. To unpublish, and to reject a profile:
+
+```sql
+UPDATE supplier SET published_at = NULL, verification_status = 'UNVERIFIED'   -- or 'REJECTED'
+WHERE organization_id = (SELECT id FROM organization WHERE name = 'Supplier name' AND type = 'SUPPLIER');
+```
+
+The change shows on the next request, with no restart. The supplier editing its profile or delivery terms never changes these two columns.
+
 ## Docker image
 
 ```bash

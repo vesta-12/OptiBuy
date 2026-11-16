@@ -4,6 +4,7 @@ import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.PATCH;
 import static org.springframework.http.HttpMethod.POST;
+import static org.springframework.http.HttpMethod.PUT;
 
 import java.util.List;
 import java.util.Map;
@@ -23,6 +24,8 @@ public final class RouteRegistry {
     private static final String ORGANIZATION = "/api/organizations/{organizationId}";
     private static final String BRANCHES = ORGANIZATION + "/branches";
     private static final String CATALOG_PRODUCTS = ORGANIZATION + "/catalog/products"; // M-02 catalog
+    private static final String SUPPLIER_PROFILE = "/api/organizations/{supplierOrgId}/supplier/profile"; // M-03 supplier cabinet
+    private static final String SUPPLIER_DELIVERY_TERMS = "/api/organizations/{supplierOrgId}/supplier/delivery-terms"; // M-03 supplier cabinet
 
     public static final List<RouteEntry> ALL = List.of(
             // ------------------------------------------------------------ public
@@ -79,7 +82,30 @@ public final class RouteRegistry {
                     w -> RouteRequest.of("/api/organizations/" + w.organization + "/catalog/products?branchId=" + w.branch())).sharedList(),
             RouteEntry.organization(GET, CATALOG_PRODUCTS + "/{productId}", Permission.CATALOG_READ, 200,
                     w -> RouteRequest.of("/api/organizations/" + w.organization + "/catalog/products/" + w.catalogProduct()
-                            + "?branchId=" + w.branch())).sharedObject("productId"));
+                            + "?branchId=" + w.branch())).sharedObject("productId"),
+
+            // ------------------------------------------------------------ M-03 supplier cabinet
+            // The world of these routes is a supplier organization (RouteChecks). The first read makes the profile, so a
+            // fixture reads the version first: the route itself then writes nothing on a GET.
+            RouteEntry.organization(GET, SUPPLIER_PROFILE, Permission.SUPPLIER_DATA_READ, 200,
+                    w -> {
+                        w.supplierProfileVersion();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/supplier/profile");
+                    }),
+            RouteEntry.organization(PATCH, SUPPLIER_PROFILE, Permission.PROFILE_MANAGE, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/supplier/profile",
+                            Map.of("description", Map.of("ru", "Овощи и фрукты " + UUID.randomUUID()),
+                                    "version", w.supplierProfileVersion()))),
+            RouteEntry.organization(GET, SUPPLIER_DELIVERY_TERMS, Permission.SUPPLIER_DATA_READ, 200,
+                    w -> {
+                        w.deliveryTermsVersion();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/supplier/delivery-terms");
+                    }),
+            RouteEntry.organization(PUT, SUPPLIER_DELIVERY_TERMS, Permission.DELIVERY_MANAGE, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/supplier/delivery-terms",
+                            Map.of("zones", List.of(Map.of("zoneId", w.deliveryZone(), "cost", Map.of("kind", "UNKNOWN"))),
+                                    "minimumOrder", Map.of("kind", "NONE"),
+                                    "version", w.deliveryTermsVersion()))));
 
     private RouteRegistry() {
     }

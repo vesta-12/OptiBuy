@@ -59,24 +59,32 @@ public final class RouteWorld {
 
     /** M-02 catalog: for rows that no API creates yet; {@code null} in a world that needs none. */
     private final DatabaseState database;
+    private final String organizationType;
     private UUID catalogProduct;
+    private UUID deliveryZone; // M-03 supplier
 
     public RouteWorld(RouteTransport transport) {
         this(transport, null);
     }
 
     public RouteWorld(RouteTransport transport, DatabaseState database) {
+        this(transport, database, "CAFE");
+    }
+
+    /** M-03 supplier: {@code organizationType} is the type of the organization under test and of the outsider's. */
+    public RouteWorld(RouteTransport transport, DatabaseState database, String organizationType) {
+        this.organizationType = organizationType;
         this.transport = transport;
         this.database = database;
         ownerPerson = register();
         owner = logIn(ownerPerson.email());
-        organization = createOrganization(owner, organizationName);
+        organization = createOrganization(owner, organizationName, organizationType);
         roles.put(MembershipRole.OWNER, owner);
         removablePerson = register();
         removableMembership = addMember(removablePerson.email(), MembershipRole.MEMBER);
         outsiderPerson = register();
         outsider = logIn(outsiderPerson.email());
-        outsiderOrganization = createOrganization(outsider, outsiderOrganizationName);
+        outsiderOrganization = createOrganization(outsider, outsiderOrganizationName, organizationType);
         registeredEmail = register().email();
     }
 
@@ -182,6 +190,34 @@ public final class RouteWorld {
         return catalogProduct;
     }
 
+    /**
+     * M-03 supplier: the version of the profile, as a client reads it. The first read makes the profile, so a fixture
+     * that calls this first keeps the read of the route itself from writing.
+     */
+    public long supplierProfileVersion() {
+        Answer answer = require(owner.call(HttpMethod.GET, "/api/organizations/" + organization + "/supplier/profile", null, Csrf.VALID), 200);
+        return ((Number) JsonPath.read(answer.body(), "$.version")).longValue();
+    }
+
+    /** M-03 supplier: the version of the delivery terms, as a client reads it; also makes the profile. */
+    public long deliveryTermsVersion() {
+        Answer answer = require(owner.call(HttpMethod.GET, "/api/organizations/" + organization + "/supplier/delivery-terms", null, Csrf.VALID), 200);
+        return ((Number) JsonPath.read(answer.body(), "$.version")).longValue();
+    }
+
+    /** M-03 supplier: a delivery zone of the dictionary, which has no write API; made once per world. */
+    public UUID deliveryZone() {
+        if (database == null) {
+            throw new IllegalStateException("This world has no database access: use RouteWorld(transport, database)");
+        }
+        if (deliveryZone == null) {
+            deliveryZone = UUID.randomUUID();
+            database.jdbc().update("insert into delivery_zone (id, city, name_ru, archived, created_at, updated_at, version) "
+                    + "values (?, 'ALMATY', ?, false, now(), now(), 0)", deliveryZone, "Route zone " + deliveryZone);
+        }
+        return deliveryZone;
+    }
+
     /** The version a real client would have read. */
     public long branchVersion(UUID branchId) {
         Answer answer = require(owner.call(HttpMethod.GET, "/api/organizations/" + organization + "/branches", null, Csrf.VALID), 200);
@@ -210,8 +246,8 @@ public final class RouteWorld {
         return session;
     }
 
-    private UUID createOrganization(Session creator, String name) {
-        Answer created = require(creator.call(HttpMethod.POST, "/api/organizations", Map.of("name", name, "type", "CAFE"), Csrf.VALID), 201);
+    private UUID createOrganization(Session creator, String name, String type) {
+        Answer created = require(creator.call(HttpMethod.POST, "/api/organizations", Map.of("name", name, "type", type), Csrf.VALID), 201);
         return UUID.fromString(JsonPath.read(created.body(), "$.id"));
     }
 

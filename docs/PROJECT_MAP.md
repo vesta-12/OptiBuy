@@ -68,7 +68,8 @@
 | `src/main/java/kz/optibuy/staff/` | Служебные роли (`D-26`): `StaffAccess` (не оператор → 404), `StaffRole`; оператор выдаётся SQL (`backend/README.md`) |
 | `src/main/java/kz/optibuy/reference/` | API справочников (`M-02`): категории с характеристиками, единицы и фасовки, зоны — ru/kk, `ETag`/`304`. Публичные `CategoryDirectory`, `DeliveryZoneDirectory` |
 | `src/main/java/kz/optibuy/catalog/` | Каталог кафе (`M-02`): поиск товаров (`pg_trgm`, ё=е), фильтры, карточка, сводка предложений «от …» только по известным ценам. Видимость: опубликованные поставщики, личные предложения только своего кафе |
-| `src/main/java/kz/optibuy/supplier/`, `delivery/` | Пока минимальные публичные API для каталога: `SupplierDirectory#publishedIds`, `DeliveryCoverage#coverage`; остальное — `M-03` |
+| `src/main/java/kz/optibuy/supplier/` | Кабинет поставщика (`M-03`): `GET/PATCH …/supplier/profile` (описание, категории, контакты; логотип позже). Публичные `SupplierDirectory` (`find`, `findAll`, `published`, `requireOwn`), `SupplierCard`. Публикация — SQL оператора (`backend/README.md`) |
+| `src/main/java/kz/optibuy/delivery/` | Условия доставки (`M-03`): `GET/PUT …/supplier/delivery-terms` (зоны, правило стоимости, минимальный заказ; неизвестное остаётся `UNKNOWN`). Публичные `DeliveryTermsDirectory`, `DeliveryCoverage` |
 | `src/main/java/kz/optibuy/identity/` | Публичный контракт: `OrganizationAccess`, `AuthenticatedUser`, `Permission`, `MembershipRole`, `OrganizationType`; внутри — `api/`, `service/`, `persistence/` |
 | `src/main/java/kz/optibuy/{reference,files,supplier,delivery,catalog,relationships,optimization,procurement}/` | `package-info.java` с границей модуля и разрешёнными зависимостями; `optimization/engine` — будущий алгоритм решателя |
 | `src/main/resources/application.yml` | Конфигурация; секреты только из окружения |

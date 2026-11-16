@@ -8,7 +8,7 @@
  * <p>
  * <b>May depend on:</b> {@code identity}, {@code reference}, {@code files}, {@code shared}.
  * <p>
- * Not implemented yet. See {@code docs/architecture/backend-plan.md} (section 3.2) and {@code docs/api/}.
+ * Implemented so far (M-03): the profile in the cabinet, and the directory ({@code SupplierDirectory}) with the cards. Verification and claims come later; see {@code docs/api/06-supplier.md}.
  */
 @ApplicationModule(displayName = "Supplier", allowedDependencies = {"identity", "reference", "files", "staff", "shared"})
 package kz.optibuy.supplier;

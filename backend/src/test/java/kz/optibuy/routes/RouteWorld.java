@@ -62,6 +62,8 @@ public final class RouteWorld {
     private final String organizationType;
     private UUID catalogProduct;
     private UUID deliveryZone; // M-03 supplier
+    private UUID offerCategory; // M-03 offers
+    private UUID supplierOffer; // M-03 offers
 
     public RouteWorld(RouteTransport transport) {
         this(transport, null);
@@ -216,6 +218,58 @@ public final class RouteWorld {
                     + "values (?, 'ALMATY', ?, false, now(), now(), 0)", deliveryZone, "Route zone " + deliveryZone);
         }
         return deliveryZone;
+    }
+
+    /** M-03 offers: a category of the dictionary, which has no write API; made once per world. */
+    private UUID offerCategory() {
+        if (database == null) {
+            throw new IllegalStateException("This world has no database access: use RouteWorld(transport, database)");
+        }
+        if (offerCategory == null) {
+            offerCategory = UUID.randomUUID();
+            database.jdbc().update("insert into category (id, slug, name_ru, created_at, updated_at, version) "
+                    + "values (?, ?, ?, now(), now(), 0)", offerCategory, "route-offer-" + offerCategory,
+                    "Route offer category " + offerCategory);
+        }
+        return offerCategory;
+    }
+
+    /** M-03 offers: a valid {@code OfferInput}; the title holds the id of the organization, so its list can be told from another's. */
+    public Map<String, Object> offerBody() {
+        return Map.of("title", "Route offer " + organization + " " + UUID.randomUUID(), "categoryId", offerCategory(),
+                "pack", Map.of("kind", "CRATE", "innerCount", 12, "content", Map.of("value", "1", "unit", "L")),
+                "price", Map.of("amount", Map.of("amount", "9600.00", "currency", "KZT"), "per", "PACK"),
+                "availability", "CONFIRMED");
+    }
+
+    /** M-03 offers: a new draft offer of the supplier, with a known price and availability and a category. */
+    public UUID newSupplierOffer() {
+        supplierProfileVersion();
+        Answer created = require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/supplier/offers",
+                offerBody(), Csrf.VALID), 201);
+        return UUID.fromString(JsonPath.read(created.body(), "$.id"));
+    }
+
+    /** M-03 offers: one offer for the routes that read or change a single one; made on first use. */
+    public UUID supplierOffer() {
+        if (supplierOffer == null) {
+            supplierOffer = newSupplierOffer();
+        }
+        return supplierOffer;
+    }
+
+    /** M-03 offers: the version of an offer, as a client reads it. */
+    public long offerVersion(UUID offerId) {
+        Answer answer = require(owner.call(HttpMethod.GET, "/api/organizations/" + organization + "/supplier/offers/" + offerId,
+                null, Csrf.VALID), 200);
+        return ((Number) JsonPath.read(answer.body(), "$.version")).longValue();
+    }
+
+    /** M-03 offers: the supplier is verified (the operator's step, which has no API yet), so that it can publish. */
+    public void verifySupplier() {
+        supplierProfileVersion();
+        database.jdbc().update("update supplier set verification_status = 'VERIFIED', published_at = now() "
+                + "where organization_id = ?", organization);
     }
 
     /** The version a real client would have read. */

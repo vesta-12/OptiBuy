@@ -53,6 +53,8 @@ public class DeliveryZoneTerms {
     @Column(name = "delivery_days", columnDefinition = "varchar(3)[]")
     private List<String> deliveryDays;
 
+    // a wall-clock time: bound as a java.time.LocalTime, never through java.sql.Time and the JVM / jdbc time zones
+    @JdbcTypeCode(SqlTypes.LOCAL_TIME)
     @Column(name = "cutoff_time")
     private LocalTime cutoffTime;
 

@@ -3,7 +3,6 @@ package kz.optibuy.catalog;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -187,8 +186,7 @@ class CatalogSuppliersApiTests extends CatalogApiTestSupport {
                 .andExpect(jsonPath("$.deliveryTerms.forBranch.terms.cost.otherwise.amount").value("2000.00"))
                 .andExpect(jsonPath("$.deliveryTerms.forBranch.terms.leadTimeDays").value(1))
                 .andExpect(jsonPath("$.deliveryTerms.forBranch.terms.deliveryDays", contains("MON", "WED")))
-                // the value is checked by the delivery module (it reads a time column through Hibernate, whose zone is not ours to pin here)
-                .andExpect(jsonPath("$.deliveryTerms.forBranch.terms.cutoffTime").value(matchesPattern("\\d\\d:\\d\\d")));
+                .andExpect(jsonPath("$.deliveryTerms.forBranch.terms.cutoffTime").value("14:00"));
 
         // without a branch there is no "for the branch"; the zone that is by agreement stays unknown cost, never free
         get("/suppliers/" + supplier).andExpect(jsonPath("$.deliveryTerms.forBranch").value(nullValue()))

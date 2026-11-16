@@ -381,6 +381,24 @@ class SupplierOffersApiTests extends IntegrationTestSupport {
     }
 
     @Test
+    void aPriceTermIsACalendarDateAndNeverShiftsWithTheTimeZone() throws Exception {
+        java.util.TimeZone before = java.util.TimeZone.getDefault();
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Almaty"));
+        try {
+            String offerId = id(create(offer("Молоко", category, "9600.00", "PACK", "CONFIRMED")));
+            jdbc.update("update offer set price_valid_until = date '2031-03-15' where id = ?::uuid", offerId);
+            get(offerId).andExpect(jsonPath("$.priceValidUntil").value("2031-03-15"));
+
+            post("confirm-actuality", Map.of("offerIds", List.of(offerId), "priceValidUntil", "2031-03-16"))
+                    .andExpect(status().isOk());
+            assertThat(jdbc.queryForObject("select price_valid_until::text from offer where id = ?::uuid", String.class, offerId))
+                    .isEqualTo("2031-03-16");
+        } finally {
+            java.util.TimeZone.setDefault(before);
+        }
+    }
+
+    @Test
     void confirmActualityCanSetTheAvailabilityAndTheTermAndSkipsArchivedAndUnknown() throws Exception {
         String offerId = id(create(offer("Молоко", category, "9600.00", "PACK", "UNKNOWN")));
         String unknown = id(create(offer("Помидоры", category, null, "PACK", "UNKNOWN")));

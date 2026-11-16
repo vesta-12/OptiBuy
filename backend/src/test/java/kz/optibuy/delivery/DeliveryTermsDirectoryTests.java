@@ -114,6 +114,36 @@ class DeliveryTermsDirectoryTests extends IntegrationTestSupport {
     }
 
     @Test
+    void aCutoffTimeIsAWallClockTimeAndNeverShiftsWithTheTimeZone() throws Exception {
+        java.util.TimeZone before = java.util.TimeZone.getDefault();
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Almaty"));
+        try {
+            Supplier raw = supplier("cutoff-raw");
+            UUID rawZone = zone("Сырая");
+            jdbc.update("insert into delivery_terms (supplier_id, min_order_kind, source_kind, created_at, updated_at, version) "
+                    + "values (?, 'NONE', 'SUPPLIER', now(), now(), 0)", raw.id());
+            jdbc.update("insert into delivery_zone_terms (id, supplier_id, zone_id, cost_kind, cutoff_time) "
+                    + "values (?, ?, ?, 'BY_AGREEMENT', '14:00')", UUID.randomUUID(), raw.id(), rawZone);
+
+            assertThat(zoneOf(directory.termsOf(raw.id()).orElseThrow(), rawZone).cutoffTime()).isEqualTo(LocalTime.of(14, 0));
+
+            Supplier saved = supplier("cutoff-put");
+            UUID savedZone = zone("Сохранённая");
+            putTerms(saved, Map.of("zones", List.of(Map.of("zoneId", savedZone, "cutoffTime", "14:00")),
+                    "minimumOrder", Map.of("kind", "NONE"), "version", 0));
+
+            assertThat(jdbc.queryForObject("select cutoff_time::text from delivery_zone_terms where supplier_id = ?",
+                    String.class, saved.id())).isEqualTo("14:00:00");
+            String body = body(saved.owner().client().send(HttpMethod.GET,
+                    "/api/organizations/" + saved.org() + "/supplier/delivery-terms", null)
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk()));
+            assertThat(com.jayway.jsonpath.JsonPath.<String>read(body, "$.zones[0].cutoffTime")).isEqualTo("14:00");
+        } finally {
+            java.util.TimeZone.setDefault(before);
+        }
+    }
+
+    @Test
     void theCoverageOfAZoneFollowsTheSavedTerms() throws Exception {
         Supplier serving = supplier("cov-yes");
         Supplier other = supplier("cov-no");

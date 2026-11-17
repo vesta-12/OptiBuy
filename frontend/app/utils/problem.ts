@@ -14,6 +14,8 @@ export type Problem = {
   detail?: string
   instance?: string
   code: string
+  /** Equals the `X-Request-Id` header; quote it to support (D-24). */
+  requestId?: string
   errors?: ProblemFieldError[]
 }
 

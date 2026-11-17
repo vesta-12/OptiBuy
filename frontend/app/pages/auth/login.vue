@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { useForm } from '@tanstack/vue-form'
 import { z } from 'zod'
-import { useDemoProviders } from '~/mocks/org'
-import { homePathFor, useDemoSession } from '~/mocks/session'
+import { useDemoRole } from '~/mocks/session'
+import { toApiError } from '~/utils/api-client'
+import { homePathFor, safeRedirect } from '~/utils/session'
 
 /**
- * F-AUTH-03, F-AUTH-05, F-AUTH-07, F-AUTH-08 · C-01.
- * One short form (e-mail + password) and the other ways in below it. Wrong credentials always get the
- * same message (INVALID_CREDENTIALS): the screen never says whether the e-mail exists.
- * Preview: `?state=error` (wrong pair), `?state=unverified` (EMAIL_NOT_VERIFIED), `?providers=apple,whatsapp`.
+ * F-AUTH-03 · C-01. One short form (e-mail + password) on the real API (`POST /api/auth/login`).
+ * Wrong credentials always get the same message (INVALID_CREDENTIALS): the screen never says whether
+ * the e-mail exists. Phone, Telegram and Google sign-in are deferred (D-27), so no such buttons here.
  */
 definePageMeta({ layout: 'auth' })
 
@@ -16,16 +16,14 @@ const { t } = useI18n()
 useHead({ title: () => t('auth.login.meta') })
 
 const route = useRoute()
-const { toast } = useToast()
-const session = useDemoSession()
-const providers = useDemoProviders()
+const session = useSession()
+const branches = useBranches()
+const demo = useDemoRole()
+const { handle } = useErrorHandling()
 const validation = useIdentityValidation()
-const resend = useResendTimer()
 
-type LoginProblem = 'invalid' | 'unverified' | null
-const problem = ref<LoginProblem>(
-  route.query.state === 'error' ? 'invalid' : route.query.state === 'unverified' ? 'unverified' : null,
-)
+type LoginProblem = 'invalid' | 'rate' | null
+const problem = ref<LoginProblem>(null)
 const showPassword = ref(false)
 
 const schema = z.object({
@@ -38,21 +36,34 @@ const form = useForm({
   validators: { onBlur: schema, onSubmit: schema },
   // The button stays active: pressing it is how the user sees every remaining error.
   canSubmitWhenInvalid: true,
-  onSubmit: async () => {
+  onSubmit: async ({ value }) => {
     problem.value = null
-    toast({ title: t('auth.mock.title'), description: t('auth.mock.signedIn'), tone: 'info' })
-    await navigateTo(homePathFor(session.kind.value))
+    try {
+      demo.set(null)
+      const me = await session.login(value.email.trim(), value.password)
+      const kind = me.memberships.length ? session.kind.value : me.staffRole ? 'STAFF' : null
+      if (kind === 'CAFE') {
+        await branches.load(true).catch(() => undefined)
+      }
+      const home = !kind || (kind === 'CAFE' && branches.active.value.length === 0)
+        ? '/onboarding'
+        : safeRedirect(route.query.redirect, homePathFor(kind))
+      await navigateTo(home, { replace: true })
+    }
+    catch (error) {
+      const failure = toApiError(error)
+      if (failure.code === 'INVALID_CREDENTIALS') {
+        problem.value = 'invalid'
+      }
+      else if (failure.code === 'RATE_LIMITED') {
+        problem.value = 'rate'
+      }
+      else {
+        handle(failure, { title: t('auth.login.failed') })
+      }
+    }
   },
 })
-
-const resendEmail = () => {
-  toast({ title: t('auth.mock.title'), description: t('auth.login.unverified.sent'), tone: 'info' })
-  resend.restart()
-}
-
-const hasOtherWays = computed(() =>
-  providers.value.phone.sms || providers.value.phone.whatsapp || providers.value.google
-  || providers.value.telegram.enabled || providers.value.apple)
 </script>
 
 <template>
@@ -71,22 +82,11 @@ const hasOtherWays = computed(() =>
         {{ t('auth.login.invalid.body') }}
       </OAlert>
       <OAlert
-        v-else-if="problem === 'unverified'"
+        v-else-if="problem === 'rate'"
         tone="warn"
-        :title="t('auth.login.unverified.title')"
+        :title="t('auth.login.rate.title')"
       >
-        {{ t('auth.login.unverified.body') }}
-        <template #actions>
-          <OButton
-            size="sm"
-            variant="secondary"
-            icon-left="mail"
-            :disabled="!resend.canResend.value"
-            @click="resendEmail"
-          >
-            {{ resend.canResend.value ? t('auth.login.unverified.resend') : t('auth.common.resendIn', { seconds: resend.remaining.value }) }}
-          </OButton>
-        </template>
+        {{ t('auth.login.rate.body') }}
       </OAlert>
 
       <OForm :form="form">
@@ -115,24 +115,16 @@ const hasOtherWays = computed(() =>
             @blur="field.onBlur"
           />
         </OFormField>
-        <div class="-mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <OButton
-            variant="ghost"
-            size="sm"
-            icon-left="eye"
-            :aria-pressed="showPassword"
-            class="-ml-3"
-            @click="showPassword = !showPassword"
-          >
-            {{ showPassword ? t('auth.common.hidePassword') : t('auth.common.showPassword') }}
-          </OButton>
-          <NuxtLink
-            to="/auth/forgot"
-            class="inline-flex min-h-9 items-center rounded-control text-sm font-medium text-action hover:underline"
-          >
-            {{ t('auth.login.forgot') }}
-          </NuxtLink>
-        </div>
+        <OButton
+          variant="ghost"
+          size="sm"
+          icon-left="eye"
+          :aria-pressed="showPassword"
+          class="-mt-1 -ml-3 self-start"
+          @click="showPassword = !showPassword"
+        >
+          {{ showPassword ? t('auth.common.hidePassword') : t('auth.common.showPassword') }}
+        </OButton>
         <OFormSubmit
           block
           size="lg"
@@ -140,47 +132,6 @@ const hasOtherWays = computed(() =>
           {{ t('auth.login.submit') }}
         </OFormSubmit>
       </OForm>
-
-      <template v-if="hasOtherWays">
-        <p class="flex items-center gap-3 text-xs text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
-          {{ t('auth.common.or') }}
-        </p>
-        <div class="flex flex-col gap-3">
-          <OButton
-            v-if="providers.phone.sms || providers.phone.whatsapp"
-            to="/auth/phone"
-            variant="secondary"
-            icon-left="phone"
-            block
-          >
-            {{ t('auth.login.withPhone') }}
-          </OButton>
-          <OButton
-            v-if="providers.google"
-            to="/auth/callback?status=signed_in"
-            variant="secondary"
-            block
-          >
-            {{ t('auth.login.withGoogle') }}
-          </OButton>
-          <OButton
-            v-if="providers.telegram.enabled"
-            to="/auth/callback?status=registration_required&source=telegram"
-            variant="secondary"
-            block
-          >
-            {{ t('auth.login.withTelegram') }}
-          </OButton>
-          <OButton
-            v-if="providers.apple"
-            to="/auth/callback?status=signed_in"
-            variant="secondary"
-            block
-          >
-            {{ t('auth.login.withApple') }}
-          </OButton>
-        </div>
-      </template>
 
       <p class="text-center text-sm text-muted">
         {{ t('auth.login.noAccount') }}

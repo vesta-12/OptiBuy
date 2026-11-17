@@ -42,7 +42,8 @@
       "profile": "Профиль",
       "security": "Вход и безопасность",
       "language": "Язык интерфейса",
-      "logout": "Выйти"
+      "logout": "Выйти",
+      "logoutFailed": "Не удалось выйти"
     },
     "roles": {
       "cafeOwner": "Владелец кафе",

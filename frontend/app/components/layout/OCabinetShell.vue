@@ -6,8 +6,9 @@ import { cabinetNav } from '~/utils/navigation'
 
 /**
  * App shell of one cabinet (cafe, supplier, OptiBuy staff) for the layouts.
- * MOCKUP: the session, branches and draft come from `~/mocks` (demo data); the role switcher in
- * the account menu exists only so reviewers can open every cabinet. Real data: `GET /api/auth/me`.
+ * The account, organization and branches are real (`GET /api/auth/me`, branches API); the draft
+ * and the pages' content are still demo data until their own tasks land. The role switcher in the
+ * account menu exists only on the test stand (dev pages on) so reviewers can open every cabinet.
  */
 const props = defineProps<{
   kind: AccountKind
@@ -17,6 +18,9 @@ const { t, locale, locales, setLocale } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const session = useDemoSession()
+const realSession = useSession()
+const branchStore = useBranches()
+const { handle } = useErrorHandling()
 const { cart, itemsCount } = useDemoCart()
 const mobileActions = useState('o-mobile-action-count', () => 0)
 
@@ -54,20 +58,37 @@ const accountItems = computed<MenuItem[]>(() => [
       setLocale(option.code)
     },
   })),
-  { type: 'separator', id: 'sep-demo' },
-  { type: 'label', id: 'demo', label: t('shell.demo.roleSwitch') },
-  ...DEMO_ROLES.map((role): MenuItem => ({
-    id: `role-${role}`,
-    label: t(roleDefinition(role).labelKey),
-    checked: session.role.value === role,
-    onSelect: () => {
-      session.setRole(role)
-      router.push(homePathFor(roleDefinition(role).kind))
-    },
-  })),
+  // Role switcher: the test stand only (NUXT_PUBLIC_DEV_PAGES); real accounts never see it.
+  ...(session.demoEnabled
+    ? [
+        { type: 'separator', id: 'sep-demo' } as MenuItem,
+        { type: 'label', id: 'demo', label: t('shell.demo.roleSwitch') } as MenuItem,
+        ...DEMO_ROLES.map((role): MenuItem => ({
+          id: `role-${role}`,
+          label: t(roleDefinition(role).labelKey),
+          checked: session.isDemo.value && session.role.value === role,
+          onSelect: () => {
+            session.setRole(role)
+            router.push(homePathFor(roleDefinition(role).kind))
+          },
+        })),
+      ]
+    : []),
   { type: 'separator', id: 'sep-out' },
-  { id: 'logout', label: t('shell.account.logout'), icon: 'external', danger: true, to: '/auth/login' },
+  { id: 'logout', label: t('shell.account.logout'), icon: 'external', danger: true, onSelect: signOut },
 ])
+
+const signOut = async () => {
+  try {
+    await realSession.logout()
+  }
+  catch (error) {
+    handle(error, { title: t('shell.account.logoutFailed') })
+  }
+  session.clearDemo()
+  branchStore.reset()
+  await navigateTo('/auth/login', { replace: true })
+}
 
 const draftLabel = computed(() => t('shell.draft.button', { count: itemsCount.value }))
 </script>

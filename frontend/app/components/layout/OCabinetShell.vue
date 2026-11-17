@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useDemoCart } from '~/mocks/cart'
 import { DEMO_ROLES, homePathFor, roleDefinition, useDemoSession, type AccountKind } from '~/mocks/session'
 import type { MenuItem } from '~/utils/menu'
 import { cabinetNav } from '~/utils/navigation'
@@ -21,7 +20,7 @@ const session = useDemoSession()
 const realSession = useSession()
 const branchStore = useBranches()
 const { handle } = useErrorHandling()
-const { cart, itemsCount } = useDemoCart()
+const carts = useCarts()
 const mobileActions = useState('o-mobile-action-count', () => 0)
 
 const nav = computed(() => cabinetNav(props.kind, t, session.can))
@@ -90,7 +89,14 @@ const signOut = async () => {
   await navigateTo('/auth/login', { replace: true })
 }
 
-const draftLabel = computed(() => t('shell.draft.button', { count: itemsCount.value }))
+const draftLabel = computed(() => t('shell.draft.button', { count: carts.latest.value?.itemsCount ?? 0 }))
+
+// The chip shows the real open need (changed last); a cafe without one has no chip.
+onMounted(() => {
+  if (props.kind === 'CAFE') {
+    carts.load().catch(() => undefined)
+  }
+})
 </script>
 
 <template>
@@ -126,8 +132,8 @@ const draftLabel = computed(() => t('shell.draft.button', { count: itemsCount.va
       </form>
       <div class="ms-auto flex shrink-0 items-center gap-2">
         <OButton
-          v-if="props.kind === 'CAFE' && session.can('PURCHASES_READ')"
-          :to="`/carts/${cart.id}`"
+          v-if="props.kind === 'CAFE' && session.can('PURCHASES_READ') && carts.latest.value"
+          :to="`/carts/${carts.latest.value.id}`"
           variant="pear"
           icon-left="clipboard"
         >

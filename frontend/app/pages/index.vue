@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DEMO_CART_ID, useDemoCart } from '~/mocks/cart'
+import { cartStatusMeta } from '~/utils/procurement-view'
 import { demoCategories, demoProducts, productById } from '~/mocks/catalog'
 import { demoPreviousPurchases, useDemoDrafts, useDemoMySuppliers, type PreviousPurchase } from '~/mocks/discovery'
 import { useDemoSession } from '~/mocks/session'
@@ -19,7 +19,9 @@ const { t } = useI18n()
 const route = useRoute()
 const { toast } = useToast()
 const { can, currentBranch, organization } = useDemoSession()
-const { cart } = useDemoCart()
+const carts = useCarts()
+const branchStore = useBranches()
+const { handle } = useErrorHandling()
 const drafts = useDemoDrafts()
 const { mine: mySuppliers } = useDemoMySuppliers()
 const viewState = useDemoViewState()
@@ -28,8 +30,15 @@ useHead({ title: () => t('home.meta.title') })
 
 const canEdit = computed(() => can('PURCHASES_EDIT'))
 const isFirstVisit = computed(() => viewState.value === 'empty')
-const hasDraft = computed(() => !isFirstVisit.value && cart.value.items.length > 0)
-const cartPath = `/carts/${DEMO_CART_ID}`
+// The need the user continues: the open one changed last, from the real API (F-PRC-01, F-HIS-04).
+const draft = carts.latest
+const hasDraft = computed(() => !isFirstVisit.value && draft.value !== null)
+const cartPath = computed(() => (draft.value ? `/carts/${draft.value.id}` : '/catalog'))
+const draftTitle = computed(() => draft.value?.title ?? t('home.draft.untitled'))
+
+onMounted(() => {
+  carts.load(true).catch(error => handle(error, { title: t('home.draft.loadFailed') }))
+})
 
 const branchLabel = computed(() => {
   const branch = currentBranch.value
@@ -80,17 +89,22 @@ const repeatPurchase = async (purchase: PreviousPurchase) => {
     description: t('home.history.toast.description'),
     tone: 'success',
   })
-  await navigateTo(cartPath)
+  await navigateTo(cartPath.value)
 }
 
 const startNewPurchase = async () => {
-  drafts.start(t('home.draft.newTitle'))
-  toast({
-    title: t('home.draft.toast.title'),
-    description: t('home.draft.toast.description'),
-    tone: 'info',
-  })
-  await navigateTo('/catalog')
+  try {
+    const created = await carts.create({ branchId: branchStore.current.value?.id ?? null })
+    toast({
+      title: t('home.draft.toast.title'),
+      description: t('home.draft.toast.description'),
+      tone: 'info',
+    })
+    await navigateTo(`/carts/${created.id}`)
+  }
+  catch (error) {
+    handle(error, { title: t('home.draft.createFailed') })
+  }
 }
 
 const retry = () => navigateTo({ path: route.path, query: {} })
@@ -195,23 +209,25 @@ const retry = () => navigateTo({ path: route.path, query: {} })
                   id="home-draft-title"
                   class="text-base font-semibold wrap-break-word text-ink"
                 >
-                  {{ cart.title }}
+                  {{ draftTitle }}
                 </h2>
-                <ODataStatus
-                  kind="purchase"
-                  :value="cart.status"
-                />
+                <OBadge
+                  :tone="cartStatusMeta[draft!.status].tone"
+                  :icon="cartStatusMeta[draft!.status].icon"
+                >
+                  {{ $t(`cart.status.${draft!.status}`) }}
+                </OBadge>
               </div>
               <p class="mt-1 text-sm text-muted">
-                {{ $t(`home.draft.items.${pluralForm(cart.items.length)}`, { count: cart.items.length }) }}
-                · {{ $t('home.draft.updatedAt', { date: formatDate(cart.updatedAt) }) }}
+                {{ $t(`home.draft.items.${pluralForm(draft!.itemsCount)}`, { count: draft!.itemsCount }) }}
+                · {{ $t('home.draft.updatedAt', { date: formatDate(draft!.updatedAt) }) }}
               </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <OButton
                 :to="cartPath"
                 icon-right="arrow"
-                :aria-label="$t('home.draft.continueFor', { name: cart.title })"
+                :aria-label="$t('home.draft.continueFor', { name: draftTitle })"
               >
                 {{ $t('home.draft.continue') }}
               </OButton>

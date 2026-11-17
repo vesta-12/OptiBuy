@@ -24,13 +24,15 @@ public final class MockMvcTransport implements RouteTransport {
     @Override
     public Session newSession() {
         ApiClient client = new ApiClient(mockMvc, json);
-        return (method, uri, body, csrf) -> {
+        return (method, uri, body, csrf, headers) -> {
             try {
+                headers.forEach(client::withHeader);
                 MvcResult result = switch (csrf) {
                     case VALID -> client.send(method, uri, body).andReturn();
                     case MISSING -> client.sendWithoutCsrf(method, uri, body).andReturn();
                     case WRONG -> client.sendWithCsrfToken(method, uri, body, "not-the-token").andReturn();
                 };
+                headers.keySet().forEach(client::withoutHeader);
                 Object route = result.getRequest().getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
                 return new Answer(result.getResponse().getStatus(),
                         result.getResponse().getContentAsString(StandardCharsets.UTF_8), route == null ? null : route.toString());

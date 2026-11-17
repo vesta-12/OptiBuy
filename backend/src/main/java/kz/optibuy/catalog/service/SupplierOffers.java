@@ -196,7 +196,7 @@ public class SupplierOffers {
             requireSelectable(input.categoryId());
         }
         if (input.productId() != null) {
-            requireBindable(input.productId(), own);
+            requireBindable(input.productId(), own.id());
         }
 
         Offer offer = Offer.draft(own.id(), title, pack, price, input.availability(), now);
@@ -252,7 +252,7 @@ public class SupplierOffers {
         if (changes.productId() != null) {
             UUID productId = changes.productId().orElse(null);
             if (productId != null && !productId.equals(offer.getProductId())) {
-                requireBindable(productId, own);
+                requireBindable(productId, own.id());
             }
             if (!java.util.Objects.equals(productId, offer.getProductId())) {
                 offer.matchTo(productId, now);
@@ -387,7 +387,7 @@ public class SupplierOffers {
         return per.unit().map(unit -> unit.isConvertibleTo(pack.content().unit())).orElse(true);
     }
 
-    private String checkedTitle(String title) {
+    String checkedTitle(String title) {
         String text = title == null ? "" : title.strip();
         if (text.isEmpty()) {
             throw new FieldValidationException("title", "VALIDATION.required");
@@ -398,7 +398,7 @@ public class SupplierOffers {
         return text;
     }
 
-    private static String blankToNull(String text, String field, int max) {
+    static String blankToNull(String text, String field, int max) {
         if (text == null || text.isBlank()) {
             return null;
         }
@@ -409,7 +409,7 @@ public class SupplierOffers {
         return stripped;
     }
 
-    private static List<StoredAttribute> checkedAttributes(List<AttributeInput> attributes) {
+    static List<StoredAttribute> checkedAttributes(List<AttributeInput> attributes) {
         if (attributes == null) {
             return List.of();
         }
@@ -438,7 +438,7 @@ public class SupplierOffers {
         return checked;
     }
 
-    private static PackSpec checkedPack(PackSpec pack) {
+    static PackSpec checkedPack(PackSpec pack) {
         if (pack.innerCount() > MAX_INNER_COUNT) {
             throw new FieldValidationException("pack.innerCount", "VALIDATION.invalid");
         }
@@ -449,7 +449,7 @@ public class SupplierOffers {
     }
 
     /** A known price is above zero, and a price per unit is in a unit that the content of the pack converts to. */
-    private static Price checkedPrice(Price price, PackSpec pack) {
+    static Price checkedPrice(Price price, PackSpec pack) {
         if (price.isKnown() && !price.amount().isPositive()) {
             throw new FieldValidationException("price.amount", "VALIDATION.amountNotPositive");
         }
@@ -459,7 +459,7 @@ public class SupplierOffers {
         return price;
     }
 
-    private void requireSelectable(UUID categoryId) {
+    void requireSelectable(UUID categoryId) {
         if (!categories.selectableIds(Set.of(categoryId)).contains(categoryId)) {
             throw new FieldValidationException("categoryId", "VALIDATION.categoryNotAvailable");
         }
@@ -469,10 +469,10 @@ public class SupplierOffers {
      * A product that is not archived. One that no operator has checked can be bound only by the supplier that
      * created it (U-05): for another supplier it is {@code 409 PRODUCT_NOT_REVIEWED}.
      */
-    private void requireBindable(UUID productId, OwnSupplier own) {
+    void requireBindable(UUID productId, UUID supplierId) {
         OfferProducts.Bound product = products.find(productId)
                 .orElseThrow(() -> new FieldValidationException("productId", "VALIDATION.productNotAvailable"));
-        if (!product.reviewed() && !own.id().equals(product.createdBySupplierId())) {
+        if (!product.reviewed() && !supplierId.equals(product.createdBySupplierId())) {
             throw ApiException.conflict(PRODUCT_NOT_REVIEWED, "The product is not reviewed and belongs to another supplier");
         }
     }

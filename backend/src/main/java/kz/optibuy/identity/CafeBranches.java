@@ -1,5 +1,8 @@
 package kz.optibuy.identity;
 
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -51,7 +54,25 @@ public class CafeBranches {
     public BranchRef requireBranch(UUID organizationId, UUID branchId) {
         Branch branch = branches.findByIdAndOrganizationId(branchId, organizationId)
                 .orElseThrow(() -> ApiException.notFound("Branch not found").withMessage("NOT_FOUND.branch"));
-        return new BranchRef(branch.getId(), branch.getDeliveryZoneId());
+        return ref(branch);
+    }
+
+    /**
+     * The branches of this organization among the ids, by id (M-05: the names for a list of needs). An id that is not a
+     * branch of the organization is not in the map.
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, BranchRef> branches(UUID organizationId, Collection<UUID> branchIds) {
+        Map<UUID, BranchRef> found = new HashMap<>();
+        if (!branchIds.isEmpty()) {
+            branches.findAllById(branchIds).stream().filter(branch -> branch.getOrganizationId().equals(organizationId))
+                    .forEach(branch -> found.put(branch.getId(), ref(branch)));
+        }
+        return found;
+    }
+
+    private static BranchRef ref(Branch branch) {
+        return new BranchRef(branch.getId(), branch.getDeliveryZoneId(), branch.getName(), branch.isArchived());
     }
 
     private static ApiException notACafe() {

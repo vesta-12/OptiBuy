@@ -55,6 +55,37 @@ public class CategoryDirectory {
                 .map(Category::getId).collect(Collectors.toUnmodifiableSet());
     }
 
+    /**
+     * The categories that may be chosen (not archived), by the way a price list names them (M-04): the Russian and the
+     * Kazakh name and the slug, lower case, {@code ё} as {@code е}, spaces collapsed. A label that two categories share
+     * is left out, so a name never picks one of them by chance.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, UUID> selectableByLabel() {
+        Map<String, UUID> byLabel = new HashMap<>();
+        Set<String> ambiguous = new java.util.HashSet<>();
+        for (Category category : categories.findAll()) {
+            if (category.isArchived()) {
+                continue;
+            }
+            List<String> labels = new java.util.ArrayList<>();
+            labels.add(category.name().ru());
+            if (category.name().kk() != null) {
+                labels.add(category.name().kk());
+            }
+            labels.add(category.getSlug());
+            for (String label : labels) {
+                String key = label.toLowerCase(java.util.Locale.ROOT).replace('ё', 'е').strip().replaceAll("\\s+", " ");
+                UUID previous = byLabel.putIfAbsent(key, category.getId());
+                if (previous != null && !previous.equals(category.getId())) {
+                    ambiguous.add(key);
+                }
+            }
+        }
+        ambiguous.forEach(byLabel::remove);
+        return byLabel;
+    }
+
     private static CategoryRef toRef(Category category) {
         List<AttributeDef> defs = category.getAttributeDefs().stream().map(CategoryDirectory::toDef).toList();
         return new CategoryRef(category.getId(), category.name(), defs);

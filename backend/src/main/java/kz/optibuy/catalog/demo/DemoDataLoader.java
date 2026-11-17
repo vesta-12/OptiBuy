@@ -1,0 +1,367 @@
+package kz.optibuy.catalog.demo;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.annotation.Profile;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import kz.optibuy.catalog.service.PriceImports;
+import kz.optibuy.catalog.service.PriceImports.ImportRowView;
+import kz.optibuy.catalog.service.PriceImports.PriceImportView;
+
+/**
+ * The demo base (M-04, profile {@code demo} only; never in the tests' default context and never in production): a small
+ * made-up market of Almaty so that the café catalog, the carts and the solver have something to work on.
+ * <p>
+ * <b>Everything here is invented.</b> The suppliers, the prices, the terms of delivery: none of it is a statement about the
+ * real market. Every record carries {@code is_demo}, every source is {@code DEMO} and says so in its label.
+ * <p>
+ * What it makes: 6 categories with characteristics (ru/kk), the 8 districts of Almaty as delivery zones, 50 products, a
+ * demo operator (a user that nobody can sign in as), 5 suppliers that nobody manages and their terms of delivery. The
+ * offers are <em>not</em> inserted: each supplier's price list (a CSV in {@code resources/demo}) goes through the same
+ * import as a real one ({@link PriceImports}): read, judged row by row, a price that is missing accepted as «цена по
+ * запросу», then published. So the demo also tests the import.
+ * <p>
+ * Idempotent: it does nothing when demo suppliers exist, and an import that was left unfinished is not repeated for a
+ * supplier that already has one. The inserts go in SQL because the owner modules have no write contract for them: this
+ * is a seed, not a feature (D-27).
+ */
+@Component
+@Profile("demo")
+public class DemoDataLoader implements ApplicationRunner {
+
+    public static final String OPERATOR_EMAIL = "demo-operator@optibuy.local";
+    static final String SOURCE_LABEL = "Демо-данные OptiBuy: вымышленный поставщик, цены выдуманы";
+
+    /** A syntactically valid bcrypt hash of a password that nobody knows: the account cannot be signed in to. */
+    private static final String NO_PASSWORD = "{bcrypt}$2a$10$Xq7.DemoOperatorNoSignInXu4k9ZPwB3rYtQeLmN8vCs2HdFgJ1";
+
+    private static final Logger log = LoggerFactory.getLogger(DemoDataLoader.class);
+
+    private static final List<String> DISTRICTS_RU = List.of("Алатауский район", "Алмалинский район", "Ауэзовский район",
+            "Бостандыкский район", "Жетысуский район", "Медеуский район", "Наурызбайский район", "Турксибский район");
+    private static final List<String> DISTRICTS_KK = List.of("Алатау ауданы", "Алмалы ауданы", "Әуезов ауданы",
+            "Бостандық ауданы", "Жетісу ауданы", "Медеу ауданы", "Наурызбай ауданы", "Түрксіб ауданы");
+
+    /** slug, name ru, name kk, characteristics (JSON of {@code category.attribute_defs}). */
+    private record DemoCategory(String slug, String ru, String kk, String attributeDefs) {
+    }
+
+    private static final List<DemoCategory> CATEGORIES = List.of(
+            new DemoCategory("demo-dairy", "Молочная продукция", "Сүт өнімдері", """
+                    [{"key":"fat_percent","name":{"ru":"Жирность","kk":"Майлылығы"},"type":"NUMBER","unit":"%",
+                      "options":null,"filterable":true,"matchRelevant":true}]"""),
+            new DemoCategory("demo-produce", "Овощи и фрукты", "Көкөністер мен жемістер", "[]"),
+            new DemoCategory("demo-grocery", "Бакалея", "Бакалея", "[]"),
+            new DemoCategory("demo-meat", "Мясо и птица", "Ет және құс еті", "[]"),
+            new DemoCategory("demo-oils", "Масла и соусы", "Майлар мен тұздықтар", "[]"),
+            new DemoCategory("demo-drinks", "Напитки", "Сусындар", """
+                    [{"key":"carbonated","name":{"ru":"Газированный","kk":"Газдалған"},"type":"BOOLEAN","unit":null,
+                      "options":null,"filterable":true,"matchRelevant":false}]"""));
+
+    /**
+     * One zone of a supplier: the kind of cost ({@code FIXED}, {@code FREE_FROM}, {@code BY_AGREEMENT}, {@code UNKNOWN}), the
+     * amounts, the days and the time to order by. A district that a supplier has no zone for is not served.
+     */
+    private record ZoneTerms(int district, String kind, Integer cost, Integer threshold, Integer otherwise, Integer leadDays,
+            String days, String cutoff) {
+    }
+
+    /** {@code minimumKind}: {@code NONE}, {@code AMOUNT} or {@code UNKNOWN}. */
+    private record DemoSupplier(String name, String legalName, String descriptionRu, String descriptionKk, List<String> categories,
+            String csv, String minimumKind, Integer minimumAmount, String minimumIncludesDelivery, String notesRu,
+            String notesKk, List<ZoneTerms> zones) {
+    }
+
+    private static List<ZoneTerms> everywhere(String kind, Integer cost, Integer threshold, Integer otherwise, Integer lead,
+            String days, String cutoff, int... districts) {
+        List<ZoneTerms> zones = new ArrayList<>();
+        for (int district : districts) {
+            zones.add(new ZoneTerms(district, kind, cost, threshold, otherwise, lead, days, cutoff));
+        }
+        return zones;
+    }
+
+    private static final List<DemoSupplier> SUPPLIERS = List.of(
+            // a fixed fee everywhere, a minimum order of a known amount
+            new DemoSupplier("DEMO · Фреш Маркет", "ТОО «Фреш Маркет (демо)»",
+                    "Молочные продукты, овощи и зелень. Вымышленный поставщик для демонстрации.",
+                    "Сүт өнімдері, көкөністер мен жасыл өнімдер. Көрсету үшін ойдан шығарылған жеткізуші.",
+                    List.of("demo-dairy", "demo-produce"), "fresh-market.csv", "AMOUNT", 15000, "NO",
+                    "Заказ до 16:00 — доставка на следующий день. Демо-условия.",
+                    "Сағат 16:00-ге дейін тапсырыс берсеңіз, келесі күні жеткізеді. Демо шарттар.",
+                    everywhere("FIXED", 2500, null, null, 1, "{MON,TUE,WED,THU,FRI,SAT}", "16:00", 0, 1, 2, 3, 4, 5, 6, 7)),
+            // free from a threshold, some districts are not served, no minimum order
+            new DemoSupplier("DEMO · ОптТорг Алматы", "ТОО «ОптТорг Алматы (демо)»",
+                    "Бакалея, масла и соусы оптом. Вымышленный поставщик для демонстрации.",
+                    "Көтерме бакалея, майлар мен тұздықтар. Көрсету үшін ойдан шығарылған жеткізуші.",
+                    List.of("demo-grocery", "demo-oils", "demo-drinks"), "opt-torg.csv", "NONE", null, "UNKNOWN",
+                    "Бесплатно от суммы заказа, ниже — платная доставка. Демо-условия.",
+                    "Тапсырыс сомасынан бастап тегін, одан төмен — ақылы жеткізу. Демо шарттар.",
+                    everywhere("FREE_FROM", null, 30000, 3000, 2, "{TUE,THU,SAT}", "15:00", 0, 1, 2, 3, 5, 6)),
+            // delivery by agreement, the minimum order is not known; the price lists are in small packs (ml and g)
+            new DemoSupplier("DEMO · Гастро Сервис", "ТОО «Гастро Сервис (демо)»",
+                    "Соусы, масла и напитки в малой фасовке. Вымышленный поставщик для демонстрации.",
+                    "Шағын қаптамадағы тұздықтар, майлар және сусындар. Көрсету үшін ойдан шығарылған жеткізуші.",
+                    List.of("demo-oils", "demo-drinks", "demo-dairy", "demo-grocery"), "gastro-service.csv", "UNKNOWN", null,
+                    "UNKNOWN", "Условия доставки согласуются с менеджером. Демо-условия.",
+                    "Жеткізу шарттары менеджермен келісіледі. Демо шарттар.",
+                    everywhere("BY_AGREEMENT", null, null, null, null, null, null, 1, 2, 3, 5, 6)),
+            // delivery cost not known, a big minimum order
+            new DemoSupplier("DEMO · Мясной двор", "ИП «Мясной двор (демо)»",
+                    "Мясо, птица и яйца. Вымышленный поставщик для демонстрации.",
+                    "Ет, құс еті және жұмыртқа. Көрсету үшін ойдан шығарылған жеткізуші.",
+                    List.of("demo-meat", "demo-dairy"), "meat-yard.csv", "AMOUNT", 50000, "YES",
+                    "Стоимость доставки не указана поставщиком. Демо-условия.",
+                    "Жеткізу құнын жеткізуші көрсетпеген. Демо шарттар.",
+                    everywhere("UNKNOWN", null, null, null, 1, null, null, 0, 1, 2, 3, 4, 5, 6, 7)),
+            // a fixed fee in four districts, free from a threshold in two, the rest not served
+            new DemoSupplier("DEMO · Универсам Опт", "ТОО «Универсам Опт (демо)»",
+                    "Широкий ассортимент для кафе. Вымышленный поставщик для демонстрации.",
+                    "Кафелерге арналған кең ассортимент. Көрсету үшін ойдан шығарылған жеткізуші.",
+                    List.of("demo-dairy", "demo-produce", "demo-grocery", "demo-meat", "demo-oils", "demo-drinks"),
+                    "universam-opt.csv", "AMOUNT", 20000, "NO", "Доставка ежедневно. Демо-условия.",
+                    "Күн сайын жеткізеді. Демо шарттар.",
+                    concat(everywhere("FIXED", 1500, null, null, 0, "{MON,TUE,WED,THU,FRI,SAT,SUN}", "12:00", 1, 2, 3, 5),
+                            everywhere("FREE_FROM", null, 40000, 4000, 1, "{MON,WED,FRI}", "18:00", 4, 6))));
+
+    private static List<ZoneTerms> concat(List<ZoneTerms> first, List<ZoneTerms> second) {
+        List<ZoneTerms> all = new ArrayList<>(first);
+        all.addAll(second);
+        return all;
+    }
+
+    private final NamedParameterJdbcTemplate jdbc;
+    private final TransactionTemplate transaction;
+    private final PriceImports imports;
+
+    DemoDataLoader(NamedParameterJdbcTemplate jdbc, PlatformTransactionManager transactionManager, PriceImports imports) {
+        this.jdbc = jdbc;
+        this.transaction = new TransactionTemplate(transactionManager);
+        this.imports = imports;
+    }
+
+    @Override
+    public void run(ApplicationArguments args) {
+        load();
+    }
+
+    /**
+     * Makes the demo base if it is not there; finishes the price lists that were not imported yet.
+     *
+     * @return how many price lists this call imported (0 when the base was complete already)
+     */
+    public int load() {
+        UUID operator = ensureBase();
+        int imported = 0;
+        for (UUID supplierId : jdbc.queryForList("select id from supplier where is_demo order by name", Map.<String, Object>of(), UUID.class)) {
+            String name = jdbc.queryForObject("select name from supplier where id = :id", Map.of("id", supplierId), String.class);
+            boolean has = Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from price_import where supplier_id = :id)",
+                    Map.of("id", supplierId), Boolean.class));
+            DemoSupplier demo = SUPPLIERS.stream().filter(candidate -> candidate.name().equals(name)).findFirst().orElse(null);
+            if (!has && demo != null) {
+                importPriceList(operator, supplierId, demo);
+                imported++;
+            }
+        }
+        if (imported > 0) {
+            log.info("Demo data loaded: {} price lists imported. All of it is made up.", imported);
+        }
+        return imported;
+    }
+
+    // ------------------------------------------------------------------------------------------------- the base
+
+    /** Everything except the offers, in one transaction; the id of the demo operator. */
+    private UUID ensureBase() {
+        return transaction.execute(status -> {
+            UUID operator = ensureOperator();
+            boolean exists = Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from supplier where is_demo and name like 'DEMO · %')",
+                    Map.of(), Boolean.class));
+            if (!exists) {
+                Instant now = Instant.now();
+                Map<String, UUID> categories = insertCategories(now);
+                List<UUID> zones = insertZones(now);
+                insertProducts(categories, now);
+                for (DemoSupplier supplier : SUPPLIERS) {
+                    insertSupplier(supplier, categories, zones, now);
+                }
+            }
+            return operator;
+        });
+    }
+
+    private UUID ensureOperator() {
+        Instant now = Instant.now();
+        jdbc.update("""
+                insert into user_account (id, email, password_hash, display_name, created_at, updated_at, version)
+                values (:id, :email, :hash, 'Демо-оператор', :now, :now, 0) on conflict (email) do nothing""",
+                new MapSqlParameterSource("id", UUID.randomUUID()).addValue("email", OPERATOR_EMAIL).addValue("hash", NO_PASSWORD)
+                        .addValue("now", Timestamp.from(now)));
+        UUID id = jdbc.queryForObject("select id from user_account where email = :email", Map.of("email", OPERATOR_EMAIL), UUID.class);
+        jdbc.update("insert into staff_member (user_id, role, created_at) values (:id, 'OPERATOR', :now) on conflict (user_id) do nothing",
+                new MapSqlParameterSource("id", id).addValue("now", Timestamp.from(now)));
+        return id;
+    }
+
+    private Map<String, UUID> insertCategories(Instant now) {
+        Map<String, UUID> ids = new LinkedHashMap<>();
+        int order = 100;
+        for (DemoCategory category : CATEGORIES) {
+            jdbc.update("""
+                    insert into category (id, slug, name_ru, name_kk, sort_order, attribute_defs, created_at, updated_at, version)
+                    values (:id, :slug, :ru, :kk, :order, cast(:defs as jsonb), :now, :now, 0) on conflict (slug) do nothing""",
+                    new MapSqlParameterSource("id", UUID.randomUUID()).addValue("slug", category.slug()).addValue("ru", category.ru())
+                            .addValue("kk", category.kk()).addValue("order", order++).addValue("defs", category.attributeDefs())
+                            .addValue("now", Timestamp.from(now)));
+            ids.put(category.slug(), jdbc.queryForObject("select id from category where slug = :slug",
+                    Map.of("slug", category.slug()), UUID.class));
+        }
+        return ids;
+    }
+
+    private List<UUID> insertZones(Instant now) {
+        List<UUID> ids = new ArrayList<>();
+        for (int i = 0; i < DISTRICTS_RU.size(); i++) {
+            jdbc.update("""
+                    insert into delivery_zone (id, city, name_ru, name_kk, sort_order, created_at, updated_at, version)
+                    values (:id, 'ALMATY', :ru, :kk, :order, :now, :now, 0) on conflict (city, name_ru) do nothing""",
+                    new MapSqlParameterSource("id", UUID.randomUUID()).addValue("ru", DISTRICTS_RU.get(i))
+                            .addValue("kk", DISTRICTS_KK.get(i)).addValue("order", 100 + i).addValue("now", Timestamp.from(now)));
+            ids.add(jdbc.queryForObject("select id from delivery_zone where city = 'ALMATY' and name_ru = :ru",
+                    Map.of("ru", DISTRICTS_RU.get(i)), UUID.class));
+        }
+        return ids;
+    }
+
+    /** {@code products.csv}: category slug; Russian name; Kazakh name; brand; base unit; characteristics as {@code key=value;…}. */
+    private void insertProducts(Map<String, UUID> categories, Instant now) {
+        List<String> lines = resource("products.csv").lines().skip(1).filter(line -> !line.isBlank()).toList();
+        for (String line : lines) {
+            String[] cells = line.split(";", -1);
+            jdbc.update("""
+                    insert into product (id, category_id, name_ru, name_kk, brand, base_unit, attributes, review_status, is_demo,
+                        archived, created_at, updated_at, version)
+                    values (:id, :category, :ru, :kk, :brand, :unit, cast(:attributes as jsonb), 'VERIFIED', true, false, :now, :now, 0)""",
+                    new MapSqlParameterSource("id", UUID.randomUUID()).addValue("category", categories.get(cells[0]))
+                            .addValue("ru", cells[1]).addValue("kk", blankToNull(cells[2])).addValue("brand", blankToNull(cells[3]))
+                            .addValue("unit", cells[4]).addValue("attributes", attributesJson(cells[5]))
+                            .addValue("now", Timestamp.from(now)));
+        }
+    }
+
+    private static String attributesJson(String text) {
+        if (text.isBlank()) {
+            return "[]";
+        }
+        List<String> items = new ArrayList<>();
+        for (String pair : text.split(";")) {
+            String[] keyValue = pair.split("=", 2);
+            items.add("{\"key\":\"" + keyValue[0] + "\",\"value\":\"" + keyValue[1] + "\"}");
+        }
+        return "[" + String.join(",", items) + "]";
+    }
+
+    private void insertSupplier(DemoSupplier supplier, Map<String, UUID> categories, List<UUID> zones, Instant now) {
+        UUID id = UUID.randomUUID();
+        Timestamp stamp = Timestamp.from(now);
+        jdbc.update("""
+                insert into supplier (id, name, legal_name, description_ru, description_kk, verification_status, published_at,
+                    source_kind, source_label, is_demo, created_at, updated_at, version)
+                values (:id, :name, :legal, :ru, :kk, 'VERIFIED', :now, 'DEMO', :label, true, :now, :now, 0)""",
+                new MapSqlParameterSource("id", id).addValue("name", supplier.name()).addValue("legal", supplier.legalName())
+                        .addValue("ru", supplier.descriptionRu()).addValue("kk", supplier.descriptionKk())
+                        .addValue("label", SOURCE_LABEL).addValue("now", stamp));
+        for (String slug : supplier.categories()) {
+            jdbc.update("insert into supplier_category (supplier_id, category_id) values (:supplier, :category)",
+                    Map.of("supplier", id, "category", categories.get(slug)));
+        }
+        jdbc.update("""
+                insert into delivery_terms (supplier_id, min_order_kind, min_order_amount, min_order_currency,
+                    min_order_includes_delivery, notes_ru, notes_kk, source_kind, source_label, created_at, updated_at, version)
+                values (:id, :kind, :amount, :currency, :includes, :ru, :kk, 'DEMO', :label, :now, :now, 0)""",
+                new MapSqlParameterSource("id", id).addValue("kind", supplier.minimumKind())
+                        .addValue("amount", supplier.minimumAmount()).addValue("currency", supplier.minimumAmount() == null ? null : "KZT")
+                        .addValue("includes", supplier.minimumIncludesDelivery()).addValue("ru", supplier.notesRu())
+                        .addValue("kk", supplier.notesKk()).addValue("label", SOURCE_LABEL).addValue("now", stamp));
+        for (ZoneTerms zone : supplier.zones()) {
+            boolean money = zone.cost() != null || zone.threshold() != null;
+            jdbc.update("""
+                    insert into delivery_zone_terms (id, supplier_id, zone_id, cost_kind, cost_amount, threshold_amount,
+                        otherwise_amount, currency, lead_time_days, delivery_days, cutoff_time)
+                    values (:id, :supplier, :zone, :kind, :cost, :threshold, :otherwise, :currency, :lead,
+                        cast(:days as varchar(3)[]), cast(:cutoff as time))""",
+                    new MapSqlParameterSource("id", UUID.randomUUID()).addValue("supplier", id).addValue("zone", zones.get(zone.district()))
+                            .addValue("kind", zone.kind()).addValue("cost", zone.cost()).addValue("threshold", zone.threshold())
+                            .addValue("otherwise", zone.otherwise()).addValue("currency", money ? "KZT" : null)
+                            .addValue("lead", zone.leadDays()).addValue("days", zone.days()).addValue("cutoff", zone.cutoff()));
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------- the offers
+
+    /**
+     * The same way a real price list goes: upload, review, publish. A row with no price is accepted as «цена по запросу»
+     * (the rows that are only warnings are acknowledged too); a row that is still an error is not published, so a mistake in a
+     * demo file shows up as fewer offers, never as a wrong one.
+     */
+    private void importPriceList(UUID operator, UUID supplierId, DemoSupplier supplier) {
+        byte[] content = bytes(supplier.csv());
+        PriceImportView uploaded = imports.upload(operator, supplierId, supplier.csv(), content, Locale.forLanguageTag("ru"));
+        if (!"READY_FOR_REVIEW".equals(uploaded.status())) {
+            log.warn("Demo price list {} was not read: {} {}", supplier.csv(), uploaded.status(),
+                    uploaded.failure() == null ? "" : uploaded.failure().code());
+            return;
+        }
+        List<UUID> rowIds = new ArrayList<>();
+        for (int page = 0;; page++) {
+            var rows = imports.rows(operator, supplierId, uploaded.id(), List.of(), null, PageRequest.of(page, 100), Locale.forLanguageTag("ru"));
+            rows.getContent().stream().map(ImportRowView::id).forEach(rowIds::add);
+            if (!rows.hasNext()) {
+                break;
+            }
+        }
+        for (int from = 0; from < rowIds.size(); from += PriceImports.MAX_BULK) {
+            imports.changeRows(operator, supplierId, uploaded.id(),
+                    rowIds.subList(from, Math.min(rowIds.size(), from + PriceImports.MAX_BULK)), "ACKNOWLEDGE");
+        }
+        PriceImportView reviewed = imports.get(operator, supplierId, uploaded.id());
+        imports.publish(operator, supplierId, uploaded.id(), reviewed.version());
+    }
+
+    private static byte[] bytes(String name) {
+        try (InputStream in = new ClassPathResource("demo/" + name).getInputStream()) {
+            return in.readAllBytes();
+        } catch (IOException missing) {
+            throw new IllegalStateException("The demo file demo/" + name + " is missing", missing);
+        }
+    }
+
+    private static String resource(String name) {
+        return new String(bytes(name), StandardCharsets.UTF_8);
+    }
+
+    private static String blankToNull(String text) {
+        return text == null || text.isBlank() ? null : text;
+    }
+}

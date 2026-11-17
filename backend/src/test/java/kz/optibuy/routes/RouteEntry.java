@@ -21,10 +21,19 @@ import kz.optibuy.identity.Permission;
  * @param sharedObjects path variables that belong to no organization, like a product of the common catalog, so
  *        that another organization reaching them is right
  * @param versionField the name of the version in the body: the contract also has {@code cartVersion}
+ * @param keyed the route takes an {@code Idempotency-Key} (B0-07): every request of a check carries a new one, so that a
+ *        refusal after a success is not taken for a replay
  */
 public record RouteEntry(HttpMethod method, String template, RouteAccess access, Permission permission, int success,
         Function<RouteWorld, RouteRequest> request, boolean filterRoute, boolean branchScoped, boolean notVersioned,
-        Set<String> sharedObjects, String versionField) {
+        Set<String> sharedObjects, String versionField, boolean keyed) {
+
+    public RouteEntry(HttpMethod method, String template, RouteAccess access, Permission permission, int success,
+            Function<RouteWorld, RouteRequest> request, boolean filterRoute, boolean branchScoped, boolean notVersioned,
+            Set<String> sharedObjects, String versionField) {
+        this(method, template, access, permission, success, request, filterRoute, branchScoped, notVersioned, sharedObjects,
+                versionField, false);
+    }
 
     /**
      * How the organization is named in a path: {@code organizationId} in the code, the others as the contracts
@@ -35,28 +44,28 @@ public record RouteEntry(HttpMethod method, String template, RouteAccess access,
     static final Set<String> ORGANIZATION_VARIABLES = Set.of("organizationId", "orgId", "cafeOrgId", "supplierOrgId");
 
     public static RouteEntry publicRoute(HttpMethod method, String template, int success, Function<RouteWorld, RouteRequest> request) {
-        return new RouteEntry(method, template, RouteAccess.PUBLIC, null, success, request, false, false, false, Set.of(), "version");
+        return new RouteEntry(method, template, RouteAccess.PUBLIC, null, success, request, false, false, false, Set.of(), "version", false);
     }
 
     public static RouteEntry authenticated(HttpMethod method, String template, int success, Function<RouteWorld, RouteRequest> request) {
-        return new RouteEntry(method, template, RouteAccess.AUTHENTICATED, null, success, request, false, false, false, Set.of(), "version");
+        return new RouteEntry(method, template, RouteAccess.AUTHENTICATED, null, success, request, false, false, false, Set.of(), "version", false);
     }
 
     public static RouteEntry organization(HttpMethod method, String template, Permission permission, int success,
             Function<RouteWorld, RouteRequest> request) {
-        return new RouteEntry(method, template, RouteAccess.ORGANIZATION, permission, success, request, false, false, false, Set.of(), "version");
+        return new RouteEntry(method, template, RouteAccess.ORGANIZATION, permission, success, request, false, false, false, Set.of(), "version", false);
     }
 
     public static RouteEntry staff(HttpMethod method, String template, int success, Function<RouteWorld, RouteRequest> request) {
-        return new RouteEntry(method, template, RouteAccess.STAFF, null, success, request, false, false, false, Set.of(), "version");
+        return new RouteEntry(method, template, RouteAccess.STAFF, null, success, request, false, false, false, Set.of(), "version", false);
     }
 
     public RouteEntry handledByFilter() {
-        return new RouteEntry(method, template, access, permission, success, request, true, branchScoped, notVersioned, sharedObjects, versionField);
+        return new RouteEntry(method, template, access, permission, success, request, true, branchScoped, notVersioned, sharedObjects, versionField, keyed);
     }
 
     public RouteEntry limitedByBranchScope() {
-        return new RouteEntry(method, template, access, permission, success, request, filterRoute, true, notVersioned, sharedObjects, versionField);
+        return new RouteEntry(method, template, access, permission, success, request, filterRoute, true, notVersioned, sharedObjects, versionField, keyed);
     }
 
     /** @param why goes into the source so that a reviewer can judge it */
@@ -64,17 +73,17 @@ public record RouteEntry(HttpMethod method, String template, RouteAccess access,
         if (why == null || why.isBlank()) {
             throw new IllegalArgumentException(this + ": say why this route has no version");
         }
-        return new RouteEntry(method, template, access, permission, success, request, filterRoute, branchScoped, true, sharedObjects, versionField);
+        return new RouteEntry(method, template, access, permission, success, request, filterRoute, branchScoped, true, sharedObjects, versionField, keyed);
     }
 
     public RouteEntry withVersionField(String field) {
-        return new RouteEntry(method, template, access, permission, success, request, filterRoute, branchScoped, notVersioned, sharedObjects, field);
+        return new RouteEntry(method, template, access, permission, success, request, filterRoute, branchScoped, notVersioned, sharedObjects, field, keyed);
     }
 
     public RouteEntry sharedObject(String variable) {
         Set<String> shared = new HashSet<>(sharedObjects);
         shared.add(variable);
-        return new RouteEntry(method, template, access, permission, success, request, filterRoute, branchScoped, notVersioned, Set.copyOf(shared), versionField);
+        return new RouteEntry(method, template, access, permission, success, request, filterRoute, branchScoped, notVersioned, Set.copyOf(shared), versionField, keyed);
     }
 
     /**
@@ -83,6 +92,11 @@ public record RouteEntry(HttpMethod method, String template, RouteAccess access,
      */
     public RouteEntry sharedList() {
         return sharedObject(SHARED_LIST);
+    }
+
+    /** M-04: the route needs an {@code Idempotency-Key}; the checks send a new one with every request. */
+    public RouteEntry idempotent() {
+        return new RouteEntry(method, template, access, permission, success, request, filterRoute, branchScoped, notVersioned, sharedObjects, versionField, true);
     }
 
     public RouteKey key() {

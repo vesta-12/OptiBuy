@@ -57,6 +57,12 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc</artifactId>
 		</dependency>
+		<!-- M-04: price list import from .xlsx (cached cell values only, no formulas are evaluated). -->
+		<dependency>
+			<groupId>org.apache.poi</groupId>
+			<artifactId>poi-ooxml</artifactId>
+			<version>5.5.1</version>
+		</dependency>
 		<!-- Only the annotations (@ApplicationModule). No event registry / observability needed yet. -->
 		<dependency>
 			<groupId>org.springframework.modulith</groupId>

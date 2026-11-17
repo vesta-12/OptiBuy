@@ -12,6 +12,6 @@ public enum RouteAccess {
     /** A member of the organization in the path with the permission: an outsider gets 404, a member without it 403. */
     ORGANIZATION,
 
-    /** Platform staff, {@code /api/admin/**}. There is no staff model before {@code B1-11}, so no such route can pass yet. */
+    /** Platform staff, {@code /api/admin/**} (M-04): an operator succeeds, anybody else gets 404 (an organization OWNER too). */
     STAFF
 }

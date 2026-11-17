@@ -151,8 +151,10 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
         TestUser cafe = registerAndLogin("demo-cafe");
         UUID org = createOrganization(cafe, "Cafe", "CAFE");
 
-        String found = body(cafe.client().get("/api/organizations/" + org + "/catalog/products?q=Молоко&onlyWithOffers=true")
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements", greaterThanOrEqualTo(3))));
+        // the database is shared: other tests leave plenty of products called «Молоко…» with offers, and a page holds 20, so the
+        // search is by the full demo name; it still goes through the real catalog and finds only products with visible offers
+        String found = body(cafe.client().get("/api/organizations/" + org + "/catalog/products?q=Молоко 3,2 % 1 л&onlyWithOffers=true")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements", greaterThanOrEqualTo(1))));
         List<String> names = JsonPath.read(found, "$.items[?(@.name=='Молоко 3,2 % 1 л')].id");
         assertThat(names).hasSize(1);
         UUID milk = UUID.fromString(names.getFirst());

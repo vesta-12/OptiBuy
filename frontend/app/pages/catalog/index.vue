@@ -1,290 +1,163 @@
 <script setup lang="ts">
-import { useForm, useSelector } from '@tanstack/vue-form'
 import { useDebounceFn } from '@vueuse/core'
-import { z } from 'zod'
-import { DEMO_CART_ID, useDemoCart } from '~/mocks/cart'
-import { demoCategories, demoProducts, offersForProduct, type DemoOffer, type DemoProduct } from '~/mocks/catalog'
-import { deliveryForBranch, quantityStep, scopedOfferSummary, useDemoMySuppliers } from '~/mocks/discovery'
-import { useDemoSession } from '~/mocks/session'
-import { useDemoViewState } from '~/mocks/state'
-import { pluralForm, type ProductView } from '~/utils/catalog-view'
-import { formatQuantity, type QuantityUnit } from '~/utils/format'
+import type { ProductSummary } from '~/utils/api-types-catalog'
+import { mergeQuery, priceBasis, toOfferSummary, toProductView, unitText, type ProductFilters } from '~/utils/catalog-api'
+import { pluralForm } from '~/utils/catalog-view'
 import type { SelectOption } from '~/utils/forms'
 
 /**
- * Catalog (F-CAT-01, F-PRC-02, F-PRC-03; C-02, C-03). One job: say WHAT and HOW MUCH is needed.
- * Adding saves the need — it is not an order and does not pick a supplier. Re-adding a product
- * changes its quantity (never a second row). Filters live in the URL (`?q`, `?category`, `?brand`,
- * `?mine=1`, `?zone=1`) so the header search and shared links work. A product the catalog does not
- * have is saved as a custom position and stays «незакрытая» until an offer appears.
+ * Catalog (F-CAT-01, F-PRC-02; C-02, C-03) on the real API. One job: say WHAT and HOW MUCH is needed.
+ * Filters live in the URL (`?q`, `?category`, `?brand`, `?attr.<key>`, `?offers=1`, `?sort`, `?page`) so shared
+ * links and the header search work. The branch the user works with gives the zone coverage on cards.
+ * Price is shown only as «от …» from KNOWN prices; an unreviewed product says so on its card.
  */
 definePageMeta({ layout: 'cafe' })
+
+const PAGE_SIZE = 12
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const { toast } = useToast()
-const { can, currentBranch } = useDemoSession()
-const { cart, itemForProduct, setProductQuantity, addCustom } = useDemoCart()
-const { isMine } = useDemoMySuppliers()
-const viewState = useDemoViewState()
+const { can } = useSession()
+const scope = useCatalogScope()
+const categories = useCategories()
+const need = useAddToNeed()
 
 useHead({ title: () => t('catalogPages.catalog.meta.title') })
 
 const canEdit = computed(() => can('PURCHASES_EDIT'))
-const cartPath = `/carts/${DEMO_CART_ID}`
 
-/* ------------------------------------------------------------ filters (URL is the source of truth) */
+/* ------------------------------------------------------------ filters (the URL is the source of truth) */
 
-const brands = [...new Set(demoProducts.flatMap(product => (product.brand ? [product.brand] : [])))].sort()
-const brandOptions: SelectOption[] = brands.map(brand => ({ value: brand, label: brand }))
+const text = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null)
 
-const queryString = (key: string): string => {
-  const value = route.query[key]
-  return typeof value === 'string' ? value : ''
+const q = computed(() => text(route.query.q) ?? '')
+const categoryId = computed(() => text(route.query.category))
+const brand = computed(() => text(route.query.brand))
+const onlyWithOffers = computed(() => route.query.offers === '1')
+const sort = computed<ProductFilters['sort']>(() => (route.query.sort === 'name' ? 'name,asc' : 'relevance'))
+const page = computed(() => Math.max(0, Number.parseInt(text(route.query.page) ?? '0', 10) || 0))
+const attrs = computed<Record<string, string>>(() => {
+  const result: Record<string, string> = {}
+  for (const [key, value] of Object.entries(route.query)) {
+    const v = text(value)
+    if (key.startsWith('attr.') && v) {
+      result[key.slice('attr.'.length)] = v
+    }
+  }
+  return result
+})
+
+const filters = (): ProductFilters => ({
+  q: q.value,
+  categoryId: categoryId.value,
+  brands: brand.value ? [brand.value] : [],
+  attrs: attrs.value,
+  onlyWithOffers: onlyWithOffers.value,
+  sort: sort.value,
+  page: page.value,
+  size: PAGE_SIZE,
+})
+
+const products = useCatalogProducts(filters)
+
+type QueryPatch = Record<string, string | null>
+
+const update = (patch: QueryPatch, mode: 'push' | 'replace' = 'push'): void => {
+  const next = mergeQuery(route.query, patch)
+  void (mode === 'push' ? router.push({ query: next }) : router.replace({ query: next }))
 }
 
-const searchQuery = computed(() => queryString('q').trim())
-const categoryId = computed(() => {
-  const id = queryString('category')
-  return demoCategories.some(category => category.id === id) ? id : null
+/* search: typed text is debounced into the URL */
+const searchText = ref(q.value)
+watch(q, (value) => {
+  searchText.value = value
 })
-const brandFilter = computed(() => {
-  const brand = queryString('brand')
-  return brands.includes(brand) ? brand : null
-})
-const onlyMine = computed(() => queryString('mine') === '1')
-const inZone = computed(() => queryString('zone') === '1')
-
-const branchZone = computed(() => currentBranch.value?.zone ?? null)
-const zoneKnown = computed(() => branchZone.value !== null)
-
-type FilterPatch = Partial<{
-  q: string
-  category: string | null
-  brand: string | null
-  mine: boolean
-  zone: boolean
-}>
-
-const updateFilters = (patch: FilterPatch) => {
-  const changes: Record<string, string | null | undefined> = {}
-  if ('q' in patch) {
-    changes.q = patch.q?.trim()
-  }
-  if ('category' in patch) {
-    changes.category = patch.category
-  }
-  if ('brand' in patch) {
-    changes.brand = patch.brand
-  }
-  if ('mine' in patch) {
-    changes.mine = patch.mine ? '1' : null
-  }
-  if ('zone' in patch) {
-    changes.zone = patch.zone ? '1' : null
-  }
-  // Empty values leave the URL, other parameters (state, …) stay.
-  const query = Object.fromEntries(
-    Object.entries({ ...route.query, ...changes }).filter(([, value]) => value !== null && value !== undefined && value !== ''),
-  )
-  return router.replace({ query })
-}
-
-// The search box follows the URL (header search, chips, reset) and writes back with a debounce.
-const searchText = ref(searchQuery.value)
-watch(searchQuery, (value) => {
-  if (value !== searchText.value.trim()) {
-    searchText.value = value
-  }
-})
-const pushSearch = useDebounceFn((value: string) => updateFilters({ q: value }), 300)
-const onSearchInput = (value: string | number | null) => {
+const pushSearch = useDebounceFn((value: string) => update({ q: value.trim() || null }, 'replace'), 350)
+const onSearchInput = (value: string | number | null): void => {
   searchText.value = value === null ? '' : String(value)
-  pushSearch(searchText.value)
+  void pushSearch(searchText.value)
 }
 
-const resetSearch = () => {
-  searchText.value = ''
-  return updateFilters({ q: '' })
+/* category and its attribute filters */
+const category = computed(() => categories.byId(categoryId.value))
+const rootCategories = computed(() => categories.tree.value)
+const subCategories = computed(() => {
+  const selected = categoryId.value
+  if (!selected) {
+    return []
+  }
+  const node = categories.categories.value.find(item => item.id === selected)
+  const rootId = node?.parentId ?? node?.id
+  return categories.categories.value
+    .filter(item => item.parentId === rootId)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+})
+
+const filterDefs = computed(() => (category.value?.attributeDefs ?? []).filter(def => def.filterable))
+const brandDef = computed(() => filterDefs.value.find(def => def.key === 'brand') ?? null)
+const otherDefs = computed(() => filterDefs.value.filter(def => def.key !== 'brand'))
+
+const brandOptions = computed<SelectOption[]>(() => {
+  const fromDef = brandDef.value?.options
+  const found = fromDef
+    ? fromDef.map(option => ({ value: option.value, label: option.label }))
+    : [...new Set((products.data.value?.items ?? []).flatMap(item => (item.brand ? [item.brand] : [])))]
+        .map(name => ({ value: name, label: name }))
+  if (brand.value && !found.some(option => option.value === brand.value)) {
+    found.push({ value: brand.value, label: brand.value })
+  }
+  return found.sort((a, b) => a.label.localeCompare(b.label))
+})
+
+const defOptions = (def: { type: string, options: { value: string, label: string }[] | null }): SelectOption[] =>
+  def.type === 'BOOLEAN'
+    ? [{ value: 'true', label: t('catalogPages.catalog.filters.yes') }, { value: 'false', label: t('catalogPages.catalog.filters.no') }]
+    : (def.options ?? []).map(option => ({ value: option.value, label: option.label }))
+
+const selectCategory = (id: string | null): void => {
+  const clear: QueryPatch = { category: id, brand: null }
+  for (const key of Object.keys(attrs.value)) {
+    clear[`attr.${key}`] = null
+  }
+  update(clear)
 }
 
-const resetFilters = () => {
+const sortOptions = computed<SelectOption[]>(() => [
+  { value: 'relevance', label: t('catalogPages.catalog.sort.relevance') },
+  { value: 'name', label: t('catalogPages.catalog.sort.name') },
+])
+
+const hasFilters = computed(() =>
+  Boolean(q.value || categoryId.value || brand.value || onlyWithOffers.value || Object.keys(attrs.value).length > 0))
+
+const reset = (): void => {
   searchText.value = ''
-  return updateFilters({ q: '', category: null, brand: null, mine: false, zone: false })
+  router.push({ query: {} })
 }
 
 /* ------------------------------------------------------------ results */
 
-// Case-insensitive, «ё» = «е», every word of the query must be found (no internet search, C-02).
-const normalize = (value: string): string => value.toLocaleLowerCase('ru').replaceAll('ё', 'е')
-const searchIndex = new Map(demoProducts.map(product => [
-  product.id,
-  normalize([product.name, product.brand, product.category, product.subtitle, ...(product.characteristics ?? [])].filter(Boolean).join(' ')),
-]))
-
-const offerFilterActive = computed(() => onlyMine.value || inZone.value)
-const keepOffer = (offer: DemoOffer): boolean =>
-  (!onlyMine.value || isMine(offer.supplierId))
-  && (!inZone.value || deliveryForBranch(offer.supplierId, branchZone.value).coverage === 'YES')
-
-const results = computed<DemoProduct[]>(() => {
-  if (viewState.value === 'empty') {
-    return []
+const items = computed(() => products.data.value?.items ?? [])
+const total = computed(() => products.data.value?.totalElements ?? 0)
+const state = computed<'loading' | 'error' | 'empty' | 'ready'>(() => {
+  if (products.pending.value) {
+    return 'loading'
   }
-  const tokens = normalize(searchQuery.value).split(/\s+/).filter(Boolean)
-  return demoProducts.filter((product) => {
-    if (categoryId.value && product.categoryId !== categoryId.value) {
-      return false
-    }
-    if (brandFilter.value && product.brand !== brandFilter.value) {
-      return false
-    }
-    if (tokens.length && !tokens.every(token => searchIndex.get(product.id)?.includes(token))) {
-      return false
-    }
-    return !offerFilterActive.value || offersForProduct(product.id).some(keepOffer)
-  })
+  if (products.error.value) {
+    return 'error'
+  }
+  return items.value.length === 0 ? 'empty' : 'ready'
 })
 
-// With «Только мои поставщики» the card must not show a price from a supplier the filter hides.
-const summaryFor = (product: DemoProduct) => scopedOfferSummary(product.id, offerFilterActive.value ? keepOffer : () => true)
-
-const activeFilters = computed(() => {
-  const list: { id: string, label: string, remove: () => unknown }[] = []
-  if (searchQuery.value) {
-    list.push({ id: 'q', label: t('catalogPages.catalog.chips.query', { query: searchQuery.value }), remove: () => resetSearch() })
-  }
-  const category = demoCategories.find(item => item.id === categoryId.value)
-  if (category) {
-    list.push({ id: 'category', label: category.name, remove: () => updateFilters({ category: null }) })
-  }
-  if (brandFilter.value) {
-    list.push({ id: 'brand', label: t('catalogPages.catalog.chips.brand', { brand: brandFilter.value }), remove: () => updateFilters({ brand: null }) })
-  }
-  if (onlyMine.value) {
-    list.push({ id: 'mine', label: t('catalogPages.catalog.filters.mine'), remove: () => updateFilters({ mine: false }) })
-  }
-  if (inZone.value) {
-    list.push({ id: 'zone', label: t('catalogPages.catalog.filters.zone'), remove: () => updateFilters({ zone: false }) })
-  }
-  return list
-})
-
-const sheetFilterCount = computed(() => Number(brandFilter.value !== null) + Number(onlyMine.value) + Number(inZone.value))
-
-const view = ref<'grid' | 'list'>('grid')
-const viewOptions = computed(() => [
-  { value: 'grid', label: t('catalogPages.catalog.view.grid'), icon: 'grid' as const },
-  { value: 'list', label: t('catalogPages.catalog.view.list'), icon: 'list' as const },
-])
-const onViewChange = (value: string) => {
-  view.value = value === 'list' ? 'list' : 'grid'
+const priceFromOf = (product: ProductSummary) => {
+  const from = product.offers.priceFrom
+  return from ? { money: from.amount, basis: priceBasis(from.per), unit: unitText(from.per) } : null
 }
 
-const cardLayout = computed(() => (view.value === 'list' ? 'row' : 'grid'))
-
-const filtersOpen = ref(false)
-
-/* ------------------------------------------------------------ quick quantity (C-02) */
-
-const editingId = ref<string | null>(null)
-const editQuantity = ref<number | null>(null)
-const editError = ref('')
-
-const openEditor = async (product: DemoProduct) => {
-  editingId.value = product.id
-  editQuantity.value = itemForProduct(product.id)?.quantity ?? product.defaultQuantity
-  editError.value = ''
-  await nextTick()
-  document.querySelector<HTMLInputElement>(`#catalog-editor-${product.id} input`)?.focus()
+const openAdd = (product: ProductSummary): void => {
+  need.open({ id: product.id, name: product.name, baseUnit: product.baseUnit })
 }
-
-const closeEditor = async (product: DemoProduct) => {
-  editingId.value = null
-  editError.value = ''
-  await nextTick()
-  document.getElementById(`catalog-add-${product.id}`)?.focus()
-}
-
-const saveEditor = async (product: DemoProduct) => {
-  const quantity = editQuantity.value
-  if (quantity === null || !(quantity > 0)) {
-    editError.value = t('catalogPages.catalog.quantityInvalid')
-    return
-  }
-  const existed = Boolean(itemForProduct(product.id))
-  setProductQuantity(product.id, quantity)
-  toast({
-    title: existed ? t('catalogPages.catalog.toast.updated') : t('catalogPages.catalog.toast.added'),
-    description: t('catalogPages.catalog.toast.line', { name: product.name, quantity: formatQuantity(quantity, product.unit) }),
-    tone: 'success',
-    action: { label: t('catalogPages.catalog.toast.open'), onClick: () => navigateTo(cartPath) },
-  })
-  await closeEditor(product)
-}
-
-const draftQuantity = (product: DemoProduct): string | null => {
-  const item = itemForProduct(product.id)
-  return item ? formatQuantity(item.quantity, item.unit) : null
-}
-
-/* ------------------------------------------------------------ custom position (C-03) */
-
-const customOpen = ref(false)
-
-const unitOptions = computed<SelectOption[]>(() => [
-  { value: 'l', label: t('catalogPages.catalog.custom.units.l') },
-  { value: 'kg', label: t('catalogPages.catalog.custom.units.kg') },
-  { value: 'pcs', label: t('catalogPages.catalog.custom.units.pcs') },
-  { value: 'pack', label: t('catalogPages.catalog.custom.units.pack') },
-])
-
-const customSchema = z.object({
-  name: z.string().trim().min(2, t('catalogPages.catalog.custom.errors.name')).max(120, t('catalogPages.catalog.custom.errors.nameLong')),
-  quantity: z.number().nullable().refine(value => value !== null && value > 0, t('catalogPages.catalog.quantityInvalid')),
-  unit: z.enum(['l', 'kg', 'pcs', 'pack']),
-  note: z.string().max(300, t('catalogPages.catalog.custom.errors.note')),
-})
-
-const customDefaults = { name: '', quantity: null as number | null, unit: 'pcs' as string, note: '' }
-
-const customForm = useForm({
-  defaultValues: customDefaults,
-  validators: { onBlur: customSchema, onSubmit: customSchema },
-  // Keeps the button active so a half-filled form shows every error at once.
-  canSubmitWhenInvalid: true,
-  onSubmit: ({ value }) => {
-    const name = value.name.trim()
-    addCustom(name, Number(value.quantity), value.unit as QuantityUnit, value.note.trim() || null)
-    customOpen.value = false
-    customForm.reset(customDefaults)
-    toast({
-      title: t('catalogPages.catalog.custom.toast.title', { name }),
-      description: t('catalogPages.catalog.custom.toast.description'),
-      tone: 'success',
-      action: { label: t('catalogPages.catalog.toast.open'), onClick: () => navigateTo(cartPath) },
-    })
-  },
-})
-const customUnit = useSelector(customForm.store, state => state.values.unit)
-
-const openCustom = (prefill = '') => {
-  customForm.reset({ ...customDefaults, name: prefill })
-  customOpen.value = true
-}
-
-// Positions typed by hand live in the draft without a catalog product: shown as «незакрытая».
-const customItems = computed(() => cart.value.items.filter(item => item.productId === null))
-const customProducts = computed<ProductView[]>(() => customItems.value.map(item => ({
-  id: item.id,
-  name: item.name,
-  category: t('catalogPages.catalog.custom.category'),
-  characteristics: [formatQuantity(item.quantity, item.unit), ...(item.note ? [item.note] : [])],
-  custom: true,
-})))
-
-const retry = () => navigateTo({ path: route.path, query: { ...route.query, state: undefined } })
 </script>
 
 <template>
@@ -292,55 +165,19 @@ const retry = () => navigateTo({ path: route.path, query: { ...route.query, stat
     <OPageHeader
       :title="$t('catalogPages.catalog.title')"
       :description="$t('catalogPages.catalog.lead')"
-    >
-      <template
-        v-if="canEdit"
-        #actions
-      >
-        <OButton
-          variant="secondary"
-          icon-left="plus"
-          @click="openCustom()"
-        >
-          {{ $t('catalogPages.catalog.custom.open') }}
-        </OButton>
-      </template>
-    </OPageHeader>
+    />
 
-    <!-- error -->
-    <OAlert
-      v-if="viewState === 'error'"
-      tone="error"
-      :title="$t('catalogPages.catalog.error.title')"
-    >
-      {{ $t('catalogPages.catalog.error.description') }}
-      <template #actions>
-        <OButton
-          size="sm"
-          variant="secondary"
-          icon-left="refresh"
-          @click="retry"
-        >
-          {{ $t('catalogPages.catalog.error.retry') }}
-        </OButton>
-      </template>
-    </OAlert>
-
-    <div
-      v-else
-      class="flex flex-col gap-5"
-    >
-      <!-- search and filters -->
+    <div class="flex flex-col gap-5">
       <OCard
         as="section"
         padding="sm"
         :aria-label="$t('catalogPages.catalog.filters.label')"
       >
-        <div class="flex items-center gap-3">
+        <div class="flex flex-col gap-3 @3xl:flex-row @3xl:items-center">
           <form
             role="search"
             class="min-w-0 flex-1"
-            @submit.prevent="updateFilters({ q: searchText })"
+            @submit.prevent="update({ q: searchText.trim() || null }, 'replace')"
           >
             <OInput
               :model-value="searchText"
@@ -353,45 +190,53 @@ const retry = () => navigateTo({ path: route.path, query: { ...route.query, stat
             />
           </form>
           <OSelect
-            :model-value="brandFilter"
-            :options="brandOptions"
-            :label="$t('catalogPages.catalog.filters.brand')"
-            :placeholder="$t('catalogPages.catalog.filters.brandAll')"
-            class="hidden w-60 shrink-0 @3xl:block [&_label]:sr-only"
-            @update:model-value="updateFilters({ brand: $event })"
+            :model-value="sort === 'name,asc' ? 'name' : 'relevance'"
+            :options="sortOptions"
+            :label="$t('catalogPages.catalog.sort.label')"
+            class="@3xl:w-56 @3xl:shrink-0 [&_label]:sr-only"
+            @update:model-value="update({ sort: $event === 'name' ? 'name' : null })"
           />
-          <OButton
-            variant="secondary"
-            icon-left="sliders"
-            class="shrink-0 @3xl:hidden"
-            @click="filtersOpen = true"
-          >
-            {{ $t('catalogPages.catalog.filters.open') }}
-            <span
-              v-if="sheetFilterCount > 0"
-              class="min-w-5 rounded-control bg-pear px-1.5 text-center text-xs text-pear-ink tabular-nums"
-            >{{ sheetFilterCount }}</span>
-          </OButton>
         </div>
-        <div class="hidden flex-wrap items-start gap-x-8 gap-y-3 @3xl:flex">
+        <div class="flex flex-wrap items-start gap-x-6 gap-y-3">
           <OSwitch
-            :model-value="onlyMine"
-            :label="$t('catalogPages.catalog.filters.mine')"
+            :model-value="onlyWithOffers"
+            :label="$t('catalogPages.catalog.filters.onlyWithOffers')"
             class="gap-3"
-            @update:model-value="updateFilters({ mine: $event })"
+            @update:model-value="update({ offers: $event ? '1' : null })"
           />
-          <OSwitch
-            :model-value="inZone && zoneKnown"
-            :label="$t('catalogPages.catalog.filters.zone')"
-            :description="zoneKnown ? $t('catalogPages.catalog.filters.zoneHint', { zone: branchZone }) : $t('catalogPages.catalog.filters.zoneUnknown')"
-            :disabled="!zoneKnown"
-            class="max-w-md gap-3"
-            @update:model-value="updateFilters({ zone: $event })"
+          <OSelect
+            v-if="brandDef || (!categoryId && brandOptions.length > 0)"
+            :model-value="brand"
+            :options="brandOptions"
+            :label="brandDef?.name ?? $t('catalogPages.catalog.filters.brand')"
+            :placeholder="$t('catalogPages.catalog.filters.any')"
+            class="w-full @3xl:w-56 @3xl:max-w-full"
+            @update:model-value="update({ brand: $event })"
           />
+          <template
+            v-for="def in otherDefs"
+            :key="def.key"
+          >
+            <OSelect
+              v-if="def.type === 'ENUM' || def.type === 'BOOLEAN'"
+              :model-value="attrs[def.key] ?? null"
+              :options="defOptions(def)"
+              :label="def.unit ? `${def.name}, ${def.unit}` : def.name"
+              :placeholder="$t('catalogPages.catalog.filters.any')"
+              class="w-full @3xl:w-56"
+              @update:model-value="update({ [`attr.${def.key}`]: $event })"
+            />
+            <OInput
+              v-else
+              :model-value="attrs[def.key] ?? ''"
+              :label="def.unit ? `${def.name}, ${def.unit}` : def.name"
+              class="w-full @3xl:w-44"
+              @update:model-value="update({ [`attr.${def.key}`]: $event === null ? null : String($event).trim() || null }, 'replace')"
+            />
+          </template>
         </div>
       </OCard>
 
-      <!-- categories: a scroller on phones (the right edge fades out), wrapping on desktop -->
       <nav
         :aria-label="$t('catalogPages.catalog.categories')"
         class="-mx-4 @3xl:mx-0"
@@ -401,66 +246,93 @@ const retry = () => navigateTo({ path: route.path, query: { ...route.query, stat
             <OChip
               icon="grid"
               :pressed="categoryId === null"
-              @update:pressed="updateFilters({ category: null })"
+              @update:pressed="selectCategory(null)"
             >
               {{ $t('catalogPages.catalog.categoryAll') }}
             </OChip>
           </li>
           <li
-            v-for="category in demoCategories"
-            :key="category.id"
+            v-for="item in rootCategories"
+            :key="item.id"
             class="shrink-0"
           >
             <OChip
-              :icon="category.icon"
-              :pressed="categoryId === category.id"
-              @update:pressed="updateFilters({ category: $event ? category.id : null })"
+              :pressed="categoryId === item.id"
+              @update:pressed="selectCategory($event ? item.id : null)"
             >
-              {{ category.name }}
+              {{ item.name }}
+            </OChip>
+          </li>
+        </ul>
+        <ul
+          v-if="subCategories.length > 0"
+          class="mt-2 flex gap-2 overflow-x-auto px-4 pe-12 pb-1 @3xl:flex-wrap @3xl:overflow-visible @3xl:px-0"
+        >
+          <li
+            v-for="item in subCategories"
+            :key="item.id"
+            class="shrink-0"
+          >
+            <OChip
+              :pressed="categoryId === item.id"
+              @update:pressed="selectCategory($event ? item.id : null)"
+            >
+              {{ item.name }}
             </OChip>
           </li>
         </ul>
       </nav>
 
-      <!-- count, active filters, view -->
-      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <p
-            class="text-sm text-muted"
-            aria-live="polite"
-          >
-            <span class="font-semibold text-ink">{{ viewState === 'loading' ? '…' : $t(`catalogPages.catalog.count.${pluralForm(results.length)}`, { count: results.length }) }}</span>
-          </p>
-          <OChip
-            v-for="filter in activeFilters"
-            :key="filter.id"
-            removable
-            :remove-label="$t('catalogPages.catalog.chips.remove', { filter: filter.label })"
-            @remove="filter.remove()"
-          >
-            {{ filter.label }}
-          </OChip>
-          <OButton
-            v-if="activeFilters.length"
-            variant="ghost"
-            size="sm"
-            icon-left="refresh"
-            @click="resetFilters"
-          >
-            {{ $t('catalogPages.catalog.reset') }}
-          </OButton>
-        </div>
-        <OSegmented
-          :model-value="view"
-          :options="viewOptions"
-          :label="$t('catalogPages.catalog.view.label')"
-          @update:model-value="onViewChange"
-        />
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p
+          class="text-sm text-muted"
+          aria-live="polite"
+        >
+          <span class="font-semibold text-ink">{{ state === 'loading' ? '…' : $t(`catalogPages.catalog.count.${pluralForm(total)}`, { count: total }) }}</span>
+        </p>
+        <OButton
+          v-if="hasFilters"
+          variant="ghost"
+          size="sm"
+          icon-left="refresh"
+          @click="reset"
+        >
+          {{ $t('catalogPages.catalog.reset') }}
+        </OButton>
       </div>
 
-      <!-- loading -->
       <div
-        v-if="viewState === 'loading'"
+        v-if="scope.ready.value && !scope.branchId.value"
+        class="flex items-start gap-2 text-sm text-muted"
+      >
+        <OIcon
+          name="pin"
+          :size="16"
+          class="mt-0.5 shrink-0"
+        />
+        <span>{{ $t('catalogPages.catalog.noBranch') }}</span>
+      </div>
+
+      <OAlert
+        v-if="state === 'error'"
+        tone="error"
+        :title="$t('catalogPages.catalog.error.title')"
+      >
+        {{ $t('catalogPages.catalog.error.description') }}
+        <template #actions>
+          <OButton
+            size="sm"
+            variant="secondary"
+            icon-left="refresh"
+            @click="products.refresh()"
+          >
+            {{ $t('catalogPages.catalog.error.retry') }}
+          </OButton>
+        </template>
+      </OAlert>
+
+      <div
+        v-else-if="state === 'loading'"
         aria-busy="true"
       >
         <p
@@ -479,52 +351,23 @@ const retry = () => navigateTo({ path: route.path, query: { ...route.query, stat
         </div>
       </div>
 
-      <!-- nothing in the catalog at all -->
       <OCard
-        v-else-if="viewState === 'empty'"
+        v-else-if="state === 'empty'"
         padding="lg"
       >
         <OEmptyState
-          kind="no-data"
-          :title="$t('catalogPages.catalog.empty.title')"
-          :description="$t('catalogPages.catalog.empty.description')"
+          :kind="hasFilters ? 'nothing-found' : 'no-data'"
+          :title="hasFilters ? $t('catalogPages.catalog.notFound.title') : $t('catalogPages.catalog.empty.title')"
+          :description="hasFilters ? $t('catalogPages.catalog.notFound.description') : $t('catalogPages.catalog.empty.description')"
         >
           <template
-            v-if="canEdit"
+            v-if="hasFilters"
             #actions
           >
             <OButton
-              icon-left="plus"
-              @click="openCustom()"
-            >
-              {{ $t('catalogPages.catalog.custom.open') }}
-            </OButton>
-          </template>
-        </OEmptyState>
-      </OCard>
-
-      <!-- the search found nothing -->
-      <OCard
-        v-else-if="results.length === 0"
-        padding="lg"
-      >
-        <OEmptyState
-          kind="nothing-found"
-          :title="$t('catalogPages.catalog.notFound.title')"
-          :description="canEdit ? $t('catalogPages.catalog.notFound.descriptionEdit') : $t('catalogPages.catalog.notFound.description')"
-        >
-          <template #actions>
-            <OButton
-              v-if="canEdit"
-              icon-left="plus"
-              @click="openCustom(searchQuery)"
-            >
-              {{ $t('catalogPages.catalog.custom.open') }}
-            </OButton>
-            <OButton
               variant="secondary"
               icon-left="refresh"
-              @click="resetFilters"
+              @click="reset"
             >
               {{ $t('catalogPages.catalog.reset') }}
             </OButton>
@@ -535,6 +378,7 @@ const retry = () => navigateTo({ path: route.path, query: { ...route.query, stat
       <section
         v-else
         aria-labelledby="catalog-results-title"
+        class="flex flex-col gap-6"
       >
         <h2
           id="catalog-results-title"
@@ -542,132 +386,117 @@ const retry = () => navigateTo({ path: route.path, query: { ...route.query, stat
         >
           {{ $t('catalogPages.catalog.resultsTitle') }}
         </h2>
-        <ul
-          :class="view === 'grid' ? 'grid grid-cols-1 gap-4 @3xl:grid-cols-2 @6xl:grid-cols-3' : 'flex flex-col gap-3'"
-        >
+        <ul class="grid grid-cols-1 gap-4 @3xl:grid-cols-2 @6xl:grid-cols-3">
           <li
-            v-for="product in results"
+            v-for="product in items"
             :key="product.id"
             class="min-w-0"
           >
             <OProductCard
-              :product="product"
-              :offer="summaryFor(product)"
-              :layout="cardLayout"
+              :product="toProductView(product)"
+              :offer="toOfferSummary(product)"
               summary
               heading-tag="h3"
             >
               <template #actions>
-                <form
-                  v-if="editingId === product.id"
-                  :id="`catalog-editor-${product.id}`"
-                  class="flex w-full flex-wrap items-start gap-x-3 gap-y-2"
-                  @submit.prevent="saveEditor(product)"
-                  @keydown.esc.stop="closeEditor(product)"
-                >
-                  <OQuantityInput
-                    v-model="editQuantity"
-                    :unit="product.unit"
-                    :step="quantityStep(product)"
-                    :label="$t('catalogPages.catalog.quantityFor', { name: product.name })"
-                    :error="editError || undefined"
-                    class="min-w-0 flex-1 basis-52 [&_label]:sr-only"
-                  />
-                  <div class="flex items-center gap-2">
-                    <OButton
-                      type="submit"
-                      size="sm"
-                      icon-left="check"
-                    >
-                      {{ itemForProduct(product.id) ? $t('catalogPages.catalog.save') : $t('catalogPages.catalog.addConfirm') }}
-                    </OButton>
-                    <OButton
-                      variant="ghost"
-                      size="sm"
-                      @click="closeEditor(product)"
-                    >
-                      {{ $t('catalogPages.catalog.cancel') }}
-                    </OButton>
-                  </div>
-                </form>
-                <template v-else>
-                  <div class="flex min-w-0 flex-wrap items-center gap-2">
+                <div class="flex w-full flex-col gap-3">
+                  <div
+                    v-if="product.isDemo || product.reviewStatus === 'UNREVIEWED' || product.offers.hasPrivate"
+                    class="flex flex-wrap gap-1.5"
+                  >
                     <OBadge
-                      v-if="draftQuantity(product)"
-                      tone="info"
-                      icon="check"
+                      v-if="product.isDemo"
+                      icon="info"
                     >
-                      {{ $t('catalogPages.catalog.inDraft', { quantity: draftQuantity(product) }) }}
+                      {{ $t('catalogPages.common.demo') }}
                     </OBadge>
+                    <OBadge
+                      v-if="product.reviewStatus === 'UNREVIEWED'"
+                      tone="warn"
+                      icon="question"
+                    >
+                      {{ $t('catalogPages.common.unreviewed') }}
+                    </OBadge>
+                    <OBadge
+                      v-if="product.offers.hasPrivate"
+                      tone="info"
+                      icon="lock"
+                    >
+                      {{ $t('catalogPages.common.hasPrivate') }}
+                    </OBadge>
+                  </div>
+
+                  <div
+                    v-if="product.offers.count > 0"
+                    class="flex flex-col gap-1"
+                  >
+                    <p
+                      v-if="priceFromOf(product)"
+                      class="flex flex-wrap items-baseline gap-x-1.5"
+                    >
+                      <span class="text-xs text-muted">{{ $t('catalogPages.common.priceFrom') }}</span>
+                      <OPrice
+                        :value="priceFromOf(product)!.money"
+                        :basis="priceFromOf(product)!.basis ?? 'total'"
+                        size="md"
+                      />
+                      <span
+                        v-if="priceFromOf(product)!.basis === null"
+                        class="text-xs text-muted"
+                      >{{ $t('money.perUnit', { unit: priceFromOf(product)!.unit }) }}</span>
+                    </p>
+                    <OPrice
+                      v-else
+                      :value="null"
+                      size="sm"
+                      :unknown-label="$t('catalogPages.common.priceUnknown')"
+                    />
+                    <p
+                      v-if="product.offers.inZoneCount !== null"
+                      class="flex items-center gap-1.5 text-xs text-muted"
+                    >
+                      <OIcon
+                        name="truck"
+                        :size="14"
+                      />
+                      {{ $t('catalogPages.catalog.inZone', { zone: product.offers.inZoneCount, total: product.offers.count }) }}
+                    </p>
+                  </div>
+
+                  <div class="flex flex-wrap items-center justify-between gap-2">
                     <OButton
                       v-if="canEdit"
-                      :id="`catalog-add-${product.id}`"
-                      :variant="draftQuantity(product) ? 'secondary' : 'primary'"
                       size="sm"
-                      :icon-left="draftQuantity(product) ? undefined : 'plus'"
-                      :aria-label="draftQuantity(product) ? $t('catalogPages.catalog.changeFor', { name: product.name }) : $t('catalog.product.addFor', { name: product.name })"
-                      @click="openEditor(product)"
+                      icon-left="plus"
+                      :aria-label="$t('catalog.product.addFor', { name: product.name })"
+                      @click="openAdd(product)"
                     >
-                      {{ draftQuantity(product) ? $t('catalogPages.catalog.change') : $t('catalogPages.catalog.add') }}
+                      {{ $t('catalogPages.catalog.add') }}
+                    </OButton>
+                    <OButton
+                      :to="`/catalog/${product.id}`"
+                      variant="ghost"
+                      size="sm"
+                      icon-right="arrow"
+                      class="ms-auto"
+                      :aria-label="$t('catalogPages.catalog.detailsFor', { name: product.name })"
+                    >
+                      {{ $t('catalogPages.catalog.details') }}
                     </OButton>
                   </div>
-                  <OButton
-                    :to="`/catalog/${product.id}`"
-                    variant="ghost"
-                    size="sm"
-                    icon-right="arrow"
-                    class="ms-auto"
-                    :aria-label="$t('catalogPages.catalog.detailsFor', { name: product.name })"
-                  >
-                    {{ $t('catalogPages.catalog.details') }}
-                  </OButton>
-                </template>
+                </div>
               </template>
             </OProductCard>
           </li>
         </ul>
-      </section>
 
-      <!-- custom positions that are already in the draft (C-03) -->
-      <section
-        v-if="customProducts.length && viewState === 'ready'"
-        aria-labelledby="catalog-custom-title"
-        class="flex flex-col gap-3"
-      >
-        <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-          <div>
-            <h2
-              id="catalog-custom-title"
-              class="text-lg font-semibold text-ink"
-            >
-              {{ $t('catalogPages.catalog.custom.sectionTitle') }}
-            </h2>
-            <p class="mt-1 text-sm text-muted">
-              {{ $t('catalogPages.catalog.custom.sectionLead') }}
-            </p>
-          </div>
-          <OButton
-            v-if="can('PURCHASES_READ')"
-            :to="cartPath"
-            variant="ghost"
-            size="sm"
-            icon-right="arrow"
-          >
-            {{ $t('catalogPages.catalog.toast.open') }}
-          </OButton>
-        </div>
-        <ul class="grid grid-cols-1 gap-4 @3xl:grid-cols-2 @6xl:grid-cols-3">
-          <li
-            v-for="product in customProducts"
-            :key="product.id"
-            class="min-w-0"
-          >
-            <OProductCard
-              :product="product"
-              heading-tag="h3"
-            />
-          </li>
-        </ul>
+        <OPagination
+          v-if="total > PAGE_SIZE"
+          :page="page"
+          :size="PAGE_SIZE"
+          :total-elements="total"
+          @update:page="update({ page: $event > 0 ? String($event) : null })"
+        />
       </section>
 
       <p class="flex items-start gap-2 rounded-component bg-mint p-3.5 text-sm leading-relaxed text-ink">
@@ -680,114 +509,11 @@ const retry = () => navigateTo({ path: route.path, query: { ...route.query, stat
       </p>
     </div>
 
-    <!-- filters on phones -->
-    <OSheet
-      v-model:open="filtersOpen"
-      :title="$t('catalogPages.catalog.filters.title')"
-      :description="$t('catalogPages.catalog.filters.description')"
-    >
-      <div class="flex flex-col gap-5 pb-2">
-        <OSelect
-          :model-value="brandFilter"
-          :options="brandOptions"
-          :label="$t('catalogPages.catalog.filters.brand')"
-          :placeholder="$t('catalogPages.catalog.filters.brandAll')"
-          @update:model-value="updateFilters({ brand: $event })"
-        />
-        <OSwitch
-          :model-value="onlyMine"
-          :label="$t('catalogPages.catalog.filters.mine')"
-          :description="$t('catalogPages.catalog.filters.mineHint')"
-          @update:model-value="updateFilters({ mine: $event })"
-        />
-        <OSwitch
-          :model-value="inZone && zoneKnown"
-          :label="$t('catalogPages.catalog.filters.zone')"
-          :description="zoneKnown ? $t('catalogPages.catalog.filters.zoneHint', { zone: branchZone }) : $t('catalogPages.catalog.filters.zoneUnknown')"
-          :disabled="!zoneKnown"
-          @update:model-value="updateFilters({ zone: $event })"
-        />
-      </div>
-      <template #footer>
-        <OButton
-          variant="ghost"
-          icon-left="refresh"
-          @click="resetFilters"
-        >
-          {{ $t('catalogPages.catalog.reset') }}
-        </OButton>
-        <OButton @click="filtersOpen = false">
-          {{ $t('catalogPages.catalog.filters.show', { count: results.length }) }}
-        </OButton>
-      </template>
-    </OSheet>
-
-    <!-- custom position (C-03) -->
-    <ODialog
-      v-model:open="customOpen"
-      :title="$t('catalogPages.catalog.custom.title')"
-      :description="$t('catalogPages.catalog.custom.description')"
-    >
-      <OForm :form="customForm">
-        <OFormInput
-          name="name"
-          :label="$t('catalogPages.catalog.custom.name')"
-          :placeholder="$t('catalogPages.catalog.custom.namePlaceholder')"
-          required
-          autocomplete="off"
-        />
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <OFormQuantity
-            name="quantity"
-            :label="$t('catalogPages.catalog.custom.quantity')"
-            :unit="(customUnit as QuantityUnit)"
-            :step="customUnit === 'pcs' || customUnit === 'pack' ? 1 : 0.5"
-            :max-fraction-digits="1"
-            required
-          />
-          <OFormSelect
-            name="unit"
-            :label="$t('catalogPages.catalog.custom.unit')"
-            :options="unitOptions"
-            required
-          />
-        </div>
-        <OFormTextarea
-          name="note"
-          :label="$t('catalogPages.catalog.custom.note')"
-          :hint="$t('catalogPages.catalog.custom.noteHint')"
-          :rows="3"
-          :maxlength="300"
-          counter
-        />
-        <p class="flex items-start gap-2 text-xs leading-relaxed text-muted">
-          <OIcon
-            name="circlealert"
-            :size="16"
-            class="mt-px text-warn"
-          />
-          {{ $t('catalogPages.catalog.custom.unclosedNote') }}
-        </p>
-        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <OButton
-            variant="ghost"
-            @click="customOpen = false"
-          >
-            {{ $t('catalogPages.catalog.cancel') }}
-          </OButton>
-          <OFormSubmit>{{ $t('catalogPages.catalog.custom.submit') }}</OFormSubmit>
-        </div>
-      </OForm>
-    </ODialog>
-
-    <OMobileAction v-if="cart.items.length > 0 && can('PURCHASES_READ') && viewState !== 'error'">
-      <OButton
-        block
-        :to="cartPath"
-        icon-left="basket"
-      >
-        {{ $t('catalogPages.catalog.mobileOpen', { count: cart.items.length }) }}
-      </OButton>
-    </OMobileAction>
+    <ONeedQuantityDialog
+      :target="need.target.value"
+      :saving="need.saving.value"
+      @submit="need.add($event)"
+      @close="need.close()"
+    />
   </div>
 </template>

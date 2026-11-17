@@ -2,28 +2,32 @@
 import { useForm } from '@tanstack/vue-form'
 import { RadioGroupIndicator, RadioGroupItem, RadioGroupRoot } from 'reka-ui'
 import { z } from 'zod'
+import { useDemoRole } from '~/mocks/session'
+import { toApiError } from '~/utils/api-client'
 import type { IconName } from '~/utils/icons'
 
 /**
- * F-AUTH-01 · K-5, D-06. Account type, name, e-mail, password, consent — then «Проверьте почту».
+ * F-AUTH-01 · K-5, D-06. Account type, name, e-mail, password, consent — on the real API
+ * (`POST /api/auth/register`), then the user is signed in and goes to onboarding.
  * Account type is chosen with two large cards because one account never mixes cafe and supplier.
- * EMAIL_TAKEN is shown at the e-mail field, not on a separate page.
- * Preview: `?state=sent` (success screen), `?state=email-taken` (server error on submit).
+ * The backend takes the type only when the organization is created, so it is carried to onboarding.
+ * EMAIL_TAKEN is shown at the e-mail field, not on a separate page. E-mail confirmation is not
+ * implemented on the server yet, so there is no «check your mail» step.
  */
 definePageMeta({ layout: 'auth' })
 
 const { t } = useI18n()
 useHead({ title: () => t('auth.register.meta') })
 
-const route = useRoute()
 const { toast } = useToast()
+const session = useSession()
+const demo = useDemoRole()
+const { handle } = useErrorHandling()
 const validation = useIdentityValidation()
-const resend = useResendTimer()
+const onboardingType = useCookie<string | null>('optibuy-onboarding-type', { default: () => null, sameSite: 'lax', maxAge: 60 * 60 * 24 })
 
 const passwordMin = PASSWORD_MIN_LENGTH
 const showPassword = ref(false)
-const sent = ref(route.query.state === 'sent')
-const sentTo = ref(route.query.state === 'sent' ? 'owner@example.test' : '')
 
 const accountTypes = computed<{ value: string, icon: IconName, title: string, description: string }[]>(() => [
   { value: 'CAFE', icon: 'coffee', title: t('auth.accountType.cafe.title'), description: t('auth.accountType.cafe.description') },
@@ -48,88 +52,33 @@ const form = useForm({
   },
   validators: { onBlur: schema, onSubmit: schema },
   canSubmitWhenInvalid: true,
-  onSubmit: ({ value }) => {
-    if (value.email.trim().toLowerCase() === 'taken@example.test' || route.query.state === 'email-taken') {
-      applyServerErrors(form, {
-        status: 409,
-        code: 'EMAIL_TAKEN',
-        errors: [{ field: 'email', message: t('auth.register.emailTaken') }],
-      })
-      return
+  onSubmit: async ({ value }) => {
+    try {
+      demo.set(null)
+      await session.register({ email: value.email.trim(), password: value.password, displayName: value.displayName.trim() })
+      onboardingType.value = value.accountType
+      await navigateTo('/onboarding', { replace: true })
     }
-    toast({ title: t('auth.mock.title'), description: t('auth.mock.notSent'), tone: 'info' })
-    sentTo.value = value.email.trim()
-    sent.value = true
-    resend.restart()
+    catch (error) {
+      const failure = toApiError(error)
+      if (failure.code === 'EMAIL_TAKEN') {
+        applyServerErrors(form, { status: 409, code: 'EMAIL_TAKEN', errors: [{ field: 'email', message: t('auth.register.emailTaken') }] })
+        return
+      }
+      handle(failure, { form, title: t('auth.register.failed') })
+    }
   },
 })
 
-onMounted(() => {
-  if (sent.value) {
-    resend.restart()
-  }
-})
-
-const resendEmail = () => {
-  toast({ title: t('auth.mock.title'), description: t('auth.verify.resent'), tone: 'info' })
-  resend.restart()
-}
-
 const showDocument = () => {
-  toast({ title: t('auth.mock.title'), description: t('auth.register.documentSoon'), tone: 'info' })
+  toast({ title: t('auth.register.documentSoonTitle'), description: t('auth.register.documentSoon'), tone: 'info' })
 }
 
 const lengthOf = (value: unknown) => (typeof value === 'string' ? value.length : 0)
 </script>
 
 <template>
-  <div v-if="sent">
-    <OPageHeader
-      :title="t('auth.register.sentTitle')"
-      :description="t('auth.register.sentDescription', { email: sentTo })"
-    />
-    <div class="flex flex-col gap-6">
-      <div class="flex items-center gap-4 rounded-component bg-mint p-4">
-        <span class="grid size-12 shrink-0 place-items-center rounded-control bg-surface text-action">
-          <OIcon
-            name="mail"
-            :size="24"
-          />
-        </span>
-        <p class="min-w-0 text-sm text-ink">
-          {{ t('auth.register.sentHint') }}
-        </p>
-      </div>
-      <div class="flex flex-col gap-3">
-        <OButton
-          variant="secondary"
-          block
-          :disabled="!resend.canResend.value"
-          @click="resendEmail"
-        >
-          {{ resend.canResend.value ? t('auth.verify.resend') : t('auth.common.resendIn', { seconds: resend.remaining.value }) }}
-        </OButton>
-        <OButton
-          variant="ghost"
-          block
-          @click="sent = false"
-        >
-          {{ t('auth.register.changeEmail') }}
-        </OButton>
-      </div>
-      <p class="text-center text-sm text-muted">
-        {{ t('auth.register.demoLink') }}
-        <NuxtLink
-          to="/auth/verify-email"
-          class="font-semibold text-action hover:underline"
-        >
-          {{ t('auth.register.demoLinkAction') }}
-        </NuxtLink>
-      </p>
-    </div>
-  </div>
-
-  <div v-else>
+  <div>
     <OPageHeader
       :title="t('auth.register.title')"
       :description="t('auth.register.description')"

@@ -51,11 +51,11 @@
 | `app/components/layout/` | OAppShell, OSidebarNav, OBottomNav, OThemeToggle, OCabinetShell (шапка кабинета), OPageHeader, OMobileAction, OBranchSwitcher, OAccountMenu |
 | `app/layouts/` | `cafe`, `supplier`, `admin`, `auth`, `default` (витрины) |
 | `app/pages/` | Макеты: `/`, `catalog`, `suppliers`, `carts`, `purchases`, `my-suppliers`, `reports`, `org`, `account`, `auth`, `invite`, `onboarding`, `supplier/**`, `admin/**`; служебные `dev/ui-kit`, `dev/pages` |
-| `app/mocks/` | **Демоданные макетов, не API-контракт**: `session` (роль, права, филиалы), `catalog`, `cart`, `state` (`?state=`), `discovery`, `procurement`, `relationships`, `org`, `supplier`, `imports`, `admin`. Заменяются вызовами `useApi` по `docs/api/` |
+| `app/mocks/` | **Демоданные макетов, не API-контракт**: `session` (демо-роль и фасад `useDemoSession`: при реальной сессии отдаёт данные `useSession`/`useBranches`, при выбранной демо-роли на стенде — демо), `catalog`, `cart`, `state` (`?state=`), `discovery`, `procurement`, `relationships`, `org`, `supplier`, `imports`, `admin`. Заменяются вызовами `useApi` по `docs/api/` |
 | `i18n/locales/{ru,kk}/<область>.json` | Тексты по областям; `kk` пока пуст и показывает `ru` |
 | `app/components/showcase/` | Секции витрины (только для `/dev/ui-kit`) |
 | `app/utils/` | `icons` (61 иконка UI-kit), `variants` (tv/cn), `format` (деньги/единицы/даты), `status` (словарь статусов §7), `forms`, `problem`, `navigation`, `catalog-view`, `purchase-view` (view-модели — не API-контракт) |
-| `app/composables/` | `useApi` (CSRF, same-origin), `useToast` |
+| `app/composables/` | `useApi` (типизированный клиент: CSRF с повтором, `Idempotency-Key`, `Problem` → `ApiError`), `useSession` (`GET /api/auth/me`, вход, регистрация, выход, активная организация, права), `useBranches` (филиалы кафе на реальном API), `useDeliveryZones`, `useErrorHandling` (ошибки → поля формы / тост с `requestId`), `useToast`; чистая логика — `app/utils/{api-client,api-types,session,permissions}.ts` (F-01) |
 | `server/routes/api/[...path].ts` | Прокси `/api/**` → backend (`NUXT_API_PROXY_TARGET`) |
 | `test/` | Vitest: `utils/`, `components/` |
 

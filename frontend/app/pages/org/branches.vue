@@ -1,56 +1,120 @@
 <script setup lang="ts">
 import { useForm } from '@tanstack/vue-form'
 import { z } from 'zod'
-import { demoOrgBranches, demoZones, type DemoOrgBranch } from '~/mocks/org'
 import { useDemoSession } from '~/mocks/session'
-import { useDemoViewState } from '~/mocks/state'
+import { toApiError } from '~/utils/api-client'
+import type { Branch } from '~/utils/api-types'
 
 /**
- * F-ORG-03, F-ORG-04 · C-01, D-13. Branches of a cafe = delivery points. A purchase belongs to one branch.
+ * F-ORG-03, F-ORG-04 · C-01, D-13, G-12. Branches of a cafe = delivery points, on the real API
+ * (`/api/organizations/{orgId}/branches`). A purchase belongs to one branch.
  * A branch without a delivery zone is shown with a warning: the zone is unknown, so a calculation for it is not allowed.
  * Branches are archived, never deleted (purchase history refers to them). Only BRANCHES_MANAGE edits.
- * A supplier has no branches. Preview: `?state=loading|empty|error`.
+ * The main branch cannot be archived while others are active (409 BRANCH_IS_DEFAULT); a supplier has no branches.
  */
 const { t } = useI18n()
 useHead({ title: () => t('org.branches.meta') })
 
 const { toast } = useToast()
 const session = useDemoSession()
-const viewState = useDemoViewState()
+const store = useBranches()
+const zones = useDeliveryZones()
+const { handle } = useErrorHandling()
 
 const canManage = computed(() => session.can('BRANCHES_MANAGE'))
 const isCafe = computed(() => session.kind.value === 'CAFE')
 
-const branches = ref<DemoOrgBranch[]>(demoOrgBranches.map(item => ({ ...item })))
-const visible = computed(() => (viewState.value === 'empty' ? [] : branches.value))
-const active = computed(() => visible.value.filter(item => !item.archived))
-const archived = computed(() => visible.value.filter(item => item.archived))
+/** `Branch` with the flat address fields the edit form works with. */
+type OrgBranch = {
+  id: string
+  name: string
+  street: string
+  building: string
+  unit: string | null
+  comment: string | null
+  deliveryZoneId: string | null
+  zoneName: string | null
+  contactName: string | null
+  contactPhone: string | null
+  isDefault: boolean
+  archived: boolean
+  version: number
+}
+const flat = (branch: Branch): OrgBranch => ({
+  id: branch.id,
+  name: branch.name,
+  street: branch.address.street,
+  building: branch.address.building,
+  unit: branch.address.unit,
+  comment: branch.address.comment,
+  deliveryZoneId: branch.deliveryZoneId,
+  zoneName: branch.deliveryZoneName,
+  contactName: branch.contactName,
+  contactPhone: branch.contactPhone,
+  isDefault: branch.isDefault,
+  archived: branch.archived,
+  version: branch.version,
+})
+const active = computed(() => store.active.value.map(flat))
+const archived = computed(() => store.archived.value.map(flat))
 const showArchived = ref(false)
 
-const zoneName = (id: string | null) => demoZones.find(zone => zone.id === id)?.name ?? null
-const addressOf = (branch: DemoOrgBranch) =>
+const viewState = ref<'loading' | 'ready' | 'error'>('loading')
+const reload = async () => {
+  viewState.value = 'loading'
+  try {
+    await Promise.all([store.load(true), zones.load()])
+    viewState.value = 'ready'
+  }
+  catch (error) {
+    viewState.value = 'error'
+    handle(error)
+  }
+}
+onMounted(() => {
+  if (isCafe.value) {
+    reload()
+  }
+})
+
+const addressOf = (branch: OrgBranch) =>
   [t('org.branches.city'), branch.street, branch.building, branch.unit].filter(Boolean).join(', ')
 
-const mockSent = () => toast({ title: t('org.mock.title'), description: t('org.mock.notSent'), tone: 'info' })
+/** Human texts of the branch conflicts (docs/api/01-identity.md, branches rules). */
+const conflictMessages = computed<Record<string, string>>(() => ({
+  BRANCH_IS_DEFAULT: t('org.branches.errors.isDefault'),
+  BRANCH_ARCHIVED: t('org.branches.errors.archived'),
+  CONCURRENT_MODIFICATION: t('org.branches.errors.stale'),
+}))
+
+/** After a version conflict the list is read again so the next attempt carries the fresh `version`. */
+const refreshAfterConflict = (error: unknown) => {
+  if (toApiError(error).status === 409) {
+    store.load(true).catch(() => undefined)
+  }
+}
+
+const mapField = (field: string) =>
+  (field.startsWith('address.') ? field.slice('address.'.length) : field === 'deliveryZoneId' ? 'zoneId' : field)
 
 /* ------------------------------------------------------------------ add / edit */
 
 const sheetOpen = ref(false)
 const editingId = ref<string | null>(null)
-const zoneOptions = demoZones.map(zone => ({ value: zone.id, label: zone.name }))
+const zoneOptions = zones.options
 
 const optionalPhone = z.string().refine(
   value => value.replace(/\D/g, '').length <= 1 || isKazakhstanPhone(value),
   t('auth.errors.phoneInvalid'),
 )
 const schema = z.object({
-  name: z.string().trim().min(1, t('auth.errors.branchNameRequired')).max(80, t('auth.errors.nameMax')),
-  street: z.string().trim().min(1, t('auth.errors.streetRequired')),
-  building: z.string().trim().min(1, t('auth.errors.buildingRequired')),
-  unit: z.string().trim().max(40, t('auth.errors.nameMax')),
-  comment: z.string().max(300, t('org.branches.errors.commentMax')),
+  name: z.string().trim().min(1, t('auth.errors.branchNameRequired')).max(200, t('auth.errors.nameMax')),
+  street: z.string().trim().min(1, t('auth.errors.streetRequired')).max(200, t('auth.errors.nameMax')),
+  building: z.string().trim().min(1, t('auth.errors.buildingRequired')).max(50, t('auth.errors.nameMax')),
+  unit: z.string().trim().max(50, t('auth.errors.nameMax')),
+  comment: z.string().max(500, t('org.branches.errors.commentMax')),
   zoneId: z.string().nullable(),
-  contactName: z.string().trim().max(80, t('auth.errors.nameMax')),
+  contactName: z.string().trim().max(200, t('auth.errors.nameMax')),
   contactPhone: optionalPhone,
 })
 
@@ -69,25 +133,35 @@ const form = useForm({
   defaultValues: { ...emptyValues },
   validators: { onBlur: schema, onSubmit: schema },
   canSubmitWhenInvalid: true,
-  onSubmit: ({ value }) => {
-    const payload = {
+  onSubmit: async ({ value }) => {
+    const base = {
       name: value.name.trim(),
-      street: value.street.trim(),
-      building: value.building.trim(),
-      unit: value.unit.trim() || null,
-      comment: value.comment.trim() || null,
+      address: {
+        city: 'ALMATY' as const,
+        street: value.street.trim(),
+        building: value.building.trim(),
+        unit: value.unit.trim() || null,
+        comment: value.comment.trim() || null,
+        location: null,
+      },
       deliveryZoneId: value.zoneId,
       contactName: value.contactName.trim() || null,
       contactPhone: value.contactPhone.replace(/\D/g, '').length > 1 ? value.contactPhone.trim() : null,
     }
-    mockSent()
-    if (editingId.value) {
-      branches.value = branches.value.map(item => item.id === editingId.value ? { ...item, ...payload } : item)
+    try {
+      if (editingId.value) {
+        const current = store.items.value.find(item => item.id === editingId.value)
+        await store.update(editingId.value, { ...base, version: current?.version ?? 0 })
+      }
+      else {
+        await store.create(base)
+      }
+      sheetOpen.value = false
     }
-    else {
-      branches.value = [...branches.value, { id: `br-demo-${branches.value.length + 1}`, isDefault: false, archived: false, ...payload }]
+    catch (error) {
+      refreshAfterConflict(error)
+      handle(error, { form, messages: conflictMessages.value, title: t('org.branches.errors.saveFailed'), mapField })
     }
-    sheetOpen.value = false
   },
 })
 
@@ -96,7 +170,7 @@ const openNew = () => {
   form.reset({ ...emptyValues })
   sheetOpen.value = true
 }
-const openEdit = (branch: DemoOrgBranch) => {
+const openEdit = (branch: OrgBranch) => {
   editingId.value = branch.id
   form.reset({
     name: branch.name,
@@ -113,13 +187,18 @@ const openEdit = (branch: DemoOrgBranch) => {
 
 /* ------------------------------------------------------------------ default / archive / restore */
 
-const makeDefault = (branch: DemoOrgBranch) => {
-  mockSent()
-  branches.value = branches.value.map(item => ({ ...item, isDefault: item.id === branch.id }))
-  toast({ title: t('org.branches.defaultSet', { name: branch.name }), tone: 'success' })
+const makeDefault = async (branch: OrgBranch) => {
+  try {
+    await store.update(branch.id, { isDefault: true, version: branch.version })
+    toast({ title: t('org.branches.defaultSet', { name: branch.name }), tone: 'success' })
+  }
+  catch (error) {
+    refreshAfterConflict(error)
+    handle(error, { messages: conflictMessages.value, title: t('org.branches.errors.saveFailed') })
+  }
 }
 
-const archiveTarget = ref<DemoOrgBranch | null>(null)
+const archiveTarget = ref<OrgBranch | null>(null)
 const archiveOpen = computed({
   get: () => archiveTarget.value !== null,
   set: (value) => {
@@ -128,19 +207,30 @@ const archiveOpen = computed({
     }
   },
 })
-const confirmArchive = () => {
+const confirmArchive = async () => {
   const target = archiveTarget.value
   if (!target) {
     return
   }
-  mockSent()
-  branches.value = branches.value.map(item => item.id === target.id ? { ...item, archived: true, isDefault: false } : item)
-  archiveTarget.value = null
-  showArchived.value = true
+  try {
+    await store.archive(target.id)
+    archiveTarget.value = null
+    showArchived.value = true
+  }
+  catch (error) {
+    archiveTarget.value = null
+    refreshAfterConflict(error)
+    handle(error, { messages: conflictMessages.value, title: t('org.branches.errors.archiveFailed') })
+  }
 }
-const restore = (branch: DemoOrgBranch) => {
-  mockSent()
-  branches.value = branches.value.map(item => item.id === branch.id ? { ...item, archived: false } : item)
+const restore = async (branch: OrgBranch) => {
+  try {
+    await store.restore(branch.id)
+  }
+  catch (error) {
+    refreshAfterConflict(error)
+    handle(error, { messages: conflictMessages.value, title: t('org.branches.errors.restoreFailed') })
+  }
 }
 </script>
 
@@ -198,7 +288,7 @@ const restore = (branch: DemoOrgBranch) => {
             size="sm"
             variant="secondary"
             icon-left="refresh"
-            to="/org/branches"
+            @click="reload"
           >
             {{ t('org.error.retry') }}
           </OButton>
@@ -294,7 +384,7 @@ const restore = (branch: DemoOrgBranch) => {
               </p>
 
               <p
-                v-if="zoneName(branch.deliveryZoneId)"
+                v-if="branch.zoneName"
                 class="flex items-start gap-2 text-sm text-ink"
               >
                 <OIcon
@@ -302,7 +392,7 @@ const restore = (branch: DemoOrgBranch) => {
                   :size="16"
                   class="mt-0.5 shrink-0 text-muted"
                 />
-                <span>{{ t('org.branches.zone', { zone: zoneName(branch.deliveryZoneId) }) }}</span>
+                <span>{{ t('org.branches.zone', { zone: branch.zoneName }) }}</span>
               </p>
               <p
                 v-else
@@ -486,7 +576,7 @@ const restore = (branch: DemoOrgBranch) => {
             :label="t('org.branches.sheet.comment')"
             :hint="t('org.branches.sheet.commentHint')"
             :rows="3"
-            :maxlength="300"
+            :maxlength="500"
             counter
           />
         </fieldset>

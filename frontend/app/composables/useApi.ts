@@ -1,14 +1,19 @@
 /**
- * Typed client for the OptiBuy backend.
+ * Typed client for the OptiBuy backend (the transport lives in `~/utils/api-client`).
  *
  * The browser talks to the same origin (`/api/**`), which Nitro proxies to the backend
  * (server/routes/api/[...path].ts), so session and CSRF cookies stay first-party.
  * CSRF: the backend issues the `XSRF-TOKEN` cookie; every unsafe request echoes it
- * in the `X-XSRF-TOKEN` header (cookie-based double submit).
+ * in the `X-XSRF-TOKEN` header (cookie-based double submit). On `403 CSRF_INVALID` the client
+ * fetches a fresh token and repeats the request once.
  */
+import { createApiClient, type RequestOptions } from '~/utils/api-client'
+
 const CSRF_COOKIE = 'XSRF-TOKEN'
-const CSRF_HEADER = 'X-XSRF-TOKEN'
-const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
+/** Nuxt's typed `$fetch` enumerates every route (a very deep type); the client types its own calls. */
+type RawFetch = (url: string, options?: Record<string, unknown>) => Promise<unknown>
+const rawFetch: unknown = $fetch
 
 const readCookie = (name: string): string | null => {
   if (import.meta.server) {
@@ -19,30 +24,27 @@ const readCookie = (name: string): string | null => {
 }
 
 export const useApi = () => {
-  // On the server, forward the incoming cookies so SSR requests act as the same user.
+  // On the server, forward the incoming cookies and the language so SSR requests act as the same user.
   const requestHeaders = import.meta.server ? useRequestHeaders(['cookie']) : {}
+  const { $i18n } = useNuxtApp()
 
-  const ensureCsrfToken = async (): Promise<string | null> => {
-    const existing = readCookie(CSRF_COOKIE)
-    if (existing) {
-      return existing
-    }
-    await $fetch('/api/auth/csrf', { credentials: 'include' })
-    return readCookie(CSRF_COOKIE)
+  const refreshCsrf = async (): Promise<string | null> => {
+    const body = await (rawFetch as RawFetch)('/api/auth/csrf', { credentials: 'include' }) as { token?: string } | null
+    return readCookie(CSRF_COOKIE) ?? body?.token ?? null
   }
 
-  return $fetch.create({
-    credentials: 'include',
-    headers: requestHeaders,
-    async onRequest({ options }) {
-      const method = (options.method ?? 'GET').toUpperCase()
-      if (SAFE_METHODS.has(method)) {
-        return
-      }
-      const token = await ensureCsrfToken()
-      if (token) {
-        options.headers.set(CSRF_HEADER, token)
-      }
-    },
+  const client = createApiClient({
+    fetcher: (url, options) => (rawFetch as RawFetch)(url, {
+      credentials: 'include',
+      method: options.method,
+      body: options.body,
+      query: options.query,
+      headers: { ...requestHeaders, 'Accept-Language': $i18n.locale.value, ...options.headers },
+    }),
+    readCsrf: () => readCookie(CSRF_COOKIE),
+    refreshCsrf,
   })
+
+  /** Throws `ApiError` (with the `Problem` and `requestId`) on any failure. */
+  return <T>(url: string, options?: RequestOptions) => client.request<T>(url, options)
 }

@@ -5,6 +5,7 @@
  */
 
 import type { Permission } from '~/utils/permissions'
+import type { AccountKind } from '~/utils/session'
 
 export type { Permission }
 
@@ -13,7 +14,7 @@ export type DemoRole
     | 'SUPPLIER_OWNER' | 'SUPPLIER_CATALOG_MANAGER'
     | 'OPERATOR'
 
-export type AccountKind = 'CAFE' | 'SUPPLIER' | 'STAFF'
+export type { AccountKind }
 
 export type DemoBranch = {
   id: string
@@ -72,9 +73,7 @@ export const DEMO_ROLES = Object.keys(ROLES) as DemoRole[]
 
 export const roleDefinition = (role: DemoRole): RoleDefinition => ROLES[role]
 
-/** Where a role lands after switching: its own home. */
-export const homePathFor = (kind: AccountKind): string =>
-  kind === 'SUPPLIER' ? '/supplier' : kind === 'STAFF' ? '/admin' : '/'
+export { homePathFor } from '~/utils/session'
 
 export const demoBranches: DemoBranch[] = [
   { id: 'br-abay', name: 'Кафе на Абая', address: 'Алматы, пр. Абая, 10 (демо)', zone: 'Алмалинский район', contactName: 'Айгерим', contactPhone: '+7 700 000 00 01', isDefault: true },
@@ -94,25 +93,96 @@ const PEOPLE: Record<AccountKind, { displayName: string, email: string }> = {
   STAFF: { displayName: 'Оператор Демо', email: 'operator@example.test' },
 }
 
+/** Demo roles exist only on the test stand: `NUXT_PUBLIC_DEV_PAGES=true` and a role picked in the account menu. */
+export const useDemoRole = () => {
+  const config = useRuntimeConfig()
+  const cookie = useCookie<DemoRole | null>('optibuy-demo-role', { default: () => null, sameSite: 'lax' })
+  const role = computed<DemoRole | null>(() => (config.public.devPages && cookie.value && cookie.value in ROLES ? cookie.value : null))
+  const set = (next: DemoRole | null) => {
+    cookie.value = next
+  }
+  return { role, set, enabled: Boolean(config.public.devPages) }
+}
+
+type SessionDefinition = { kind: AccountKind, labelKey: string, permissions: Permission[] }
+
+/**
+ * What the cabinet shell and pages read about the current user. With a real session
+ * (`GET /api/auth/me`) it is the real account, organization and branches; only on the test stand
+ * (dev pages on) a reviewer may switch a demo role, which then replaces them.
+ * The demo data inside pages stays demo until their own API tasks land.
+ */
 export const useDemoSession = () => {
-  const role = useCookie<DemoRole>('optibuy-demo-role', { default: () => 'CAFE_OWNER', sameSite: 'lax' })
+  const demo = useDemoRole()
+  const real = useSession()
+  const realBranches = useBranches()
   const branchId = useCookie<string>('optibuy-demo-branch', { default: () => demoBranches[0]!.id, sameSite: 'lax' })
 
-  const definition = computed(() => ROLES[role.value] ?? ROLES.CAFE_OWNER)
-  const kind = computed(() => definition.value.kind)
-  const organization = computed(() => ORGANIZATIONS[kind.value])
-  const me = computed(() => PEOPLE[kind.value])
-  const branches = computed(() => (kind.value === 'CAFE' ? demoBranches : []))
-  const currentBranch = computed(() => branches.value.find(branch => branch.id === branchId.value) ?? branches.value[0] ?? null)
+  const isDemo = computed(() => demo.role.value !== null)
+
+  const role = computed<string>(() => demo.role.value ?? real.activeMembership.value?.role ?? 'CAFE_OWNER')
+  const definition = computed<SessionDefinition>(() => {
+    if (demo.role.value) {
+      return ROLES[demo.role.value]
+    }
+    const kind = real.kind.value ?? 'CAFE'
+    return {
+      kind,
+      labelKey: kind === 'STAFF' ? 'shell.roles.operator' : `org.roles.${real.activeMembership.value?.role ?? 'MEMBER'}`,
+      permissions: real.permissions.value,
+    }
+  })
+  const kind = computed<AccountKind>(() => definition.value.kind)
+  const organization = computed(() => {
+    if (demo.role.value) {
+      return ORGANIZATIONS[kind.value]
+    }
+    const active = real.activeMembership.value
+    return active ? { id: active.organizationId, name: active.organizationName } : ORGANIZATIONS[kind.value]
+  })
+  const me = computed(() => {
+    if (demo.role.value) {
+      return PEOPLE[kind.value]
+    }
+    return { displayName: real.me.value?.displayName ?? '', email: real.me.value?.email ?? '' }
+  })
+
+  const branches = computed<DemoBranch[]>(() => {
+    if (demo.role.value) {
+      return kind.value === 'CAFE' ? demoBranches : []
+    }
+    return kind.value === 'CAFE'
+      ? realBranches.active.value.map(branch => ({
+          id: branch.id,
+          name: branch.name,
+          address: [branch.address.street, branch.address.building].filter(Boolean).join(', '),
+          zone: branch.deliveryZoneName,
+          contactName: branch.contactName,
+          contactPhone: branch.contactPhone,
+          isDefault: branch.isDefault,
+        }))
+      : []
+  })
+  const currentBranch = computed(() => {
+    if (demo.role.value) {
+      return branches.value.find(branch => branch.id === branchId.value) ?? branches.value[0] ?? null
+    }
+    return branches.value.find(branch => branch.id === realBranches.current.value?.id) ?? null
+  })
 
   const can = (permission: Permission): boolean => definition.value.permissions.includes(permission)
 
   const setRole = (next: DemoRole) => {
-    role.value = next
+    demo.set(next)
   }
   const setBranch = (id: string) => {
-    branchId.value = id
+    if (demo.role.value) {
+      branchId.value = id
+    }
+    else {
+      realBranches.select(id)
+    }
   }
 
-  return { role, kind, definition, organization, me, branches, currentBranch, can, setRole, setBranch }
+  return { role, kind, definition, organization, me, branches, currentBranch, can, setRole, setBranch, isDemo, demoEnabled: demo.enabled, clearDemo: () => demo.set(null) }
 }

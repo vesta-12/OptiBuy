@@ -71,6 +71,21 @@ public class CafeBranches {
         return found;
     }
 
+    /** M-09: the address of a branch of this organization, for the snapshot of a purchase. */
+    @Transactional(readOnly = true)
+    public BranchAddress addressOf(UUID organizationId, UUID branchId) {
+        Branch branch = branches.findByIdAndOrganizationId(branchId, organizationId)
+                .orElseThrow(() -> ApiException.notFound("Branch not found").withMessage("NOT_FOUND.branch"));
+        return new BranchAddress(branch.getCity().name(), branch.getStreet(), branch.getBuilding(), branch.getUnit(),
+                branch.getAddressComment(), branch.getLatitude(), branch.getLongitude());
+    }
+
+    /** M-09: the name of the café, for the text of a request. */
+    @Transactional(readOnly = true)
+    public String cafeName(UUID organizationId) {
+        return organizations.findById(organizationId).map(Organization::getName).orElse("");
+    }
+
     private static BranchRef ref(Branch branch) {
         return new BranchRef(branch.getId(), branch.getDeliveryZoneId(), branch.getName(), branch.isArchived());
     }

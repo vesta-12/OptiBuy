@@ -125,6 +125,17 @@ public class Cart {
         touch(now);
     }
 
+    /** M-09: the need becomes a purchase and read-only; the row changes, so the version grows. */
+    public void checkOut(Instant now) {
+        status = Status.CHECKED_OUT;
+        touch(now);
+    }
+
+    /** M-09: this need is a repeat (or a revision) of a purchase. */
+    public void repeatOf(UUID purchaseId) {
+        this.repeatedFromPurchaseId = purchaseId;
+    }
+
     public void retitle(String newTitle) {
         this.title = newTitle;
     }

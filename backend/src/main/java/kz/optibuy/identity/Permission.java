@@ -12,5 +12,11 @@ public enum Permission {
     MEMBERS_MANAGE,
     BRANCHES_MANAGE,
     // M-02 catalog: reading the product catalog (every café role)
-    CATALOG_READ
+    CATALOG_READ,
+    // M-03 supplier cabinet: the profile, the offers and the delivery terms of a supplier. The organization type
+    // is checked by the endpoint itself: a café owner has these permissions too, and gets 404 on a supplier route.
+    PROFILE_MANAGE,
+    SUPPLIER_DATA_READ,
+    CATALOG_MANAGE,
+    DELIVERY_MANAGE
 }

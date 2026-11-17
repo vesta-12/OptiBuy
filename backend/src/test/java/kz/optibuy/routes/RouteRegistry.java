@@ -4,6 +4,7 @@ import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.PATCH;
 import static org.springframework.http.HttpMethod.POST;
+import static org.springframework.http.HttpMethod.PUT;
 
 import java.util.List;
 import java.util.Map;
@@ -23,6 +24,11 @@ public final class RouteRegistry {
     private static final String ORGANIZATION = "/api/organizations/{organizationId}";
     private static final String BRANCHES = ORGANIZATION + "/branches";
     private static final String CATALOG_PRODUCTS = ORGANIZATION + "/catalog/products"; // M-02 catalog
+    private static final String CATALOG = ORGANIZATION + "/catalog"; // M-03 café catalog
+    private static final String SUPPLIER_PROFILE = "/api/organizations/{supplierOrgId}/supplier/profile"; // M-03 supplier cabinet
+    private static final String SUPPLIER_DELIVERY_TERMS = "/api/organizations/{supplierOrgId}/supplier/delivery-terms"; // M-03 supplier cabinet
+    private static final String SUPPLIER_OFFERS = "/api/organizations/{supplierOrgId}/supplier/offers"; // M-03 supplier offers
+    private static final String SUPPLIER_OFFER = SUPPLIER_OFFERS + "/{offerId}"; // M-03 supplier offers
 
     public static final List<RouteEntry> ALL = List.of(
             // ------------------------------------------------------------ public
@@ -79,7 +85,87 @@ public final class RouteRegistry {
                     w -> RouteRequest.of("/api/organizations/" + w.organization + "/catalog/products?branchId=" + w.branch())).sharedList(),
             RouteEntry.organization(GET, CATALOG_PRODUCTS + "/{productId}", Permission.CATALOG_READ, 200,
                     w -> RouteRequest.of("/api/organizations/" + w.organization + "/catalog/products/" + w.catalogProduct()
-                            + "?branchId=" + w.branch())).sharedObject("productId"));
+                            + "?branchId=" + w.branch())).sharedObject("productId"),
+
+            // ------------------------------------------------------------ M-03 café catalog: offers and suppliers
+            // Offers, suppliers and their lists belong to nobody (a shared catalog; the café's own private offers are in
+            // CatalogOffersApiTests); the branch in the query is the café's own and has a test of its own.
+            RouteEntry.organization(GET, CATALOG_PRODUCTS + "/{productId}/offers", Permission.CATALOG_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/catalog/products/" + w.catalogProduct()
+                            + "/offers?branchId=" + w.branch())).sharedList().sharedObject("productId"),
+            RouteEntry.organization(GET, CATALOG + "/offers/{offerId}", Permission.CATALOG_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/catalog/offers/" + w.catalogOffer()
+                            + "?branchId=" + w.branch())).sharedObject("offerId"),
+            RouteEntry.organization(GET, CATALOG + "/suppliers", Permission.CATALOG_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/catalog/suppliers?branchId=" + w.branch())).sharedList(),
+            RouteEntry.organization(GET, CATALOG + "/suppliers/{supplierId}", Permission.CATALOG_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/catalog/suppliers/" + w.catalogSupplier()
+                            + "?branchId=" + w.branch())).sharedObject("supplierId"),
+            RouteEntry.organization(GET, CATALOG + "/suppliers/{supplierId}/offers", Permission.CATALOG_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/catalog/suppliers/" + w.catalogSupplier()
+                            + "/offers?branchId=" + w.branch())).sharedList().sharedObject("supplierId"),
+            RouteEntry.organization(GET, CATALOG + "/suppliers/{supplierId}/documents", Permission.CATALOG_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/catalog/suppliers/" + w.catalogSupplier()
+                            + "/documents")).sharedObject("supplierId"),
+
+            // ------------------------------------------------------------ M-03 supplier cabinet
+            // The world of these routes is a supplier organization (RouteChecks). The first read makes the profile, so a
+            // fixture reads the version first: the route itself then writes nothing on a GET.
+            RouteEntry.organization(GET, SUPPLIER_PROFILE, Permission.SUPPLIER_DATA_READ, 200,
+                    w -> {
+                        w.supplierProfileVersion();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/supplier/profile");
+                    }),
+            RouteEntry.organization(PATCH, SUPPLIER_PROFILE, Permission.PROFILE_MANAGE, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/supplier/profile",
+                            Map.of("description", Map.of("ru", "Овощи и фрукты " + UUID.randomUUID()),
+                                    "version", w.supplierProfileVersion()))),
+            RouteEntry.organization(GET, SUPPLIER_DELIVERY_TERMS, Permission.SUPPLIER_DATA_READ, 200,
+                    w -> {
+                        w.deliveryTermsVersion();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/supplier/delivery-terms");
+                    }),
+            RouteEntry.organization(PUT, SUPPLIER_DELIVERY_TERMS, Permission.DELIVERY_MANAGE, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/supplier/delivery-terms",
+                            Map.of("zones", List.of(Map.of("zoneId", w.deliveryZone(), "cost", Map.of("kind", "UNKNOWN"))),
+                                    "minimumOrder", Map.of("kind", "NONE"),
+                                    "version", w.deliveryTermsVersion()))),
+
+            // ------------------------------------------------------------ M-03 supplier offers
+            // A write that changes nothing fails the check, so the bulk routes work on an offer made for the request;
+            // publishing needs a verified supplier, so the world is verified first.
+            RouteEntry.organization(GET, SUPPLIER_OFFERS, Permission.SUPPLIER_DATA_READ, 200,
+                    w -> {
+                        w.supplierOffer();
+                        return RouteRequest.of("/api/organizations/" + w.organization
+                                + "/supplier/offers?page=0&size=100&sort=priceUpdatedAt,desc");
+                    }),
+            RouteEntry.organization(POST, SUPPLIER_OFFERS, Permission.CATALOG_MANAGE, 201,
+                    w -> {
+                        w.supplierProfileVersion();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/supplier/offers", w.offerBody());
+                    }),
+            RouteEntry.organization(GET, SUPPLIER_OFFER, Permission.SUPPLIER_DATA_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/supplier/offers/" + w.supplierOffer())),
+            RouteEntry.organization(PATCH, SUPPLIER_OFFER, Permission.CATALOG_MANAGE, 200,
+                    w -> {
+                        UUID offer = w.supplierOffer();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/supplier/offers/" + offer,
+                                Map.of("title", "Route offer " + w.organization + " " + UUID.randomUUID(),
+                                        "version", w.offerVersion(offer)));
+                    }),
+            RouteEntry.organization(POST, SUPPLIER_OFFERS + "/publish", Permission.CATALOG_MANAGE, 200,
+                    w -> {
+                        w.verifySupplier();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/supplier/offers/publish",
+                                Map.of("offerIds", List.of(w.newSupplierOffer())));
+                    }),
+            RouteEntry.organization(POST, SUPPLIER_OFFERS + "/archive", Permission.CATALOG_MANAGE, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/supplier/offers/archive",
+                            Map.of("offerIds", List.of(w.newSupplierOffer())))),
+            RouteEntry.organization(POST, SUPPLIER_OFFERS + "/confirm-actuality", Permission.CATALOG_MANAGE, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/supplier/offers/confirm-actuality",
+                            Map.of("offerIds", List.of(w.newSupplierOffer())))));
 
     private RouteRegistry() {
     }

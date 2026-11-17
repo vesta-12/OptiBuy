@@ -2,7 +2,6 @@ package kz.optibuy.catalog.service;
 
 import static kz.optibuy.identity.Permission.CATALOG_READ;
 
-import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -26,7 +25,6 @@ import kz.optibuy.catalog.persistence.Offer;
 import kz.optibuy.catalog.persistence.OfferRepository;
 import kz.optibuy.catalog.persistence.Product;
 import kz.optibuy.catalog.persistence.Product.ReviewStatus;
-import kz.optibuy.catalog.persistence.Product.StoredAttribute;
 import kz.optibuy.catalog.persistence.ProductRepository;
 import kz.optibuy.catalog.persistence.ProductSearch;
 import kz.optibuy.catalog.persistence.ProductSearch.Found;
@@ -38,14 +36,11 @@ import kz.optibuy.identity.CafeBranches;
 import kz.optibuy.identity.OrganizationAccess;
 import kz.optibuy.reference.CategoryDirectory;
 import kz.optibuy.reference.CategoryRef;
-import kz.optibuy.reference.CategoryRef.AttributeDef;
 import kz.optibuy.reference.CategoryRef.AttributeType;
-import kz.optibuy.reference.CategoryRef.Option;
 import kz.optibuy.shared.api.ApiException;
 import kz.optibuy.shared.api.FieldValidationException;
 import kz.optibuy.shared.api.PageRequests;
 import kz.optibuy.shared.i18n.ApiLanguages;
-import kz.optibuy.shared.i18n.ApiMessages;
 import kz.optibuy.shared.measure.LocalizedText;
 import kz.optibuy.shared.measure.MeasureUnit;
 import kz.optibuy.shared.measure.Price;
@@ -122,11 +117,11 @@ public class CatalogProducts {
     private final ProductSearch search;
     private final ProductRepository products;
     private final OfferRepository offers;
-    private final ApiMessages messages;
+    private final AttributeLabels attributeLabels;
 
     CatalogProducts(OrganizationAccess access, CafeBranches cafes, SupplierDirectory suppliers,
             DeliveryCoverage delivery, CategoryDirectory categories, ProductSearch search, ProductRepository products,
-            OfferRepository offers, ApiMessages messages) {
+            OfferRepository offers, AttributeLabels attributeLabels) {
         this.access = access;
         this.cafes = cafes;
         this.suppliers = suppliers;
@@ -135,7 +130,7 @@ public class CatalogProducts {
         this.search = search;
         this.products = products;
         this.offers = offers;
-        this.messages = messages;
+        this.attributeLabels = attributeLabels;
     }
 
     /**
@@ -345,13 +340,7 @@ public class CatalogProducts {
         }
 
         private List<AttributeValue> attributes() {
-            List<AttributeValue> values = new ArrayList<>();
-            for (StoredAttribute stored : product.getAttributes()) {
-                AttributeDef def = category == null ? null : category.attributeDef(stored.key());
-                values.add(new AttributeValue(stored.key(), def == null ? stored.key() : def.name().in(language),
-                        stored.value(), display(def, stored.value())));
-            }
-            return values;
+            return attributeLabels.of(product.getAttributes(), category, language);
         }
 
         private List<AttributeDefinition> definitions() {
@@ -364,37 +353,6 @@ public class CatalogProducts {
                             ? def.options().stream().map(o -> new OptionLabel(o.value(), o.label().in(language))).toList()
                             : null,
                     def.filterable(), def.matchRelevant())).toList();
-        }
-
-        /** «3,2 %» for a number with a unit, the label of an option, «да»/«нет» for a flag, a text as it is. */
-        private String display(AttributeDef def, String value) {
-            if (def == null || value == null) {
-                return value;
-            }
-            return switch (def.type()) {
-                case NUMBER -> number(def, value);
-                case ENUM -> {
-                    Option option = def.option(value);
-                    yield option == null ? value : option.label().in(language);
-                }
-                case BOOLEAN -> "true".equalsIgnoreCase(value) ? text("ATTRIBUTE.yes")
-                        : "false".equalsIgnoreCase(value) ? text("ATTRIBUTE.no") : value;
-                case TEXT -> value;
-            };
-        }
-
-        private String number(AttributeDef def, String value) {
-            String shown;
-            try {
-                shown = new BigDecimal(value).stripTrailingZeros().toPlainString().replace('.', ',');
-            } catch (NumberFormatException notANumber) {
-                return value;
-            }
-            return def.unit() == null || def.unit().isBlank() ? shown : shown + " " + def.unit();
-        }
-
-        private String text(String key) {
-            return messages.text(key, new Object[0], language).text();
         }
     }
 }

@@ -59,24 +59,36 @@ public final class RouteWorld {
 
     /** M-02 catalog: for rows that no API creates yet; {@code null} in a world that needs none. */
     private final DatabaseState database;
+    private final String organizationType;
     private UUID catalogProduct;
+    private UUID deliveryZone; // M-03 supplier
+    private UUID catalogSupplier; // M-03 café catalog
+    private UUID catalogOffer; // M-03 café catalog
+    private UUID offerCategory; // M-03 offers
+    private UUID supplierOffer; // M-03 offers
 
     public RouteWorld(RouteTransport transport) {
         this(transport, null);
     }
 
     public RouteWorld(RouteTransport transport, DatabaseState database) {
+        this(transport, database, "CAFE");
+    }
+
+    /** M-03 supplier: {@code organizationType} is the type of the organization under test and of the outsider's. */
+    public RouteWorld(RouteTransport transport, DatabaseState database, String organizationType) {
+        this.organizationType = organizationType;
         this.transport = transport;
         this.database = database;
         ownerPerson = register();
         owner = logIn(ownerPerson.email());
-        organization = createOrganization(owner, organizationName);
+        organization = createOrganization(owner, organizationName, organizationType);
         roles.put(MembershipRole.OWNER, owner);
         removablePerson = register();
         removableMembership = addMember(removablePerson.email(), MembershipRole.MEMBER);
         outsiderPerson = register();
         outsider = logIn(outsiderPerson.email());
-        outsiderOrganization = createOrganization(outsider, outsiderOrganizationName);
+        outsiderOrganization = createOrganization(outsider, outsiderOrganizationName, organizationType);
         registeredEmail = register().email();
     }
 
@@ -182,6 +194,118 @@ public final class RouteWorld {
         return catalogProduct;
     }
 
+    /** M-03 café catalog: a supplier whose profile is published, made by SQL once per world. */
+    public UUID catalogSupplier() {
+        if (catalogSupplier == null) {
+            requireDatabase();
+            catalogSupplier = UUID.randomUUID();
+            database.jdbc().update("insert into supplier (id, name, published_at, source_kind, created_at, updated_at, version) "
+                    + "values (?, ?, now(), 'OPERATOR', now(), now(), 0)", catalogSupplier, "Route supplier " + catalogSupplier);
+        }
+        return catalogSupplier;
+    }
+
+    /** M-03 café catalog: a public offer of {@link #catalogSupplier()} for {@link #catalogProduct()}. */
+    public UUID catalogOffer() {
+        if (catalogOffer == null) {
+            UUID supplier = catalogSupplier();
+            UUID product = catalogProduct();
+            catalogOffer = UUID.randomUUID();
+            database.jdbc().update("insert into offer (id, supplier_id, product_id, title, pack_kind, pack_inner_count, "
+                    + "pack_content_value, pack_content_unit, price_amount, price_currency, price_per, price_status, status, "
+                    + "visibility, source_kind, created_at, updated_at, version) values (?, ?, ?, 'Route offer', 'BOX', 1, 1, 'L', "
+                    + "1000, 'KZT', 'PACK', 'FROM_SOURCE', 'PUBLISHED', 'PUBLIC', 'SUPPLIER', now(), now(), 0)",
+                    catalogOffer, supplier, product);
+        }
+        return catalogOffer;
+    }
+
+    private void requireDatabase() {
+        if (database == null) {
+            throw new IllegalStateException("This world has no database access: use RouteWorld(transport, database)");
+        }
+    }
+
+    /**
+     * M-03 supplier: the version of the profile, as a client reads it. The first read makes the profile, so a fixture
+     * that calls this first keeps the read of the route itself from writing.
+     */
+    public long supplierProfileVersion() {
+        Answer answer = require(owner.call(HttpMethod.GET, "/api/organizations/" + organization + "/supplier/profile", null, Csrf.VALID), 200);
+        return ((Number) JsonPath.read(answer.body(), "$.version")).longValue();
+    }
+
+    /** M-03 supplier: the version of the delivery terms, as a client reads it; also makes the profile. */
+    public long deliveryTermsVersion() {
+        Answer answer = require(owner.call(HttpMethod.GET, "/api/organizations/" + organization + "/supplier/delivery-terms", null, Csrf.VALID), 200);
+        return ((Number) JsonPath.read(answer.body(), "$.version")).longValue();
+    }
+
+    /** M-03 supplier: a delivery zone of the dictionary, which has no write API; made once per world. */
+    public UUID deliveryZone() {
+        if (database == null) {
+            throw new IllegalStateException("This world has no database access: use RouteWorld(transport, database)");
+        }
+        if (deliveryZone == null) {
+            deliveryZone = UUID.randomUUID();
+            database.jdbc().update("insert into delivery_zone (id, city, name_ru, archived, created_at, updated_at, version) "
+                    + "values (?, 'ALMATY', ?, false, now(), now(), 0)", deliveryZone, "Route zone " + deliveryZone);
+        }
+        return deliveryZone;
+    }
+
+    /** M-03 offers: a category of the dictionary, which has no write API; made once per world. */
+    private UUID offerCategory() {
+        if (database == null) {
+            throw new IllegalStateException("This world has no database access: use RouteWorld(transport, database)");
+        }
+        if (offerCategory == null) {
+            offerCategory = UUID.randomUUID();
+            database.jdbc().update("insert into category (id, slug, name_ru, created_at, updated_at, version) "
+                    + "values (?, ?, ?, now(), now(), 0)", offerCategory, "route-offer-" + offerCategory,
+                    "Route offer category " + offerCategory);
+        }
+        return offerCategory;
+    }
+
+    /** M-03 offers: a valid {@code OfferInput}; the title holds the id of the organization, so its list can be told from another's. */
+    public Map<String, Object> offerBody() {
+        return Map.of("title", "Route offer " + organization + " " + UUID.randomUUID(), "categoryId", offerCategory(),
+                "pack", Map.of("kind", "CRATE", "innerCount", 12, "content", Map.of("value", "1", "unit", "L")),
+                "price", Map.of("amount", Map.of("amount", "9600.00", "currency", "KZT"), "per", "PACK"),
+                "availability", "CONFIRMED");
+    }
+
+    /** M-03 offers: a new draft offer of the supplier, with a known price and availability and a category. */
+    public UUID newSupplierOffer() {
+        supplierProfileVersion();
+        Answer created = require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/supplier/offers",
+                offerBody(), Csrf.VALID), 201);
+        return UUID.fromString(JsonPath.read(created.body(), "$.id"));
+    }
+
+    /** M-03 offers: one offer for the routes that read or change a single one; made on first use. */
+    public UUID supplierOffer() {
+        if (supplierOffer == null) {
+            supplierOffer = newSupplierOffer();
+        }
+        return supplierOffer;
+    }
+
+    /** M-03 offers: the version of an offer, as a client reads it. */
+    public long offerVersion(UUID offerId) {
+        Answer answer = require(owner.call(HttpMethod.GET, "/api/organizations/" + organization + "/supplier/offers/" + offerId,
+                null, Csrf.VALID), 200);
+        return ((Number) JsonPath.read(answer.body(), "$.version")).longValue();
+    }
+
+    /** M-03 offers: the supplier is verified (the operator's step, which has no API yet), so that it can publish. */
+    public void verifySupplier() {
+        supplierProfileVersion();
+        database.jdbc().update("update supplier set verification_status = 'VERIFIED', published_at = now() "
+                + "where organization_id = ?", organization);
+    }
+
     /** The version a real client would have read. */
     public long branchVersion(UUID branchId) {
         Answer answer = require(owner.call(HttpMethod.GET, "/api/organizations/" + organization + "/branches", null, Csrf.VALID), 200);
@@ -210,8 +334,8 @@ public final class RouteWorld {
         return session;
     }
 
-    private UUID createOrganization(Session creator, String name) {
-        Answer created = require(creator.call(HttpMethod.POST, "/api/organizations", Map.of("name", name, "type", "CAFE"), Csrf.VALID), 201);
+    private UUID createOrganization(Session creator, String name, String type) {
+        Answer created = require(creator.call(HttpMethod.POST, "/api/organizations", Map.of("name", name, "type", type), Csrf.VALID), 201);
         return UUID.fromString(JsonPath.read(created.body(), "$.id"));
     }
 

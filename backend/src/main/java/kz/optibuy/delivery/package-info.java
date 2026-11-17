@@ -10,7 +10,7 @@
  * <p>
  * <b>May depend on:</b> {@code identity}, {@code supplier}, {@code reference}, {@code shared}.
  * <p>
- * Not implemented yet. The detailed contract is in {@code docs/architecture/backend.md}.
+ * Implemented so far (M-03): the terms in the cabinet and {@code DeliveryTermsDirectory}; {@code DeliveryCoverage} answers for a zone. The contract is in {@code docs/api/06-supplier.md}.
  */
 @ApplicationModule(displayName = "Delivery", allowedDependencies = {"identity", "supplier", "reference", "shared"})
 package kz.optibuy.delivery;

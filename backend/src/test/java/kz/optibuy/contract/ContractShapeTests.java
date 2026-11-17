@@ -289,6 +289,248 @@ class ContractShapeTests extends IntegrationTestSupport {
                     CatalogSeed seed = t.seedCatalog();
                     return seed.owner().client().get(seed.productsUrl() + "?sort=price");
                 }),
+                // M-03 café catalog: offers and suppliers
+                fixture("catalog/product-offers-page", HttpMethod.GET, ORG + "/catalog/products/{productId}/offers", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.productsUrl() + "/" + seed.product() + "/offers?branchId=" + seed.branch());
+                }),
+                fixture("catalog/product-offers-empty", HttpMethod.GET, ORG + "/catalog/products/{productId}/offers", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.productsUrl() + "/" + seed.product() + "/offers?onlyMySuppliers=true");
+                }),
+                fixture("catalog/error-not-found-product-offers", HttpMethod.GET, ORG + "/catalog/products/{productId}/offers", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.productsUrl() + "/" + UUID.randomUUID() + "/offers");
+                }),
+                fixture("catalog/offer-detail", HttpMethod.GET, ORG + "/catalog/offers/{offerId}", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.catalogUrl() + "/offers/" + t.offerOf(seed, false) + "?branchId=" + seed.branch());
+                }),
+                fixture("catalog/offer-detail-unknown-price", HttpMethod.GET, ORG + "/catalog/offers/{offerId}", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.catalogUrl() + "/offers/" + t.offerOf(seed, true));
+                }),
+                fixture("catalog/error-not-found-offer", HttpMethod.GET, ORG + "/catalog/offers/{offerId}", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.catalogUrl() + "/offers/" + UUID.randomUUID());
+                }),
+                fixture("catalog/suppliers-page", HttpMethod.GET, ORG + "/catalog/suppliers", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.catalogUrl() + "/suppliers?branchId=" + seed.branch());
+                }),
+                fixture("catalog/suppliers-page-empty", HttpMethod.GET, ORG + "/catalog/suppliers", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.catalogUrl() + "/suppliers?q=zq" + UUID.randomUUID().toString().replace("-", ""));
+                }),
+                fixture("catalog/supplier-profile", HttpMethod.GET, ORG + "/catalog/suppliers/{supplierId}", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    UUID supplier = t.supplierOf(seed);
+                    t.describeSupplier(seed, supplier);
+                    return seed.owner().client().get(seed.catalogUrl() + "/suppliers/" + supplier + "?branchId=" + seed.branch());
+                }),
+                fixture("catalog/supplier-profile-unknown-terms", HttpMethod.GET, ORG + "/catalog/suppliers/{supplierId}", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    UUID bare = UUID.randomUUID();
+                    t.jdbc.update("insert into supplier (id, name, published_at, source_kind, created_at, updated_at, version) "
+                            + "values (?, 'ИП Сочные грядки', now(), 'OPERATOR', now(), now(), 0)", bare);
+                    return seed.owner().client().get(seed.catalogUrl() + "/suppliers/" + bare + "?branchId=" + seed.branch());
+                }),
+                fixture("catalog/error-not-found-supplier", HttpMethod.GET, ORG + "/catalog/suppliers/{supplierId}", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.catalogUrl() + "/suppliers/" + UUID.randomUUID());
+                }),
+                fixture("catalog/supplier-offers-page", HttpMethod.GET, ORG + "/catalog/suppliers/{supplierId}/offers", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.catalogUrl() + "/suppliers/" + t.supplierOf(seed) + "/offers?branchId=" + seed.branch());
+                }),
+                fixture("catalog/supplier-offers-empty", HttpMethod.GET, ORG + "/catalog/suppliers/{supplierId}/offers", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.catalogUrl() + "/suppliers/" + t.supplierOf(seed) + "/offers?q=zq"
+                            + UUID.randomUUID().toString().replace("-", ""));
+                }),
+                fixture("catalog/supplier-documents-empty", HttpMethod.GET, ORG + "/catalog/suppliers/{supplierId}/documents", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.catalogUrl() + "/suppliers/" + t.supplierOf(seed) + "/documents");
+                }),
+                // M-03 supplier: the profile and the delivery terms of the cabinet
+                fixture("supplier/profile-unpublished", HttpMethod.GET, SUPPLIER_PROFILE, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    return seed.owner().client().get(seed.url("profile"));
+                }),
+                fixture("supplier/profile-patch", HttpMethod.PATCH, SUPPLIER_PROFILE, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    return seed.owner().client().patch(seed.url("profile"), Map.of(
+                            "description", Map.of("ru", "Овощи, фрукты, молочная продукция. Доставка по Алматы.",
+                                    "kk", "Көкөністер, жемістер, сүт өнімдері. Алматы бойынша жеткізу."),
+                            "categoryIds", java.util.List.of(
+                                    t.insertCategory(null, "cat-" + UUID.randomUUID(), "Овощи " + UUID.randomUUID(), null, 0, "[]", false),
+                                    t.insertCategory(null, "cat-" + UUID.randomUUID(), "Фрукты " + UUID.randomUUID(), null, 0, "[]", false)),
+                            "contacts", java.util.List.of(
+                                    Map.of("kind", "PHONE", "value", "+77010000001", "label", "Отдел продаж", "preferred", true),
+                                    Map.of("kind", "WHATSAPP", "value", "+77010000002", "preferred", false)),
+                            "version", 0));
+                }),
+                fixture("supplier/profile-patch-conflict", HttpMethod.PATCH, SUPPLIER_PROFILE, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    return seed.owner().client().patch(seed.url("profile"), Map.of("description", Map.of("ru", "Старое"), "version", 5));
+                }),
+                fixture("supplier/profile-patch-denied", HttpMethod.PATCH, SUPPLIER_PROFILE, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    TestUser analyst = t.registerAndLogin("shape-sup-analyst");
+                    seed.owner().client().post("/api/organizations/" + seed.org() + "/members",
+                            Map.of("email", analyst.email(), "role", "MEMBER"));
+                    return analyst.client().patch(seed.url("profile"), Map.of("description", Map.of("ru", "Правка"), "version", 0));
+                }),
+                fixture("supplier/delivery-terms-get-unfilled", HttpMethod.GET, SUPPLIER_DELIVERY_TERMS, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    return seed.owner().client().get(seed.url("delivery-terms"));
+                }),
+                fixture("supplier/delivery-terms-get", HttpMethod.GET, SUPPLIER_DELIVERY_TERMS, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    seed.owner().client().send(HttpMethod.PUT, seed.url("delivery-terms"), Map.of(
+                            // the comparison takes the first element of the fixture's list for every element of the real one,
+                            // and the cost rule is a union: so every zone here is a FREE_FROM, the first kind of the fixture
+                            "zones", java.util.List.of(
+                                    zoneTerms(seed.zones().get(0), Map.of("kind", "FREE_FROM", "threshold", money("50000.00"),
+                                            "otherwise", money("2000.00")), 1, java.util.List.of("MON", "WED", "FRI"), "14:00"),
+                                    zoneTerms(seed.zones().get(1), Map.of("kind", "FREE_FROM", "threshold", money("80000.00"),
+                                            "otherwise", money("3000.00")), 2, java.util.List.of("TUE", "FRI"), "10:00")),
+                            "minimumOrder", Map.of("kind", "AMOUNT", "amount", money("30000.00"), "includesDelivery", "NO"),
+                            "notes", Map.of("ru", "Доставка в день заказа при заказе до 14:00"),
+                            "version", 0));
+                    return seed.owner().client().get(seed.url("delivery-terms"));
+                }),
+                fixture("supplier/delivery-terms-put", HttpMethod.PUT, SUPPLIER_DELIVERY_TERMS, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    return seed.owner().client().send(HttpMethod.PUT, seed.url("delivery-terms"), Map.of(
+                            "zones", java.util.List.of(
+                                    zoneTerms(seed.zones().get(0), Map.of("kind", "FREE_FROM", "threshold", money("50000.00"),
+                                            "otherwise", money("2000.00")), 1, java.util.List.of("MON", "WED", "FRI"), "14:00"),
+                                    zoneTerms(seed.zones().get(1), Map.of("kind", "FREE_FROM", "threshold", money("80000.00"),
+                                            "otherwise", money("3000.00")), 2, java.util.List.of("TUE"), "10:00")),
+                            "minimumOrder", Map.of("kind", "NONE"),
+                            "version", 0));
+                }),
+                fixture("supplier/delivery-terms-put-conflict", HttpMethod.PUT, SUPPLIER_DELIVERY_TERMS, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    return seed.owner().client().send(HttpMethod.PUT, seed.url("delivery-terms"),
+                            Map.of("zones", java.util.List.of(), "minimumOrder", Map.of("kind", "NONE"), "version", 7));
+                }),
+                fixture("supplier/delivery-terms-put-invalid", HttpMethod.PUT, SUPPLIER_DELIVERY_TERMS, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    return seed.owner().client().send(HttpMethod.PUT, seed.url("delivery-terms"), Map.of(
+                            "zones", java.util.List.of(zoneTerms(seed.zones().get(0), Map.of("kind", "UNKNOWN"), null, null, "25:00")),
+                            "minimumOrder", Map.of("kind", "NONE"), "version", 0));
+                }),
+                fixture("supplier/delivery-terms-put-denied", HttpMethod.PUT, SUPPLIER_DELIVERY_TERMS, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    TestUser analyst = t.registerAndLogin("shape-sup-analyst-put");
+                    seed.owner().client().post("/api/organizations/" + seed.org() + "/members",
+                            Map.of("email", analyst.email(), "role", "MEMBER"));
+                    return analyst.client().send(HttpMethod.PUT, seed.url("delivery-terms"),
+                            Map.of("zones", java.util.List.of(), "minimumOrder", Map.of("kind", "NONE"), "version", 0));
+                }),
+                // M-03 supplier offers
+                fixture("supplier/offer-create", HttpMethod.POST, SUPPLIER_OFFERS, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    return seed.owner().client().post(seed.url("offers"), t.offerBody(t.insertOfferCategory(), "Помидоры", false));
+                }),
+                fixture("supplier/offer-create-invalid", HttpMethod.POST, SUPPLIER_OFFERS, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    Map<String, Object> body = new java.util.LinkedHashMap<>(t.offerBody(null, "", false));
+                    body.put("pack", Map.of("kind", "CRATE", "innerCount", 0, "content", Map.of("value", "6", "unit", "KG")));
+                    return seed.owner().client().post(seed.url("offers"), body);
+                }),
+                fixture("supplier/offer-create-malformed", HttpMethod.POST, SUPPLIER_OFFERS, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    Map<String, Object> body = new java.util.LinkedHashMap<>(t.offerBody(null, "Помидоры", false));
+                    body.put("availability", "SOMETIMES");
+                    return seed.owner().client().post(seed.url("offers"), body);
+                }),
+                fixture("supplier/offer-create-denied", HttpMethod.POST, SUPPLIER_OFFERS, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    TestUser analyst = t.registerAndLogin("shape-sup-analyst-offer");
+                    seed.owner().client().post("/api/organizations/" + seed.org() + "/members",
+                            Map.of("email", analyst.email(), "role", "MEMBER"));
+                    return analyst.client().post(seed.url("offers"), t.offerBody(null, "Помидоры", false));
+                }),
+                fixture("supplier/offer-create-product-not-reviewed", HttpMethod.POST, SUPPLIER_OFFERS, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    UUID category = t.insertOfferCategory();
+                    UUID other = UUID.randomUUID();
+                    t.jdbc.update("insert into supplier (id, name, source_kind, created_at, updated_at, version) "
+                            + "values (?, 'Другой', 'SUPPLIER', now(), now(), 0)", other);
+                    UUID product = UUID.randomUUID();
+                    t.jdbc.update("insert into product (id, category_id, name_ru, base_unit, review_status, created_by_supplier_id, "
+                            + "created_at, updated_at, version) values (?, ?, 'Чужой', 'KG', 'UNREVIEWED', ?, now(), now(), 0)",
+                            product, category, other);
+                    Map<String, Object> body = new java.util.LinkedHashMap<>(t.offerBody(category, "Помидоры", false));
+                    body.put("productId", product);
+                    return seed.owner().client().post(seed.url("offers"), body);
+                }),
+                fixture("supplier/offers-list", HttpMethod.GET, SUPPLIER_OFFERS, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    UUID category = t.insertOfferCategory();
+                    t.createOffer(seed, t.offerBody(category, "Молоко", true));
+                    t.createOffer(seed, t.offerBody(category, "Помидоры", false));
+                    return seed.owner().client().get(seed.url("offers"));
+                }),
+                fixture("supplier/offers-list-empty", HttpMethod.GET, SUPPLIER_OFFERS, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    return seed.owner().client().get(seed.url("offers"));
+                }),
+                fixture("supplier/offers-list-invalid-sort", HttpMethod.GET, SUPPLIER_OFFERS, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    return seed.owner().client().get(seed.url("offers") + "?sort=price");
+                }),
+                fixture("supplier/offer-get", HttpMethod.GET, SUPPLIER_OFFER, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    UUID offer = t.createOffer(seed, t.offerBody(t.insertOfferCategory(), "Молоко", true));
+                    return seed.owner().client().get(seed.url("offers/" + offer));
+                }),
+                fixture("supplier/offer-get-needs-update", HttpMethod.GET, SUPPLIER_OFFER, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    Map<String, Object> body = new java.util.LinkedHashMap<>(t.offerBody(t.insertOfferCategory(), "Мука", true));
+                    body.put("priceValidUntil", "2020-01-01");
+                    UUID offer = t.createOffer(seed, body);
+                    return seed.owner().client().get(seed.url("offers/" + offer));
+                }),
+                fixture("supplier/offer-get-not-found", HttpMethod.GET, SUPPLIER_OFFER, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    return seed.owner().client().get(seed.url("offers/" + UUID.randomUUID()));
+                }),
+                fixture("supplier/offer-patch", HttpMethod.PATCH, SUPPLIER_OFFER, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    UUID offer = t.createOffer(seed, t.offerBody(t.insertOfferCategory(), "Молоко", true));
+                    return seed.owner().client().patch(seed.url("offers/" + offer), Map.of("price",
+                            Map.of("amount", Map.of("amount", "9900.00", "currency", "KZT"), "per", "PACK"), "version", 0));
+                }),
+                fixture("supplier/offer-patch-conflict", HttpMethod.PATCH, SUPPLIER_OFFER, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    UUID offer = t.createOffer(seed, t.offerBody(t.insertOfferCategory(), "Молоко", true));
+                    return seed.owner().client().patch(seed.url("offers/" + offer), Map.of("title", "Молоко 2", "version", 7));
+                }),
+                fixture("supplier/offers-publish", HttpMethod.POST, SUPPLIER_OFFERS + "/publish", t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    t.jdbc.update("update supplier set verification_status = 'VERIFIED', published_at = now() where organization_id = ?",
+                            t.profileOf(seed));
+                    UUID ok = t.createOffer(seed, t.offerBody(t.insertOfferCategory(), "Молоко", true));
+                    UUID unknownPrice = t.createOffer(seed, t.offerBody(t.insertOfferCategory(), "Помидоры", false));
+                    UUID noCategory = t.createOffer(seed, t.offerBody(null, "Без категории", true));
+                    return seed.owner().client().post(seed.url("offers/publish"),
+                            Map.of("offerIds", java.util.List.of(ok, unknownPrice, noCategory)));
+                }),
+                fixture("supplier/offers-archive", HttpMethod.POST, SUPPLIER_OFFERS + "/archive", t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    UUID offer = t.createOffer(seed, t.offerBody(null, "Огурцы", true));
+                    return seed.owner().client().post(seed.url("offers/archive"), Map.of("offerIds", java.util.List.of(offer)));
+                }),
+                fixture("supplier/offers-confirm-actuality", HttpMethod.POST, SUPPLIER_OFFERS + "/confirm-actuality", t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    UUID offer = t.createOffer(seed, t.offerBody(null, "Молоко", true));
+                    return seed.owner().client().post(seed.url("offers/confirm-actuality"),
+                            Map.of("offerIds", java.util.List.of(offer)));
+                }),
                 fixture("common/unauthenticated", HttpMethod.GET, "/api/auth/me", t -> t.newClient().get("/api/auth/me")),
                 fixture("common/validation-failed", HttpMethod.POST, "/api/organizations",
                         t -> t.registerAndLogin("shape-validation").client()
@@ -327,11 +569,114 @@ class ContractShapeTests extends IntegrationTestSupport {
                 """, false);
     }
 
+    private static final String SUPPLIER_PROFILE = ORG.replace("organizationId", "supplierOrgId") + "/supplier/profile"; // M-03 supplier
+    private static final String SUPPLIER_DELIVERY_TERMS = ORG.replace("organizationId", "supplierOrgId") + "/supplier/delivery-terms"; // M-03 supplier
+
+    private static final String SUPPLIER_OFFERS = ORG.replace("organizationId", "supplierOrgId") + "/supplier/offers"; // M-03 offers
+    private static final String SUPPLIER_OFFER = SUPPLIER_OFFERS + "/{offerId}"; // M-03 offers
+
+    /** M-03 offers: a category of the dictionary for the offers of a scenario. */
+    private UUID insertOfferCategory() {
+        return insertCategory(null, "cat-" + UUID.randomUUID(), "Категория " + UUID.randomUUID(), null, 0, "[]", false);
+    }
+
+    /** M-03 offers: a valid {@code OfferInput}; without an amount the price is unknown ("цена по запросу"). */
+    private Map<String, Object> offerBody(UUID category, String title, boolean knownPrice) {
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("title", title);
+        if (category != null) {
+            body.put("categoryId", category);
+        }
+        body.put("pack", Map.of("kind", "CRATE", "innerCount", 12, "content", Map.of("value", "1", "unit", "L")));
+        java.util.Map<String, Object> price = new java.util.LinkedHashMap<>();
+        price.put("amount", knownPrice ? Map.of("amount", "9600.00", "currency", "KZT") : null);
+        price.put("per", "PACK");
+        body.put("price", price);
+        body.put("availability", knownPrice ? "CONFIRMED" : "UNKNOWN");
+        return body;
+    }
+
+    private UUID createOffer(SupplierSeed seed, Map<String, Object> body) throws Exception {
+        return UUID.fromString(com.jayway.jsonpath.JsonPath.read(body(seed.owner().client().post(seed.url("offers"), body)), "$.id"));
+    }
+
+    /** The organization of the supplier, once its profile exists (an offer makes it). */
+    private UUID profileOf(SupplierSeed seed) throws Exception {
+        seed.owner().client().get(seed.url("profile"));
+        return seed.org();
+    }
+
+    /** M-03 supplier: a supplier organization (the owner logged in) and four delivery zones to fill the terms with. */
+    private record SupplierSeed(TestUser owner, UUID org, java.util.List<UUID> zones) {
+        String url(String path) {
+            return "/api/organizations/" + org + "/supplier/" + path;
+        }
+    }
+
+    private SupplierSeed seedSupplier() throws Exception {
+        TestUser owner = registerAndLogin("shape-supplier");
+        UUID org = createOrganization(owner, "Поставщик", "SUPPLIER");
+        java.util.List<UUID> zones = java.util.stream.IntStream.range(0, 4)
+                .mapToObj(i -> insertDeliveryZone("Shape supplier zone " + i + " " + UUID.randomUUID(), null, false))
+                // the terms list zones by id (as the database orders uuids): the first one is a FREE_FROM, whose shape the
+                // comparison takes for all the elements of the list
+                .sorted(java.util.Comparator.comparing(UUID::toString)).toList();
+        return new SupplierSeed(owner, org, zones);
+    }
+
+    private static Map<String, Object> money(String amount) {
+        return Map.of("amount", amount, "currency", "KZT");
+    }
+
+    private static Map<String, Object> zoneTerms(UUID zoneId, Map<String, Object> cost, Integer leadTimeDays,
+            java.util.List<String> deliveryDays, String cutoffTime) {
+        Map<String, Object> zone = new java.util.LinkedHashMap<>();
+        zone.put("zoneId", zoneId);
+        zone.put("cost", cost);
+        zone.put("leadTimeDays", leadTimeDays);
+        zone.put("deliveryDays", deliveryDays);
+        zone.put("cutoffTime", cutoffTime);
+        return zone;
+    }
+
     /** M-02 catalog: a café with a branch in a zone and one product of its own category, with a known and an unknown price. */
     private record CatalogSeed(TestUser owner, UUID org, UUID branch, UUID category, UUID product) {
         String productsUrl() {
             return "/api/organizations/" + org + "/catalog/products";
         }
+
+        String catalogUrl() { // M-03 café catalog
+            return "/api/organizations/" + org + "/catalog";
+        }
+    }
+
+    /** M-03 café catalog: the supplier of the seeded offers. */
+    private UUID supplierOf(CatalogSeed seed) {
+        return jdbc.queryForObject("select supplier_id from offer where product_id = ? limit 1", UUID.class, seed.product());
+    }
+
+    /** M-03 café catalog: an offer of the seeded product, the one with an unknown price or the one with a known price. */
+    private UUID offerOf(CatalogSeed seed, boolean unknownPrice) {
+        return jdbc.queryForObject("select id from offer where product_id = ? and (price_amount is null) = ? limit 1", UUID.class,
+                seed.product(), unknownPrice);
+    }
+
+    /**
+     * M-03 café catalog: fills in the profile and the delivery terms of the seeded supplier the way the contract shows them:
+     * free from a threshold, a minimum order, contacts, a category. The comparison takes the first element of the fixture's
+     * list for every element of the real one, and the cost rule is a union, so the zone is a {@code FREE_FROM}.
+     */
+    private void describeSupplier(CatalogSeed seed, UUID supplier) {
+        jdbc.update("update supplier set legal_name = 'ТОО Алатау Молоко', bin = '123456789012', description_ru = 'Молочная продукция', "
+                + "verification_status = 'VERIFIED', source_kind = 'SUPPLIER', contacts = cast(? as jsonb) where id = ?",
+                "[{\"kind\":\"WHATSAPP\",\"value\":\"+77010000001\",\"label\":\"Отдел продаж\",\"preferred\":true}]", supplier);
+        jdbc.update("insert into supplier_category (supplier_id, category_id) values (?, ?)", supplier, seed.category());
+        jdbc.update("update delivery_terms set min_order_kind = 'AMOUNT', min_order_amount = 15000, min_order_currency = 'KZT', "
+                + "min_order_includes_delivery = 'NO', notes_ru = 'Доставка по будням', source_kind = 'SUPPLIER' where supplier_id = ?",
+                supplier);
+        jdbc.update("update delivery_zone_terms set cost_kind = 'FREE_FROM', threshold_amount = 30000, otherwise_amount = 2000, "
+                + "currency = 'KZT', lead_time_days = 1, delivery_days = array['MON', 'WED']::varchar(3)[], cutoff_time = '14:00' "
+                + "where supplier_id = ?", supplier);
     }
 
     private CatalogSeed seedCatalog() throws Exception {

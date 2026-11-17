@@ -18,7 +18,9 @@
  * {@code files}, {@code shared}.
  * <p>
  * Implemented so far (M-02): the product list and the product card of a café ({@code api}, {@code service},
- * {@code persistence}); this package exposes nothing yet. Offers, suppliers and the rest: see
+ * {@code persistence}); M-03 (café side): the offers of a product, one offer, the supplier list and profile, the offers
+ * of a supplier and its documents (always empty in the MVP week, D-27), read through {@code OfferQueries}; this package
+ * exposes nothing yet. Offers, suppliers and the rest: see
  * {@code docs/architecture/backend.md}.
  */
 @ApplicationModule(displayName = "Catalog", allowedDependencies = {"identity", "supplier", "delivery", "reference", "files", "staff", "shared"})

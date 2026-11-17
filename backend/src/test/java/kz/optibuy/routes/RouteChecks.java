@@ -197,7 +197,9 @@ public final class RouteChecks {
      */
     static final Set<RouteKey> INNER_OBJECT_CHECKED = Set.of(
             new RouteKey(org.springframework.http.HttpMethod.PATCH, "/api/organizations/{organizationId}/carts/{cartId}/items/{itemId}"),
-            new RouteKey(org.springframework.http.HttpMethod.DELETE, "/api/organizations/{organizationId}/carts/{cartId}/items/{itemId}"));
+            new RouteKey(org.springframework.http.HttpMethod.DELETE, "/api/organizations/{organizationId}/carts/{cartId}/items/{itemId}"),
+            // M-08: a calculation is looked up by its id inside its need
+            new RouteKey(org.springframework.http.HttpMethod.GET, "/api/organizations/{organizationId}/carts/{cartId}/calculations/{calculationId}"));
 
     static boolean checksInnerObject(RouteEntry entry) {
         return INNER_OBJECT_CHECKED.contains(entry.key());

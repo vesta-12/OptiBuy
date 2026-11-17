@@ -33,6 +33,7 @@ public final class RouteRegistry {
     private static final String ADMIN_IMPORT = ADMIN_IMPORTS + "/{importId}"; // M-04 import
     private static final String CARTS = ORGANIZATION + "/carts"; // M-05 carts
     private static final String CART = CARTS + "/{cartId}"; // M-05 carts
+    private static final String CALCULATIONS = CART + "/calculations"; // M-08 calculations
 
     public static final List<RouteEntry> ALL = List.of(
             // ------------------------------------------------------------ public
@@ -252,7 +253,24 @@ public final class RouteRegistry {
                         UUID item = w.disposableCartItem();
                         return RouteRequest.of("/api/organizations/" + w.organization + "/carts/" + cart + "/items/" + item
                                 + "?cartVersion=" + w.cartVersion(cart));
-                    }));
+                    }),
+
+            // ------------------------------------------------------------ M-08 calculations
+            // A calculation reads the need of this café only: the ids of a need and of a calculation are the café's own.
+            RouteEntry.organization(POST, CALCULATIONS, Permission.PURCHASES_EDIT, 201,
+                    w -> {
+                        UUID cart = w.calculableCart();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/carts/" + cart + "/calculations",
+                                Map.of("cartVersion", w.cartVersion(cart)));
+                    }),
+            RouteEntry.organization(GET, CALCULATIONS + "/latest", Permission.PURCHASES_READ, 200,
+                    w -> {
+                        w.calculation();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/carts/" + w.calculableCart() + "/calculations/latest");
+                    }),
+            RouteEntry.organization(GET, CALCULATIONS + "/{calculationId}", Permission.PURCHASES_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/carts/" + w.calculableCart() + "/calculations/"
+                            + w.calculation())));
 
     private RouteRegistry() {
     }

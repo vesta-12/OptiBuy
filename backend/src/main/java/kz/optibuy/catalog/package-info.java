@@ -19,8 +19,8 @@
  * <p>
  * Implemented so far (M-02): the product list and the product card of a café ({@code api}, {@code service},
  * {@code persistence}); M-03 (café side): the offers of a product, one offer, the supplier list and profile, the offers
- * of a supplier and its documents (always empty in the MVP week, D-27), read through {@code OfferQueries}; this package
- * exposes nothing yet. M-04: the price list import of an operator for suppliers that nobody manages
+ * of a supplier and its documents (always empty in the MVP week, D-27), read through {@code OfferQueries}. M-08 exposes
+ * {@code CatalogOfferLookup}: the offers a café may see, with a ready snapshot, for the calculation of {@code procurement}. M-04: the price list import of an operator for suppliers that nobody manages
  * ({@code AdminPriceImportController}, {@code PriceImports}, the engine in {@code imports}) and, in the profile
  * {@code demo} only, the demo base ({@code demo.DemoDataLoader}). Offers, suppliers and the rest: see
  * {@code docs/architecture/backend.md}.

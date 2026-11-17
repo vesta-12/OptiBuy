@@ -101,6 +101,21 @@ public class OfferQueries {
                 params, OfferQueries::row);
     }
 
+    /**
+     * M-08: the visible offers bound to one of the products that a calculation may use: the product itself, with an
+     * exact match or without a status. Offers that need confirmation, analogs and unsuitable ones are left out: the
+     * calculation never relaxes a requirement. In no particular order (the caller sorts).
+     */
+    public List<OfferRow> ofProductsForCalculation(Scope scope, Collection<UUID> productIds) {
+        if (scope.publishedSuppliers().isEmpty() || productIds.isEmpty()) {
+            return List.of();
+        }
+        MapSqlParameterSource params = params(scope);
+        params.addValue("productIds", productIds);
+        return jdbc.query(SELECT + " where o.product_id in (:productIds) and " + VISIBLE
+                + " and (o.match_status is null or o.match_status = 'EXACT') order by o.id", params, OfferQueries::row);
+    }
+
     public Optional<OfferRow> find(Scope scope, UUID offerId) {
         if (scope.publishedSuppliers().isEmpty()) {
             return Optional.empty();

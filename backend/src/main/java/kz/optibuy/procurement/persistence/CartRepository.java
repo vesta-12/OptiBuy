@@ -35,4 +35,13 @@ public interface CartRepository extends JpaRepository<Cart, UUID>, JpaSpecificat
     @Modifying
     @Query(value = "delete from calculation where cart_id = :cartId", nativeQuery = true)
     void deleteCalculations(@Param("cartId") UUID cartId);
+
+    /**
+     * M-08: a calculation makes the need {@code CALCULATED}. A bulk update, so the version of the need does not grow: the
+     * version says what the user changed, and a calculation changes nothing of it. A checked-out need stays as it is.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Cart c set c.status = kz.optibuy.procurement.persistence.Cart.Status.CALCULATED "
+            + "where c.id = :cartId and c.status <> kz.optibuy.procurement.persistence.Cart.Status.CHECKED_OUT")
+    void markCalculated(@Param("cartId") UUID cartId);
 }

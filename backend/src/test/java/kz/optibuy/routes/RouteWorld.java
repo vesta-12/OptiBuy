@@ -76,6 +76,8 @@ public final class RouteWorld {
     private UUID disposableCart; // M-05 carts
     private UUID cartItem; // M-05 carts
     private UUID disposableCartItem; // M-05 carts
+    private UUID calculableCart; // M-08 calculations
+    private UUID calculation; // M-08 calculations
 
     public RouteWorld(RouteTransport transport) {
         this(transport, null);
@@ -466,6 +468,42 @@ public final class RouteWorld {
             disposableCartItem = addCartItem(cart());
         }
         return disposableCartItem;
+    }
+
+    /**
+     * M-08 calculations: a need that can be calculated (a branch in a zone, a date, an item). Calculating it does not
+     * change its version.
+     */
+    public UUID calculableCart() {
+        if (calculableCart == null) {
+            Answer branchInZone = require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/branches",
+                    Map.of("name", "Route calc branch " + UUID.randomUUID(),
+                            "address", Map.of("city", "ALMATY", "street", "ул. Проверки", "building", "2"),
+                            "deliveryZoneId", deliveryZone()), Csrf.VALID), 201);
+            UUID branchId = UUID.fromString(JsonPath.read(branchInZone.body(), "$.id"));
+            Answer created = require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/carts",
+                    Map.of("title", "Route calc cart " + UUID.randomUUID(), "branchId", branchId), Csrf.VALID), 201);
+            UUID cartId = UUID.fromString(JsonPath.read(created.body(), "$.id"));
+            require(owner.call(HttpMethod.PUT, "/api/organizations/" + organization + "/carts/" + cartId + "/constraints",
+                    Map.of("desiredDeliveryDate", "2099-01-01", "supplierMode", "ANY", "selectedSupplierIds", java.util.List.of(),
+                            "excludedSupplierIds", java.util.List.of(), "version", cartVersion(cartId)), Csrf.VALID), 200);
+            require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/carts/" + cartId + "/items",
+                    Map.of("kind", "CUSTOM", "name", "Route calc item " + UUID.randomUUID(),
+                            "quantity", Map.of("value", "2", "unit", "KG"), "cartVersion", cartVersion(cartId)), Csrf.VALID), 201);
+            calculableCart = cartId;
+        }
+        return calculableCart;
+    }
+
+    /** M-08 calculations: the id of a calculation of {@link #calculableCart()}, made on first use. */
+    public UUID calculation() {
+        if (calculation == null) {
+            UUID cartId = calculableCart();
+            Answer made = require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/carts/" + cartId + "/calculations",
+                    Map.of("cartVersion", cartVersion(cartId)), Csrf.VALID), 201);
+            calculation = UUID.fromString(JsonPath.read(made.body(), "$.id"));
+        }
+        return calculation;
     }
 
     private UUID createCart() {

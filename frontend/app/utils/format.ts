@@ -12,7 +12,7 @@ export type MoneyValue = {
   currency: string
 }
 
-export type QuantityUnit = 'l' | 'ml' | 'kg' | 'g' | 'pcs' | 'pack' | 'box'
+export type QuantityUnit = 'l' | 'ml' | 'kg' | 'g' | 'pcs' | 'pack' | 'box' | 'bunch' | 'bundle'
 
 const LOCALE = 'ru-RU'
 
@@ -24,6 +24,8 @@ const UNIT_LABELS: Record<QuantityUnit, string> = {
   pcs: 'шт',
   pack: 'уп',
   box: 'кор',
+  bunch: 'пуч',
+  bundle: 'связ',
 }
 
 export const isKnownAmount = (value: MoneyValue | null | undefined): value is MoneyValue =>

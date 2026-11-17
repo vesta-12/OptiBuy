@@ -1,29 +1,24 @@
 <script setup lang="ts">
-import { DEMO_CART_ID, useDemoCart } from '~/mocks/cart'
-import { supplierById } from '~/mocks/catalog'
-import {
-  CALC_OUTCOMES,
-  DEMO_PURCHASE_ID,
-  demoCalculation,
-  usePurchases,
-  variantSupplierNames,
-  type CalcOutcome,
-  type CalcSuggestion,
-} from '~/mocks/procurement'
-import { useDemoSession } from '~/mocks/session'
-import { useDemoViewState } from '~/mocks/state'
+import type { InfeasibilityReason, Variant } from '~/utils/api-types-procurement'
+import { isApiError } from '~/utils/api-client'
 import { formatConstraintDate, pluralForm } from '~/utils/catalog-view'
-import { formatDateTime, formatQuantity } from '~/utils/format'
-import { compareTotals, effectiveCompleteness, ruPluralForm, summarizeParts, type ComparisonOption } from '~/utils/purchase-view'
+import { formatDateTime } from '~/utils/format'
+import {
+  compareVariantTotals,
+  formatApiQuantity,
+  itemNames,
+  overbuyAction,
+  planSuggestion,
+  variantName,
+} from '~/utils/procurement-view'
 
 /**
- * Сравнение вариантов (C-07, C-08; T-02, T-06; F-OPT-01…07). One task: compare the variants that
- * satisfy the constraints and choose ONE to prepare requests for. Calculation ≠ order; we compare
- * only the offers we have, not the whole market. Goods, delivery and the known total are shown
- * apart; an unknown part makes the variant «предварительный». Differences are shown against an
- * explicitly chosen variant (never «экономия»). Constraints are never relaxed automatically.
- * MOCKUP: the result is a fixture (`~/mocks/procurement`); preview the outcomes with
- * `?outcome=complete|partial|none`.
+ * Сравнение вариантов (C-07, C-08; T-02, T-06; F-OPT-01…07) on the real API. One task: compare the
+ * variants that satisfy the constraints and choose ONE to prepare requests for. Calculation ≠ order;
+ * we compare only the offers we have, not the whole market. Goods, delivery and the known total are
+ * shown apart; an unknown part makes the variant «предварительный» and the total «не подтверждён».
+ * Differences are shown against an explicitly chosen variant (never «экономия»). The server never
+ * relaxes constraints: a `suggestion` button changes ONE constraint on the user's click and recalculates.
  */
 definePageMeta({ layout: 'cafe' })
 
@@ -33,152 +28,227 @@ useHead({ title: () => t('cart.compare.title') })
 const route = useRoute()
 const router = useRouter()
 const { toast } = useToast()
-const session = useDemoSession()
-const viewState = useDemoViewState()
-const cartApi = useDemoCart()
+const { handle } = useErrorHandling()
+const session = useSession()
+const carts = useCarts()
+
+const cartId = String(route.params.cartId)
+const cartApi = useCart(cartId)
 const { cart } = cartApi
-const purchasesApi = usePurchases()
+const calc = useCalculation(cartId)
+const checkout = useCheckout()
 
-const notFound = computed(() => String(route.params.cartId) !== DEMO_CART_ID)
-const canEdit = computed(() => session.can('PURCHASES_EDIT'))
-const stale = computed(() => cart.value.status === 'recalculation_required')
+const loading = computed(() => cartApi.state.value === 'idle' || cartApi.state.value === 'loading' || calc.state.value === 'idle' || calc.state.value === 'loading')
+const failed = computed(() => cartApi.state.value === 'error' || calc.state.value === 'error')
+const notFound = computed(() => cartApi.state.value === 'notFound')
 
-/* ---------------------------------------------------------------- outcome (mockup preview) */
+const canEdit = computed(() => session.can('PURCHASES_EDIT') && cart.value?.status !== 'CHECKED_OUT')
+const checkedOut = computed(() => cart.value?.status === 'CHECKED_OUT')
+const calculation = computed(() => calc.calculation.value)
+const stale = computed(() => (calculation.value?.stale ?? false) || cart.value?.status === 'RECALCULATION_REQUIRED')
+const outcome = computed(() => calculation.value?.outcome ?? null)
+const variants = computed<Variant[]>(() => calculation.value?.variants ?? [])
 
-const outcomeParam = computed(() => {
-  const value = route.query.outcome
-  return typeof value === 'string' && (CALC_OUTCOMES as string[]).includes(value) ? (value as CalcOutcome) : null
-})
-const outcome = computed<CalcOutcome>(() => outcomeParam.value ?? 'complete')
-const outcomeModel = computed({
-  get: () => outcome.value,
-  set: (value: string) => {
-    router.replace({ query: { ...route.query, outcome: value } })
-  },
-})
-const outcomeOptions = computed(() => CALC_OUTCOMES.map(value => ({ value, label: t(`cart.compare.outcome.${value}`) })))
+const loadAll = async () => {
+  selectedId.value = null
+  try {
+    await Promise.all([cartApi.load(), calc.loadLatest()])
+  }
+  catch (error) {
+    handle(error, { title: t('cart.compare.error.title') })
+  }
+}
 
-/** No calculation was made yet (the API answers 404): a plain draft without the preview switch. */
-const hasResult = computed(() => outcomeParam.value !== null || cart.value.status !== 'draft')
+onMounted(loadAll)
 
-const calculation = computed(() => demoCalculation(outcome.value))
-const variants = computed(() => calculation.value.variants)
+/* ---------------------------------------------------------------- names, choice and difference */
 
-/* ---------------------------------------------------------------- choice and difference */
+const names = computed<Record<string, string>>(() =>
+  Object.fromEntries((cart.value?.items ?? []).map(item => [item.id, item.name])))
 
 const selectedId = ref<string | null>(null)
-watch(outcome, () => {
-  selectedId.value = null
-})
-const selected = computed<ComparisonOption | null>(() => variants.value.find(option => option.id === selectedId.value) ?? null)
+const selected = computed(() => variants.value.find(variant => variant.id === selectedId.value) ?? null)
+const selectedName = computed(() => (selected.value ? variantName(variants.value.indexOf(selected.value)) : ''))
 
-const baselineId = ref<string>('v1')
+const baselineId = ref<string>('none')
 const baselineOptions = computed(() => [
   { value: 'none', label: t('cart.compare.baseline.none') },
-  ...variants.value.map(option => ({ value: option.id, label: t('cart.compare.baseline.option', { name: option.name }) })),
+  ...variants.value.map((variant, index) => ({ value: variant.id, label: t('cart.compare.baseline.option', { name: variantName(index) }) })),
 ])
-const baseline = computed(() => variants.value.find(option => option.id === baselineId.value) ?? null)
-const differenceFor = (option: ComparisonOption) => (baseline.value ? compareTotals(option, baseline.value) : null)
+const baseline = computed(() => variants.value.find(variant => variant.id === baselineId.value) ?? null)
+const baselineLabel = computed(() => (baseline.value ? variantName(variants.value.indexOf(baseline.value)) : ''))
+const differenceFor = (variant: Variant) => (baseline.value ? compareVariantTotals(variant, baseline.value) : null)
 /** A variant that is not the baseline but cannot be compared (unconfirmed total). */
 const incomparable = computed(() =>
-  baseline.value !== null && variants.value.some(option => option.id !== baseline.value?.id && differenceFor(option) === null))
+  baseline.value !== null && variants.value.some(variant => variant.id !== baseline.value?.id && differenceFor(variant) === null))
 
-const isPreliminary = (option: ComparisonOption): boolean => effectiveCompleteness(option) === 'partial'
-
-const supplierLine = (option: ComparisonOption): string => variantSupplierNames(option).join(', ')
-const allMine = (option: ComparisonOption): boolean =>
-  option.parts.every(part => supplierById(part.supplierId)?.mine === true)
-
-const hasUnknownDelivery = computed(() =>
-  variants.value.some(option => option.parts.some(part => part.delivery.status === 'needs_clarification')))
+const hasUnknownDelivery = computed(() => variants.value.some(variant => variant.unknownParts.includes('DELIVERY')))
+const variantsCount = computed(() => t(`cart.compare.variantsCount.${pluralForm(variants.value.length)}`, { count: variants.value.length }))
 
 /* ---------------------------------------------------------------- what was calculated */
 
-const desiredDate = computed(() => cart.value.constraints.deliveryDate)
 const appliedConstraints = computed(() => {
+  const current = cart.value
+  if (!current) {
+    return []
+  }
+  const { desiredDeliveryDate, supplierMode, maxSuppliers, excludedSupplierIds } = current.constraints
   const chips: string[] = []
-  const date = desiredDate.value
-  chips.push(date ? t('cart.compare.applied.date', { date: formatConstraintDate(date) }) : t('cart.compare.applied.dateUnknown'))
-  const { supplierMode, maxSuppliers } = cart.value.constraints
+  chips.push(desiredDeliveryDate
+    ? t('cart.compare.applied.date', { date: formatConstraintDate(desiredDeliveryDate) })
+    : t('cart.compare.applied.dateUnknown'))
   chips.push(t(`cart.compare.applied.suppliers.${supplierMode}`))
   if (maxSuppliers !== null) {
     chips.push(t('cart.compare.applied.max', { count: maxSuppliers }))
   }
-  const overbuyNames = outcome.value === 'none'
-    ? []
-    : cart.value.items.filter(item => item.allowOverbuy).map(item => item.name)
-  chips.push(overbuyNames.length > 0
-    ? t('cart.compare.applied.overbuyOn', { names: overbuyNames.join(', ') })
-    : t('cart.compare.applied.overbuyOff'))
-  chips.push(cart.value.items.some(item => item.allowAnalogs) && outcome.value !== 'none'
-    ? t('cart.compare.applied.analogsOn')
-    : t('cart.compare.applied.analogsOff'))
+  if (excludedSupplierIds.length > 0) {
+    chips.push(t('cart.compare.applied.excluded', { count: excludedSupplierIds.length }))
+  }
+  const overbuy = current.items.filter(item => item.allowOverbuy).map(item => item.name)
+  chips.push(overbuy.length > 0 ? t('cart.compare.applied.overbuyOn', { names: overbuy.join(', ') }) : t('cart.compare.applied.overbuyOff'))
+  chips.push(current.items.some(item => item.allowAnalogs) ? t('cart.compare.applied.analogsOn') : t('cart.compare.applied.analogsOff'))
   return chips
 })
 
-const needChip = (need: { name: string, quantity: number, unit: Parameters<typeof formatQuantity>[1] }): string =>
-  `${need.name} · ${formatQuantity(need.quantity, need.unit)}`
+const needChip = (name: string, quantity: Parameters<typeof formatApiQuantity>[0]): string => `${name} · ${formatApiQuantity(quantity)}`
+const openItemIds = computed(() => new Set(calculation.value?.openItemIds ?? []))
+const openItems = computed(() => (cart.value?.items ?? []).filter(item => openItemIds.value.has(item.id)))
 
-const variantsCount = computed(() => t(`cart.compare.variantsCount.${pluralForm(variants.value.length)}`, { count: variants.value.length }))
+/* ---------------------------------------------------------------- recalculation and suggestions (user-driven only) */
 
-/* ---------------------------------------------------------------- infeasible: user-driven changes only */
+const recalculate = async (): Promise<boolean> => {
+  await cartApi.settle()
+  const current = cart.value
+  if (!current) {
+    return false
+  }
+  const result = await calc.run(current.version)
+  if (!result) {
+    await cartApi.load().catch(() => undefined)
+    return false
+  }
+  selectedId.value = null
+  await cartApi.load().catch(() => undefined)
+  return true
+}
 
-const goToConstraints = () => router.push({ path: `/carts/${cart.value.id}`, hash: '#cart-constraints-title' })
-
-const applySuggestion = (suggestion: CalcSuggestion) => {
-  if (suggestion.code === 'ALLOW_OVERBUY' && suggestion.itemId) {
-    const item = cart.value.items.find(entry => entry.id === suggestion.itemId)
-    if (item) {
-      cartApi.updateItem(item.id, { allowOverbuy: true })
-      toast({ title: t('cart.compare.none.applied', { name: item.name }), description: t('cart.compare.none.appliedHint'), tone: 'info' })
-    }
-    router.push(`/carts/${cart.value.id}`)
+const onRecalculate = async () => {
+  if (await recalculate()) {
+    toast({ title: t('cart.compare.stale.done'), tone: 'success' })
   }
 }
 
-const suggestionLabel = (suggestion: CalcSuggestion): string => {
-  const item = cart.value.items.find(entry => entry.id === suggestion.itemId)
-  return t(`cart.compare.none.suggestion.${suggestion.code}`, { name: item?.name ?? '' })
+const planFor = (reason: InfeasibilityReason) => (cart.value ? planSuggestion(reason, cart.value) : { kind: 'none' as const })
+
+const suggestionLabel = (reason: InfeasibilityReason): string => {
+  if (!reason.suggestion || !cart.value) {
+    return ''
+  }
+  const subject = itemNames(cart.value, reason.itemIds)
+  if (reason.suggestion === 'ALLOW_OVERBUY') {
+    return t(`cart.compare.none.overbuy.${overbuyAction(reason, cart.value)}`, { name: subject })
+  }
+  return t(`cart.compare.none.suggestion.${reason.suggestion}`, { name: subject })
 }
 
-/* ---------------------------------------------------------------- checkout (no request is sent) */
+const hasButton = (reason: InfeasibilityReason): boolean => canEdit.value && planFor(reason).kind !== 'none'
+
+const applying = ref(false)
+
+const applySuggestion = async (reason: InfeasibilityReason) => {
+  const current = cart.value
+  if (!current || applying.value) {
+    return
+  }
+  const plan = planSuggestion(reason, current)
+  if (plan.kind === 'edit') {
+    await router.push({ path: `/carts/${cartId}`, hash: plan.target === 'date' ? '#cart-delivery-date' : '#cart-suppliers' })
+    return
+  }
+  if (plan.kind === 'none') {
+    return
+  }
+  applying.value = true
+  try {
+    if (plan.kind === 'items') {
+      for (const change of plan.changes) {
+        if (!await cartApi.patchItem(change.itemId, change.patch)) {
+          return
+        }
+      }
+    }
+    else if (!await cartApi.setConstraints(plan.constraints)) {
+      return
+    }
+    toast({ title: t('cart.compare.none.applied'), description: t('cart.compare.none.appliedHint'), tone: 'info' })
+    await recalculate()
+  }
+  finally {
+    applying.value = false
+  }
+}
+
+const goToConstraints = () => router.push({ path: `/carts/${cartId}`, hash: '#cart-constraints-title' })
+
+/* ---------------------------------------------------------------- checkout (no request is sent to a supplier) */
 
 const confirmOpen = ref(false)
-const prepareLabel = computed(() => (selected.value
-  ? t('cart.compare.prepare.button')
-  : t('cart.compare.prepare.choose')))
+const checkoutError = ref<string | null>(null)
+const prepareLabel = computed(() => (selected.value ? t('cart.compare.prepare.button') : t('cart.compare.prepare.choose')))
+const canChoose = computed(() => canEdit.value && !stale.value && outcome.value !== 'NO_FEASIBLE_OPTION')
 
 const openConfirm = () => {
-  if (selected.value) {
+  if (selected.value && canChoose.value) {
+    checkoutError.value = null
     confirmOpen.value = true
   }
 }
 
-const confirmCheckout = () => {
-  const option = selected.value
-  const branch = session.currentBranch.value
-  if (!option || !branch) {
+const confirmCheckout = async () => {
+  const variant = selected.value
+  const calculationNow = calculation.value
+  const current = cart.value
+  if (!variant || !calculationNow || !current) {
     return
   }
-  purchasesApi.checkout(option, calculation.value, {
-    title: cart.value.title,
-    branch,
-    desiredDeliveryDate: desiredDate.value ?? '2026-11-05',
-    by: session.me.value.displayName,
-  })
-  confirmOpen.value = false
-  toast({ title: t('cart.compare.prepare.done'), description: t('cart.compare.prepare.doneHint'), tone: 'success' })
-  navigateTo(`/purchases/${DEMO_PURCHASE_ID}`)
+  checkoutError.value = null
+  try {
+    const purchase = await checkout.submit(cartId, {
+      calculationId: calculationNow.id,
+      variantId: variant.id,
+      cartVersion: current.version,
+    })
+    carts.load(true).catch(() => undefined)
+    confirmOpen.value = false
+    toast({ title: t('cart.compare.prepare.done'), description: t('cart.compare.prepare.doneHint'), tone: 'success' })
+    await navigateTo(`/purchases/${purchase.id}`)
+  }
+  catch (error) {
+    if (isApiError(error) && error.code === 'CART_CHECKED_OUT') {
+      const purchaseId = (error.problem as { purchaseId?: string } | null)?.purchaseId ?? cart.value?.purchaseId
+      confirmOpen.value = false
+      if (purchaseId) {
+        await navigateTo(`/purchases/${purchaseId}`)
+        return
+      }
+    }
+    if (isApiError(error) && (error.code === 'RECALCULATION_REQUIRED' || error.code === 'OFFERS_CHANGED')) {
+      checkoutError.value = t(`cart.compare.checkout.${error.code}`)
+      await loadAll()
+      return
+    }
+    if (isApiError(error) && (error.status === 404 || error.status === 405 || error.status === 501)) {
+      // The checkout is not available on this server yet: say so, never pretend it worked.
+      checkoutError.value = t('cart.compare.checkout.unavailable')
+      return
+    }
+    confirmOpen.value = false
+    handle(error, { title: t('cart.compare.checkout.failed') })
+  }
 }
 
-const recalculate = () => {
-  cartApi.markCalculated()
-  toast({ title: t('cart.compare.stale.done'), tone: 'success' })
-}
-
-const suppliersText = (count: number): string => t(`purchase.option.suppliers.${ruPluralForm(count)}`, { count })
-const confirmTotal = (option: ComparisonOption) => summarizeParts(option.parts).total
-const retry = () => router.replace({ query: { ...route.query, state: undefined } })
+const suppliersText = (count: number): string => t('cart.variant.suppliers', { count })
+const confirmTotal = (variant: Variant) => variant.totals.total
 
 const steps = computed(() => [
   { id: 'need', label: t('cart.steps.need') },
@@ -194,14 +264,14 @@ const steps = computed(() => [
       :title="notFound ? t('cart.notFound.title') : t('cart.compare.heading')"
       :eyebrow="t('cart.compare.eyebrow')"
       :description="notFound ? undefined : t('cart.compare.description')"
-      :back="{ to: notFound ? '/purchases' : `/carts/${cart.id}`, label: notFound ? t('cart.back') : t('cart.compare.back') }"
+      :back="{ to: notFound ? '/purchases' : `/carts/${cartId}`, label: notFound ? t('cart.back') : t('cart.compare.back') }"
     >
       <div
         v-if="!notFound"
         class="flex flex-col gap-4"
       >
         <p
-          v-if="hasResult && viewState === 'ready'"
+          v-if="calculation"
           class="inline-flex items-center gap-1.5 text-sm text-muted"
         >
           <OIcon
@@ -209,7 +279,7 @@ const steps = computed(() => [
             :size="16"
             class="shrink-0"
           />
-          {{ t('cart.compare.calculatedAt', { time: formatDateTime(calculation.calculatedAt) }) }}
+          {{ t('cart.compare.calculatedAt', { time: formatDateTime(calculation.createdAt) }) }}
         </p>
         <OStepper
           :steps="steps"
@@ -233,7 +303,7 @@ const steps = computed(() => [
 
     <!-- loading -->
     <div
-      v-else-if="viewState === 'loading'"
+      v-else-if="loading && !failed"
       class="grid grid-cols-[minmax(0,1fr)] gap-4 @3xl:grid-cols-2"
       aria-busy="true"
     >
@@ -255,7 +325,7 @@ const steps = computed(() => [
 
     <!-- error -->
     <OAlert
-      v-else-if="viewState === 'error'"
+      v-else-if="failed"
       tone="error"
       :title="t('cart.compare.error.title')"
     >
@@ -265,7 +335,7 @@ const steps = computed(() => [
           variant="secondary"
           size="sm"
           icon-left="refresh"
-          @click="retry"
+          @click="loadAll"
         >
           {{ t('cart.error.retry') }}
         </OButton>
@@ -274,7 +344,7 @@ const steps = computed(() => [
 
     <!-- no calculation yet -->
     <OEmptyState
-      v-else-if="viewState === 'empty' || !hasResult"
+      v-else-if="!calculation"
       kind="no-data"
       icon="compare"
       :title="t('cart.compare.empty.title')"
@@ -282,7 +352,7 @@ const steps = computed(() => [
     >
       <template #actions>
         <OButton
-          :to="`/carts/${cart.id}`"
+          :to="`/carts/${cartId}`"
           icon-left="back"
         >
           {{ t('cart.compare.empty.action') }}
@@ -296,7 +366,26 @@ const steps = computed(() => [
       class="flex flex-col gap-6"
     >
       <OAlert
-        v-if="stale"
+        v-if="checkedOut"
+        tone="success"
+        :title="t('cart.checkedOut.title')"
+      >
+        {{ t('cart.checkedOut.text') }}
+        <template
+          v-if="cart?.purchaseId"
+          #actions
+        >
+          <OButton
+            size="sm"
+            variant="secondary"
+            :to="`/purchases/${cart.purchaseId}`"
+          >
+            {{ t('cart.checkedOut.open') }}
+          </OButton>
+        </template>
+      </OAlert>
+      <OAlert
+        v-else-if="stale"
         tone="warn"
         icon="refresh"
         :title="t('cart.compare.stale.title')"
@@ -307,14 +396,15 @@ const steps = computed(() => [
             v-if="canEdit"
             size="sm"
             icon-left="refresh"
-            @click="recalculate"
+            :disabled="calc.running.value"
+            @click="onRecalculate"
           >
             {{ t('cart.calculate.recalculate') }}
           </OButton>
           <OButton
             size="sm"
             variant="secondary"
-            :to="`/carts/${cart.id}`"
+            :to="`/carts/${cartId}`"
           >
             {{ t('cart.compare.stale.toCart') }}
           </OButton>
@@ -322,29 +412,11 @@ const steps = computed(() => [
       </OAlert>
 
       <OAlert
-        v-if="!canEdit"
+        v-if="!canEdit && !checkedOut"
         tone="info"
       >
         {{ t('cart.compare.readOnly') }}
       </OAlert>
-
-      <!-- mockup switch -->
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-component border border-dashed border-line-strong px-4 py-3">
-        <span class="text-xs font-semibold text-muted">{{ t('cart.compare.outcome.label') }}</span>
-        <div class="max-w-full overflow-x-auto">
-          <OSegmented
-            v-model="outcomeModel"
-            :options="outcomeOptions"
-            :label="t('cart.compare.outcome.label')"
-          />
-        </div>
-        <OBadge
-          tone="neutral"
-          size="sm"
-        >
-          {{ t('cart.compare.outcome.demo') }}
-        </OBadge>
-      </div>
 
       <!-- what was calculated -->
       <section
@@ -362,14 +434,14 @@ const steps = computed(() => [
           :aria-label="t('cart.compare.scope.needs')"
         >
           <li
-            v-for="need in calculation.needs"
-            :key="need.id"
+            v-for="item in cart?.items ?? []"
+            :key="item.id"
           >
             <OBadge
-              :tone="calculation.uncovered.some(item => item.id === need.id) ? 'warn' : 'info'"
-              :icon="need.custom ? 'alert' : 'package'"
+              :tone="openItemIds.has(item.id) ? 'warn' : 'info'"
+              :icon="item.kind === 'CUSTOM' ? 'alert' : 'package'"
             >
-              {{ needChip(need) }}
+              {{ needChip(item.name, item.quantity) }}
             </OBadge>
           </li>
         </ul>
@@ -387,76 +459,89 @@ const steps = computed(() => [
         <OPrivacyNote variant="purchase" />
       </section>
 
-      <!-- NO FEASIBLE OPTION -->
+      <!-- reasons (NO_FEASIBLE_OPTION, or what stayed open) -->
       <section
-        v-if="outcome === 'none'"
+        v-if="calculation.reasons.length > 0"
         class="flex flex-col gap-4"
-        aria-labelledby="compare-none-title"
+        aria-labelledby="compare-reasons-title"
       >
-        <h2
-          id="compare-none-title"
-          class="sr-only"
+        <OAlert
+          :tone="outcome === 'NO_FEASIBLE_OPTION' ? 'error' : 'warn'"
+          :icon="outcome === 'NO_FEASIBLE_OPTION' ? 'alert' : 'circlealert'"
+          :title="outcome === 'NO_FEASIBLE_OPTION' ? t('status.result.no_feasible_option') : t('cart.compare.reasons.titlePartial')"
         >
-          {{ t('cart.compare.none.title') }}
-        </h2>
-        <OInfeasibleResult
-          :reasons="calculation.reasons"
-          :applied-constraints="appliedConstraints"
-          @edit-constraints="goToConstraints"
-        />
-        <OCard
-          v-if="canEdit && calculation.suggestions.length > 0"
-          as="section"
-          aria-labelledby="compare-suggest-title"
-        >
-          <h3
-            id="compare-suggest-title"
-            class="font-display text-base font-semibold text-ink"
+          <h2
+            id="compare-reasons-title"
+            class="sr-only"
           >
-            {{ t('cart.compare.none.suggestTitle') }}
-          </h3>
-          <p class="text-sm text-muted">
-            {{ t('cart.compare.none.suggestText') }}
+            {{ t('cart.compare.none.title') }}
+          </h2>
+          <p
+            v-if="outcome === 'NO_FEASIBLE_OPTION'"
+            class="leading-relaxed"
+          >
+            {{ t('purchase.infeasible.intro') }}
           </p>
-          <ul class="flex flex-col items-start gap-2">
+          <ul class="mt-3 flex flex-col gap-2">
             <li
-              v-for="suggestion in calculation.suggestions"
-              :key="suggestion.code"
-              class="flex flex-col items-start gap-1"
+              v-for="(reason, index) in calculation.reasons"
+              :key="`${reason.code}-${index}`"
+              class="flex flex-col items-start gap-1.5 rounded-field bg-surface p-3"
             >
-              <OButton
-                variant="secondary"
-                icon-left="package"
-                @click="applySuggestion(suggestion)"
-              >
-                {{ suggestionLabel(suggestion) }}
-              </OButton>
-              <span class="text-xs text-muted">{{ t('cart.compare.none.suggestionHint') }}</span>
+              <p class="leading-relaxed wrap-break-word">
+                {{ reason.message }}
+              </p>
+              <template v-if="hasButton(reason)">
+                <OButton
+                  variant="secondary"
+                  size="sm"
+                  icon-left="sliders"
+                  :disabled="applying || calc.running.value"
+                  @click="applySuggestion(reason)"
+                >
+                  {{ suggestionLabel(reason) }}
+                </OButton>
+                <span class="text-xs text-muted">{{ t(`cart.compare.none.hint.${reason.suggestion}`) }}</span>
+              </template>
             </li>
           </ul>
-        </OCard>
+          <p class="mt-3 text-xs text-muted">
+            {{ t('purchase.infeasible.noAuto') }}
+          </p>
+          <template
+            v-if="outcome === 'NO_FEASIBLE_OPTION' && canEdit"
+            #actions
+          >
+            <OButton
+              icon-left="sliders"
+              @click="goToConstraints"
+            >
+              {{ t('purchase.infeasible.edit') }}
+            </OButton>
+          </template>
+        </OAlert>
       </section>
 
       <!-- COMPLETE / PARTIAL -->
-      <template v-else>
+      <template v-if="outcome !== 'NO_FEASIBLE_OPTION'">
         <OAlert
-          v-if="outcome === 'partial'"
+          v-if="outcome === 'PARTIAL'"
           tone="warn"
           icon="circlealert"
           :title="t('cart.compare.partial.title')"
         >
           <p>{{ t('cart.compare.partial.text') }}</p>
-          <template v-if="calculation.uncovered.length > 0">
+          <template v-if="openItems.length > 0">
             <h3 class="mt-3 text-xs font-semibold tracking-wide text-muted uppercase">
               {{ t('cart.compare.partial.uncovered') }}
             </h3>
             <ul class="mt-1.5 flex flex-col gap-1">
               <li
-                v-for="need in calculation.uncovered"
-                :key="need.id"
+                v-for="item in openItems"
+                :key="item.id"
                 class="wrap-break-word"
               >
-                {{ needChip(need) }}<span v-if="need.custom"> · {{ t('cart.item.custom') }}</span>
+                {{ needChip(item.name, item.quantity) }}<span v-if="item.kind === 'CUSTOM'"> · {{ t('cart.item.custom') }}</span>
               </li>
             </ul>
             <p class="mt-2 text-xs text-muted">
@@ -473,7 +558,7 @@ const steps = computed(() => [
             <OButton
               size="sm"
               variant="secondary"
-              :to="`/carts/${cart.id}`"
+              :to="`/carts/${cartId}`"
             >
               {{ t('cart.compare.partial.toCart') }}
             </OButton>
@@ -502,11 +587,13 @@ const steps = computed(() => [
               class="flex flex-wrap items-center gap-x-3 gap-y-2"
             >
               <span class="text-xs font-semibold text-muted">{{ t('cart.compare.baseline.label') }}</span>
-              <OSegmented
-                v-model="baselineId"
-                :options="baselineOptions"
-                :label="t('cart.compare.baseline.label')"
-              />
+              <div class="max-w-full overflow-x-auto">
+                <OSegmented
+                  v-model="baselineId"
+                  :options="baselineOptions"
+                  :label="t('cart.compare.baseline.label')"
+                />
+              </div>
             </div>
           </div>
 
@@ -519,35 +606,23 @@ const steps = computed(() => [
 
           <ul class="grid grid-cols-[minmax(0,1fr)] gap-4 @3xl:grid-cols-2">
             <li
-              v-for="option in variants"
-              :key="option.id"
+              v-for="(variant, index) in variants"
+              :key="variant.id"
               class="flex min-w-0 flex-col gap-2"
             >
-              <p class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
-                <OIcon
-                  name="store"
-                  :size="16"
-                  class="shrink-0 text-action"
-                />
-                <span class="min-w-0 wrap-break-word">{{ t('cart.compare.suppliers', { names: supplierLine(option) }) }}</span>
-                <OBadge
-                  v-if="allMine(option)"
-                  tone="info"
-                  size="sm"
-                >
-                  {{ t('cart.constraints.suppliers.mineTag') }}
-                </OBadge>
-              </p>
-              <OComparisonOption
-                :option="option"
-                :selected="selectedId === option.id"
-                :selectable="canEdit && !stale"
-                :difference="differenceFor(option)"
+              <OVariantCard
+                :variant="variant"
+                :name="variantName(index)"
+                :item-names="names"
+                :selected="selectedId === variant.id"
+                :selectable="canChoose"
+                :difference="differenceFor(variant)"
+                :difference-against="baselineLabel"
                 class="flex-1"
                 @select="selectedId = $event"
               />
               <p
-                v-if="isPreliminary(option) && !confirmTotal(option).confirmed"
+                v-if="variant.preliminary && !confirmTotal(variant)"
                 class="text-xs leading-relaxed text-warn"
               >
                 {{ t('cart.compare.preliminaryNote') }}
@@ -559,16 +634,13 @@ const steps = computed(() => [
             <p v-if="incomparable">
               {{ t('cart.compare.noDifference') }}
             </p>
-            <p v-if="outcome === 'complete' && variants.length > 1">
-              {{ t('cart.compare.t06Note') }}
-            </p>
             <p>{{ t('cart.compare.marketNote') }}</p>
           </div>
         </section>
 
         <!-- choose -->
         <OCard
-          v-if="canEdit"
+          v-if="canChoose"
           as="section"
           variant="mint"
           class="max-md:hidden"
@@ -585,7 +657,7 @@ const steps = computed(() => [
             role="status"
           >
             {{ selected
-              ? t('cart.compare.next.selected', { name: selected.name, suppliers: suppliersText(selected.parts.length) })
+              ? t('cart.compare.next.selected', { name: selectedName, suppliers: suppliersText(selected.supplierCount) })
               : t('cart.compare.next.none') }}
           </p>
           <p class="text-xs leading-relaxed text-muted">
@@ -593,7 +665,7 @@ const steps = computed(() => [
           </p>
           <div>
             <OButton
-              :disabled="!selected || stale"
+              :disabled="!selected"
               icon-right="arrow"
               @click="openConfirm"
             >
@@ -604,10 +676,10 @@ const steps = computed(() => [
       </template>
     </div>
 
-    <OMobileAction v-if="!notFound && canEdit && hasResult && viewState === 'ready' && outcome !== 'none'">
+    <OMobileAction v-if="calculation && canChoose">
       <OButton
         block
-        :disabled="!selected || stale"
+        :disabled="!selected"
         icon-right="arrow"
         @click="openConfirm"
       >
@@ -625,23 +697,29 @@ const steps = computed(() => [
         class="flex flex-col gap-4 pb-1"
       >
         <p class="text-sm font-semibold text-ink">
-          {{ t('cart.compare.confirm.variant', { name: selected.name }) }}
+          {{ t('cart.compare.confirm.variant', { name: selectedName }) }}
         </p>
         <ul class="flex flex-col gap-2">
           <li
             v-for="part in selected.parts"
-            :key="part.supplierId"
+            :key="part.supplier.id"
             class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-field bg-canvas px-3 py-2"
           >
-            <span class="font-medium text-ink">{{ part.supplierName }}</span>
+            <span class="font-medium text-ink">{{ part.supplier.name }}</span>
             <span class="text-xs text-muted">{{ t('cart.compare.confirm.lines', { count: part.lines.length }) }}</span>
           </li>
         </ul>
         <OAlert
-          v-if="isPreliminary(selected)"
+          v-if="selected.preliminary"
           tone="warn"
         >
           {{ t('cart.compare.confirm.preliminary') }}
+        </OAlert>
+        <OAlert
+          v-if="checkoutError"
+          tone="error"
+        >
+          {{ checkoutError }}
         </OAlert>
         <OPrivacyNote variant="request" />
       </div>
@@ -654,6 +732,7 @@ const steps = computed(() => [
         </OButton>
         <OButton
           icon-right="arrow"
+          :disabled="checkout.submitting.value"
           @click="confirmCheckout"
         >
           {{ t('cart.compare.confirm.action') }}

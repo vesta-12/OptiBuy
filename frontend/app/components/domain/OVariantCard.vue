@@ -35,6 +35,12 @@ const goodsPartial = computed(() => props.variant.parts.some(part => part.goodsT
 const deliveryUnknown = computed(() => props.variant.parts.filter(part => part.delivery.kind === 'UNKNOWN').length)
 const allDeliveryFree = computed(() =>
   props.variant.parts.length > 0 && props.variant.parts.every(part => part.delivery.kind === 'FREE'))
+/** A known sum of nothing is not «0 ₸»: with unpriced lines and no known price the sum is simply not known. */
+const noKnownGoods = computed(() => goodsPartial.value && Number(props.variant.totals.goodsKnown.amount) === 0)
+const overbuyCost = computed(() => {
+  const cost = props.variant.totals.overbuyCost
+  return cost && Number(cost.amount) > 0 ? cost : null
+})
 const goodsLabel = computed(() => (goodsPartial.value ? t('cart.variant.goodsKnown') : t('cart.variant.goods')))
 
 const nameOf = (itemId: string): string => props.itemNames[itemId] ?? '—'
@@ -102,8 +108,17 @@ const select = () => {
         <dt class="text-muted">
           {{ goodsLabel }}
         </dt>
-        <dd class="font-semibold text-ink tabular-nums">
+        <dd
+          v-if="!noKnownGoods"
+          class="font-semibold text-ink tabular-nums"
+        >
           {{ formatApiMoney(props.variant.totals.goodsKnown) }}
+        </dd>
+        <dd
+          v-else
+          class="text-sm text-warn"
+        >
+          {{ t('cart.variant.noKnownGoods') }}
         </dd>
       </div>
       <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -204,14 +219,14 @@ const select = () => {
     </div>
 
     <div
-      v-if="props.variant.totals.overbuyCost"
+      v-if="overbuyCost"
       class="flex flex-col gap-1"
     >
       <OBadge
         tone="warn"
         icon="package"
       >
-        {{ t('cart.variant.overbuyCost', { cost: formatApiMoney(props.variant.totals.overbuyCost) }) }}
+        {{ t('cart.variant.overbuyCost', { cost: formatApiMoney(overbuyCost) }) }}
       </OBadge>
       <p class="text-xs text-muted">
         {{ t('cart.variant.overbuyIncluded') }}

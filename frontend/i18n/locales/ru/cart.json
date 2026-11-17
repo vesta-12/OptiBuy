@@ -401,7 +401,8 @@
       "shortfall": "не хватает {amount}",
       "partTotal": "Итог по поставщику",
       "select": "Выбрать вариант",
-      "selected": "Выбран"
+      "selected": "Выбран",
+      "noKnownGoods": "Нет известных цен"
     }
   }
 }

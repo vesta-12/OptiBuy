@@ -158,7 +158,8 @@
       "shortfall": "{amount} жетпейді",
       "partTotal": "Жеткізуші бойынша жиынтық",
       "select": "Нұсқаны таңдау",
-      "selected": "Таңдалды"
+      "selected": "Таңдалды",
+      "noKnownGoods": "Белгілі баға жоқ"
     }
   }
 }

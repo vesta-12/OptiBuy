@@ -84,7 +84,7 @@ const surface = (invalid: boolean) => fieldSurface({ invalid: invalid || props.i
         :id="shell.id"
         :aria-invalid="shell.invalid || props.invalid ? 'true' : undefined"
         :aria-describedby="joinIds(shell.describedBy, props.describedBy)"
-        :class="[surface(shell.invalid), 'cursor-pointer justify-between text-left outline-hidden data-placeholder:text-muted']"
+        :class="[surface(shell.invalid), 'cursor-pointer justify-between text-left data-placeholder:text-muted']"
         @blur="onTriggerBlur"
       >
         <SelectValue

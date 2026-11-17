@@ -33,6 +33,10 @@ public interface OfferRepository extends JpaRepository<Offer, UUID>, JpaSpecific
     @Query("select o from Offer o where o.id = :id and o.supplierId = :supplierId and o.visibility = 'PUBLIC'")
     Optional<Offer> findOwn(@Param("id") UUID id, @Param("supplierId") UUID supplierId);
 
+    /** The offers a price list of this supplier can change: public, not archived (M-04). */
+    @Query("select o from Offer o where o.supplierId = :supplierId and o.visibility = 'PUBLIC' and o.status <> 'ARCHIVED'")
+    List<Offer> findLive(@Param("supplierId") UUID supplierId);
+
     /** The public offers of this supplier among the ids; an id of another supplier or a missing one is simply not there. */
     @Query("select o from Offer o where o.id in :ids and o.supplierId = :supplierId and o.visibility = 'PUBLIC'")
     List<Offer> findOwnAll(@Param("ids") Collection<UUID> ids, @Param("supplierId") UUID supplierId);

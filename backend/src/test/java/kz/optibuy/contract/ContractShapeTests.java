@@ -19,6 +19,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
+import kz.optibuy.ApiClient;
 import kz.optibuy.IntegrationTestSupport;
 import kz.optibuy.contract.ContractDivergences.Divergence;
 import kz.optibuy.contract.ContractFixtures.Fixture;
@@ -531,6 +532,50 @@ class ContractShapeTests extends IntegrationTestSupport {
                     return seed.owner().client().post(seed.url("offers/confirm-actuality"),
                             Map.of("offerIds", java.util.List.of(offer)));
                 }),
+                // M-04 import: an operator uploads a price list of an unmanaged supplier and reviews it
+                fixture("admin/price-imports-list", HttpMethod.GET, ADMIN_IMPORTS, t -> {
+                    ImportSeed seed = t.seedImport(false);
+                    return seed.operator().client().get(seed.imports() + "?page=0&size=20&sort=createdAt,desc");
+                }),
+                fixture("admin/price-import-create", HttpMethod.POST, ADMIN_IMPORTS, t -> {
+                    ImportSeed seed = t.seedImport(false);
+                    return seed.operator().client().send(HttpMethod.POST, seed.imports(), seed.file("create.csv"));
+                }),
+                fixture("admin/price-import-get", HttpMethod.GET, ADMIN_IMPORT, t -> {
+                    ImportSeed seed = t.seedImport(true);
+                    return seed.operator().client().get(seed.imports() + "/" + seed.importId());
+                }),
+                fixture("admin/price-import-mapping-put", HttpMethod.PUT, ADMIN_IMPORT + "/mapping", t -> {
+                    ImportSeed seed = t.seedImport(false);
+                    return seed.operator().client().send(HttpMethod.PUT, seed.imports() + "/" + seed.importId() + "/mapping",
+                            seed.confirmedMapping(seed.version()));
+                }),
+                fixture("admin/price-import-rows", HttpMethod.GET, ADMIN_IMPORT + "/rows", t -> {
+                    ImportSeed seed = t.seedImport(true);
+                    return seed.operator().client().get(seed.imports() + "/" + seed.importId() + "/rows");
+                }),
+                fixture("admin/price-import-row-patch", HttpMethod.PATCH, ADMIN_IMPORT + "/rows/{rowId}", t -> {
+                    ImportSeed seed = t.seedImport(true);
+                    return seed.operator().client().patch(seed.imports() + "/" + seed.importId() + "/rows/" + seed.firstRow(),
+                            Map.of("acknowledged", true, "version", 0));
+                }),
+                fixture("admin/price-import-rows-bulk", HttpMethod.POST, ADMIN_IMPORT + "/rows/bulk", t -> {
+                    ImportSeed seed = t.seedImport(true);
+                    return seed.operator().client().post(seed.imports() + "/" + seed.importId() + "/rows/bulk",
+                            Map.of("rowIds", seed.rowIds(), "operation", "EXCLUDE"));
+                }),
+                fixture("admin/price-import-publish", HttpMethod.POST, ADMIN_IMPORT + "/publish", t -> {
+                    ImportSeed seed = t.seedImport(true);
+                    seed.operator().client().withHeader("Idempotency-Key", UUID.randomUUID().toString());
+                    return seed.operator().client().post(seed.imports() + "/" + seed.importId() + "/publish",
+                            Map.of("version", seed.version()));
+                }),
+                // contract: `DELETE /api/admin/suppliers/{supplierId}/price-imports/{id}` -> `204`
+                bodyless("admin/price-import-cancel", "DELETE /api/admin/suppliers/{supplierId}/price-imports/{id}", 204,
+                        HttpMethod.DELETE, ADMIN_IMPORT, t -> {
+                            ImportSeed seed = t.seedImport(false);
+                            return seed.operator().client().delete(seed.imports() + "/" + seed.importId());
+                        }),
                 fixture("common/unauthenticated", HttpMethod.GET, "/api/auth/me", t -> t.newClient().get("/api/auth/me")),
                 fixture("common/validation-failed", HttpMethod.POST, "/api/organizations",
                         t -> t.registerAndLogin("shape-validation").client()
@@ -574,6 +619,8 @@ class ContractShapeTests extends IntegrationTestSupport {
 
     private static final String SUPPLIER_OFFERS = ORG.replace("organizationId", "supplierOrgId") + "/supplier/offers"; // M-03 offers
     private static final String SUPPLIER_OFFER = SUPPLIER_OFFERS + "/{offerId}"; // M-03 offers
+    private static final String ADMIN_IMPORTS = "/api/admin/suppliers/{supplierId}/price-imports"; // M-04 import
+    private static final String ADMIN_IMPORT = ADMIN_IMPORTS + "/{importId}"; // M-04 import
 
     /** M-03 offers: a category of the dictionary for the offers of a scenario. */
     private UUID insertOfferCategory() {
@@ -604,6 +651,59 @@ class ContractShapeTests extends IntegrationTestSupport {
     private UUID profileOf(SupplierSeed seed) throws Exception {
         seed.owner().client().get(seed.url("profile"));
         return seed.org();
+    }
+
+    /**
+     * M-04 import: an operator, a supplier nobody manages, a product, and a price list of two rows uploaded by the operator.
+     * {@code confirmed}: the operator has also confirmed the mapping (the price is for a pack), which reads the rows again.
+     * The header names are the ones of the fixtures, because {@code raw} has the headers of the file as its keys.
+     */
+    private record ImportSeed(TestUser operator, UUID supplier, String importId, java.util.List<UUID> rowIds, long version) {
+
+        String imports() {
+            return "/api/admin/suppliers/" + supplier + "/price-imports";
+        }
+
+        UUID firstRow() {
+            return rowIds.getFirst();
+        }
+
+        ApiClient.FilePart file(String name) {
+            String text = "Наименование;Артикул;Фасовка;Цена\nМолоко " + UUID.randomUUID() + ";SK-9;12х1 л;9600\n";
+            return new ApiClient.FilePart("file", name, "text/csv", text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+
+        Map<String, Object> confirmedMapping(long currentVersion) {
+            return Map.of("headerRow", 1, "version", currentVersion, "mapping", Map.of("title", 0, "sku", 1, "packText", 2,
+                    "price", 3, "pricePer", Map.of("fixed", "PACK")));
+        }
+    }
+
+    private ImportSeed seedImport(boolean confirmed) throws Exception {
+        TestUser operator = registerAndLogin("shape-operator");
+        jdbc.update("insert into staff_member (user_id, role, created_at) values (?, 'OPERATOR', now())", operator.id());
+        UUID supplier = UUID.randomUUID();
+        jdbc.update("insert into supplier (id, name, published_at, source_kind, created_at, updated_at, version) "
+                + "values (?, ?, now(), 'OPERATOR', now(), now(), 0)", supplier, "Поставщик " + supplier);
+        UUID category = insertCategory(null, "cat-" + UUID.randomUUID(), "Категория " + UUID.randomUUID(), null, 0, "[]", false);
+        String token = "Молоко " + UUID.randomUUID();
+        jdbc.update("insert into product (id, category_id, name_ru, base_unit, created_at, updated_at, version) "
+                + "values (?, ?, ?, 'L', now(), now(), 0)", UUID.randomUUID(), category, token);
+        String text = "Наименование;Артикул;Фасовка;Цена\n" + token + ";SK-1;12х1 л;9600\nКвазар " + UUID.randomUUID() + ";SK-2;ящик 6 кг;\n";
+        String imports = "/api/admin/suppliers/" + supplier + "/price-imports";
+        String id = com.jayway.jsonpath.JsonPath.read(body(operator.client().send(HttpMethod.POST, imports, new ApiClient.FilePart(
+                "file", "price.csv", "text/csv", text.getBytes(java.nio.charset.StandardCharsets.UTF_8)))), "$.id");
+        ImportSeed plain = new ImportSeed(operator, supplier, id, java.util.List.of(), versionOf(operator, imports, id));
+        if (confirmed) {
+            operator.client().send(HttpMethod.PUT, imports + "/" + id + "/mapping", plain.confirmedMapping(plain.version()));
+        }
+        java.util.List<String> rows = com.jayway.jsonpath.JsonPath.read(body(operator.client().get(imports + "/" + id + "/rows")),
+                "$.items[*].id");
+        return new ImportSeed(operator, supplier, id, rows.stream().map(UUID::fromString).toList(), versionOf(operator, imports, id));
+    }
+
+    private long versionOf(TestUser operator, String imports, String id) throws Exception {
+        return ((Number) com.jayway.jsonpath.JsonPath.read(body(operator.client().get(imports + "/" + id)), "$.version")).longValue();
     }
 
     /** M-03 supplier: a supplier organization (the owner logged in) and four delivery zones to fill the terms with. */

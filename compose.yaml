@@ -35,6 +35,8 @@ services:
       MANAGEMENT_PORT: "8081"
       # B0-10: JSON (ECS) by default; LOG_FORMAT=kz.optibuy.shared.logging.MaskedTextLogFormatter for plain text
       LOG_FORMAT: ${LOG_FORMAT:-ecs}
+      # M-04: "demo" loads the invented demo base (suppliers, products, prices); empty = no demo data. Never in production.
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
       RATE_LIMIT_SECRET: ${RATE_LIMIT_SECRET:?set RATE_LIMIT_SECRET in .env}
       # B0-08: only the Nuxt proxy's fixed address may name the client in X-Forwarded-For. The host port
       # (127.0.0.1:8080) arrives from the network gateway, which is not trusted.

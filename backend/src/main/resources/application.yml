@@ -43,6 +43,13 @@ spring:
     out-of-order: false
     clean-disabled: true
 
+  # M-04: the price list of an operator is up to 5 MB (docs/api/07-files.md, PRICE_LIST). A multipart body is not limited by
+  # optibuy.request.max-body-size, so its own limits are here; a larger file gets 413 PAYLOAD_TOO_LARGE.
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
   session:
     timeout: 12h
     jdbc:

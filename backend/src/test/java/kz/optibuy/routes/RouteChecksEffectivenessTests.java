@@ -359,8 +359,9 @@ class RouteChecksEffectivenessTests extends IntegrationTestSupport {
     // ---------------------------------------------------------------- not built yet
 
     @Test
-    void aStaffRouteCannotPassBeforeTheStaffModelExists() {
-        caught(RouteEntry.staff(GET, "/api/admin/products", 200, w -> RouteRequest.of("/api/admin/products")), "B1-11");
+    void aStaffRouteThatNothingServesIsCaught() {
+        caught(RouteEntry.staff(GET, "/api/admin/products", 200, w -> RouteRequest.of("/api/admin/products")),
+                "positive control, operator: expected 200, got 404");
     }
 
     @Test

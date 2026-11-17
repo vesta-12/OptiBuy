@@ -23,6 +23,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 
 import kz.optibuy.catalog.persistence.Product.StoredAttribute;
 import kz.optibuy.shared.api.InvalidValueException;
+import kz.optibuy.shared.measure.DataSource;
 import kz.optibuy.shared.measure.MeasureUnit;
 import kz.optibuy.shared.measure.PackKind;
 import kz.optibuy.shared.measure.PackSpec;
@@ -154,6 +155,9 @@ public class Offer {
 
     @Column(name = "source_url", length = 2000)
     private String sourceUrl;
+
+    @Column(name = "price_import_id")
+    private UUID priceImportId;
 
     @Column(name = "is_demo", nullable = false)
     private boolean demo;
@@ -289,6 +293,10 @@ public class Offer {
         return demo;
     }
 
+    public UUID getPriceImportId() {
+        return priceImportId;
+    }
+
     public long getVersion() {
         return version == null ? 0 : version;
     }
@@ -362,6 +370,31 @@ public class Offer {
         this.matchStatus = productId == null ? null : "EXACT";
         this.matchDifferences = List.of();
         this.matchReview = "AUTO";
+        touch(now);
+    }
+
+    /**
+     * A proposal of a price list that nobody has confirmed (M-04, {@code MATCH_UNCERTAIN}): the product is set, the match
+     * is {@code NEEDS_CONFIRMATION} and waits for a review. In a calculation it is not taken as an exact match.
+     */
+    public void matchUncertain(UUID productId, Instant now) {
+        this.productId = productId;
+        this.matchStatus = "NEEDS_CONFIRMATION";
+        this.matchDifferences = List.of();
+        this.matchReview = "PENDING_REVIEW";
+        touch(now);
+    }
+
+    /**
+     * The offer comes from a price list that an operator published (M-04): the import and the source are set. The source
+     * kind {@code DEMO} belongs to demo suppliers only; the caller passes what the supplier's profile says.
+     */
+    public void importedFrom(UUID priceImportId, DataSource source, boolean demo, Instant now) {
+        this.priceImportId = priceImportId;
+        this.sourceKind = source.kind().name();
+        this.sourceLabel = source.label();
+        this.sourceUrl = source.url();
+        this.demo = demo;
         touch(now);
     }
 

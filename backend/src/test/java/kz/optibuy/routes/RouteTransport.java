@@ -11,7 +11,13 @@ public interface RouteTransport {
 
     /** One browser: its own session and CSRF cookies. */
     interface Session {
-        Answer call(HttpMethod method, String uri, Object body, Csrf csrf);
+
+        /** @param headers sent with this request only (M-04: {@code Idempotency-Key}) */
+        Answer call(HttpMethod method, String uri, Object body, Csrf csrf, java.util.Map<String, String> headers);
+
+        default Answer call(HttpMethod method, String uri, Object body, Csrf csrf) {
+            return call(method, uri, body, csrf, java.util.Map.of());
+        }
     }
 
     /** @param matchedRoute the route Spring chose; null when the request stopped in a filter or a transport cannot tell */

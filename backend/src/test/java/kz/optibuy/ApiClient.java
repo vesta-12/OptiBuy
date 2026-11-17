@@ -144,11 +144,18 @@ public final class ApiClient {
         return found;
     }
 
+    /** A file sent as {@code multipart/form-data} (M-04): the body of a call in place of JSON. */
+    public record FilePart(String name, String filename, String contentType, byte[] content) {
+    }
+
     private ResultActions send(HttpMethod method, String uri, Object body, CsrfMode csrfMode, String explicitToken)
             throws Exception {
-        MockHttpServletRequestBuilder request = MockMvcRequestBuilders.request(method, uri)
-                .accept(MediaType.APPLICATION_JSON);
-        if (body != null) {
+        org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder<?> request = body instanceof FilePart part
+                ? MockMvcRequestBuilders.multipart(method, uri)
+                        .file(new org.springframework.mock.web.MockMultipartFile(part.name(), part.filename(), part.contentType(), part.content()))
+                        .accept(MediaType.APPLICATION_JSON)
+                : MockMvcRequestBuilders.request(method, uri).accept(MediaType.APPLICATION_JSON);
+        if (body != null && !(body instanceof FilePart)) {
             request.contentType(MediaType.APPLICATION_JSON)
                     .content(body instanceof String raw ? raw : json.writeValueAsString(body));
         }
@@ -170,7 +177,7 @@ public final class ApiClient {
         return perform(request);
     }
 
-    private ResultActions perform(MockHttpServletRequestBuilder request) throws Exception {
+    private ResultActions perform(org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder<?> request) throws Exception {
         cookies.forEach((name, value) -> request.cookie(new Cookie(name, value)));
         headers.forEach(request::header);
         ResultActions result = mockMvc.perform(request);

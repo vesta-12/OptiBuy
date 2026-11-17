@@ -134,6 +134,22 @@ WHERE organization_id = (SELECT id FROM organization WHERE name = 'Supplier name
 
 The change shows on the next request, with no restart. The supplier editing its profile or delivery terms never changes these two columns.
 
+## Demo data
+
+For a stand that has to show something (the café catalog, carts, the solver) there is an invented market of Almaty. It is loaded by `DemoDataLoader` only when the Spring profile `demo` is active: `SPRING_PROFILES_ACTIVE=demo` (the compose stand reads it from `.env`, see `.env.example`; with `./mvnw spring-boot:run` use `-Dspring-boot.run.profiles=demo`). Without the profile nothing is loaded: not in the tests' default context, not in production.
+
+**Everything in it is made up.** The suppliers, the prices and the terms of delivery say nothing about the real market. Every record has `is_demo = true`, every source is `DEMO`, and the supplier names start with `DEMO ·`.
+
+What it makes, once (a restart adds nothing; an import that was cut short is finished on the next start):
+
+- 6 categories (`demo-*`, ru/kk, with characteristics) and the 8 districts of Almaty as delivery zones (an existing zone of the same name is reused);
+- 50 products, all verified (`resources/demo/products.csv`);
+- the demo operator `demo-operator@optibuy.local`, a user nobody can sign in as (its password hash can never match);
+- 5 suppliers that nobody manages, `VERIFIED` and published, with different terms of delivery (`FIXED`, `FREE_FROM`, `BY_AGREEMENT`, `UNKNOWN`; minimum order none, an amount or unknown; some districts not served);
+- about 80 offers. They are **not** inserted: the CSV of each supplier (`resources/demo/*.csv`, in different formats: `;`, `,`, tab, UTF-8 with and without BOM, Windows-1251; prices per pack and per kg; packs in ml and g; some prices missing) goes through the same import as a real price list (`PriceImports`): it is read, judged row by row, a price that is missing is accepted as «цена по запросу», then published. So the demo also exercises the import.
+
+To remove it: `DELETE` the rows with `is_demo` (offers, imports, suppliers, products) and the `demo-*` categories; `DemoDataLoaderTests` shows the order.
+
 ## Docker image
 
 ```bash

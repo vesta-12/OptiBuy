@@ -54,10 +54,6 @@ public final class RouteChecks {
     }
 
     private void run() {
-        if (entry.access() == RouteAccess.STAFF) {
-            throw new AssertionError(entry + ": there is no staff model before B1-11. Write the staff check with it: "
-                    + "staff succeeds, a non-staff user and an organization OWNER get 404");
-        }
         if (entry.branchScoped()) {
             throw new AssertionError(entry + ": there is no branchScope before B1-09. Write the check with it: "
                     + "a branch out of scope gets 404");
@@ -66,8 +62,45 @@ public final class RouteChecks {
             case PUBLIC -> publicRoute();
             case AUTHENTICATED -> authenticatedRoute();
             case ORGANIZATION -> organizationRoute();
+            case STAFF -> staffRoute();
             default -> throw new AssertionError(entry + ": unknown access " + entry.access());
         }
+    }
+
+    /**
+     * M-04 staff: {@code /api/admin/**} is for operators. An operator succeeds; without a session it is 401; anybody who is
+     * not staff, an organization OWNER included, gets the 404 of a path that is not there. An object that is missing and a
+     * supplier that manages itself answer the same 404 for the operator, so neither reveals the other.
+     */
+    private void staffRoute() {
+        RouteWorld world = newWorld();
+        succeeds("positive control, operator", world.operator(), request(world), world, world.outsiderMarkers(), world.staffMarkers());
+
+        RouteWorld other = newWorld();
+        RouteRequest request = request(other);
+        refused("no session", other.anonymous(), request, Csrf.VALID, 401, "UNAUTHENTICATED", false, other);
+        if (entry.changesState()) {
+            csrfRefused(other.operator(), other);
+        }
+        refused("an organization OWNER, not staff", other.owner, request, Csrf.VALID, 404, "NOT_FOUND", true, other);
+        refused("another organization's OWNER, not staff", other.outsider, request, Csrf.VALID, 404, "NOT_FOUND", true, other);
+
+        for (String variable : variables(request).keySet()) {
+            Answer missing = refused("missing " + variable, other.operator(),
+                    withVariables(request, Map.of(variable, UUID.randomUUID().toString()), other.outsiderOrganization),
+                    Csrf.VALID, 404, "NOT_FOUND", true, other);
+            if ("supplierId".equals(variable)) {
+                Answer managed = refused("a supplier that manages itself", other.operator(),
+                        withVariables(request, Map.of(variable, other.managedSupplier().toString()), other.outsiderOrganization),
+                        Csrf.VALID, 404, "NOT_FOUND", true, other);
+                sameDetail("a supplier that manages itself can be told from a missing one", managed, missing);
+            }
+        }
+    }
+
+    private Answer send(Session session, RouteRequest request, Csrf csrf) {
+        Map<String, String> headers = entry.keyed() ? Map.of("Idempotency-Key", UUID.randomUUID().toString()) : Map.of();
+        return session.call(entry.method(), request.uri(), request.body(), csrf, headers);
     }
 
     /** M-03 supplier: the routes of the supplier cabinet run in a world of supplier organizations, all others in a café's. */
@@ -241,7 +274,7 @@ public final class RouteChecks {
 
     private void succeeds(String scenario, Session session, RouteRequest request, RouteWorld world, Set<String> notTheirs, Set<String> theirs) {
         String before = database.fingerprint();
-        Answer answer = session.call(entry.method(), request.uri(), request.body(), Csrf.VALID);
+        Answer answer = send(session, request, Csrf.VALID);
         if (answer.status() != entry.success()) {
             throw new AssertionError(entry + ": " + scenario + ": expected " + entry.success() + ", got " + answer.status()
                     + ". The request of this entry is not valid or does not reach the route, so its refusals would prove nothing: " + answer.body());
@@ -254,7 +287,7 @@ public final class RouteChecks {
             throw new AssertionError(entry + ": " + scenario + ": a read changed the data");
         }
         // a logged-in or public change can leave only its session behind: logging in and out write nothing else
-        if (entry.access() == RouteAccess.ORGANIZATION && entry.changesState() && before.equals(after)) {
+        if ((entry.access() == RouteAccess.ORGANIZATION || entry.access() == RouteAccess.STAFF) && entry.changesState() && before.equals(after)) {
             throw new AssertionError(entry + ": " + scenario + ": answered success but changed nothing");
         }
         if (entry.requiresVersion() && scenario.startsWith("positive control")) {
@@ -276,7 +309,7 @@ public final class RouteChecks {
 
     private Answer refused(String scenario, Session session, RouteRequest request, Csrf csrf, int status, String code, boolean reachesRoute, RouteWorld world) {
         String before = database.fingerprint();
-        Answer answer = session.call(entry.method(), request.uri(), request.body(), csrf);
+        Answer answer = send(session, request, csrf);
         String actualCode = codeOf(answer);
         if (answer.status() != status || !code.equals(actualCode)) {
             throw new AssertionError(entry + ": " + scenario + ": expected " + status + " " + code + ", got " + answer.status() + " " + actualCode

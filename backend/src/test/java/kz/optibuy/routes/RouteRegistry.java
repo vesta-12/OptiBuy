@@ -29,6 +29,8 @@ public final class RouteRegistry {
     private static final String SUPPLIER_DELIVERY_TERMS = "/api/organizations/{supplierOrgId}/supplier/delivery-terms"; // M-03 supplier cabinet
     private static final String SUPPLIER_OFFERS = "/api/organizations/{supplierOrgId}/supplier/offers"; // M-03 supplier offers
     private static final String SUPPLIER_OFFER = SUPPLIER_OFFERS + "/{offerId}"; // M-03 supplier offers
+    private static final String ADMIN_IMPORTS = "/api/admin/suppliers/{supplierId}/price-imports"; // M-04 import
+    private static final String ADMIN_IMPORT = ADMIN_IMPORTS + "/{importId}"; // M-04 import
 
     public static final List<RouteEntry> ALL = List.of(
             // ------------------------------------------------------------ public
@@ -130,6 +132,38 @@ public final class RouteRegistry {
                             Map.of("zones", List.of(Map.of("zoneId", w.deliveryZone(), "cost", Map.of("kind", "UNKNOWN"))),
                                     "minimumOrder", Map.of("kind", "NONE"),
                                     "version", w.deliveryTermsVersion()))),
+
+            // ------------------------------------------------------------ M-04 import
+            // Price lists of a supplier that nobody manages, imported by an operator: the world of these routes holds an
+            // operator, an unmanaged supplier and (made on first use) an uploaded price list of two rows.
+            RouteEntry.staff(GET, ADMIN_IMPORTS, 200, w -> {
+                w.priceImport();
+                return RouteRequest.of(w.importsPath() + "?page=0&size=20&sort=createdAt,desc");
+            }),
+            RouteEntry.staff(POST, ADMIN_IMPORTS, 201, w -> RouteRequest.of(w.importsPath(), w.importFile())),
+            RouteEntry.staff(GET, ADMIN_IMPORT, 200, w -> RouteRequest.of(w.importPath())),
+            RouteEntry.staff(PUT, ADMIN_IMPORT + "/mapping", 200, w -> RouteRequest.of(w.importPath() + "/mapping",
+                    Map.of("headerRow", 1, "version", w.importVersion(),
+                            "mapping", Map.of("title", 0, "category", 1, "packText", 2, "price", 3, "pricePer", 4)))),
+            RouteEntry.staff(GET, ADMIN_IMPORT + "/rows", 200, w -> {
+                w.priceImport();
+                return RouteRequest.of(w.importPath() + "/rows");
+            }),
+            RouteEntry.staff(PATCH, ADMIN_IMPORT + "/rows/{rowId}", 200, w -> {
+                UUID row = w.importRow();
+                return RouteRequest.of(w.importPath() + "/rows/" + row,
+                        Map.of("acknowledged", true, "version", w.importRowVersion(row)));
+            }),
+            RouteEntry.staff(POST, ADMIN_IMPORT + "/rows/bulk", 200, w -> {
+                w.priceImport();
+                return RouteRequest.of(w.importPath() + "/rows/bulk", Map.of("rowIds", w.importRowIds(), "operation", "EXCLUDE"));
+            }),
+            RouteEntry.staff(POST, ADMIN_IMPORT + "/publish", 200, w -> RouteRequest.of(w.importPath() + "/publish",
+                    Map.of("version", w.reviewedImportVersion()))).idempotent(),
+            RouteEntry.staff(DELETE, ADMIN_IMPORT, 204, w -> {
+                w.priceImport();
+                return RouteRequest.of(w.importPath());
+            }),
 
             // ------------------------------------------------------------ M-03 supplier offers
             // A write that changes nothing fails the check, so the bulk routes work on an offer made for the request;

@@ -10,6 +10,7 @@ import org.springframework.http.HttpMethod;
 
 import com.jayway.jsonpath.JsonPath;
 
+import kz.optibuy.ApiClient;
 import kz.optibuy.identity.MembershipRole;
 import kz.optibuy.routes.RouteTransport.Answer;
 import kz.optibuy.routes.RouteTransport.Csrf;
@@ -66,6 +67,11 @@ public final class RouteWorld {
     private UUID catalogOffer; // M-03 café catalog
     private UUID offerCategory; // M-03 offers
     private UUID supplierOffer; // M-03 offers
+    private Session operator; // M-04 import
+    private UUID staffSupplier; // M-04 import
+    private UUID managedSupplier; // M-04 import
+    private UUID priceImport; // M-04 import
+    private final String importToken = UUID.randomUUID().toString().substring(0, 8); // M-04 import
 
     public RouteWorld(RouteTransport transport) {
         this(transport, null);
@@ -304,6 +310,111 @@ public final class RouteWorld {
         supplierProfileVersion();
         database.jdbc().update("update supplier set verification_status = 'VERIFIED', published_at = now() "
                 + "where organization_id = ?", organization);
+    }
+
+    // ------------------------------------------------------------------------------------------------- M-04 import
+
+    /** M-04: an operator, who has a service role and no organization. Made on first use: the grant is by SQL (D-27). */
+    public Session operator() {
+        if (operator == null) {
+            requireDatabase();
+            Person person = register();
+            database.jdbc().update("insert into staff_member (user_id, role, created_at) values (?::uuid, 'OPERATOR', now())", person.id());
+            operator = logIn(person.email());
+        }
+        return operator;
+    }
+
+    /** M-04: a supplier profile that nobody manages (made by an operator), once per world. */
+    public UUID staffSupplier() {
+        if (staffSupplier == null) {
+            requireDatabase();
+            staffSupplier = UUID.randomUUID();
+            database.jdbc().update("insert into supplier (id, name, published_at, source_kind, created_at, updated_at, version) "
+                    + "values (?, ?, now(), 'OPERATOR', now(), now(), 0)", staffSupplier, "Route unmanaged supplier " + staffSupplier);
+        }
+        return staffSupplier;
+    }
+
+    /** M-04: a supplier profile that has an organization of its own, so the operator's paths do not open it. */
+    public UUID managedSupplier() {
+        if (managedSupplier == null) {
+            requireDatabase();
+            managedSupplier = UUID.randomUUID();
+            database.jdbc().update("insert into supplier (id, organization_id, name, source_kind, created_at, updated_at, version) "
+                    + "values (?, ?, ?, 'SUPPLIER', now(), now(), 0)", managedSupplier, organization, "Route managed supplier " + managedSupplier);
+        }
+        return managedSupplier;
+    }
+
+    /** What a list of this world's imports must hold, so that finding nothing foreign in it proves something. */
+    Set<String> staffMarkers() {
+        return Set.of(importToken);
+    }
+
+    public String importsPath() {
+        return "/api/admin/suppliers/" + staffSupplier() + "/price-imports";
+    }
+
+    /** M-04: a price list of two rows: a good one, and one without a price. */
+    public ApiClient.FilePart importFile() {
+        String category = offerCategoryName();
+        String text = "Наименование;Категория;Фасовка;Цена;За\n"
+                + "Route import " + importToken + " A;" + category + ";12х1 л;9600;упаковка\n"
+                + "Route import " + importToken + " B;" + category + ";1 кг;;упаковка\n";
+        return new ApiClient.FilePart("file", "route-" + importToken + ".csv", "text/csv",
+                text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /** M-04: an uploaded and parsed price list, once per world. */
+    public UUID priceImport() {
+        if (priceImport == null) {
+            Answer created = require(operator().call(HttpMethod.POST, importsPath(), importFile(), Csrf.VALID), 201);
+            priceImport = UUID.fromString(JsonPath.read(created.body(), "$.id"));
+        }
+        return priceImport;
+    }
+
+    public String importPath() {
+        return importsPath() + "/" + priceImport();
+    }
+
+    public long importVersion() {
+        Answer answer = require(operator().call(HttpMethod.GET, importPath(), null, Csrf.VALID), 200);
+        return ((Number) JsonPath.read(answer.body(), "$.version")).longValue();
+    }
+
+    /** M-04: the row without a price, which is an error until a person accepts it. */
+    public UUID importRow() {
+        Answer rows = require(operator().call(HttpMethod.GET, importPath() + "/rows?status=ERROR", null, Csrf.VALID), 200);
+        java.util.List<String> ids = JsonPath.read(rows.body(), "$.items[*].id");
+        return UUID.fromString(ids.getFirst());
+    }
+
+    public long importRowVersion(UUID rowId) {
+        Answer rows = require(operator().call(HttpMethod.GET, importPath() + "/rows", null, Csrf.VALID), 200);
+        java.util.List<Number> versions = JsonPath.read(rows.body(), "$.items[?(@.id=='" + rowId + "')].version");
+        return versions.getFirst().longValue();
+    }
+
+    /** M-04: every row of the import, so that a bulk call has something to change. */
+    public java.util.List<UUID> importRowIds() {
+        Answer rows = require(operator().call(HttpMethod.GET, importPath() + "/rows", null, Csrf.VALID), 200);
+        java.util.List<String> ids = JsonPath.read(rows.body(), "$.items[*].id");
+        return ids.stream().map(UUID::fromString).toList();
+    }
+
+    /** M-04: the price list is reviewed: what is only a warning is acknowledged, so that publication has something to write. */
+    public long reviewedImportVersion() {
+        priceImport();
+        require(operator().call(HttpMethod.POST, importPath() + "/rows/bulk",
+                Map.of("rowIds", importRowIds(), "operation", "ACKNOWLEDGE"), Csrf.VALID), 200);
+        return importVersion();
+    }
+
+    private String offerCategoryName() {
+        offerCategory();
+        return database.jdbc().queryForObject("select name_ru from category where id = ?", String.class, offerCategory);
     }
 
     /** The version a real client would have read. */

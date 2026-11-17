@@ -18,5 +18,8 @@ public enum Permission {
     PROFILE_MANAGE,
     SUPPLIER_DATA_READ,
     CATALOG_MANAGE,
-    DELIVERY_MANAGE
+    DELIVERY_MANAGE,
+    // M-05 procurement: the needs (carts) of a café. An analyst (MEMBER) reads, the owner edits.
+    PURCHASES_READ,
+    PURCHASES_EDIT
 }

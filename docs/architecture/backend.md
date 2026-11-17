@@ -550,6 +550,8 @@ cd backend && ./mvnw -B test -Dtest='Route*Tests,OrganizationVersionTests'
 
 **Публичный контракт:** минимальный — идентификаторы и состояния закупок для чтения другими модулями при необходимости. Корзину в `optimization` передаёт сам `procurement` (как входные данные), обратной зависимости нет.
 
+**Реализовано (`M-05`):** потребность — `GET/POST …/carts`, `GET/PATCH/DELETE …/carts/{cartId}`, `PUT …/carts/{cartId}/constraints`, `POST/PATCH/DELETE …/carts/{cartId}/items[/{itemId}]` (`Carts`, права `PURCHASES_READ`/`PURCHASES_EDIT`). Коды: `ITEM_ALREADY_IN_CART` (поле `itemId`), `CART_CHECKED_OUT` (поле `purchaseId`, когда закупка есть), `BRANCH_ARCHIVED`. Область доступа `G-4`: все роли недели MVP имеют `branchScope.all = true`; правила для ограниченной области описаны в Javadoc `Carts` и появятся с `B1-09`. Не реализовано до `M-08`: расчёт, оформление, закупки.
+
 **REST (план):** `/api/organizations/{orgId}/carts` (создать, список, получить, изменить ограничения, удалить), `…/carts/{cartId}/items`, `POST …/carts/{cartId}/calculations` (вызывает `optimization`), `POST …/carts/{cartId}/checkout` (заголовок `Idempotency-Key`) → закупка с подзаказами, `GET …/purchases`, `GET …/purchases/{id}`, `PUT …/purchases/{id}/sub-orders/{subId}/request-text`, `POST …/sub-orders/{subId}/marks` (пользователь отмечает «отправлен», «подтверждён», «изменены условия», «отказ»), `POST …/purchases/{id}/repeat` → новый черновик потребности.
 
 **Инварианты.**

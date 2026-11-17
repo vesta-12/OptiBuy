@@ -127,7 +127,7 @@ public final class RouteCoverage {
             problems.add("an object in the path outside an organization: nothing checks whose it is yet. Write that check in "
                     + "RouteChecks with this route, or mark it sharedObject() if it belongs to nobody: " + entry);
         }
-        if (entry.access() == RouteAccess.ORGANIZATION && objects.size() > 1) {
+        if (entry.access() == RouteAccess.ORGANIZATION && objects.size() > 1 && !RouteChecks.checksInnerObject(entry)) {
             problems.add("two nested objects: the check stops at the outer one and would not see the inner one. "
                     + "Write that check in RouteChecks with this route: " + entry);
         }

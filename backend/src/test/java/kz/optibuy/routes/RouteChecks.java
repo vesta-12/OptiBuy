@@ -162,6 +162,9 @@ public final class RouteChecks {
         sameDetail("a foreign organization can be told from a missing one", outsider, missing);
 
         foreignObjects(world, request);
+        if (checksInnerObject(entry)) {
+            innerObject(world, request);
+        }
 
         for (MembershipRole role : denied) {
             refused("member without the permission, " + role, world.withRole(role), request, Csrf.VALID, 403, "ACCESS_DENIED", true, world);
@@ -186,6 +189,33 @@ public final class RouteChecks {
                     withVariables(request, Map.of(variable, UUID.randomUUID().toString()), world.outsiderOrganization), Csrf.VALID, 404, "NOT_FOUND", true, world);
             sameDetail("a foreign " + variable + " can be told from a missing one", real, absent);
         }
+    }
+
+    /**
+     * M-05 carts: the routes with an object inside another object of the same organization ({@code …/carts/{cartId}/items/{itemId}}).
+     * {@link RouteCoverage} lets such a route pass only if it is listed here, because only this check looks at the inner id.
+     */
+    static final Set<RouteKey> INNER_OBJECT_CHECKED = Set.of(
+            new RouteKey(org.springframework.http.HttpMethod.PATCH, "/api/organizations/{organizationId}/carts/{cartId}/items/{itemId}"),
+            new RouteKey(org.springframework.http.HttpMethod.DELETE, "/api/organizations/{organizationId}/carts/{cartId}/items/{itemId}"));
+
+    static boolean checksInnerObject(RouteEntry entry) {
+        return INNER_OBJECT_CHECKED.contains(entry.key());
+    }
+
+    /**
+     * The inner object is looked up through its parent: with the real organization and the real outer object, but an
+     * inner id that is not in it, the answer is {@code 404} like for any missing object, and nothing changes. A member
+     * who may do the change is used, so only the inner id can be the reason.
+     */
+    private void innerObject(RouteWorld world, RouteRequest request) {
+        java.util.regex.Matcher variable = java.util.regex.Pattern.compile("\\{([a-zA-Z]+)}").matcher(entry.template());
+        String inner = null;
+        while (variable.find()) {
+            inner = variable.group(1);
+        }
+        refused("missing " + inner + " inside the real object", world.owner, withVariables(request,
+                Map.of(inner, UUID.randomUUID().toString()), world.organization), Csrf.VALID, 404, "NOT_FOUND", true, world);
     }
 
     /** Access goes away with the membership, in the session that is already open. */

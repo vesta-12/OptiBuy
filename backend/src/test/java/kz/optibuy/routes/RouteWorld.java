@@ -72,6 +72,10 @@ public final class RouteWorld {
     private UUID managedSupplier; // M-04 import
     private UUID priceImport; // M-04 import
     private final String importToken = UUID.randomUUID().toString().substring(0, 8); // M-04 import
+    private UUID cart; // M-05 carts
+    private UUID disposableCart; // M-05 carts
+    private UUID cartItem; // M-05 carts
+    private UUID disposableCartItem; // M-05 carts
 
     public RouteWorld(RouteTransport transport) {
         this(transport, null);
@@ -422,6 +426,60 @@ public final class RouteWorld {
         Answer answer = require(owner.call(HttpMethod.GET, "/api/organizations/" + organization + "/branches", null, Csrf.VALID), 200);
         java.util.List<Number> versions = JsonPath.read(answer.body(), "$[?(@.id=='" + branchId + "')].version");
         return versions.getFirst().longValue();
+    }
+
+    // ------------------------------------------------------------ M-05 carts: a need of the café, made by its owner
+
+    /** M-05 carts: one need of the organization, made on first use. */
+    public UUID cart() {
+        if (cart == null) {
+            cart = createCart();
+        }
+        return cart;
+    }
+
+    /** M-05 carts: a need that a route may delete. */
+    public UUID disposableCart() {
+        if (disposableCart == null) {
+            disposableCart = createCart();
+        }
+        return disposableCart;
+    }
+
+    /** M-05 carts: the version of a need, as a client reads it. */
+    public long cartVersion(UUID cartId) {
+        Answer answer = require(owner.call(HttpMethod.GET, "/api/organizations/" + organization + "/carts/" + cartId, null, Csrf.VALID), 200);
+        return ((Number) JsonPath.read(answer.body(), "$.version")).longValue();
+    }
+
+    /** M-05 carts: a free item of {@link #cart()}, for a route that changes one item. */
+    public UUID cartItem() {
+        if (cartItem == null) {
+            cartItem = addCartItem(cart());
+        }
+        return cartItem;
+    }
+
+    /** M-05 carts: a free item of {@link #cart()} for a route that removes it. */
+    public UUID disposableCartItem() {
+        if (disposableCartItem == null) {
+            disposableCartItem = addCartItem(cart());
+        }
+        return disposableCartItem;
+    }
+
+    private UUID createCart() {
+        Answer created = require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/carts",
+                Map.of("title", "Route cart " + UUID.randomUUID()), Csrf.VALID), 201);
+        return UUID.fromString(JsonPath.read(created.body(), "$.id"));
+    }
+
+    private UUID addCartItem(UUID cartId) {
+        Answer added = require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/carts/" + cartId + "/items",
+                Map.of("kind", "CUSTOM", "name", "Route item " + UUID.randomUUID(),
+                        "quantity", Map.of("value", "2", "unit", "KG"), "cartVersion", cartVersion(cartId)), Csrf.VALID), 201);
+        java.util.List<String> ids = JsonPath.read(added.body(), "$.items[-1:].id");
+        return UUID.fromString(ids.getFirst());
     }
 
     private UUID createBranch(String name) {

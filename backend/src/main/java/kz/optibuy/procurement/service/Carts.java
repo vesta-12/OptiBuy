@@ -72,8 +72,8 @@ import kz.optibuy.supplier.SupplierDirectory;
  *   <li>A checked-out need is read-only: {@code 409 CART_CHECKED_OUT}.</li>
  *   <li>Any change of items, branch or limits of a {@code CALCULATED} need makes it {@code RECALCULATION_REQUIRED}.</li>
  *   <li>Substitutes and extra volume are off by default; a limit of extra volume exists only with that consent.</li>
- *   <li>{@code latestCalculation} is {@code null}, {@code coverage} is {@code NOT_CALCULATED} and
- *       {@code openItemsCount} is 0 until the calculation exists ({@code M-08}).</li>
+ *   <li>{@code latestCalculation} and the {@code coverage} of the items come from the newest calculation (M-08);
+ *       {@code openItemsCount} of the list is still 0.</li>
  * </ul>
  * <b>Branch scope (G-4).</b> Every role has {@code branchScope.all = true} in the MVP week, so a need without a branch
  * can be made and seen by every member, and any branch of the café may be chosen. A role limited to branches (not
@@ -108,10 +108,12 @@ public class Carts {
     private final CategoryDirectory categories;
     private final SupplierDirectory suppliers;
     private final CartRepository carts;
+    private final CalculationReader calculations; // M-08
     private final Clock clock;
 
     Carts(OrganizationAccess access, CafeBranches cafes, UserDirectory users, CatalogProductLookup products,
-            CategoryDirectory categories, SupplierDirectory suppliers, CartRepository carts, ObjectProvider<Clock> clock) {
+            CategoryDirectory categories, SupplierDirectory suppliers, CartRepository carts, CalculationReader calculations,
+            ObjectProvider<Clock> clock) {
         this.access = access;
         this.cafes = cafes;
         this.users = users;
@@ -119,6 +121,7 @@ public class Carts {
         this.categories = categories;
         this.suppliers = suppliers;
         this.carts = carts;
+        this.calculations = calculations;
         this.clock = clock.getIfAvailable(Clock::systemUTC);
     }
 
@@ -565,24 +568,28 @@ public class Carts {
             }
         });
         Map<UUID, ProductRef> productById = productIds.isEmpty() ? Map.of() : products.findAll(productIds);
-        List<ItemView> items = cart.getItems().stream().map(item -> itemView(item, productById, language)).toList();
+        CalculationReader.Shown calculated = calculations.of(cart); // M-08
+        List<ItemView> items = cart.getItems().stream().map(item -> itemView(item, productById, language, calculated)).toList();
         String author = users.displayNames(Set.of(cart.getCreatedBy())).getOrDefault(cart.getCreatedBy(), "");
         UUID purchaseId = cart.isCheckedOut() ? carts.findPurchaseId(cart.getId()).orElse(null) : null;
         return new CartView(cart.getId(), cart.getTitle(), branchView(branch), cart.getStatus(), items,
                 new ConstraintsView(cart.getDesiredDeliveryDate(), cart.getSupplierMode(), cart.getSelectedSupplierIds(),
                         cart.getExcludedSupplierIds(), cart.getMaxSuppliers()),
-                missing(cart, branch), null, cart.getRepeatedFromPurchaseId(), purchaseId,
+                missing(cart, branch), calculated.latest(), cart.getRepeatedFromPurchaseId(), purchaseId,
                 new UserView(cart.getCreatedBy(), author), cart.getCreatedAt(), cart.getUpdatedAt(), cart.getVersion());
     }
 
-    private static ItemView itemView(CartItem item, Map<UUID, ProductRef> productById, Locale language) {
+    private static ItemView itemView(CartItem item, Map<UUID, ProductRef> productById, Locale language,
+            CalculationReader.Shown calculated) {
         ProductRef product = item.getProductId() == null ? null : productById.get(item.getProductId());
         String name = product == null ? item.getName() : product.name().in(language);
         List<AttributeView> attributes = item.getRequiredAttributes().stream()
                 .map(attribute -> new AttributeView(attribute.key(), attribute.value())).toList();
+        CalculationReader.ItemState state = calculated.items().get(item.getId());
+        Coverage coverage = state == null || state.version() != item.getVersion() ? Coverage.NOT_CALCULATED : state.coverage();
         return new ItemView(item.getId(), item.getKind(), item.getProductId(), name, item.getCategoryId(), item.quantity(),
                 List.copyOf(item.getRequiredBrands()), attributes, item.isAllowAnalogs(), item.isAllowOverbuy(),
-                item.maxOverbuy(), item.getNote(), Coverage.NOT_CALCULATED, item.getVersion());
+                item.maxOverbuy(), item.getNote(), coverage, item.getVersion());
     }
 
     private static BranchView branchView(BranchRef branch) {
@@ -590,7 +597,7 @@ public class Carts {
     }
 
     /** What is missing before a calculation: a branch (none, or archived), its zone, the date, the items. */
-    private static List<Missing> missing(Cart cart, BranchRef branch) {
+    static List<Missing> missing(Cart cart, BranchRef branch) {
         List<Missing> missing = new ArrayList<>();
         if (branch == null || branch.archived()) {
             missing.add(Missing.BRANCH);

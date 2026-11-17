@@ -12,7 +12,8 @@
  * <b>May depend on:</b> every module except {@code files}.
  * <p>
  * Implemented so far ({@code M-05}): the need (cart) with its items and limits, {@code api}, {@code service},
- * {@code persistence}. Calculations, checkout, purchases and sub-orders come with {@code M-08}. The detailed contract is
+ * {@code persistence}. {@code M-08}: calculations (the solver input is assembled from the database here, the result is a
+ * stored snapshot). Checkout, purchases and sub-orders come later. The detailed contract is
  * in {@code docs/architecture/backend.md}.
  */
 @ApplicationModule(displayName = "Procurement", allowedDependencies = {"identity", "supplier", "catalog", "delivery", "relationships", "reference", "optimization", "shared"})

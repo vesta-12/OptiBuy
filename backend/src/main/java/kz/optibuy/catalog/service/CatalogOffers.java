@@ -141,6 +141,17 @@ public class CatalogOffers {
         return slice(views, page);
     }
 
+    /**
+     * M-08: the offers a calculation may use for these products, in the view a café reads (the same rule of what is
+     * visible, the same builder: one place decides). No access check: the caller has made it. The branch gives the
+     * zone for {@code zoneCoverage}.
+     */
+    @Transactional(readOnly = true)
+    public List<OfferView> visibleFor(UUID organizationId, Set<UUID> productIds, BranchRef branch, Locale language) {
+        List<OfferRow> rows = offers.ofProductsForCalculation(new Scope(organizationId, suppliers.publishedIds()), productIds);
+        return views(rows, branch, language);
+    }
+
     /** @throws ApiException 404 for an offer that is missing or that this café may not see, with the same answer */
     @Transactional(readOnly = true)
     public OfferView get(UUID organizationId, UUID userId, UUID offerId, UUID branchId, Locale language) {

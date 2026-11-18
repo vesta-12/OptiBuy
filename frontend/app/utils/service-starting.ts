@@ -117,3 +117,59 @@ export const retryWhileStarting = async <T>(attempt: () => Promise<T>, options: 
     }
   }
 }
+
+export type BackgroundOutcome<T>
+  = | { status: 'done', value: T }
+    | { status: 'timeout' }
+    | { status: 'failed', error: unknown }
+
+export type StartingAwareOptions<T> = RetryOptions & {
+  /** Called with true when the first attempt finds the service starting, and with false when the background wait ends. */
+  onChange: (starting: boolean) => void
+  /** Called once when the background wait ends, however it ends. */
+  onSettled: (outcome: BackgroundOutcome<T>) => void
+  /**
+   * The server render already found the service starting: skip the first try here (through the proxy it can take ~20 s,
+   * and hydration would wait for it) and go straight to the background loop.
+   */
+  assumeStarting?: boolean
+}
+
+/**
+ * Q-07: one attempt that NEVER waits for the service to come up. Resolves with the result when the first attempt works
+ * (`{ ready: true }`), throws any error that is not "starting", and when the service is starting resolves at once with
+ * `{ ready: false }` after flagging `onChange(true)` and continuing the retries in the background; `onSettled` reports the end.
+ * Callers that run during app initialisation (plugins, route middleware) must use this, or hydration waits for minutes.
+ */
+export const attemptThenWaitInBackground = async <T>(
+  attempt: () => Promise<T>,
+  options: StartingAwareOptions<T>,
+): Promise<{ ready: true, value: T } | { ready: false }> => {
+  if (!options.assumeStarting) {
+    try {
+      return { ready: true, value: await attempt() }
+    }
+    catch (error) {
+      if (!isServiceStarting(error)) {
+        throw error
+      }
+    }
+  }
+  const { onChange, onSettled, assumeStarting: _assumed, ...retry } = options
+  onChange(true)
+  void retryWhileStarting(attempt, retry).then(
+    (value) => {
+      onChange(false)
+      onSettled({ status: 'done', value })
+    },
+    (error: unknown) => {
+      if (error instanceof ServiceStartTimeout) {
+        onSettled({ status: 'timeout' })
+        return
+      }
+      onChange(false)
+      onSettled({ status: 'failed', error })
+    },
+  )
+  return { ready: false }
+}

@@ -19,6 +19,7 @@ export type RegisterInput = { email: string, password: string, displayName: stri
 export const useSession = () => {
   const api = useApi()
   const serviceStarting = useServiceStarting()
+  const router = useRouter()
   const me = useState<Me | null>('optibuy:me', () => null)
   const loaded = useState<boolean>('optibuy:me-loaded', () => false)
   const activeCookie = useCookie<string | null>('optibuy-active-org', {
@@ -58,9 +59,20 @@ export const useSession = () => {
    * the server makes one try and leaves `loaded` false, so the browser asks again after hydration.
    */
   const refresh = async (): Promise<Me | null> => {
+    // Q-07: never awaits the wait loop (it would block hydration, and the starting page could not mount). When the
+    // backend comes up, the route is entered again so the guard decides with a real session.
     const outcome = await serviceStarting.run(async () => {
       await readMe()
       return true
+    }, (settled) => {
+      if (settled.status === 'timeout') {
+        return
+      }
+      if (settled.status === 'done') {
+        loaded.value = true
+      }
+      const route = router.currentRoute.value
+      void router.replace({ path: route.path, query: route.query, hash: route.hash, force: true })
     })
     if (outcome) {
       loaded.value = true

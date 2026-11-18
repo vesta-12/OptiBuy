@@ -2,7 +2,10 @@
  * Q-05: shared "the service is starting" state. `run` repeats a request every few seconds while the backend wakes up
  * (browser); on the server it makes one attempt and only flags the state, so SSR never hangs for minutes.
  */
-import { isServiceStarting, retryWhileStarting, ServiceStartTimeout } from '~/utils/service-starting'
+import { attemptThenWaitInBackground, isServiceStarting, type BackgroundOutcome } from '~/utils/service-starting'
+
+/** Q-07: one background wait per page load, however many callers ask while the service is starting. */
+let waiting = false
 
 export const useServiceStarting = () => {
   const starting = useState<boolean>('optibuy:service-starting', () => false)
@@ -20,8 +23,12 @@ export const useServiceStarting = () => {
     }
   }
 
-  /** Resolves with the result, or with `undefined` on the server when the service is not up yet. */
-  const run = async <T>(attempt: () => Promise<T>): Promise<T | undefined> => {
+  /**
+   * Resolves with the result, or with `undefined` when the service is not up yet. It never waits for the service (Q-07):
+   * the browser flags "starting", keeps asking in the background and calls `onSettled` when the wait ends, so app
+   * initialisation (route middleware) is not blocked and the starting page can mount. The server makes one attempt.
+   */
+  const run = async <T>(attempt: () => Promise<T>, onSettled?: (outcome: BackgroundOutcome<T>) => void): Promise<T | undefined> => {
     if (import.meta.server) {
       try {
         return await attempt()
@@ -34,19 +41,31 @@ export const useServiceStarting = () => {
         throw error
       }
     }
-    try {
-      const result = await retryWhileStarting(attempt, { onChange: setStarting })
-      // the server may have flagged "starting" in the payload even though this first attempt succeeds
-      setStarting(false)
-      return result
+    if (waiting) {
+      return undefined
     }
-    catch (error) {
-      if (error instanceof ServiceStartTimeout) {
-        gaveUp.value = true
-        return undefined
-      }
-      throw error
+    const first = await attemptThenWaitInBackground(attempt, {
+      assumeStarting: starting.value,
+      onChange: (value) => {
+        if (value) {
+          waiting = true
+        }
+        setStarting(value)
+      },
+      onSettled: (outcome) => {
+        waiting = false
+        if (outcome.status === 'timeout') {
+          gaveUp.value = true
+        }
+        onSettled?.(outcome)
+      },
+    })
+    if (!first.ready) {
+      return undefined
     }
+    // the server may have flagged "starting" in the payload even though this first attempt succeeds
+    setStarting(false)
+    return first.value
   }
 
   return { starting, gaveUp, startedAt, run }

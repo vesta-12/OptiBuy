@@ -148,6 +148,16 @@ What it makes, once (a restart adds nothing; an import that was cut short is fin
 - 5 suppliers that nobody manages, `VERIFIED` and published, with different terms of delivery (`FIXED`, `FREE_FROM`, `BY_AGREEMENT`, `UNKNOWN`; minimum order none, an amount or unknown; some districts not served);
 - about 80 offers. They are **not** inserted: the CSV of each supplier (`resources/demo/*.csv`, in different formats: `;`, `,`, tab, UTF-8 with and without BOM, Windows-1251; prices per pack and per kg; packs in ml and g; some prices missing) goes through the same import as a real price list (`PriceImports`): it is read, judged row by row, a price that is missing is accepted as «цена по запросу», then published. So the demo also exercises the import.
 
+### Accounts for a hosted stand (Q-03)
+
+A hosted stand (Render, free plan) has no shell and no write SQL, so `scripts/demo-setup.sh` (it grants the operator and publishes the supplier through `docker compose exec postgres psql`) cannot be used there; it stays for the local compose stand. On a hosted stand set **`DEMO_ACCOUNTS_PASSWORD`** (`optibuy.demo.accounts.password`, profile `demo` only). When it is set, `DemoAccounts` runs after `DemoDataLoader` and makes, if they are missing, three accounts with that one password (hashed by the application's `PasswordEncoder`; the password is never logged):
+
+- `cafe@optibuy.local`, «Айгерим»: the organization CAFE «Кафе «Самал»» (OWNER) and one default branch (ул. Жибек Жолы, 50) in Алмалинский район, which most demo suppliers serve;
+- `supplier@optibuy.local`, «Ержан»: the organization SUPPLIER «ТОО «Алма Продукт»» (OWNER), a profile `VERIFIED` and published (`is_demo`), 2 synthetic contacts, delivery terms in 4 districts and 6 published offers of existing products (`is_demo`, source `DEMO`, neutral texts);
+- `operator@optibuy.local`, «Оператор OptiBuy»: staff role `OPERATOR`, no organization.
+
+Empty or absent value: nothing is made. A second start changes nothing; a changed value writes the password hash again for all three accounts. On Render: Environment of the service, `DEMO_ACCOUNTS_PASSWORD`, then restart the service. Like the rest of the demo base, the rows are removed by `is_demo` before a real pilot; `DemoAccountsTests` shows the order.
+
 To remove it: `DELETE` the rows with `is_demo` (offers, imports, suppliers, products) and the `demo-*` categories; `DemoDataLoaderTests` shows the order.
 
 ## Docker image

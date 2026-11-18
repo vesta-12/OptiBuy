@@ -17,6 +17,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -51,7 +52,11 @@ import kz.optibuy.catalog.service.PriceImports.PriceImportView;
  */
 @Component
 @Profile("demo")
+@Order(DemoDataLoader.ORDER)
 public class DemoDataLoader implements ApplicationRunner {
+
+    /** Runs before {@link DemoAccounts} (Q-03). */
+    static final int ORDER = 100;
 
     public static final String OPERATOR_EMAIL = "demo-operator@optibuy.local";
     /** The label every demo record shows as its source: neutral, a viewer cannot tell it from a supplier's own price list. */

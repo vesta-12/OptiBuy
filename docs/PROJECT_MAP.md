@@ -39,6 +39,7 @@
 | `docs/development/MVP_7DAY_PLAN.md` | **План MVP на 16–22.11 (v0.4):** оценка v0.3, урезанный объём, задачи BE/FE/QA по дням, что резать при отставании |
 | `docs/development/BACKEND_ROADMAP.md`, `BACKEND_DECISIONS_PENDING.md`, `tasks/` | Статусы всех задач плана, статусы решений `A-`, `G-`, `K-`, `D-`, `OPEN-`, чек-листы задач |
 | `docs/DEMO_SCRIPT.md`, `docs/demo/price-list-sample.csv`, `scripts/demo-setup.sh` | **Q-02, показ 22.11:** сценарий на 10–15 минут (кафе, поставщик, оператор), честный список ограничений, синтетический прайс для шага оператора, скрипт аккаунтов для показа (идемпотентный, случайные пароли в `scripts/.demo-credentials`, в git не попадают). |
+| `backend/.../catalog/demo/DemoAccounts.java`, `DemoAccountsTests` | **Q-03:** аккаунты хостируемого стенда (Render без shell/SQL) из `DEMO_ACCOUNTS_PASSWORD`, только профиль `demo`: кафе, поставщик (опубликован, с предложениями), оператор; идемпотентно, смена пароля перехэширует. `demo-setup.sh` остаётся для локального стенда. |
 | `docs/SKILLS_MAP.md`, `.claude/skills/` | Скиллы и процедуры |
 | `AGENTS.md`, `CLAUDE.md` | Правила для AI-агентов |
 

@@ -1,7 +1,66 @@
 {
   "shell": {
+    "nav": {
+      "mySuppliers": "Менің жеткізушілерім",
+      "reports": "Есептер",
+      "branches": "Филиалдар",
+      "members": "Қатысушылар",
+      "organization": "Ұйым",
+      "organizationGroup": "Ұйым",
+      "serviceGroup": "Қызметтік",
+      "overview": "Шолу",
+      "offers": "Ұсыныстар",
+      "imports": "Прайстарды импорттау",
+      "delivery": "Жеткізу",
+      "documents": "Құжаттар",
+      "profile": "Компания профилі",
+      "verification": "Растау",
+      "adminCatalog": "Каталог",
+      "adminSuppliers": "Жеткізушілер",
+      "adminVerifications": "Өтінімдер",
+      "adminDocuments": "Құжаттар",
+      "adminMatching": "Сәйкестендірулер",
+      "adminAudit": "Әрекеттер журналы",
+      "more": "Тағы"
+    },
+    "branch": {
+      "choose": "Қайда жеткізу",
+      "current": "Жеткізу мекенжайы: {name}. Өзгерту",
+      "noZone": "аймақ көрсетілмеген",
+      "manage": "Филиалдарды басқару"
+    },
+    "search": {
+      "label": "Каталог бойынша іздеу",
+      "placeholder": "Тауарды немесе жеткізушіні табу"
+    },
+    "draft": {
+      "button": "Сатып алу · {count} поз."
+    },
     "account": {
+      "menu": "Аккаунт мәзірі",
+      "open": "{name}: аккаунт мәзірі",
+      "profile": "Профиль",
+      "security": "Кіру және қауіпсіздік",
+      "language": "Интерфейс тілі",
+      "logout": "Шығу",
       "logoutFailed": "Шығу мүмкін болмады"
+    },
+    "roles": {
+      "cafeOwner": "Кафе иесі",
+      "cafePurchaser": "Сатып алушы",
+      "cafeAnalyst": "Кафе талдаушысы",
+      "supplierOwner": "Иесі · жеткізуші",
+      "supplierCatalogManager": "Каталог менеджері",
+      "operator": "OptiBuy операторы"
+    },
+    "demo": {
+      "roleSwitch": "Макет: былай қарау",
+      "notice": "Макет. Барлық тауарлар, бағалар, жеткізушілер мен адамдар — демонстрациялық; бұл нақты ұсыныстар да, нарық деректері де емес."
+    },
+    "more": {
+      "title": "Тағы",
+      "sections": "Бөлімдер",
+      "account": "Аккаунт"
     }
   }
 }

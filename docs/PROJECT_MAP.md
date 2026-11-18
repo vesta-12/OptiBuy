@@ -40,6 +40,8 @@
 | `docs/development/BACKEND_ROADMAP.md`, `BACKEND_DECISIONS_PENDING.md`, `tasks/` | Статусы всех задач плана, статусы решений `A-`, `G-`, `K-`, `D-`, `OPEN-`, чек-листы задач |
 | `docs/DEMO_SCRIPT.md`, `docs/demo/price-list-sample.csv`, `scripts/demo-setup.sh` | **Q-02, показ 22.11:** сценарий на 10–15 минут (кафе, поставщик, оператор), честный список ограничений, синтетический прайс для шага оператора, скрипт аккаунтов для показа (идемпотентный, случайные пароли в `scripts/.demo-credentials`, в git не попадают). |
 | `backend/.../catalog/demo/DemoAccounts.java`, `DemoAccountsTests` | **Q-03:** аккаунты хостируемого стенда (Render без shell/SQL) из `DEMO_ACCOUNTS_PASSWORD`, только профиль `demo`: кафе, поставщик (опубликован, с предложениями), оператор; идемпотентно, смена пароля перехэширует. `demo-setup.sh` остаётся для локального стенда. |
+| `frontend/server/utils/cold-start.ts`, `app/utils/service-starting.ts`, `app/components/domain/OServiceStarting.vue` | **Q-05…Q-07:** ожидание спящего бэкенда на бесплатном Render — прокси повторяет безопасные запросы до 20 с, SSR не ждёт, браузер будит бэкенд (`NUXT_PUBLIC_BACKEND_WAKE_URL`) и показывает экран «Сервис запускается» с таймером |
+| Стенд показа | https://optibuy-frontend.onrender.com — Render, снимок `main` в `ZxZxZ143/optibuy-demo` (там же `render.yaml`); аккаунты из `DEMO_ACCOUNTS_PASSWORD` (`Q-03`); сводка — `docs/development/MVP_7DAY_PLAN.md` §8 |
 | `docs/SKILLS_MAP.md`, `.claude/skills/` | Скиллы и процедуры |
 | `AGENTS.md`, `CLAUDE.md` | Правила для AI-агентов |
 

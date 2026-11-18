@@ -440,7 +440,7 @@ const sourceText = (source: { kind: string, label: string | null }): string => {
           </OCard>
           <ul
             v-else
-            class="flex flex-col gap-4"
+            class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
           >
             <li
               v-for="offer in offerItems"
@@ -449,6 +449,7 @@ const sourceText = (source: { kind: string, label: string | null }): string => {
               <OCatalogOffer
                 :offer="offer"
                 by="title"
+                class="h-full"
               />
             </li>
           </ul>

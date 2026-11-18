@@ -100,6 +100,7 @@ class CatalogOffersApiTests extends CatalogApiTestSupport {
                 where id = ?""", offer);
 
         get("/offers/" + offer).andExpect(status().isOk())
+                .andExpect(jsonPath("$.imageUrl").value(nullValue()))
                 .andExpect(jsonPath("$.productId").value(product.toString()))
                 .andExpect(jsonPath("$.brand").value("Алатау"))
                 .andExpect(jsonPath("$.attributes[0].name").value("Жирность"))
@@ -117,6 +118,10 @@ class CatalogOffersApiTests extends CatalogApiTestSupport {
                 .andExpect(jsonPath("$.supplier.id").value(supplier.toString()))
                 .andExpect(jsonPath("$.supplier.isMySupplier").value(false))
                 .andExpect(jsonPath("$.supplier.isPrivateRecord").value(false));
+
+        // the picture of the offer is the picture of its product
+        jdbc.update("update product set image_url = '/media/products/milk.jpg' where id = ?", product);
+        get("/offers/" + offer).andExpect(jsonPath("$.imageUrl").value("/media/products/milk.jpg"));
 
         ApiClient kazakh = owner.client().copyOfSession().withHeader("Accept-Language", "kk");
         kazakh.get(catalogUrl(org, "/offers/" + offer)).andExpect(jsonPath("$.attributes[0].name").value("Майлылығы"));

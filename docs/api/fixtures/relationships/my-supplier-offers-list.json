@@ -18,6 +18,7 @@
         "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
         "title": "Молоко 3,2 % 1 л, ящик 12 шт",
         "brand": null,
+        "imageUrl": null,
         "attributes": [
           {
             "key": "fat",
@@ -80,6 +81,7 @@
         "productId": null,
         "title": "Помидоры тепличные, ящик 6 кг",
         "brand": null,
+        "imageUrl": null,
         "attributes": [],
         "match": null,
         "pack": {

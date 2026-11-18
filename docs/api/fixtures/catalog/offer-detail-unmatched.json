@@ -15,6 +15,7 @@
     },
     "productId": null,
     "brand": null,
+    "imageUrl": null,
     "attributes": [],
     "match": null,
     "pack": {

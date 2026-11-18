@@ -66,6 +66,8 @@ export type Offer = {
   productId: Uuid | null
   title: string
   brand: string | null
+  /** Image of the catalog product; null without a product or a picture. */
+  imageUrl: string | null
   attributes: AttributeValue[]
   match: { status: OfferMatchStatus, differences: MatchDifference[] } | null
   pack: OfferPackSpec

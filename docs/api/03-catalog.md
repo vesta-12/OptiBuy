@@ -31,6 +31,7 @@ type Offer = {
   productId: Uuid | null                   // null — предложение ещё не сопоставлено с товаром каталога
   title: string                            // как называет поставщик
   brand: string | null
+  imageUrl: string | null                 // изображение товара каталога; null — предложение не сопоставлено с товаром или у товара нет изображения
   attributes: AttributeValue[]
   match: { status: MatchStatus; differences: MatchDifference[] } | null   // относительно товара каталога
   pack: PackSpec

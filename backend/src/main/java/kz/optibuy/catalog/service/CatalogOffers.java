@@ -68,7 +68,7 @@ public class CatalogOffers {
 
     /** {@code Offer} of {@code docs/api/03-catalog.md}. */
     public record OfferView(UUID id, SupplierRef supplier, UUID productId, String title, String brand,
-            List<AttributeValue> attributes, Match match, PackSpec pack, Price price, UnitPrice unitPrice,
+            String imageUrl, List<AttributeValue> attributes, Match match, PackSpec pack, Price price, UnitPrice unitPrice,
             String priceStatus, Instant priceUpdatedAt, LocalDate priceValidUntil, String availability,
             Instant availabilityUpdatedAt, Tri zoneCoverage, String visibility, DataSource source, boolean isDemo) {
     }
@@ -208,7 +208,7 @@ public class CatalogOffers {
     private OfferView view(OfferRow row, SupplierRef supplier, CategoryRef category, Tri coverage, LocalDate today,
             Locale language) {
         return new OfferView(row.id(), supplier, row.productId(), row.title(), row.brand(),
-                attributeLabels.of(storedAttributes(row.attributesJson()), category, language), match(row), row.pack(),
+                row.imageUrl(), attributeLabels.of(storedAttributes(row.attributesJson()), category, language), match(row), row.pack(),
                 row.price(), unitPrice(row), priceStatus(row, today), row.priceUpdatedAt(), row.priceValidUntil(),
                 row.availability(), row.availabilityUpdatedAt(), coverage, row.visibility(), row.source(), row.demo());
     }

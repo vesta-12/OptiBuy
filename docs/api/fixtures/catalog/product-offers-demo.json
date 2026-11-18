@@ -17,6 +17,7 @@
         },
         "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
         "brand": null,
+        "imageUrl": null,
         "attributes": [
           {
             "key": "fat_percent",

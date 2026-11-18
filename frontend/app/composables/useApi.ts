@@ -24,8 +24,9 @@ const readCookie = (name: string): string | null => {
 }
 
 export const useApi = () => {
-  // On the server, forward the incoming cookies and the language so SSR requests act as the same user.
-  const requestHeaders = import.meta.server ? useRequestHeaders(['cookie']) : {}
+  // On the server, forward the incoming cookies and the language so SSR requests act as the same user;
+  // x-optibuy-no-wait: the proxy answers at once when the backend is starting (Q-06: SSR never waits).
+  const requestHeaders = import.meta.server ? { ...useRequestHeaders(['cookie']), 'x-optibuy-no-wait': '1' } : {}
   const { $i18n } = useNuxtApp()
 
   const refreshCsrf = async (): Promise<string | null> => {

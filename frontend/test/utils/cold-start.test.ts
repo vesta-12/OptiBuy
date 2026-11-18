@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { coldStartFetch, serviceStarting } from '../../server/utils/cold-start'
+import { coldStartFetch, DEFAULT_API_COLD_START_WAIT_MS, NO_WAIT_HEADER, serviceStarting, wantsNoWait } from '../../server/utils/cold-start'
 
 const gateway = (status = 502) => new Response('Bad Gateway', { status, headers: { 'content-type': 'text/html' } })
 const ok = () => new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } })
@@ -89,6 +89,36 @@ describe('api proxy cold start (Q-05)', () => {
     const response = await coldStartFetch(base, { method: 'GET', waitMs: 20_000, onGiveUp: giveUp, ...t })('http://b/x')
     expect(await response.text()).toBe('gave up')
     expect(t.pauses.reduce((a, b) => a + b, 0)).toBe(20_000)
+  })
+
+  it('holds a browser request for 20 s by default', () => {
+    expect(DEFAULT_API_COLD_START_WAIT_MS).toBe(20_000)
+  })
+
+  it('SSR (no-wait) makes one attempt and gives up at once on a gateway answer or a refused connection', async () => {
+    const t = clock()
+    const gate = script([() => gateway(503), ok])
+    const response = await coldStartFetch(gate.base, { method: 'GET', waitMs: 20_000, noWait: true, onGiveUp: giveUp, ...t })('http://b/x')
+    expect(await response.text()).toBe('gave up')
+    expect(gate.calls()).toBe(1)
+    const down = script([failRefused, ok])
+    expect(await (await coldStartFetch(down.base, { method: 'GET', waitMs: 20_000, noWait: true, onGiveUp: giveUp, ...t })('http://b/x')).text()).toBe('gave up')
+    expect(down.calls()).toBe(1)
+    expect(t.pauses).toEqual([])
+  })
+
+  it('no-wait passes a real answer and an unrelated error through', async () => {
+    const t = clock()
+    const good = script([ok])
+    expect((await coldStartFetch(good.base, { method: 'GET', waitMs: 20_000, noWait: true, onGiveUp: giveUp, ...t })('http://b/x')).status).toBe(200)
+    const lost = script([failReset])
+    await expect(coldStartFetch(lost.base, { method: 'POST', waitMs: 20_000, noWait: true, onGiveUp: giveUp, ...t })('http://b/x')).rejects.toThrow()
+  })
+
+  it('the no-wait header is honoured only as exactly "1" and does nothing else', () => {
+    expect(NO_WAIT_HEADER).toBe('x-optibuy-no-wait')
+    expect(wantsNoWait('1')).toBe(true)
+    for (const value of [undefined, '', '0', 'true', 'yes', '1 ', ['1']]) expect(wantsNoWait(value as string | undefined)).toBe(false)
   })
 
   it('does nothing when the wait is 0', async () => {

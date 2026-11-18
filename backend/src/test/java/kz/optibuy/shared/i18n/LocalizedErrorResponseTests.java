@@ -283,13 +283,13 @@ class LocalizedErrorResponseTests extends IntegrationTestSupport {
                 .andExpect(header().string("Content-Language", language));
     }
 
-    /** This key has no Kazakh text yet: the answer is in Russian, and the header says it is. */
+    /** The Kazakh text of a key is answered in Kazakh (the fallback to Russian is covered by ApiMessagesTests). */
     @Test
-    void aMissingKazakhTextIsAnsweredInRussianAndMarkedAsSuch() throws Exception {
+    void theKazakhIdempotencyTextIsAnsweredInKazakh() throws Exception {
         probe("kk", "/idempotency")
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.detail").value("Этот Idempotency-Key уже использован с другим запросом"))
-                .andExpect(header().string("Content-Language", "ru"));
+                .andExpect(jsonPath("$.detail").value("Бұл Idempotency-Key басқа сұрауда бұрын қолданылған"))
+                .andExpect(header().string("Content-Language", "kk"));
     }
 
     @ParameterizedTest

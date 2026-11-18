@@ -34,6 +34,9 @@ public final class RouteRegistry {
     private static final String CARTS = ORGANIZATION + "/carts"; // M-05 carts
     private static final String CART = CARTS + "/{cartId}"; // M-05 carts
     private static final String CALCULATIONS = CART + "/calculations"; // M-08 calculations
+    private static final String PURCHASES = ORGANIZATION + "/purchases"; // M-09 purchases
+    private static final String PURCHASE = PURCHASES + "/{purchaseId}"; // M-09 purchases
+    private static final String SUB_ORDER = PURCHASE + "/sub-orders/{subOrderId}"; // M-09 purchases
 
     public static final List<RouteEntry> ALL = List.of(
             // ------------------------------------------------------------ public
@@ -270,7 +273,43 @@ public final class RouteRegistry {
                     }),
             RouteEntry.organization(GET, CALCULATIONS + "/{calculationId}", Permission.PURCHASES_READ, 200,
                     w -> RouteRequest.of("/api/organizations/" + w.organization + "/carts/" + w.calculableCart() + "/calculations/"
-                            + w.calculation())));
+                            + w.calculation())),
+
+            // ------------------------------------------------------------ M-09 checkout, purchases, requests to suppliers
+            // The ids of a purchase and of a sub-order are the café's own: another café reaches neither (404 through its own path).
+            RouteEntry.organization(POST, CART + "/checkout", Permission.PURCHASES_EDIT, 201,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/carts/" + w.purchasableCart() + "/checkout",
+                            w.checkoutBody())).idempotent(),
+            RouteEntry.organization(GET, PURCHASES, Permission.PURCHASES_READ, 200,
+                    w -> {
+                        w.purchase();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/purchases?page=0&size=20&sort=createdAt,desc");
+                    }),
+            RouteEntry.organization(GET, PURCHASE, Permission.PURCHASES_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/purchases/" + w.purchase())),
+            RouteEntry.organization(PUT, SUB_ORDER + "/request-text", Permission.PURCHASES_EDIT, 200,
+                    w -> {
+                        UUID sub = w.subOrder();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/purchases/" + w.purchase() + "/sub-orders/"
+                                + sub + "/request-text", Map.of("text", "Свой текст запроса " + UUID.randomUUID(),
+                                "version", w.subOrderVersion(sub)));
+                    }),
+            RouteEntry.organization(POST, SUB_ORDER + "/request-text/reset", Permission.PURCHASES_EDIT, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/purchases/" + w.purchase() + "/sub-orders/"
+                            + w.subOrder() + "/request-text/reset")),
+            RouteEntry.organization(POST, SUB_ORDER + "/marks", Permission.PURCHASES_EDIT, 200,
+                    w -> {
+                        UUID sub = w.subOrder();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/purchases/" + w.purchase() + "/sub-orders/"
+                                + sub + "/marks", Map.of("type", "SENT", "version", w.subOrderVersion(sub)));
+                    }),
+            RouteEntry.organization(POST, PURCHASE + "/revise", Permission.PURCHASES_EDIT, 201,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/purchases/" + w.purchase() + "/revise")),
+            RouteEntry.organization(POST, PURCHASE + "/repeat", Permission.PURCHASES_EDIT, 201,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/purchases/" + w.purchase() + "/repeat")),
+            RouteEntry.organization(GET, CART + "/items/{itemId}/request-text", Permission.PURCHASES_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/carts/" + w.purchasableCart() + "/items/"
+                            + w.purchasableItem() + "/request-text?supplierId=" + w.catalogSupplier())));
 
     private RouteRegistry() {
     }

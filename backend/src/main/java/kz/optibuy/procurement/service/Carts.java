@@ -162,7 +162,16 @@ public class Carts {
                 found.getContent().stream().map(Cart::getCreatedBy).collect(java.util.stream.Collectors.toSet()));
         return found.map(cart -> new Summary(cart.getId(), cart.getTitle(), branchView(branches.get(cart.getBranchId())),
                 cart.getStatus(), cart.getUpdatedAt(), new UserView(cart.getCreatedBy(), names.getOrDefault(cart.getCreatedBy(), "")),
-                counts.getOrDefault(cart.getId(), 0L), 0L));
+                counts.getOrDefault(cart.getId(), 0L), openItems(cart)));
+    }
+
+    /** M-09: the items the newest calculation left open; a stale calculation says nothing about the need as it is now. */
+    private long openItems(Cart cart) {
+        CalculationReader.Shown shown = calculations.of(cart);
+        if (shown.latest() == null || shown.latest().stale()) {
+            return 0L;
+        }
+        return shown.items().values().stream().filter(state -> state.coverage() == Coverage.OPEN).count();
     }
 
     @Transactional(readOnly = true)

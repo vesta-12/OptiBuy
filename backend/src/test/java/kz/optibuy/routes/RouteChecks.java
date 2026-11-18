@@ -199,7 +199,12 @@ public final class RouteChecks {
             new RouteKey(org.springframework.http.HttpMethod.PATCH, "/api/organizations/{organizationId}/carts/{cartId}/items/{itemId}"),
             new RouteKey(org.springframework.http.HttpMethod.DELETE, "/api/organizations/{organizationId}/carts/{cartId}/items/{itemId}"),
             // M-08: a calculation is looked up by its id inside its need
-            new RouteKey(org.springframework.http.HttpMethod.GET, "/api/organizations/{organizationId}/carts/{cartId}/calculations/{calculationId}"));
+            new RouteKey(org.springframework.http.HttpMethod.GET, "/api/organizations/{organizationId}/carts/{cartId}/calculations/{calculationId}"),
+            // M-09: a sub-order is looked up through its purchase, an item through its need
+            new RouteKey(org.springframework.http.HttpMethod.PUT, "/api/organizations/{organizationId}/purchases/{purchaseId}/sub-orders/{subOrderId}/request-text"),
+            new RouteKey(org.springframework.http.HttpMethod.POST, "/api/organizations/{organizationId}/purchases/{purchaseId}/sub-orders/{subOrderId}/request-text/reset"),
+            new RouteKey(org.springframework.http.HttpMethod.POST, "/api/organizations/{organizationId}/purchases/{purchaseId}/sub-orders/{subOrderId}/marks"),
+            new RouteKey(org.springframework.http.HttpMethod.GET, "/api/organizations/{organizationId}/carts/{cartId}/items/{itemId}/request-text"));
 
     static boolean checksInnerObject(RouteEntry entry) {
         return INNER_OBJECT_CHECKED.contains(entry.key());

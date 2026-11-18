@@ -172,7 +172,7 @@ type Organization = {
 ```
 | Метод и путь | Тело → ответ | Право | Статус |
 |---|---|---|---|
-| `POST /api/organizations` | `{name}` → `201 Organization`; тип берётся из `accountType` | вход | изменение (`type` больше не передаётся) |
+| `POST /api/organizations` | `{name, type}` → `201 Organization`; **временно (D-27, Q-01)** `type` (`CAFE` / `SUPPLIER`) передаётся явно: регистрация пока не принимает `accountType` и в `Me` его нет. Целевое поведение — тип из `accountType`, `type` в теле не передаётся | вход | изменение (временно: `type` передаётся) |
 | `GET /api/organizations` | → `Page<Organization>`; сортировка `name`, `createdAt`, `joinedAt` | вход | есть |
 | `GET /api/organizations/{orgId}` | → `Organization` | `ORGANIZATION_READ` | есть |
 | `PATCH /api/organizations/{orgId}` | `{name?, legalName?, bin?, legalAddress?, contactEmail?, contactPhone?, version}` → `Organization` | `ORGANIZATION_UPDATE` | изменение |

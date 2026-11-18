@@ -111,14 +111,14 @@ public class DemoDataLoader implements ApplicationRunner {
                     "Заказ до 16:00 — доставка на следующий день. Демо-условия.",
                     "Сағат 16:00-ге дейін тапсырыс берсеңіз, келесі күні жеткізеді. Демо шарттар.",
                     everywhere("FIXED", 2500, null, null, 1, "{MON,TUE,WED,THU,FRI,SAT}", "16:00", 0, 1, 2, 3, 4, 5, 6, 7)),
-            // free from a threshold, some districts are not served, no minimum order
+            // free from a threshold, one district is not served, no minimum order
             new DemoSupplier("DEMO · ОптТорг Алматы", "ТОО «ОптТорг Алматы (демо)»",
                     "Бакалея, масла и соусы оптом. Вымышленный поставщик для демонстрации.",
                     "Көтерме бакалея, майлар мен тұздықтар. Көрсету үшін ойдан шығарылған жеткізуші.",
                     List.of("demo-grocery", "demo-oils", "demo-drinks"), "opt-torg.csv", "NONE", null, "UNKNOWN",
                     "Бесплатно от суммы заказа, ниже — платная доставка. Демо-условия.",
                     "Тапсырыс сомасынан бастап тегін, одан төмен — ақылы жеткізу. Демо шарттар.",
-                    everywhere("FREE_FROM", null, 30000, 3000, 2, "{TUE,THU,SAT}", "15:00", 0, 1, 2, 3, 5, 6)),
+                    everywhere("FREE_FROM", null, 30000, 3000, 2, "{TUE,THU,SAT}", "15:00", 0, 1, 2, 3, 5, 6, 7)),
             // delivery by agreement, the minimum order is not known; the price lists are in small packs (ml and g)
             new DemoSupplier("DEMO · Гастро Сервис", "ТОО «Гастро Сервис (демо)»",
                     "Соусы, масла и напитки в малой фасовке. Вымышленный поставщик для демонстрации.",
@@ -126,7 +126,7 @@ public class DemoDataLoader implements ApplicationRunner {
                     List.of("demo-oils", "demo-drinks", "demo-dairy", "demo-grocery"), "gastro-service.csv", "UNKNOWN", null,
                     "UNKNOWN", "Условия доставки согласуются с менеджером. Демо-условия.",
                     "Жеткізу шарттары менеджермен келісіледі. Демо шарттар.",
-                    everywhere("BY_AGREEMENT", null, null, null, null, null, null, 1, 2, 3, 5, 6)),
+                    everywhere("BY_AGREEMENT", null, null, null, null, null, null, 1, 2, 3, 4, 5, 6)),
             // delivery cost not known, a big minimum order
             new DemoSupplier("DEMO · Мясной двор", "ИП «Мясной двор (демо)»",
                     "Мясо, птица и яйца. Вымышленный поставщик для демонстрации.",
@@ -135,7 +135,7 @@ public class DemoDataLoader implements ApplicationRunner {
                     "Стоимость доставки не указана поставщиком. Демо-условия.",
                     "Жеткізу құнын жеткізуші көрсетпеген. Демо шарттар.",
                     everywhere("UNKNOWN", null, null, null, 1, null, null, 0, 1, 2, 3, 4, 5, 6, 7)),
-            // a fixed fee in four districts, free from a threshold in two, the rest not served
+            // a fixed fee in four districts, free from a threshold in four
             new DemoSupplier("DEMO · Универсам Опт", "ТОО «Универсам Опт (демо)»",
                     "Широкий ассортимент для кафе. Вымышленный поставщик для демонстрации.",
                     "Кафелерге арналған кең ассортимент. Көрсету үшін ойдан шығарылған жеткізуші.",
@@ -143,7 +143,7 @@ public class DemoDataLoader implements ApplicationRunner {
                     "universam-opt.csv", "AMOUNT", 20000, "NO", "Доставка ежедневно. Демо-условия.",
                     "Күн сайын жеткізеді. Демо шарттар.",
                     concat(everywhere("FIXED", 1500, null, null, 0, "{MON,TUE,WED,THU,FRI,SAT,SUN}", "12:00", 1, 2, 3, 5),
-                            everywhere("FREE_FROM", null, 40000, 4000, 1, "{MON,WED,FRI}", "18:00", 4, 6))));
+                            everywhere("FREE_FROM", null, 40000, 4000, 1, "{MON,WED,FRI}", "18:00", 0, 4, 6, 7))));
 
     private static List<ZoneTerms> concat(List<ZoneTerms> first, List<ZoneTerms> second) {
         List<ZoneTerms> all = new ArrayList<>(first);
@@ -173,6 +173,7 @@ public class DemoDataLoader implements ApplicationRunner {
      */
     public int load() {
         UUID operator = ensureBase();
+        topUpZoneCoverage();
         int imported = 0;
         for (UUID supplierId : jdbc.queryForList("select id from supplier where is_demo order by name", Map.<String, Object>of(), UUID.class)) {
             String name = jdbc.queryForObject("select name from supplier where id = :id", Map.of("id", supplierId), String.class);
@@ -287,11 +288,12 @@ public class DemoDataLoader implements ApplicationRunner {
         Timestamp stamp = Timestamp.from(now);
         jdbc.update("""
                 insert into supplier (id, name, legal_name, description_ru, description_kk, verification_status, published_at,
-                    source_kind, source_label, is_demo, created_at, updated_at, version)
-                values (:id, :name, :legal, :ru, :kk, 'VERIFIED', :now, 'DEMO', :label, true, :now, :now, 0)""",
+                    source_kind, source_label, is_demo, contacts, created_at, updated_at, version)
+                values (:id, :name, :legal, :ru, :kk, 'VERIFIED', :now, 'DEMO', :label, true, cast(:contacts as jsonb), :now, :now, 0)""",
                 new MapSqlParameterSource("id", id).addValue("name", supplier.name()).addValue("legal", supplier.legalName())
                         .addValue("ru", supplier.descriptionRu()).addValue("kk", supplier.descriptionKk())
-                        .addValue("label", SOURCE_LABEL).addValue("now", stamp));
+                        .addValue("label", SOURCE_LABEL).addValue("now", stamp)
+                        .addValue("contacts", contactsJson(SUPPLIERS.indexOf(supplier) + 1)));
         for (String slug : supplier.categories()) {
             jdbc.update("insert into supplier_category (supplier_id, category_id) values (:supplier, :category)",
                     Map.of("supplier", id, "category", categories.get(slug)));
@@ -305,17 +307,65 @@ public class DemoDataLoader implements ApplicationRunner {
                         .addValue("includes", supplier.minimumIncludesDelivery()).addValue("ru", supplier.notesRu())
                         .addValue("kk", supplier.notesKk()).addValue("label", SOURCE_LABEL).addValue("now", stamp));
         for (ZoneTerms zone : supplier.zones()) {
-            boolean money = zone.cost() != null || zone.threshold() != null;
-            jdbc.update("""
-                    insert into delivery_zone_terms (id, supplier_id, zone_id, cost_kind, cost_amount, threshold_amount,
-                        otherwise_amount, currency, lead_time_days, delivery_days, cutoff_time)
-                    values (:id, :supplier, :zone, :kind, :cost, :threshold, :otherwise, :currency, :lead,
-                        cast(:days as varchar(3)[]), cast(:cutoff as time))""",
-                    new MapSqlParameterSource("id", UUID.randomUUID()).addValue("supplier", id).addValue("zone", zones.get(zone.district()))
-                            .addValue("kind", zone.kind()).addValue("cost", zone.cost()).addValue("threshold", zone.threshold())
-                            .addValue("otherwise", zone.otherwise()).addValue("currency", money ? "KZT" : null)
-                            .addValue("lead", zone.leadDays()).addValue("days", zone.days()).addValue("cutoff", zone.cutoff()));
+            insertZoneTerms(id, zones.get(zone.district()), zone);
         }
+    }
+
+    /** Obviously fake channels (example domain, numbers of the form +7700000000N), so that a demo shows the request links. */
+    private static String contactsJson(int n) {
+        return "[{\"kind\":\"WHATSAPP\",\"value\":\"+7700000000" + n + "\",\"label\":\"WhatsApp (демо)\",\"preferred\":true},"
+                + "{\"kind\":\"EMAIL\",\"value\":\"orders@demo-supplier-" + n + ".example\",\"label\":\"Почта (демо)\",\"preferred\":false},"
+                + "{\"kind\":\"TELEGRAM\",\"value\":\"@optibuy_demo_" + n + "\",\"label\":\"Telegram (демо)\",\"preferred\":false}]";
+    }
+
+    private void insertZoneTerms(UUID supplierId, UUID zoneId, ZoneTerms zone) {
+        boolean money = zone.cost() != null || zone.threshold() != null;
+        jdbc.update("""
+                insert into delivery_zone_terms (id, supplier_id, zone_id, cost_kind, cost_amount, threshold_amount,
+                    otherwise_amount, currency, lead_time_days, delivery_days, cutoff_time)
+                values (:id, :supplier, :zone, :kind, :cost, :threshold, :otherwise, :currency, :lead,
+                    cast(:days as varchar(3)[]), cast(:cutoff as time))""",
+                new MapSqlParameterSource("id", UUID.randomUUID()).addValue("supplier", supplierId).addValue("zone", zoneId)
+                        .addValue("kind", zone.kind()).addValue("cost", zone.cost()).addValue("threshold", zone.threshold())
+                        .addValue("otherwise", zone.otherwise()).addValue("currency", money ? "KZT" : null)
+                        .addValue("lead", zone.leadDays()).addValue("days", zone.days()).addValue("cutoff", zone.cutoff()));
+    }
+
+    /**
+     * Q-01: a base made before the coverage was widened (at least 3 of the 5 suppliers serve every district) gets the zones
+     * it lacks. A zone a supplier already has a row for is never touched, so this does nothing on a base that is complete.
+     */
+    private void topUpZoneCoverage() {
+        transaction.executeWithoutResult(status -> {
+            Map<Integer, UUID> zones = new LinkedHashMap<>();
+            for (int i = 0; i < DISTRICTS_RU.size(); i++) {
+                List<UUID> found = jdbc.queryForList("select id from delivery_zone where city = 'ALMATY' and name_ru = :ru",
+                        Map.of("ru", DISTRICTS_RU.get(i)), UUID.class);
+                if (!found.isEmpty()) {
+                    zones.put(i, found.getFirst());
+                }
+            }
+            for (DemoSupplier demo : SUPPLIERS) {
+                // a base made before the demo had contacts gets them; contacts that someone filled in are left alone
+                jdbc.update("update supplier set contacts = cast(:contacts as jsonb) where is_demo and name = :name and contacts = '[]'::jsonb",
+                        Map.of("contacts", contactsJson(SUPPLIERS.indexOf(demo) + 1), "name", demo.name()));
+                List<UUID> ids = jdbc.queryForList("select id from supplier where is_demo and name = :name",
+                        Map.of("name", demo.name()), UUID.class);
+                if (ids.isEmpty()) {
+                    continue;
+                }
+                for (ZoneTerms zone : demo.zones()) {
+                    UUID zoneId = zones.get(zone.district());
+                    boolean has = zoneId == null || Boolean.TRUE.equals(jdbc.queryForObject(
+                            "select exists(select 1 from delivery_zone_terms where supplier_id = :supplier and zone_id = :zone)",
+                            Map.of("supplier", ids.getFirst(), "zone", zoneId), Boolean.class));
+                    if (!has) {
+                        insertZoneTerms(ids.getFirst(), zoneId, zone);
+                        log.info("Demo data: {} now serves {}", demo.name(), DISTRICTS_RU.get(zone.district()));
+                    }
+                }
+            }
+        });
     }
 
     // ------------------------------------------------------------------------------------------------- the offers

@@ -88,9 +88,9 @@ public final class RowEvaluator {
         return switch (issue.code()) {
             case PRICE_MISSING -> acknowledged ? Severity.WARNING : Severity.ERROR;
             case PRICE_NOT_NUMBER, PACK_UNPARSED, UNIT_UNKNOWN, CATEGORY_UNKNOWN -> Severity.ERROR;
-            // with an argument the basis cannot apply to the pack at all; without one it is only not said, and a person may accept the default
-            case PRICE_BASIS_AMBIGUOUS -> issue.argument() != null || parsed.pack() == null || parsed.price() == null
-                    ? Severity.ERROR : Severity.WARNING;
+            // Q-01: a basis that is not said is never accepted by an acknowledgement (a box price must not turn into a piece
+            // price by a guess): the row stays an error until a person sets price.per explicitly with PATCH, which ends the note
+            case PRICE_BASIS_AMBIGUOUS -> Severity.ERROR;
             case VALUE_SUSPICIOUS -> suspiciousIsError(issue, parsed) ? Severity.ERROR : Severity.WARNING;
             case DUPLICATE_ROW, MATCH_UNCERTAIN -> Severity.WARNING;
         };

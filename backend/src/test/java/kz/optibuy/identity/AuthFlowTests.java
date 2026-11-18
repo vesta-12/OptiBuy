@@ -72,8 +72,11 @@ class AuthFlowTests extends IntegrationTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.memberships.length()").value(1))
                 .andExpect(jsonPath("$.memberships[0].organizationId").value(organizationId.toString()))
-                .andExpect(jsonPath("$.memberships[0].organizationName").value("Cafe Aroma"))
                 .andExpect(jsonPath("$.memberships[0].organizationType").value("CAFE"))
+                .andExpect(jsonPath("$.memberships[0].organizationName").value("Cafe Aroma"))
+                .andExpect(jsonPath("$.memberships[0].membershipId").isNotEmpty())
+                .andExpect(jsonPath("$.memberships[0].permissions").value(org.hamcrest.Matchers.hasItems("ORGANIZATION_READ", "BRANCHES_MANAGE", "CATALOG_READ", "PURCHASES_EDIT")))
+                .andExpect(jsonPath("$.memberships[0].permissions").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("CATALOG_MANAGE"))))
                 .andExpect(jsonPath("$.memberships[0].role").value("OWNER"));
     }
 

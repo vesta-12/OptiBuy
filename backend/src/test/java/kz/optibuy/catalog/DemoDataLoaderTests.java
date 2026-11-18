@@ -13,6 +13,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
 import org.springframework.test.context.ActiveProfiles;
 
 import com.jayway.jsonpath.JsonPath;
@@ -34,6 +35,8 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
 
     @AfterAll
     void removeTheDemoBase() {
+        // the Q-01 test puts demo products into needs of its own
+        jdbc.update("delete from cart_item where product_id in (select id from product where is_demo)");
         jdbc.update("delete from offer where supplier_id in (select id from supplier where name like 'DEMO · %')");
         jdbc.update("delete from price_import_row where price_import_id in (select id from price_import where supplier_id in "
                 + "(select id from supplier where is_demo))");
@@ -44,7 +47,8 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
         jdbc.update("delete from supplier where is_demo");
         jdbc.update("delete from product where is_demo");
         jdbc.update("delete from category where slug like 'demo-%'");
-        jdbc.update("delete from delivery_zone where name_ru like '%район' and city = 'ALMATY' and name_ru in "
+        jdbc.update("delete from delivery_zone where name_ru like '%район' and city = 'ALMATY' "
+                + "and not exists (select 1 from branch where delivery_zone_id = delivery_zone.id) and name_ru in "
                 + "('Алатауский район', 'Алмалинский район', 'Ауэзовский район', 'Бостандыкский район', 'Жетысуский район', "
                 + "'Медеуский район', 'Наурызбайский район', 'Турксибский район')");
         jdbc.update("delete from staff_member where user_id in (select id from user_account where email = ?)",
@@ -172,5 +176,88 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
         assertThat(sources).allMatch("DEMO"::equals);
         List<Boolean> demo = JsonPath.read(offers, "$.items[*].isDemo");
         assertThat(demo).allMatch(Boolean.TRUE::equals);
+    }
+
+    @Test
+    void everyDemoSupplierHasSyntheticContactsWithOnePreferredAndAnOldBaseGetsThem() {
+        assertThat(count("select count(*) from supplier where is_demo and jsonb_array_length(contacts) = 3 "
+                + "and contacts @> '[{\"kind\":\"WHATSAPP\",\"preferred\":true}]'::jsonb")).isEqualTo(5);
+        assertThat(count("select count(*) from supplier s where is_demo and exists (select 1 from jsonb_array_elements(contacts) c "
+                + "where c->>'kind' = 'EMAIL' and c->>'value' not like '%.example')")).isZero();
+
+        jdbc.update("update supplier set contacts = '[]'::jsonb where is_demo and name = 'DEMO · Мясной двор'");
+        assertThat(loader.load()).isZero();
+        assertThat(count("select jsonb_array_length(contacts) from supplier where is_demo and name = 'DEMO · Мясной двор'")).isEqualTo(3);
+    }
+
+    // ---------------------------------------------------------------------------------------------- Q-01: coverage
+
+    private static final List<String> DISTRICTS = List.of("Алатауский район", "Алмалинский район", "Ауэзовский район",
+            "Бостандыкский район", "Жетысуский район", "Медеуский район", "Наурызбайский район", "Турксибский район");
+
+    @Test
+    void everyDistrictIsServedByAtLeastThreeOfTheFiveSuppliers() {
+        for (String district : DISTRICTS) {
+            int suppliers = count("select count(distinct t.supplier_id) from delivery_zone_terms t join supplier s on s.id = t.supplier_id "
+                    + "join delivery_zone z on z.id = t.zone_id where s.is_demo and z.city = 'ALMATY' and z.name_ru = ?", district);
+            assertThat(suppliers).as(district).isGreaterThanOrEqualTo(3);
+        }
+    }
+
+    @Test
+    void aBaseMadeBeforeTheCoverageWasWidenedGetsTheMissingZones() {
+        UUID supplier = jdbc.queryForObject("select id from supplier where is_demo and name = 'DEMO · Универсам Опт'", UUID.class);
+        UUID zone = jdbc.queryForObject("select id from delivery_zone where city = 'ALMATY' and name_ru = 'Турксибский район'", UUID.class);
+        assertThat(jdbc.update("delete from delivery_zone_terms where supplier_id = ? and zone_id = ?", supplier, zone)).isEqualTo(1);
+
+        assertThat(loader.load()).isZero();
+
+        assertThat(count("select count(*) from delivery_zone_terms where supplier_id = ? and zone_id = ?", supplier, zone)).isEqualTo(1);
+    }
+
+    /**
+     * Q-01: on the demo base a café in any district, with three common products, gets a variant with a known price of the goods.
+     * (Earlier a café in a district that few demo suppliers served got a partial answer with ZONE_NOT_COVERED.) The amounts are
+     * whole packs, so that nothing is left open by the rule against extra volume.
+     */
+    @Test
+    void aCafeInAnyDemoDistrictWithThreeCommonProductsGetsAVariantWithKnownGoods() throws Exception {
+        for (String district : DISTRICTS) {
+            TestUser cafe = registerAndLogin("demo-zone");
+            UUID org = createOrganization(cafe, "Cafe", "CAFE");
+            UUID zone = jdbc.queryForObject("select id from delivery_zone where city = 'ALMATY' and name_ru = ?", UUID.class, district);
+            String branch = JsonPath.read(body(cafe.client().post("/api/organizations/" + org + "/branches",
+                    Map.of("name", "Филиал", "address", Map.of("city", "ALMATY", "street", "ул. Абая", "building", "10"),
+                            "deliveryZoneId", zone)).andExpect(status().isCreated())), "$.id");
+
+            String cartsUrl = "/api/organizations/" + org + "/carts";
+            String cart = body(cafe.client().post(cartsUrl, Map.of("branchId", branch)).andExpect(status().isCreated()));
+            String cartId = JsonPath.read(cart, "$.id");
+            long version = ((Number) JsonPath.read(cart, "$.version")).longValue();
+            String constraints = body(cafe.client().send(HttpMethod.PUT, cartsUrl + "/" + cartId + "/constraints",
+                    Map.of("desiredDeliveryDate", "2099-01-01", "supplierMode", "ANY", "selectedSupplierIds", List.of(),
+                            "excludedSupplierIds", List.of(), "version", version)).andExpect(status().isOk()));
+            version = ((Number) JsonPath.read(constraints, "$.version")).longValue();
+            for (String[] wanted : new String[][] {{"Молоко 3,2 % 1 л", "12", "L"}, {"Сахар-песок 1 кг", "50", "KG"},
+                {"Масло подсолнечное рафинированное 1 л", "12", "L"}}) {
+                String found = body(cafe.client().get("/api/organizations/" + org + "/catalog/products?onlyWithOffers=true&q="
+                        + wanted[0]).andExpect(status().isOk()));
+                List<String> ids = JsonPath.read(found, "$.items[?(@.name=='" + wanted[0] + "')].id");
+                assertThat(ids).as(wanted[0]).hasSize(1);
+                String updated = body(cafe.client().post(cartsUrl + "/" + cartId + "/items", Map.of("kind", "CATALOG",
+                        "productId", ids.getFirst(), "quantity", Map.of("value", wanted[1], "unit", wanted[2]), "cartVersion", version))
+                        .andExpect(status().isCreated()));
+                version = ((Number) JsonPath.read(updated, "$.version")).longValue();
+            }
+
+            String calculation = body(cafe.client().post(cartsUrl + "/" + cartId + "/calculations", Map.of("cartVersion", version))
+                    .andExpect(status().isCreated()));
+            assertThat((String) JsonPath.read(calculation, "$.outcome")).as(district).isIn("COMPLETE", "PARTIAL");
+            List<Object> variants = JsonPath.read(calculation, "$.variants");
+            assertThat(variants).as(district).isNotEmpty();
+            assertThat(new java.math.BigDecimal((String) JsonPath.read(calculation, "$.variants[0].totals.goodsKnown.amount")))
+                    .as(district).isPositive();
+            assertThat((List<?>) JsonPath.read(calculation, "$.variants[0].uncoveredItemIds")).as(district).isEmpty();
+        }
     }
 }

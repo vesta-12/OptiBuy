@@ -592,6 +592,7 @@ class CartApiTests extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.totalElements").value(3))
                 .andExpect(jsonPath("$.items[0].id").value(older.toString()))
                 .andExpect(jsonPath("$.items[0].itemsCount").value(2))
+                .andExpect(jsonPath("$.items[0].version").isNumber())
                 .andExpect(jsonPath("$.items[0].openItemsCount").value(0))
                 .andExpect(jsonPath("$.items[0].branch.name").value("Филиал"))
                 .andExpect(jsonPath("$.items[0].createdBy.displayName").value("User cart-owner"))

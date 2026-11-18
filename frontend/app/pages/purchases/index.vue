@@ -1,194 +1,163 @@
 <script setup lang="ts">
-import { useDemoCart } from '~/mocks/cart'
-import { demoSuppliers } from '~/mocks/catalog'
-import {
-  DEMO_TODAY,
-  REQUEST_STATUS_ORDER,
-  startDraftFromPurchase,
-  toHistoryEntry,
-  usePurchases,
-  type DemoPurchase,
-} from '~/mocks/procurement'
-import { demoBranches, useDemoSession } from '~/mocks/session'
-import { useDemoViewState } from '~/mocks/state'
+import type { CartSummary } from '~/utils/api-types-procurement'
+import type { PurchaseSummary, SubOrderStatus } from '~/utils/api-types-purchases'
 import { pluralForm } from '~/utils/catalog-view'
 import { formatDate } from '~/utils/format'
+import { confirmedOf, REQUEST_STATUS_ORDER, toViewStatus } from '~/utils/purchase-model'
+import { toApiError } from '~/utils/api-client'
 
 /**
  * Закупки (C-12, C-04; F-HIS-01, F-HIS-03). One task: return to a draft or to a past purchase.
  * History keeps the offers and the totals of the moment of calculation; a new price list never
  * rewrites it. «Повторить» creates a NEW draft with the need only — old prices, confirmations
- * and the delivery date are not carried over.
- * MOCKUP: data comes from `~/mocks/procurement` and the demo draft in `~/mocks/cart`.
+ * and the delivery date are not carried over. Data: the real API (`GET …/purchases`, `GET …/carts`).
  */
 definePageMeta({ layout: 'cafe' })
 
 const { t } = useI18n()
 useHead({ title: () => t('purchasePages.list.title') })
 
-const route = useRoute()
-const router = useRouter()
-const { toast } = useToast()
-const session = useDemoSession()
-const viewState = useDemoViewState()
-const cartApi = useDemoCart()
-const { cart } = cartApi
-const { purchases } = usePurchases()
+const session = useSession()
+const branchStore = useBranches()
+const procurement = useProcurementApi()
+const carts = useCarts()
+const { handle } = useErrorHandling()
+const { repeat, busy: repeating } = useRepeatPurchase()
+const history = usePurchases()
 
 const canEdit = computed(() => session.can('PURCHASES_EDIT'))
 
 /* ---------------------------------------------------------------- filters */
 
+const ALL = 'all'
 const tab = ref('drafts')
-const branchId = ref<string | null>('all')
-const supplierId = ref<string | null>('all')
-const statusFilter = ref<string | null>('all')
-const period = ref<string | null>('all')
+
+const suppliers = ref<{ id: string, name: string }[]>([])
+
+onMounted(() => {
+  branchStore.load().catch(error => handle(error))
+  procurement.listSuppliers()
+    .then((page) => {
+      suppliers.value = page.items.map(item => ({ id: item.supplier.id, name: item.supplier.name }))
+    })
+    .catch(() => {
+      suppliers.value = []
+    })
+  carts.load(true).catch(error => handle(error))
+})
 
 const branchOptions = computed(() => [
-  { value: 'all', label: t('purchasePages.list.filters.branchAll') },
-  ...demoBranches.map(branch => ({ value: branch.id, label: branch.name })),
+  { value: ALL, label: t('purchasePages.list.filters.branchAll') },
+  ...branchStore.active.value.map(branch => ({ value: branch.id, label: branch.name })),
 ])
 const supplierOptions = computed(() => [
-  { value: 'all', label: t('purchasePages.list.filters.supplierAll') },
-  ...demoSuppliers.map(supplier => ({ value: supplier.id, label: supplier.name })),
+  { value: ALL, label: t('purchasePages.list.filters.supplierAll') },
+  ...suppliers.value.map(supplier => ({ value: supplier.id, label: supplier.name })),
 ])
 const statusOptions = computed(() => [
-  { value: 'all', label: t('purchasePages.list.filters.statusAll') },
-  ...REQUEST_STATUS_ORDER.map(status => ({ value: status, label: t(`status.request.${status}`) })),
+  { value: ALL, label: t('purchasePages.list.filters.statusAll') },
+  ...REQUEST_STATUS_ORDER.map(status => ({ value: status, label: t(`status.request.${toViewStatus(status)}`) })),
 ])
 const periodOptions = computed(() => [
-  { value: 'all', label: t('purchasePages.list.filters.periodAll') },
+  { value: ALL, label: t('purchasePages.list.filters.periodAll') },
   { value: '7', label: t('purchasePages.list.filters.period7') },
   { value: '30', label: t('purchasePages.list.filters.period30') },
 ])
 
-const since = computed(() => {
-  if (period.value === null || period.value === 'all') {
+// The selects work with a string; «all» is `null` in the filters of the API.
+const branchId = computed<string>({
+  get: () => history.filters.branchId ?? ALL,
+  set: (value) => {
+    history.filters.branchId = value === ALL ? null : value
+  },
+})
+const supplierId = computed<string>({
+  get: () => history.filters.supplierId ?? ALL,
+  set: (value) => {
+    history.filters.supplierId = value === ALL ? null : value
+  },
+})
+const statusFilter = computed<string>({
+  get: () => history.filters.status ?? ALL,
+  set: (value) => {
+    history.filters.status = value === ALL ? null : value as SubOrderStatus
+  },
+})
+const period = computed<string>({
+  get: () => (history.filters.periodDays === null ? ALL : String(history.filters.periodDays)),
+  set: (value) => {
+    history.filters.periodDays = value === ALL ? null : Number(value)
+  },
+})
+
+const sinceIso = computed(() => {
+  if (history.filters.periodDays === null) {
     return null
   }
-  const date = new Date(`${DEMO_TODAY}T12:00:00Z`)
-  date.setUTCDate(date.getUTCDate() - Number(period.value))
+  const date = new Date()
+  date.setDate(date.getDate() - history.filters.periodDays)
   return date.toISOString().slice(0, 10)
 })
 
-const isActive = (value: string | null): boolean => value !== null && value !== 'all'
+/** Drafts are the open needs; the branch and the period are the filters that make sense for them. */
+const drafts = computed<CartSummary[]>(() =>
+  carts.open.value.filter((draft) => {
+    if (history.filters.branchId !== null && draft.branch?.id !== history.filters.branchId) {
+      return false
+    }
+    return sinceIso.value === null || draft.updatedAt.slice(0, 10) >= sinceIso.value
+  }))
 
-const matchesPurchase = (purchase: DemoPurchase): boolean => {
-  if (isActive(branchId.value) && purchase.branch.id !== branchId.value) {
-    return false
-  }
-  if (isActive(supplierId.value) && !purchase.subOrders.some(sub => sub.supplierId === supplierId.value)) {
-    return false
-  }
-  if (isActive(statusFilter.value) && !purchase.subOrders.some(sub => sub.status === statusFilter.value)) {
-    return false
-  }
-  return since.value === null || purchase.createdAt.slice(0, 10) >= since.value
-}
-
-const filteredPurchases = computed(() =>
-  viewState.value === 'empty' ? [] : purchases.value.filter(matchesPurchase))
-
-/** The one demo draft; it belongs to the branch chosen in the header. */
-type Draft = {
-  id: string
-  title: string
-  status: typeof cart.value.status
-  positions: number
-  open: number
-  summary: string
-  branchName: string
-  updatedAt: string
-}
-
-const drafts = computed<Draft[]>(() => {
-  if (viewState.value === 'empty') {
-    return []
-  }
-  const branch = session.currentBranch.value
-  const draft: Draft = {
-    id: cart.value.id,
-    title: cart.value.title,
-    status: cart.value.status,
-    positions: cart.value.items.length,
-    open: cart.value.items.filter(item => item.productId === null).length,
-    summary: cart.value.items.map(item => item.name).join(', '),
-    branchName: branch?.name ?? '',
-    updatedAt: cart.value.updatedAt,
-  }
-  const branchMatches = !isActive(branchId.value) || branch?.id === branchId.value
-  const periodMatches = since.value === null || draft.updatedAt.slice(0, 10) >= since.value
-  return branchMatches && periodMatches ? [draft] : []
-})
-
-const hasFilters = computed(() =>
-  tab.value === 'purchases'
-    ? [branchId, supplierId, statusFilter, period].some(filter => isActive(filter.value))
-    : [branchId, period].some(filter => isActive(filter.value)))
-
-const resetBranch = () => {
-  branchId.value = 'all'
-}
-const resetSupplier = () => {
-  supplierId.value = 'all'
-}
-const resetStatus = () => {
-  statusFilter.value = 'all'
-}
-const resetPeriod = () => {
-  period.value = 'all'
-}
+const draftFilters = computed(() => history.filters.branchId !== null || history.filters.periodDays !== null)
+const hasFilters = computed(() => (tab.value === 'purchases' ? history.hasFilters.value : draftFilters.value))
 
 const activeChips = computed(() => {
   const chips: { id: string, label: string, reset: () => void }[] = []
-  if (isActive(branchId.value)) {
-    chips.push({ id: 'branch', label: demoBranches.find(branch => branch.id === branchId.value)?.name ?? '', reset: resetBranch })
+  if (history.filters.branchId !== null) {
+    chips.push({ id: 'branch', label: branchStore.items.value.find(branch => branch.id === history.filters.branchId)?.name ?? '', reset: () => {
+      history.filters.branchId = null
+    } })
   }
-  if (tab.value === 'purchases' && isActive(supplierId.value)) {
-    chips.push({ id: 'supplier', label: demoSuppliers.find(supplier => supplier.id === supplierId.value)?.name ?? '', reset: resetSupplier })
+  if (tab.value === 'purchases' && history.filters.supplierId !== null) {
+    chips.push({ id: 'supplier', label: suppliers.value.find(supplier => supplier.id === history.filters.supplierId)?.name ?? '', reset: () => {
+      history.filters.supplierId = null
+    } })
   }
-  if (tab.value === 'purchases' && isActive(statusFilter.value)) {
-    chips.push({ id: 'status', label: t(`status.request.${statusFilter.value}`), reset: resetStatus })
+  if (tab.value === 'purchases' && history.filters.status !== null) {
+    chips.push({ id: 'status', label: t(`status.request.${toViewStatus(history.filters.status)}`), reset: () => {
+      history.filters.status = null
+    } })
   }
-  if (isActive(period.value)) {
-    chips.push({ id: 'period', label: t(`purchasePages.list.filters.period${period.value}`), reset: resetPeriod })
+  if (history.filters.periodDays !== null) {
+    chips.push({ id: 'period', label: t(`purchasePages.list.filters.period${history.filters.periodDays}`), reset: () => {
+      history.filters.periodDays = null
+    } })
   }
   return chips
 })
 
-const resetFilters = () => {
-  branchId.value = 'all'
-  supplierId.value = 'all'
-  statusFilter.value = 'all'
-  period.value = 'all'
-}
-
 const tabs = computed(() => [
   { value: 'drafts', label: t('purchasePages.list.tabs.drafts'), count: drafts.value.length },
-  { value: 'purchases', label: t('purchasePages.list.tabs.purchases'), count: filteredPurchases.value.length },
+  { value: 'purchases', label: t('purchasePages.list.tabs.purchases'), count: history.totalElements.value },
 ])
 
-/* ---------------------------------------------------------------- actions */
+/* ---------------------------------------------------------------- cards */
 
-const repeat = (id: string) => {
-  const purchase = purchases.value.find(item => item.id === id)
-  if (!purchase) {
-    return
-  }
-  if (!canEdit.value) {
-    toast({ title: t('purchasePages.list.repeatDenied'), tone: 'warn' })
-    return
-  }
-  startDraftFromPurchase(cartApi, purchase, t('purchasePages.repeat.title', { title: purchase.title }))
-  toast({ title: t('purchasePages.repeat.done'), description: t('purchasePages.repeat.doneHint'), tone: 'success' })
-  router.push(`/carts/${cart.value.id}`)
+const draftSummary = (draft: CartSummary): string =>
+  t(`purchasePages.list.draft.positions.${pluralForm(draft.itemsCount)}`, { count: draft.itemsCount })
+
+const draftStatus = (draft: CartSummary): string =>
+  draft.status === 'DRAFT' ? 'draft' : draft.status === 'CALCULATED' ? 'calculated' : 'recalculation_required'
+
+const progress = (purchase: PurchaseSummary) => confirmedOf(purchase.statusCounts)
+const visibleStatuses = (purchase: PurchaseSummary): SubOrderStatus[] =>
+  REQUEST_STATUS_ORDER.filter(status => purchase.statusCounts[status] > 0)
+
+const listError = computed(() => (history.error.value ? toApiError(history.error.value) : null))
+
+const repeatFor = (id: string): void => {
+  void repeat(id)
 }
-
-const draftSummary = (draft: Draft): string =>
-  t(`purchasePages.list.draft.positions.${pluralForm(draft.positions)}`, { count: draft.positions })
-
-const retry = () => router.replace({ query: { ...route.query, state: undefined } })
 </script>
 
 <template>
@@ -213,7 +182,7 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
 
     <!-- loading -->
     <div
-      v-if="viewState === 'loading'"
+      v-if="history.pending.value && history.items.value.length === 0 && !listError"
       class="flex flex-col gap-4"
       aria-busy="true"
     >
@@ -239,7 +208,7 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
 
     <!-- error -->
     <OAlert
-      v-else-if="viewState === 'error'"
+      v-else-if="listError"
       tone="error"
       :title="t('purchasePages.list.error.title')"
     >
@@ -249,7 +218,7 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
           variant="secondary"
           size="sm"
           icon-left="refresh"
-          @click="retry"
+          @click="history.refresh()"
         >
           {{ t('purchasePages.retry') }}
         </OButton>
@@ -309,7 +278,7 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
           <OButton
             variant="ghost"
             size="sm"
-            @click="resetFilters"
+            @click="history.reset"
           >
             {{ t('purchasePages.list.filters.reset') }}
           </OButton>
@@ -332,7 +301,7 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
             <template #actions>
               <OButton
                 variant="secondary"
-                @click="resetFilters"
+                @click="history.reset"
               >
                 {{ t('purchasePages.list.filters.reset') }}
               </OButton>
@@ -377,34 +346,32 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
                       :id="`draft-${draft.id}`"
                       class="font-display text-base font-semibold wrap-break-word text-ink"
                     >
-                      {{ draft.title }}
+                      {{ draft.title ?? t('purchasePages.list.draft.untitled') }}
                     </h3>
                     <p class="mt-0.5 text-xs text-muted">
-                      {{ t('purchasePages.list.draft.updated', { date: formatDate(draft.updatedAt) }) }} · {{ draft.branchName }}
+                      {{ t('purchasePages.list.draft.updated', { date: formatDate(draft.updatedAt) }) }}<template v-if="draft.branch">
+                        · {{ draft.branch.name }}
+                      </template>
                     </p>
                   </div>
                   <ODataStatus
                     kind="purchase"
-                    :value="draft.status"
+                    :value="draftStatus(draft)"
                   />
                 </template>
-                <p class="text-sm text-ink">
-                  <span class="font-semibold">{{ draftSummary(draft) }}</span>
-                  <span
-                    v-if="draft.summary"
-                    class="block text-muted wrap-break-word"
-                  >{{ draft.summary }}</span>
+                <p class="text-sm font-semibold text-ink">
+                  {{ draftSummary(draft) }}
                 </p>
-                <p v-if="draft.open > 0">
+                <p v-if="draft.openItemsCount > 0">
                   <OBadge
                     tone="warn"
                     icon="alert"
                   >
-                    {{ t('purchasePages.list.draft.open', { count: draft.open }) }}
+                    {{ t('purchasePages.list.draft.open', { count: draft.openItemsCount }) }}
                   </OBadge>
                 </p>
                 <p
-                  v-if="draft.status === 'recalculation_required'"
+                  v-if="draft.status === 'RECALCULATION_REQUIRED'"
                   class="text-xs leading-relaxed text-warn"
                 >
                   {{ t('purchasePages.list.draft.stale') }}
@@ -415,7 +382,7 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
                     :variant="canEdit ? 'primary' : 'secondary'"
                     icon-right="arrow"
                   >
-                    {{ canEdit ? t('purchasePages.list.draft.continue') : t('purchasePages.list.draft.open') }}
+                    {{ canEdit ? t('purchasePages.list.draft.continue') : t('purchasePages.list.draft.view') }}
                   </OButton>
                 </template>
               </OCard>
@@ -426,7 +393,7 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
         <!-- purchases -->
         <template #panel-purchases>
           <OEmptyState
-            v-if="filteredPurchases.length === 0 && hasFilters"
+            v-if="history.items.value.length === 0 && hasFilters"
             kind="nothing-found"
             :title="t('purchasePages.list.nothingFound.title')"
             :description="t('purchasePages.list.nothingFound.text')"
@@ -434,14 +401,14 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
             <template #actions>
               <OButton
                 variant="secondary"
-                @click="resetFilters"
+                @click="history.reset"
               >
                 {{ t('purchasePages.list.filters.reset') }}
               </OButton>
             </template>
           </OEmptyState>
           <OEmptyState
-            v-else-if="filteredPurchases.length === 0"
+            v-else-if="history.items.value.length === 0"
             kind="no-data"
             icon="clipboard"
             :title="t('purchasePages.list.empty.title')"
@@ -459,38 +426,130 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
               </OButton>
             </template>
           </OEmptyState>
-          <ul
-            v-else
-            class="grid grid-cols-[minmax(0,1fr)] gap-4 @3xl:grid-cols-2"
-          >
-            <li
-              v-for="purchase in filteredPurchases"
-              :key="purchase.id"
-              class="flex min-w-0 flex-col gap-2"
+          <template v-else>
+            <ul
+              class="grid grid-cols-[minmax(0,1fr)] gap-4 @3xl:grid-cols-2"
+              :aria-busy="history.pending.value"
             >
-              <OHistoryItem
-                :entry="toHistoryEntry(purchase)"
-                class="flex-1"
-                @repeat="repeat"
-              />
-              <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <OButton
-                  variant="ghost"
-                  size="sm"
-                  :to="`/purchases/${purchase.id}`"
-                  icon-right="arrow"
+              <li
+                v-for="purchase in history.items.value"
+                :key="purchase.id"
+                class="flex min-w-0"
+              >
+                <OCard
+                  as="article"
+                  class="w-full"
+                  :aria-labelledby="`purchase-${purchase.id}`"
                 >
-                  {{ t('purchasePages.list.openPurchase') }}
-                </OButton>
-                <span class="text-xs text-muted">{{ purchase.branch.name }}</span>
-              </div>
-            </li>
-          </ul>
+                  <template #header>
+                    <div class="min-w-0">
+                      <h3
+                        :id="`purchase-${purchase.id}`"
+                        class="font-display text-base font-semibold wrap-break-word text-ink"
+                      >
+                        {{ t('purchasePages.list.card.title', { date: formatDate(purchase.createdAt) }) }}
+                      </h3>
+                      <p class="mt-0.5 text-xs text-muted">
+                        {{ purchase.branch.name }}
+                        <template v-if="purchase.desiredDeliveryDate">
+                          · {{ t('purchasePages.list.card.delivery', { date: formatDate(`${purchase.desiredDeliveryDate}T12:00:00`) }) }}
+                        </template>
+                      </p>
+                    </div>
+                    <OBadge
+                      v-if="purchase.needsRecalculation"
+                      tone="warn"
+                      icon="refresh"
+                    >
+                      {{ t('purchasePages.list.card.needsRecalculation') }}
+                    </OBadge>
+                  </template>
+
+                  <p class="text-sm wrap-break-word text-ink">
+                    <span class="text-xs font-semibold tracking-wide text-muted uppercase">{{ t('purchasePages.list.card.suppliers') }}</span>
+                    <span class="block">{{ purchase.supplierNames.join(', ') }}</span>
+                  </p>
+
+                  <p class="flex flex-wrap items-baseline gap-x-2 text-sm">
+                    <span class="text-muted">{{ purchase.total ? t('purchasePages.list.card.total') : t('money.knownTotal') }}:</span>
+                    <OPrice
+                      :value="purchase.total ?? purchase.totalKnown"
+                      size="sm"
+                    />
+                    <OBadge
+                      v-if="!purchase.total"
+                      tone="warn"
+                      icon="circlealert"
+                      size="sm"
+                    >
+                      {{ t('money.unconfirmedTotal') }}
+                    </OBadge>
+                  </p>
+
+                  <section class="flex flex-col gap-2">
+                    <p class="text-sm font-semibold text-ink">
+                      {{ t('purchasePages.list.card.confirmedOf', { confirmed: progress(purchase).confirmed, total: progress(purchase).total }) }}
+                    </p>
+                    <ul class="flex flex-wrap gap-x-4 gap-y-2">
+                      <li
+                        v-for="status in visibleStatuses(purchase)"
+                        :key="status"
+                        class="flex items-center gap-1.5"
+                      >
+                        <span class="font-display text-base font-semibold text-ink tabular-nums">{{ purchase.statusCounts[status] }}</span>
+                        <ODataStatus
+                          kind="request"
+                          :value="toViewStatus(status)"
+                          size="sm"
+                        />
+                      </li>
+                    </ul>
+                    <p class="text-xs leading-relaxed text-muted">
+                      {{ t('purchasePages.list.card.note') }}
+                    </p>
+                  </section>
+
+                  <template #footer>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <OButton
+                        :to="`/purchases/${purchase.id}`"
+                        variant="secondary"
+                        icon-right="arrow"
+                      >
+                        {{ t('purchasePages.list.openPurchase') }}
+                      </OButton>
+                      <OButton
+                        v-if="canEdit"
+                        variant="ghost"
+                        icon-left="repeat"
+                        :disabled="repeating"
+                        :aria-label="t('purchasePages.list.card.repeatFor', { date: formatDate(purchase.createdAt) })"
+                        @click="repeatFor(purchase.id)"
+                      >
+                        {{ t('purchasePages.repeat.button') }}
+                      </OButton>
+                    </div>
+                    <p class="basis-full text-xs text-muted">
+                      {{ t('purchasePages.list.card.repeatHint') }}
+                    </p>
+                  </template>
+                </OCard>
+              </li>
+            </ul>
+            <OPagination
+              v-if="history.totalElements.value > PURCHASES_PAGE_SIZE"
+              class="mt-6"
+              :page="history.page.value"
+              :size="PURCHASES_PAGE_SIZE"
+              :total-elements="history.totalElements.value"
+              @update:page="history.page.value = $event"
+            />
+          </template>
         </template>
       </OTabs>
     </div>
 
-    <OMobileAction v-if="canEdit && viewState === 'ready'">
+    <OMobileAction v-if="canEdit">
       <OButton
         to="/catalog"
         block

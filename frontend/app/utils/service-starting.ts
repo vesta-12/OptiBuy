@@ -6,6 +6,59 @@ import { isApiError } from './api-client'
 
 export const SERVICE_STARTING_CODE = 'SERVICE_STARTING'
 export const SERVICE_RETRY_MS = 5000
+/** Q-06: how long the browser keeps asking before it shows "could not start" with a manual retry. */
+export const SERVICE_GIVE_UP_MS = 6 * 60 * 1000
+/** Q-06: how often the browser pings the backend's public URL to wake it while the starting page is shown. */
+export const WAKE_INTERVAL_MS = 20_000
+
+/** Thrown by `retryWhileStarting` when the service did not come up within `giveUpAfterMs`. */
+export class ServiceStartTimeout extends Error {
+  constructor() {
+    super('The service did not start in time')
+    this.name = 'ServiceStartTimeout'
+  }
+}
+
+/** m:ss, e.g. 80 s gives "1:20". */
+export const formatElapsed = (ms: number): string => {
+  const total = Math.max(0, Math.floor(ms / 1000))
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
+
+export type Waker = { start: () => void, stop: () => void }
+
+/**
+ * Q-06: wakes a sleeping backend from the browser (the proxy's requests do not wake it on Render): one opaque
+ * no-cors request at once and then every `intervalMs` until stopped. Results and errors are ignored. Off without a URL.
+ */
+export const createWaker = (
+  url: string,
+  options: { intervalMs?: number, fetcher?: typeof fetch, setTimer?: typeof setInterval, clearTimer?: typeof clearInterval } = {},
+): Waker => {
+  const { intervalMs = WAKE_INTERVAL_MS } = options
+  const fetcher = options.fetcher ?? ((...args: Parameters<typeof fetch>) => fetch(...args))
+  const setTimer = options.setTimer ?? setInterval
+  const clearTimer = options.clearTimer ?? clearInterval
+  let timer: ReturnType<typeof setInterval> | null = null
+  const ping = (): void => {
+    Promise.resolve(fetcher(url, { mode: 'no-cors', cache: 'no-store', credentials: 'omit' })).catch(() => undefined)
+  }
+  return {
+    start: () => {
+      if (!url || timer !== null) {
+        return
+      }
+      ping()
+      timer = setTimer(ping, intervalMs)
+    },
+    stop: () => {
+      if (timer !== null) {
+        clearTimer(timer)
+        timer = null
+      }
+    },
+  }
+}
 
 /** SERVICE_STARTING, a network failure, or a bare gateway answer (502/503/504 without a Problem): the backend is not up yet. */
 export const isServiceStarting = (error: unknown): boolean => {
@@ -20,6 +73,9 @@ export const isServiceStarting = (error: unknown): boolean => {
 
 export type RetryOptions = {
   intervalMs?: number
+  /** After this long without success `ServiceStartTimeout` is thrown. */
+  giveUpAfterMs?: number
+  now?: () => number
   sleep?: (ms: number) => Promise<void>
   /** Called with true when the first attempt finds the service starting, and with false once an attempt succeeds. */
   onChange?: (starting: boolean) => void
@@ -27,10 +83,12 @@ export type RetryOptions = {
 
 /**
  * Runs `attempt` until it stops failing with a "service is starting" error, pausing between tries.
- * Any other error is thrown at once. Attempts are repeated without limit: the page stays until the service is up.
+ * Any other error is thrown at once. Attempts are repeated every `intervalMs` until `giveUpAfterMs` (6 minutes) have passed, then `ServiceStartTimeout` is thrown.
  */
 export const retryWhileStarting = async <T>(attempt: () => Promise<T>, options: RetryOptions = {}): Promise<T> => {
-  const { intervalMs = SERVICE_RETRY_MS, onChange } = options
+  const { intervalMs = SERVICE_RETRY_MS, giveUpAfterMs = SERVICE_GIVE_UP_MS, onChange } = options
+  const now = options.now ?? Date.now
+  const began = now()
   const sleep = options.sleep ?? (ms => new Promise<void>(resolve => setTimeout(resolve, ms)))
   let starting = false
   for (;;) {
@@ -51,6 +109,9 @@ export const retryWhileStarting = async <T>(attempt: () => Promise<T>, options: 
       if (!starting) {
         starting = true
         onChange?.(true)
+      }
+      if (now() - began >= giveUpAfterMs) {
+        throw new ServiceStartTimeout()
       }
       await sleep(intervalMs)
     }

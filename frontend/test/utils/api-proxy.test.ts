@@ -132,4 +132,9 @@ describe('api proxy request id (B0-10)', () => {
     expect(headers['x-request-id']).toBe('chosen')
     expect(Object.keys(headers).filter(name => name.toLowerCase() === 'x-request-id')).toEqual(['x-request-id'])
   })
+
+  it('does not pass the no-wait header on to the backend', () => {
+    const headers = backendHeaders({ 'x-optibuy-no-wait': '1', 'accept': '*/*' }, '1.2.3.4', { dropLength: false, id: 'chosen' })
+    expect(headers).not.toHaveProperty('x-optibuy-no-wait')
+  })
 })

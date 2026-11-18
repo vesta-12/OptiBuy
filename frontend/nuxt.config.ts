@@ -52,10 +52,13 @@ export default defineNuxtConfig({
     // Largest non-multipart body the proxy forwards (NUXT_API_MAX_BODY_BYTES); equal to the backend's MAX_REQUEST_BODY_SIZE.
     apiMaxBodyBytes: 1048576,
     // How long the proxy waits for a sleeping backend (Render free plan) before 503 SERVICE_STARTING (NUXT_API_COLD_START_WAIT_MS); 0 = off.
-    apiColdStartWaitMs: 150000,
+    apiColdStartWaitMs: 20000,
     public: {
       // Shows /dev/** preview pages in production builds (test stand only): NUXT_PUBLIC_DEV_PAGES=true.
       devPages: false,
+      // Q-06: the browser pings this URL (no-cors, every 20 s) while the starting page is shown, to wake a sleeping backend
+      // (NUXT_PUBLIC_BACKEND_WAKE_URL; empty = off). On Render: the backend's public URL + /api/auth/csrf.
+      backendWakeUrl: '',
     },
   },
   compatibilityDate: '2026-10-01',

@@ -74,7 +74,7 @@ export function backendHeaders(
   const headers: Record<string, string> = {}
   for (const [name, value] of Object.entries(incoming)) {
     const lower = name.toLowerCase()
-    if (value === undefined || lower === 'x-forwarded-for' || lower === 'x-request-id'
+    if (value === undefined || lower === 'x-forwarded-for' || lower === 'x-request-id' || lower === 'x-optibuy-no-wait'
       || (dropLength && lower === 'content-length')) continue
     headers[lower] = value
   }

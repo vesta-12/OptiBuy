@@ -1,5 +1,5 @@
 import { backendHeaders, DEFAULT_API_MAX_BODY_BYTES, isBoundedBody, payloadTooLarge, readAtMost, requestId } from '../../utils/api-proxy'
-import { coldStartFetch, DEFAULT_API_COLD_START_WAIT_MS, serviceStarting } from '../../utils/cold-start'
+import { coldStartFetch, DEFAULT_API_COLD_START_WAIT_MS, NO_WAIT_HEADER, serviceStarting, wantsNoWait } from '../../utils/cold-start'
 
 /**
  * Same-origin proxy: /api/** → backend (NUXT_API_PROXY_TARGET at runtime).
@@ -17,8 +17,9 @@ import { coldStartFetch, DEFAULT_API_COLD_START_WAIT_MS, serviceStarting } from 
  * on, so the backend logs under the same id and the 413 of this proxy carries one too.
  *
  * Q-05: a backend that is waking up (connection refused, or Render's own 502/503/504) is waited for up to
- * NUXT_API_COLD_START_WAIT_MS (150 s; 0 = off), repeating only requests that are safe to repeat (see coldStartFetch);
- * when the wait runs out the answer is 503 SERVICE_STARTING instead of an opaque 502.
+ * NUXT_API_COLD_START_WAIT_MS (20 s; 0 = off), repeating only requests that are safe to repeat (see coldStartFetch);
+ * when the wait runs out the answer is 503 SERVICE_STARTING instead of an opaque 502. The browser repeats the request
+ * itself (Q-06); SSR sends x-optibuy-no-wait: 1 and gets that 503 after one attempt, never waiting.
  */
 export default defineEventHandler(async (event) => {
   const { apiProxyTarget, apiMaxBodyBytes, apiColdStartWaitMs } = useRuntimeConfig(event)
@@ -34,6 +35,7 @@ export default defineEventHandler(async (event) => {
   const startingFetch = coldStartFetch(fetch, {
     method: event.method,
     waitMs: Number.isFinite(waitConfigured) ? waitConfigured : DEFAULT_API_COLD_START_WAIT_MS,
+    noWait: wantsNoWait(incoming[NO_WAIT_HEADER]),
     onGiveUp: () => {
       const problem = serviceStarting(event.path, incoming['accept-language'], id)
       return new Response(JSON.stringify(problem.body), {

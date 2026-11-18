@@ -5,8 +5,17 @@ import { preferredLanguage } from './api-proxy'
  * kept free of h3 so they can be tested alone.
  */
 
-/** How long the proxy waits for a cold backend before it answers 503 SERVICE_STARTING (runtime config apiColdStartWaitMs). */
-export const DEFAULT_API_COLD_START_WAIT_MS = 150_000
+/** How long the proxy holds one browser request for a cold backend before it answers 503 SERVICE_STARTING (runtime config apiColdStartWaitMs). */
+export const DEFAULT_API_COLD_START_WAIT_MS = 20_000
+
+/**
+ * Q-06: SSR sends this header so that its request makes one attempt and gets 503 SERVICE_STARTING at once. The proxy
+ * honours it for one thing only: skipping the wait (value exactly "1"); it is not passed on to the backend.
+ */
+export const NO_WAIT_HEADER = 'x-optibuy-no-wait'
+
+/** True only for the exact value "1"; anything else leaves the wait as configured. */
+export const wantsNoWait = (header: string | string[] | undefined): boolean => header === '1'
 
 /** Pauses between attempts: 1 s, 2 s, 3 s, then 5 s until the wait runs out. */
 const BACKOFF_MS = [1000, 2000, 3000, 5000]
@@ -71,8 +80,10 @@ export function serviceStarting(path: string, acceptLanguage: string | undefined
 
 export type ColdStartOptions = {
   method: string
-  /** Total wait; 0 turns the waiting off. */
+  /** Total wait; 0 turns the waiting off (the first answer is passed on as it is). */
   waitMs: number
+  /** One attempt only: a backend that is starting gives `onGiveUp` at once (Q-06, SSR). Overrides `waitMs`. */
+  noWait?: boolean
   /** The answer when the wait ran out. */
   onGiveUp: () => Response
   sleep?: (ms: number) => Promise<void>
@@ -89,6 +100,18 @@ export function coldStartFetch(base: typeof fetch, options: ColdStartOptions): t
   const sleep = options.sleep ?? (ms => new Promise<void>(resolve => setTimeout(resolve, ms)))
   const now = options.now ?? Date.now
   return async (input, init) => {
+    if (options.noWait) {
+      try {
+        const response = await base(input, init)
+        if (!isStartingResponse(method, response)) return response
+        await response.body?.cancel().catch(() => undefined)
+        return onGiveUp()
+      }
+      catch (error) {
+        if (isRetryableError(method, error)) return onGiveUp()
+        throw error
+      }
+    }
     if (!(waitMs > 0)) return base(input, init)
     const started = now()
     for (let attempt = 0; ; attempt++) {

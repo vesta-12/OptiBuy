@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { cartStatusMeta } from '~/utils/procurement-view'
-import { demoCategories, demoProducts, productById } from '~/mocks/catalog'
-import { demoPreviousPurchases, useDemoDrafts, useDemoMySuppliers, type PreviousPurchase } from '~/mocks/discovery'
+import { cartStatusMeta, formatApiMoney } from '~/utils/procurement-view'
+import { demoCategories, demoProducts } from '~/mocks/catalog'
+import { useDemoMySuppliers } from '~/mocks/discovery'
 import { useDemoSession } from '~/mocks/session'
 import { useDemoViewState } from '~/mocks/state'
 import { pluralForm } from '~/utils/catalog-view'
-import { formatDate, formatQuantity } from '~/utils/format'
+import type { PurchaseSummary } from '~/utils/api-types-purchases'
+
+import { formatDate } from '~/utils/format'
 
 /**
  * Cafe home (F-HIS-04; C-01, C-04, C-12). One job: continue the saved draft, start a new purchase
@@ -22,7 +24,6 @@ const { can, currentBranch, organization } = useDemoSession()
 const carts = useCarts()
 const branchStore = useBranches()
 const { handle } = useErrorHandling()
-const drafts = useDemoDrafts()
 const { mine: mySuppliers } = useDemoMySuppliers()
 const viewState = useDemoViewState()
 
@@ -37,6 +38,7 @@ const cartPath = computed(() => (draft.value ? `/carts/${draft.value.id}` : '/ca
 const draftTitle = computed(() => draft.value?.title ?? t('home.draft.untitled'))
 
 onMounted(() => {
+  void loadRecentPurchases()
   carts.load(true).catch(error => handle(error, { title: t('home.draft.loadFailed') }))
 })
 
@@ -53,13 +55,25 @@ const categories = computed(() => demoCategories.map(category => ({
   count: demoProducts.filter(product => product.categoryId === category.id).length,
 })))
 
-const purchases = computed(() => demoPreviousPurchases.map(purchase => ({
-  ...purchase,
-  lines: purchase.items.flatMap(({ productId, quantity }) => {
-    const product = productById(productId)
-    return product ? [{ key: productId, name: product.name, quantity: formatQuantity(quantity, product.unit) }] : []
-  }),
-})))
+// Previous purchases, from the real API (F-HIS-01): the three last ones can be repeated.
+const session = useSession()
+const purchasesApi = usePurchasesApi()
+const canRepeat = computed(() => session.can('PURCHASES_EDIT'))
+const { repeat: repeatPurchase, busy: repeating } = useRepeatPurchase()
+const recentPurchases = ref<PurchaseSummary[]>([])
+const loadRecentPurchases = async (): Promise<void> => {
+  if (!session.can('PURCHASES_READ') || session.kind.value !== 'CAFE') {
+    return
+  }
+  try {
+    recentPurchases.value = (await purchasesApi.list({ size: 3 })).items
+  }
+  catch {
+    // The widget is a shortcut: when the history cannot be read, it is simply not shown.
+    recentPurchases.value = []
+  }
+}
+const hasPurchases = computed(() => recentPurchases.value.length > 0)
 
 const onboarding = computed(() => [
   {
@@ -81,16 +95,6 @@ const onboarding = computed(() => [
     allowed: true,
   },
 ])
-
-const repeatPurchase = async (purchase: PreviousPurchase) => {
-  drafts.start(purchase.name, purchase.items)
-  toast({
-    title: t('home.history.toast.title', { name: purchase.name }),
-    description: t('home.history.toast.description'),
-    tone: 'success',
-  })
-  await navigateTo(cartPath.value)
-}
 
 const startNewPurchase = async () => {
   try {
@@ -413,9 +417,9 @@ const retry = () => navigateTo({ path: route.path, query: {} })
           </ul>
         </section>
 
-        <!-- repeat a previous purchase (returning user) -->
+        <!-- repeat a previous purchase (returning user): the real history, F-HIS-01 / F-HIS-03 -->
         <section
-          v-if="!isFirstVisit"
+          v-if="!isFirstVisit && hasPurchases"
           aria-labelledby="home-history-title"
           class="flex flex-col gap-4"
         >
@@ -442,7 +446,7 @@ const retry = () => navigateTo({ path: route.path, query: {} })
           </div>
           <ul class="grid gap-4 @3xl:grid-cols-2">
             <li
-              v-for="purchase in purchases"
+              v-for="purchase in recentPurchases"
               :key="purchase.id"
             >
               <OCard
@@ -456,37 +460,39 @@ const retry = () => navigateTo({ path: route.path, query: {} })
                       :id="`home-history-${purchase.id}`"
                       class="text-base font-semibold wrap-break-word text-ink"
                     >
-                      {{ purchase.name }}
+                      {{ $t('home.history.purchaseFrom', { date: formatDate(purchase.createdAt) }) }}
                     </h3>
                     <p class="mt-0.5 text-xs text-muted">
-                      {{ $t('home.history.label', { date: formatDate(purchase.date) }) }}
+                      {{ purchase.branch.name }}
                     </p>
                   </div>
                   <OBadge>
-                    {{ $t(`home.draft.items.${pluralForm(purchase.items.length)}`, { count: purchase.items.length }) }}
+                    {{ $t('home.history.suppliersCount', { count: purchase.supplierNames.length }) }}
                   </OBadge>
                 </template>
-                <ul class="flex flex-col gap-1 text-sm">
-                  <li
-                    v-for="line in purchase.lines"
-                    :key="line.key"
-                    class="flex items-baseline justify-between gap-4"
-                  >
-                    <span class="min-w-0 truncate text-ink">{{ line.name }}</span>
-                    <span class="shrink-0 text-muted tabular-nums">{{ line.quantity }}</span>
-                  </li>
-                </ul>
+                <p class="text-sm wrap-break-word text-ink">
+                  {{ purchase.supplierNames.join(', ') }}
+                </p>
+                <p class="text-xs text-muted">
+                  <template v-if="purchase.total">
+                    {{ $t('home.history.total', { amount: formatApiMoney(purchase.total) }) }}
+                  </template>
+                  <template v-else>
+                    {{ $t('home.history.totalUnconfirmed', { amount: formatApiMoney(purchase.totalKnown) }) }}
+                  </template>
+                </p>
                 <template #footer>
                   <p class="min-w-0 flex-1 basis-40 text-xs text-muted">
                     {{ $t('home.history.note') }}
                   </p>
                   <OButton
-                    v-if="canEdit"
+                    v-if="canRepeat"
                     variant="secondary"
                     size="sm"
                     icon-left="repeat"
-                    :aria-label="$t('home.history.repeatFor', { name: purchase.name })"
-                    @click="repeatPurchase(purchase)"
+                    :disabled="repeating"
+                    :aria-label="$t('home.history.repeatFor', { name: formatDate(purchase.createdAt) })"
+                    @click="repeatPurchase(purchase.id)"
                   >
                     {{ $t('home.history.repeat') }}
                   </OButton>

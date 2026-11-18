@@ -1,25 +1,19 @@
 <script setup lang="ts">
-import { useDemoCart } from '~/mocks/cart'
-import {
-  REQUEST_STATUS_ORDER,
-  needsRecalculation,
-  startDraftFromPurchase,
-  statusCounts,
-  subOrderTotals,
-  usePurchases,
-  type DemoSubOrder,
-} from '~/mocks/procurement'
-import { useDemoSession } from '~/mocks/session'
-import { useDemoViewState } from '~/mocks/state'
+import type { IconName } from '~/utils/icons'
+import type { SubOrder, SubOrderEvent, SubOrderEventType } from '~/utils/api-types-purchases'
+import { toApiError } from '~/utils/api-client'
 import { pluralForm } from '~/utils/catalog-view'
-import { formatDate, formatDateTime } from '~/utils/format'
+import { formatDate, formatDateTime, formatQuantity } from '~/utils/format'
+import { toMoneyValue } from '~/utils/procurement-view'
+import { lastMarkAt, REQUEST_STATUS_ORDER, toPurchaseLine, toSupplierPart, toViewStatus, confirmedOf } from '~/utils/purchase-model'
+import { boughtQuantity, lineOverbuy } from '~/utils/purchase-view'
 
 /**
  * Закупка (C-10, C-11, C-12; F-REQ-07, F-HIS-02, F-HIS-03). One task: see where every supplier
  * request stands and open the one that needs attention. Each supplier has its OWN status, and the
  * status is the user's mark — one confirmed supplier never makes the whole purchase confirmed.
  * Totals are those of the moment of calculation; when a supplier changed terms they are outdated.
- * MOCKUP: data comes from `~/mocks/procurement`.
+ * Data: the real API (`GET …/purchases/{id}`); the purchase and its history are immutable.
  */
 definePageMeta({ layout: 'cafe' })
 
@@ -27,24 +21,24 @@ const { t } = useI18n()
 useHead({ title: () => t('purchasePages.detail.title') })
 
 const route = useRoute()
-const router = useRouter()
-const { toast } = useToast()
-const session = useDemoSession()
-const viewState = useDemoViewState()
-const cartApi = useDemoCart()
-const purchasesApi = usePurchases()
+const session = useSession()
+const { repeat, revise, busy } = useRepeatPurchase()
 
 const canEdit = computed(() => session.can('PURCHASES_EDIT'))
-const purchase = computed(() => purchasesApi.byId(String(route.params.purchaseId)))
+const purchaseId = computed(() => String(route.params.purchaseId))
+const { data: purchase, error, pending, refresh } = usePurchase(() => purchaseId.value)
 
-const counts = computed(() => (purchase.value ? statusCounts(purchase.value) : null))
+const apiError = computed(() => (error.value ? toApiError(error.value) : null))
+// A purchase of another cafe looks exactly like a missing one (404).
+const notFound = computed(() => apiError.value?.status === 404 || apiError.value?.status === 403)
+
+const counts = computed(() => purchase.value?.statusCounts ?? null)
+const progress = computed(() => (counts.value ? confirmedOf(counts.value) : { confirmed: 0, total: 0 }))
 const visibleStatuses = computed(() => REQUEST_STATUS_ORDER.filter(status => (counts.value?.[status] ?? 0) > 0))
-const confirmedCount = computed(() => counts.value?.confirmed_by_user ?? 0)
-const requestsTotal = computed(() => purchase.value?.subOrders.length ?? 0)
-const recalc = computed(() => (purchase.value ? needsRecalculation(purchase.value) : false))
-const parts = computed(() => purchase.value?.subOrders.map(sub => sub.part) ?? [])
+const recalc = computed(() => purchase.value?.needsRecalculation ?? false)
+const parts = computed(() => purchase.value?.subOrders.map(toSupplierPart) ?? [])
 
-const hasPrepared = computed(() => (counts.value?.prepared ?? 0) > 0)
+const hasPrepared = computed(() => (counts.value?.PREPARED ?? 0) > 0)
 const steps = computed(() => [
   { id: 'need', label: t('cart.steps.need') },
   { id: 'compare', label: t('cart.steps.compare') },
@@ -54,66 +48,87 @@ const steps = computed(() => [
 
 const dateText = (iso: string | null): string | null => (iso ? formatDate(`${iso}T12:00:00`) : null)
 
+const addressText = (): string => {
+  const address = purchase.value?.branch.address
+  if (!address) {
+    return ''
+  }
+  const unit = address.unit ? `, ${address.unit}` : ''
+  return `${address.street}, ${address.building}${unit}`
+}
+
 const summaryItems = computed(() => {
   const current = purchase.value
   if (!current) {
     return []
   }
+  const snapshot = current.variantSnapshot
   const variantName = [
-    t('purchasePages.detail.summary.variantName', { name: current.variant.name }),
-    current.variant.strategy ? t(`purchase.strategy.${current.variant.strategy}`) : null,
-    current.variant.preliminary ? t('purchasePages.detail.summary.preliminary') : null,
+    snapshot.strategies.map(strategy => t(`cart.variant.strategy.${strategy}`)).join(', '),
+    snapshot.preliminary ? t('purchasePages.detail.summary.preliminary') : null,
   ].filter(Boolean).join(' · ')
   return [
-    { term: t('purchasePages.detail.summary.branch'), value: `${current.branch.name} · ${current.branch.address}`, hint: t('purchasePages.detail.summary.branchHint') },
+    { term: t('purchasePages.detail.summary.branch'), value: `${current.branch.name} · ${addressText()}`, hint: t('purchasePages.detail.summary.branchHint') },
     { term: t('purchasePages.detail.summary.date'), value: dateText(current.desiredDeliveryDate), hint: t('purchasePages.detail.summary.dateHint') },
     { term: t('purchasePages.detail.summary.variant'), value: variantName },
-    { term: t('purchasePages.detail.summary.calculated'), value: formatDateTime(current.calculatedAt), hint: t('purchasePages.detail.summary.calculatedHint') },
-    { term: t('purchasePages.detail.summary.createdBy'), value: `${current.createdBy}, ${formatDateTime(current.createdAt)}` },
+    { term: t('purchasePages.detail.summary.createdBy'), value: `${current.createdBy.displayName}, ${formatDateTime(current.createdAt)}` },
   ]
 })
 
 /* ---------------------------------------------------------------- per request */
 
-const lastMarkAt = (sub: DemoSubOrder): string | null => {
-  const marks = sub.events.filter(event => event.type.startsWith('marked_'))
-  return marks.at(-1)?.at ?? null
-}
-
-const requestTotals = (sub: DemoSubOrder) => subOrderTotals(sub)
-const linesText = (sub: DemoSubOrder): string =>
-  t(`purchasePages.detail.requests.lines.${pluralForm(sub.part.lines.length)}`, { count: sub.part.lines.length })
-const questionsText = (sub: DemoSubOrder): string =>
+const linesText = (sub: SubOrder): string =>
+  t(`purchasePages.detail.requests.lines.${pluralForm(sub.lines.length)}`, { count: sub.lines.length })
+const questionsText = (sub: SubOrder): string =>
   t(`purchasePages.detail.requests.questions.${pluralForm(sub.openQuestions.length)}`, { count: sub.openQuestions.length })
 
-/* ---------------------------------------------------------------- repeat / revise → NEW draft */
-
-const repeat = () => {
-  if (!purchase.value) {
-    return
+const lineRows = (sub: SubOrder) => sub.lines.map((line) => {
+  const view = toPurchaseLine(line)
+  const overbuy = lineOverbuy(view)
+  return {
+    id: line.id,
+    name: line.name,
+    packs: t('purchase.option.packs', { packs: view.packs, pack: view.packLabel, quantity: formatQuantity(boughtQuantity(view), view.unit) }),
+    needed: t('purchasePages.request.lines.needed', { quantity: formatQuantity(view.needed, view.unit) }),
+    overbuy: overbuy ? t('purchase.overbuy.label', { quantity: formatQuantity(overbuy.quantity, overbuy.unit) }) : null,
   }
-  startDraftFromPurchase(cartApi, purchase.value, t('purchasePages.repeat.title', { title: purchase.value.title }))
-  toast({ title: t('purchasePages.repeat.done'), description: t('purchasePages.repeat.doneHint'), tone: 'success' })
-  router.push(`/carts/${cartApi.cart.value.id}`)
+})
+
+/* ---------------------------------------------------------------- timeline of all requests */
+
+const eventIcons: Record<SubOrderEventType, IconName> = {
+  CREATED: 'clipboard',
+  TEXT_EDITED: 'copy',
+  MARKED_SENT: 'check',
+  MARKED_CONFIRMED: 'checkcircle',
+  MARKED_CHANGED: 'refresh',
+  MARKED_DECLINED: 'x',
 }
 
-const revise = () => {
-  if (!purchase.value) {
-    return
-  }
-  startDraftFromPurchase(cartApi, purchase.value, t('purchasePages.revise.title', { title: purchase.value.title }))
-  toast({ title: t('purchasePages.revise.done'), description: t('purchasePages.revise.doneHint'), tone: 'success' })
-  router.push(`/carts/${cartApi.cart.value.id}`)
-}
+type TimelineEntry = { event: SubOrderEvent, supplier: string, subOrderId: string }
 
-const retry = () => router.replace({ query: { ...route.query, state: undefined } })
+const timeline = computed<TimelineEntry[]>(() =>
+  (purchase.value?.subOrders ?? [])
+    .flatMap(sub => sub.events.map(event => ({ event, supplier: sub.supplier.name, subOrderId: sub.id })))
+    .sort((a, b) => b.event.at.localeCompare(a.event.at)))
+
+const doRepeat = (): void => {
+  if (purchase.value) {
+    void repeat(purchase.value.id)
+  }
+}
+const doRevise = (): void => {
+  if (purchase.value) {
+    void revise(purchase.value.id)
+  }
+}
 </script>
 
 <template>
   <div>
     <OPageHeader
-      :title="purchase ? purchase.title : t('purchasePages.detail.notFound.title')"
-      :eyebrow="purchase ? formatDate(purchase.createdAt) : undefined"
+      :title="purchase ? t('purchasePages.detail.heading', { date: formatDate(purchase.createdAt) }) : t('purchasePages.detail.notFound.title')"
+      :eyebrow="purchase ? purchase.branch.name : undefined"
       :description="purchase ? t('purchasePages.detail.description') : undefined"
       :back="{ to: '/purchases', label: t('purchasePages.detail.back') }"
     >
@@ -125,14 +140,16 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
           <OButton
             variant="secondary"
             icon-left="repeat"
-            @click="repeat"
+            :disabled="busy"
+            @click="doRepeat"
           >
             {{ t('purchasePages.repeat.button') }}
           </OButton>
           <OButton
             v-if="recalc"
             icon-left="refresh"
-            @click="revise"
+            :disabled="busy"
+            @click="doRevise"
           >
             {{ t('purchasePages.revise.button') }}
           </OButton>
@@ -146,23 +163,9 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
       />
     </OPageHeader>
 
-    <!-- not found: a purchase of another cafe looks exactly like a missing one -->
-    <OEmptyState
-      v-if="!purchase"
-      kind="nothing-found"
-      :title="t('purchasePages.detail.notFound.title')"
-      :description="t('purchasePages.detail.notFound.text')"
-    >
-      <template #actions>
-        <OButton to="/purchases">
-          {{ t('purchasePages.detail.notFound.action') }}
-        </OButton>
-      </template>
-    </OEmptyState>
-
     <!-- loading -->
     <div
-      v-else-if="viewState === 'loading'"
+      v-if="pending && !purchase && !apiError"
       class="flex flex-col gap-4"
       aria-busy="true"
     >
@@ -186,9 +189,23 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
       />
     </div>
 
+    <!-- not found -->
+    <OEmptyState
+      v-else-if="notFound"
+      kind="nothing-found"
+      :title="t('purchasePages.detail.notFound.title')"
+      :description="t('purchasePages.detail.notFound.text')"
+    >
+      <template #actions>
+        <OButton to="/purchases">
+          {{ t('purchasePages.detail.notFound.action') }}
+        </OButton>
+      </template>
+    </OEmptyState>
+
     <!-- error -->
     <OAlert
-      v-else-if="viewState === 'error'"
+      v-else-if="apiError || !purchase"
       tone="error"
       :title="t('purchasePages.detail.error.title')"
     >
@@ -198,7 +215,7 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
           variant="secondary"
           size="sm"
           icon-left="refresh"
-          @click="retry"
+          @click="refresh()"
         >
           {{ t('purchasePages.retry') }}
         </OButton>
@@ -207,7 +224,7 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
 
     <!-- empty: no request was prepared -->
     <OEmptyState
-      v-else-if="viewState === 'empty' || purchase.subOrders.length === 0"
+      v-else-if="purchase.subOrders.length === 0"
       kind="no-data"
       icon="clipboard"
       :title="t('purchasePages.detail.empty.title')"
@@ -239,7 +256,8 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
           <OButton
             size="sm"
             icon-left="refresh"
-            @click="revise"
+            :disabled="busy"
+            @click="doRevise"
           >
             {{ t('purchasePages.revise.button') }}
           </OButton>
@@ -260,7 +278,7 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
               {{ t('purchasePages.detail.status.title') }}
             </h2>
             <p class="text-sm font-semibold text-ink">
-              {{ t('purchasePages.detail.status.confirmedOf', { confirmed: confirmedCount, total: requestsTotal }) }}
+              {{ t('purchasePages.detail.status.confirmedOf', { confirmed: progress.confirmed, total: progress.total }) }}
             </p>
             <ul class="flex flex-wrap gap-x-6 gap-y-3">
               <li
@@ -271,7 +289,7 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
                 <span class="font-display text-xl font-semibold text-ink tabular-nums">{{ counts?.[status] }}</span>
                 <ODataStatus
                   kind="request"
-                  :value="status"
+                  :value="toViewStatus(status)"
                 />
               </li>
             </ul>
@@ -310,11 +328,11 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
                       :id="`req-${sub.id}`"
                       class="font-display text-base font-semibold wrap-break-word text-ink"
                     >
-                      {{ sub.part.supplierName }}
+                      {{ sub.supplier.name }}
                     </h3>
                     <ODataStatus
                       kind="request"
-                      :value="sub.status"
+                      :value="toViewStatus(sub.status)"
                     />
                   </template>
 
@@ -322,18 +340,44 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
                     <p class="flex flex-wrap items-baseline gap-x-2 text-muted">
                       {{ linesText(sub) }}
                       <span class="text-ink">
-                        <template v-if="requestTotals(sub).total.confirmed">{{ t('purchasePages.detail.requests.total') }}:</template>
+                        <template v-if="sub.total">{{ t('purchasePages.detail.requests.total') }}:</template>
                         <template v-else>{{ t('money.knownTotal') }}:</template>
                       </span>
                       <OPrice
-                        :value="requestTotals(sub).total.amount"
+                        :value="toMoneyValue(sub.total ?? sub.goodsTotal)"
                         size="sm"
                         :unknown-label="t('money.unknownPrice')"
                       />
                     </p>
+                    <ul class="flex flex-col gap-1.5">
+                      <li
+                        v-for="row in lineRows(sub)"
+                        :key="row.id"
+                        class="rounded-field bg-canvas px-3 py-2"
+                      >
+                        <p class="font-medium wrap-break-word text-ink">
+                          {{ row.name }}
+                        </p>
+                        <p class="text-xs text-muted">
+                          {{ row.packs }} · {{ row.needed }}
+                        </p>
+                        <p
+                          v-if="row.overbuy"
+                          class="mt-1"
+                        >
+                          <OBadge
+                            tone="warn"
+                            icon="package"
+                            size="sm"
+                          >
+                            {{ row.overbuy }}
+                          </OBadge>
+                        </p>
+                      </li>
+                    </ul>
                     <p class="flex flex-wrap items-center gap-2">
                       <OBadge
-                        v-if="!requestTotals(sub).total.confirmed"
+                        v-if="!sub.total"
                         tone="warn"
                         icon="circlealert"
                         size="sm"
@@ -357,8 +401,19 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
                         {{ t('purchasePages.detail.requests.termsChanged') }}
                       </OBadge>
                     </p>
+                    <ul
+                      v-if="sub.openQuestions.length > 0"
+                      class="list-disc pl-5 text-xs leading-relaxed text-muted"
+                    >
+                      <li
+                        v-for="question in sub.openQuestions"
+                        :key="question"
+                      >
+                        {{ question }}
+                      </li>
+                    </ul>
                     <p
-                      v-if="lastMarkAt(sub)"
+                      v-if="lastMarkAt(sub.events)"
                       class="flex items-start gap-1.5 text-xs leading-relaxed text-muted"
                     >
                       <OIcon
@@ -366,7 +421,7 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
                         :size="14"
                         class="mt-0.5 shrink-0"
                       />
-                      {{ t('purchasePages.detail.requests.markedAt', { date: formatDateTime(lastMarkAt(sub)!) }) }}
+                      {{ t('purchasePages.detail.requests.markedAt', { date: formatDateTime(lastMarkAt(sub.events)!) }) }}
                     </p>
                     <p
                       v-else
@@ -379,10 +434,10 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
                   <template #footer>
                     <OButton
                       :to="`/purchases/${purchase.id}/requests/${sub.id}`"
-                      :variant="sub.status === 'prepared' && canEdit ? 'primary' : 'secondary'"
+                      :variant="sub.status === 'PREPARED' && canEdit ? 'primary' : 'secondary'"
                       icon-right="arrow"
                     >
-                      {{ sub.status === 'prepared' && canEdit ? t('purchasePages.detail.requests.check') : t('purchasePages.detail.requests.open') }}
+                      {{ sub.status === 'PREPARED' && canEdit ? t('purchasePages.detail.requests.check') : t('purchasePages.detail.requests.open') }}
                     </OButton>
                   </template>
                 </OCard>
@@ -392,6 +447,51 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
               {{ t('purchasePages.detail.requests.repeatHint') }}
             </p>
           </section>
+
+          <!-- timeline of the purchase: every entry is the user's own mark or edit -->
+          <OCard
+            as="section"
+            aria-labelledby="purchase-timeline-title"
+          >
+            <h2
+              id="purchase-timeline-title"
+              class="font-display text-lg font-semibold text-ink"
+            >
+              {{ t('purchasePages.detail.timeline.title') }}
+            </h2>
+            <ol class="flex flex-col gap-4">
+              <li
+                v-for="entry in timeline"
+                :key="entry.event.id"
+                class="flex gap-3"
+              >
+                <span
+                  class="mt-0.5 grid size-8 shrink-0 place-items-center rounded-control bg-mint text-action"
+                  aria-hidden="true"
+                >
+                  <OIcon
+                    :name="eventIcons[entry.event.type]"
+                    :size="16"
+                  />
+                </span>
+                <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <p class="text-sm font-semibold wrap-break-word text-ink">
+                    {{ entry.supplier }}: {{ t(`purchasePages.request.timeline.type.${entry.event.type.toLowerCase()}`) }}
+                  </p>
+                  <p class="text-xs text-muted">
+                    <time :datetime="entry.event.at">{{ formatDateTime(entry.event.at) }}</time>
+                    · {{ entry.event.by.displayName }}
+                    <template v-if="entry.event.markedByUser && entry.event.type.startsWith('MARKED_')">
+                      · {{ t('purchasePages.request.timeline.byUser') }}
+                    </template>
+                  </p>
+                </div>
+              </li>
+            </ol>
+            <p class="text-xs leading-relaxed text-muted">
+              {{ t('purchasePages.request.timeline.note') }}
+            </p>
+          </OCard>
         </div>
 
         <aside
@@ -418,18 +518,25 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
               :items="summaryItems"
               :unknown-text="t('purchasePages.detail.summary.unknown')"
             />
+            <p
+              v-if="purchase.variantSnapshot.preliminary"
+              class="text-xs leading-relaxed text-muted"
+            >
+              {{ t('purchasePages.detail.summary.preliminaryNote') }}
+            </p>
             <OPrivacyNote variant="request" />
           </OCard>
         </aside>
       </div>
     </div>
 
-    <OMobileAction v-if="purchase && canEdit && viewState === 'ready' && purchase.subOrders.length > 0">
+    <OMobileAction v-if="purchase && canEdit && purchase.subOrders.length > 0">
       <OButton
         v-if="recalc"
         block
         icon-left="refresh"
-        @click="revise"
+        :disabled="busy"
+        @click="doRevise"
       >
         {{ t('purchasePages.revise.button') }}
       </OButton>
@@ -438,7 +545,8 @@ const retry = () => router.replace({ query: { ...route.query, state: undefined }
         block
         variant="secondary"
         icon-left="repeat"
-        @click="repeat"
+        :disabled="busy"
+        @click="doRepeat"
       >
         {{ t('purchasePages.repeat.button') }}
       </OButton>

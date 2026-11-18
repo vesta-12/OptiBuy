@@ -2,24 +2,29 @@
 import { useClipboard } from '@vueuse/core'
 import { useForm, useSelector } from '@tanstack/vue-form'
 import { z } from 'zod'
-import { useDemoCart } from '~/mocks/cart'
-import {
-  ALLOWED_MARKS,
-  DEMO_CAFE_NAME,
-  currentDeliveryDate,
-  currentPart,
-  startDraftFromPurchase,
-  usePurchases,
-  type MarkType,
-  type SubOrderEvent,
-  type SubOrderEventType,
-  type TermsView,
-} from '~/mocks/procurement'
-import { useDemoSession } from '~/mocks/session'
-import { useDemoViewState } from '~/mocks/state'
 import type { IconName } from '~/utils/icons'
-import { formatDate, formatDateTime, formatMoney, formatQuantity, type MoneyValue } from '~/utils/format'
-import { boughtQuantity, channelLinks, lineCost, lineOverbuy, summarizeParts, type DeliveryCost, type PurchaseLine } from '~/utils/purchase-view'
+import type { Availability } from '~/utils/api-types-catalog'
+import type { MarkType, SubOrderEvent, SubOrderEventType } from '~/utils/api-types-purchases'
+import { toApiError } from '~/utils/api-client'
+import { formatDate, formatMoney, formatQuantity, type MoneyValue } from '~/utils/format'
+import {
+  allowedMarks,
+  buildTermsChange,
+  contactLinks,
+  currentTerms,
+  isEmptyTerms,
+  markKey,
+  toMinimumView,
+  toPurchaseLine,
+  toSupplierPart,
+  toTermsView,
+  toViewStatus,
+  type AvailabilityChoice,
+  type ChannelKind,
+  type DeliveryKind,
+  type MinimumKind,
+} from '~/utils/purchase-model'
+import { lineOverbuy, summarizeParts, type DeliveryCost, type PurchaseLine } from '~/utils/purchase-view'
 
 /**
  * Запрос поставщику (C-10, C-11; T-02, T-04; F-REQ-03…06). One task: send the request to ONE
@@ -28,7 +33,7 @@ import { boughtQuantity, channelLinks, lineCost, lineOverbuy, summarizeParts, ty
  * only the user's own marks do, and each mark is labelled «отмечено вами». When the supplier changes
  * terms, the old ones stay in the history, the new ones are entered, and the purchase needs a
  * recalculation; the public price list of the supplier is untouched.
- * MOCKUP: data and marks live in `~/mocks/procurement` (in-memory); nothing is sent anywhere.
+ * Data: the real API; the channel links are built here from `contacts` and nothing is sent anywhere.
  */
 definePageMeta({ layout: 'cafe' })
 
@@ -36,24 +41,27 @@ const { t } = useI18n()
 useHead({ title: () => t('purchasePages.request.title') })
 
 const route = useRoute()
-const router = useRouter()
+const session = useSession()
 const { toast } = useToast()
-const session = useDemoSession()
-const viewState = useDemoViewState()
-const cartApi = useDemoCart()
-const purchasesApi = usePurchases()
+const { handle } = useErrorHandling()
+const { revise } = useRepeatPurchase()
 const { copy } = useClipboard({ legacy: true })
 
 const canEdit = computed(() => session.can('PURCHASES_EDIT'))
 const purchaseId = computed(() => String(route.params.purchaseId))
 const subId = computed(() => String(route.params.subOrderId))
-const purchase = computed(() => purchasesApi.byId(purchaseId.value))
-const sub = computed(() => purchase.value?.subOrders.find(item => item.id === subId.value))
+const { data: purchase, error, pending, refresh, actions, apply } = usePurchase(() => purchaseId.value)
 
-const nowPart = computed(() => (sub.value ? currentPart(sub.value) : null))
-const nowDate = computed(() => (purchase.value && sub.value ? currentDeliveryDate(purchase.value, sub.value) : null))
-const allowed = computed<MarkType[]>(() => (sub.value ? ALLOWED_MARKS[sub.value.status] : []))
-const userMarked = computed(() => sub.value !== undefined && sub.value.status !== 'prepared')
+const apiError = computed(() => (error.value ? toApiError(error.value) : null))
+const sub = computed(() => purchase.value?.subOrders.find(item => item.id === subId.value) ?? null)
+const notFound = computed(() => apiError.value?.status === 404 || apiError.value?.status === 403 || (!!purchase.value && !sub.value))
+
+const terms = computed(() => (sub.value && purchase.value ? currentTerms(sub.value, purchase.value.desiredDeliveryDate) : null))
+const nowPart = computed(() => terms.value?.part ?? null)
+const nowDate = computed(() => terms.value?.date ?? null)
+const allowed = computed<MarkType[]>(() => (sub.value ? allowedMarks(sub.value.status) : []))
+const viewStatus = computed(() => (sub.value ? toViewStatus(sub.value.status) : 'prepared'))
+const userMarked = computed(() => sub.value !== null && sub.value.status !== 'PREPARED')
 
 const dateText = (iso: string | null): string => (iso ? formatDate(`${iso}T12:00:00`) : t('purchasePages.request.terms.dateUnknown'))
 const priceText = (value: MoneyValue | null): string => formatMoney(value) ?? t('money.unknownPrice')
@@ -66,21 +74,54 @@ const deliveryText = (delivery: DeliveryCost): string => {
 
 /* ---------------------------------------------------------------- request text */
 
-const textDraft = ref(sub.value?.requestText ?? '')
+const textDraft = ref('')
 watch(() => sub.value?.requestText, (value) => {
   textDraft.value = value ?? ''
-})
+}, { immediate: true })
 
-const subject = computed(() => t('purchasePages.request.subject', { cafe: DEMO_CAFE_NAME }))
-const links = computed(() => (sub.value ? channelLinks(sub.value.channels, textDraft.value, subject.value) : {}))
-const hasChannels = computed(() => Object.keys(links.value).length > 0)
+const subject = computed(() => t('purchasePages.request.subject', { cafe: session.activeMembership.value?.organizationName ?? '' }))
+const links = computed(() => (sub.value ? contactLinks(sub.value.contacts, textDraft.value, subject.value) : []))
+const hasChannels = computed(() => links.value.length > 0)
 
-const commitText = () => {
-  if (!sub.value || !canEdit.value || textDraft.value === sub.value.requestText) {
+const channelIcons: Record<ChannelKind, IconName> = { whatsapp: 'external', phone: 'phone', email: 'mail', telegram: 'external' }
+
+const saving = ref(false)
+
+/** A refusal after which the purchase was re-read: tell the user why nothing changed. */
+const explainRefusal = (reason: 'conflict' | 'invalid_transition'): void => {
+  toast({
+    title: t(reason === 'conflict' ? 'purchasePages.request.conflict.title' : 'purchasePages.request.marks.invalid'),
+    description: t(reason === 'conflict' ? 'purchasePages.request.conflict.text' : 'purchasePages.request.marks.invalidHint'),
+    tone: 'warn',
+  })
+}
+
+const commitText = async (): Promise<void> => {
+  const current = sub.value
+  if (!current || !canEdit.value || saving.value || textDraft.value === current.requestText) {
     return
   }
-  purchasesApi.setRequestText(purchaseId.value, subId.value, textDraft.value, session.me.value.displayName)
-  toast({ title: t('purchasePages.request.text.saved'), tone: 'info' })
+  if (textDraft.value.trim() === '') {
+    textDraft.value = current.requestText
+    return
+  }
+  saving.value = true
+  try {
+    const result = await actions.editText(current, textDraft.value)
+    if (result.ok) {
+      apply(result.subOrder)
+      toast({ title: t('purchasePages.request.text.saved'), tone: 'info' })
+    }
+    else {
+      explainRefusal(result.reason)
+    }
+  }
+  catch (raised) {
+    handle(raised)
+  }
+  finally {
+    saving.value = false
+  }
 }
 
 const copyText = async () => {
@@ -94,23 +135,55 @@ const copyText = async () => {
 }
 
 const resetOpen = ref(false)
-const resetText = () => {
-  purchasesApi.resetRequestText(purchaseId.value, subId.value)
+const resetText = async (): Promise<void> => {
+  const current = sub.value
   resetOpen.value = false
-  toast({ title: t('purchasePages.request.text.resetDone'), tone: 'info' })
+  if (!current) {
+    return
+  }
+  try {
+    const result = await actions.resetText(current)
+    if (result.ok) {
+      apply(result.subOrder)
+      toast({ title: t('purchasePages.request.text.resetDone'), tone: 'info' })
+    }
+    else {
+      explainRefusal(result.reason)
+    }
+  }
+  catch (raised) {
+    handle(raised)
+  }
 }
+
+/** «Сбросить»: an edited text is restored from the server after a confirmation, an unsaved draft is just dropped. */
+const startReset = (): void => {
+  if (sub.value?.requestTextEdited) {
+    resetOpen.value = true
+  }
+  else if (sub.value) {
+    textDraft.value = sub.value.requestText
+  }
+}
+const canReset = computed(() => !!sub.value && (sub.value.requestTextEdited || textDraft.value !== sub.value.requestText))
 
 /* ---------------------------------------------------------------- lines */
 
-type LineRow = { line: PurchaseLine, now: PurchaseLine, changed: boolean }
+type LineRow = { line: PurchaseLine, now: PurchaseLine, changed: boolean, availability: Availability | null }
 
 const rows = computed<LineRow[]>(() => {
   if (!sub.value || !nowPart.value) {
     return []
   }
-  return sub.value.part.lines.map((line, index) => {
+  return sub.value.lines.map((raw, index) => {
+    const line = toPurchaseLine(raw)
     const now = nowPart.value!.lines[index] ?? line
-    return { line, now, changed: formatMoney(now.packPrice) !== formatMoney(line.packPrice) }
+    return {
+      line,
+      now,
+      changed: formatMoney(now.packPrice) !== formatMoney(line.packPrice) || now.packs !== line.packs,
+      availability: terms.value?.availability.get(raw.id) ?? null,
+    }
   })
 })
 
@@ -127,29 +200,35 @@ const overbuyText = (line: PurchaseLine): string | null => {
 
 /* ---------------------------------------------------------------- terms: calculation vs now (T-04) */
 
+const calcPart = computed(() => (sub.value ? toSupplierPart(sub.value) : null))
+
 const termsBlocks = computed(() => {
-  if (!sub.value || !nowPart.value || !purchase.value) {
+  if (!sub.value || !nowPart.value || !calcPart.value || !purchase.value) {
     return []
   }
-  const blocks = [{ key: 'calc', part: sub.value.part, date: purchase.value.desiredDeliveryDate }]
+  const blocks = [{ key: 'calc', part: calcPart.value, date: purchase.value.desiredDeliveryDate }]
   if (sub.value.termsChanged) {
     blocks.push({ key: 'now', part: nowPart.value, date: nowDate.value })
   }
   return blocks.map(block => ({ ...block, totals: summarizeParts([block.part]) }))
 })
 
+const minimum = computed(() => (sub.value ? toMinimumView(sub.value.minimumOrder) : null))
 const minimumText = computed(() => {
-  const minimum = sub.value?.minimumOrder
-  if (!minimum) {
+  if (!minimum.value) {
     return null
   }
-  return formatMoney(minimum.amount) ?? t('purchasePages.request.terms.minUnknown')
+  if (sub.value?.minimumOrder.rule.kind === 'NONE') {
+    return t('purchasePages.request.terms.minNone')
+  }
+  return formatMoney(minimum.value.amount) ?? t('purchasePages.request.terms.minUnknown')
 })
 
 /* ---------------------------------------------------------------- marks (the user's own, C-11) */
 
 const markType = ref<MarkType | null>(null)
 const markComment = ref('')
+const markBusy = ref(false)
 const markOpen = computed({
   get: () => markType.value !== null,
   set: (open) => {
@@ -162,7 +241,7 @@ const markOpen = computed({
 const termsOpen = ref(false)
 
 const startMark = (type: MarkType) => {
-  if (type === 'changed') {
+  if (type === 'CHANGED') {
     termsOpen.value = true
     return
   }
@@ -171,37 +250,59 @@ const startMark = (type: MarkType) => {
 }
 
 const markLabel = (type: MarkType): string => {
-  if (type === 'confirmed' && sub.value?.status === 'changed_by_user') {
+  if (type === 'CONFIRMED' && sub.value?.status === 'CHANGED_BY_USER') {
     return t('purchasePages.request.marks.action.confirmedNew')
   }
-  if (type === 'changed' && sub.value?.status !== 'awaiting_confirmation') {
+  if (type === 'CHANGED' && sub.value?.status !== 'AWAITING_CONFIRMATION') {
     return t('purchasePages.request.marks.action.changedAgain')
   }
-  return t(`purchasePages.request.marks.action.${type}`)
+  return t(`purchasePages.request.marks.action.${markKey(type)}`)
 }
 
-const markIcons: Record<MarkType, IconName> = { sent: 'check', confirmed: 'checkcircle', changed: 'refresh', declined: 'x' }
-const markVariants = { sent: 'primary', confirmed: 'tonal', changed: 'secondary', declined: 'danger' } as const
+const markIcons: Record<MarkType, IconName> = { SENT: 'check', CONFIRMED: 'checkcircle', CHANGED: 'refresh', DECLINED: 'x' }
+const markVariants = { SENT: 'primary', CONFIRMED: 'tonal', CHANGED: 'secondary', DECLINED: 'danger' } as const
 
-const submitMark = () => {
+/** Sends one mark; the answer is the whole new request. A refusal re-reads the purchase and says why. */
+const sendMark = async (type: MarkType, extra: { comment?: string, newTerms?: ReturnType<typeof buildTermsChange> }): Promise<boolean> => {
+  const current = sub.value
+  if (!current || markBusy.value) {
+    return false
+  }
+  markBusy.value = true
+  try {
+    const result = await actions.mark(current, type, extra)
+    if (!result.ok) {
+      explainRefusal(result.reason)
+      return false
+    }
+    apply(result.subOrder)
+    toast({ title: t(`purchasePages.request.marks.done.${markKey(type)}`), description: t('purchasePages.request.marks.doneHint'), tone: 'success' })
+    return true
+  }
+  catch (raised) {
+    handle(raised)
+    return false
+  }
+  finally {
+    markBusy.value = false
+  }
+}
+
+const submitMark = async (): Promise<void> => {
   const type = markType.value
   if (!type) {
     return
   }
-  const result = purchasesApi.mark(purchaseId.value, subId.value, { type, comment: markComment.value, by: session.me.value.displayName })
+  await sendMark(type, { comment: markComment.value })
   markType.value = null
-  if (!result.ok) {
-    toast({ title: t('purchasePages.request.marks.invalid'), tone: 'error' })
-    return
-  }
-  toast({ title: t(`purchasePages.request.marks.done.${type}`), description: t('purchasePages.request.marks.doneHint'), tone: 'success' })
 }
 
 /* ---------------------------------------------------------------- changed terms form (T-04) */
 
-const kzt = (amount: number): MoneyValue => ({ amount: String(amount), currency: 'KZT' })
-const lineCount = sub.value?.part.lines.length ?? 0
+const lineCount = computed(() => sub.value?.lines.length ?? 0)
 const priceKey = (index: number): string => `price${index}`
+const packsKey = (index: number): string => `packs${index}`
+const availabilityKey = (index: number): string => `availability${index}`
 
 const deliveryKindOptions = computed(() => [
   { value: 'same', label: t('purchasePages.request.terms.form.delivery.same') },
@@ -209,112 +310,141 @@ const deliveryKindOptions = computed(() => [
   { value: 'free', label: t('purchasePages.request.terms.form.delivery.free') },
   { value: 'unknown', label: t('purchasePages.request.terms.form.delivery.unknown') },
 ])
+const availabilityOptions = computed(() => [
+  { value: 'same', label: t('purchasePages.request.terms.form.availability.same') },
+  { value: 'CONFIRMED', label: t('purchasePages.request.terms.form.availability.CONFIRMED') },
+  { value: 'UNKNOWN', label: t('purchasePages.request.terms.form.availability.UNKNOWN') },
+  { value: 'ABSENT', label: t('purchasePages.request.terms.form.availability.ABSENT') },
+])
+const minimumKindOptions = computed(() => [
+  { value: 'same', label: t('purchasePages.request.terms.form.minimum.same') },
+  { value: 'amount', label: t('purchasePages.request.terms.form.minimum.amount') },
+  { value: 'none', label: t('purchasePages.request.terms.form.minimum.none') },
+  { value: 'unknown', label: t('purchasePages.request.terms.form.minimum.unknown') },
+])
 
-const priceShape = Object.fromEntries(Array.from({ length: lineCount }, (_, index) => [
-  priceKey(index),
-  z.number().nullable().refine(value => value === null || value > 0, t('purchasePages.request.terms.form.errors.price')),
-]))
-
-const termsSchema = z.object({
-  ...priceShape,
-  deliveryKind: z.enum(['same', 'amount', 'free', 'unknown']),
-  deliveryAmount: z.number().nullable(),
-  deliveryDate: z.string(),
-  comment: z.string().max(500, t('purchasePages.request.terms.form.errors.comment')),
-}).superRefine((value, ctx) => {
-  const values = value as Record<string, unknown>
-  if (value.deliveryKind === 'amount' && (value.deliveryAmount === null || value.deliveryAmount <= 0)) {
-    ctx.addIssue({ code: 'custom', path: ['deliveryAmount'], message: t('purchasePages.request.terms.form.errors.deliveryAmount') })
-  }
-  const anyPrice = Array.from({ length: lineCount }, (_, index) => values[priceKey(index)]).some(price => typeof price === 'number')
-  if (!anyPrice && value.deliveryKind === 'same' && value.deliveryDate === '') {
-    ctx.addIssue({ code: 'custom', path: ['deliveryKind'], message: t('purchasePages.request.terms.form.errors.nothing') })
-  }
+const toFormValues = (values: Record<string, unknown>) => ({
+  lines: (sub.value?.lines ?? []).map((line, index) => ({
+    lineId: line.id,
+    price: typeof values[priceKey(index)] === 'number' ? values[priceKey(index)] as number : null,
+    packs: typeof values[packsKey(index)] === 'number' ? values[packsKey(index)] as number : null,
+    availability: String(values[availabilityKey(index)] ?? 'same') as AvailabilityChoice,
+  })),
+  deliveryKind: String(values.deliveryKind ?? 'same') as DeliveryKind,
+  deliveryAmount: typeof values.deliveryAmount === 'number' ? values.deliveryAmount : null,
+  deliveryDate: String(values.deliveryDate ?? ''),
+  minimumKind: String(values.minimumKind ?? 'same') as MinimumKind,
+  minimumAmount: typeof values.minimumAmount === 'number' ? values.minimumAmount : null,
 })
 
-const termsDefaults: Record<string, unknown> = {
-  ...Object.fromEntries(Array.from({ length: lineCount }, (_, index) => [priceKey(index), null])),
-  deliveryKind: 'same',
-  deliveryAmount: null,
-  deliveryDate: '',
-  comment: '',
+// The fields depend on the number of lines of THIS request, so the schema is built from the loaded request.
+const positive = (message: string) => z.number().nullable().refine(value => value === null || value > 0, message)
+
+const termsSchema = computed(() => {
+  const shape: Record<string, z.ZodType> = {}
+  for (let index = 0; index < lineCount.value; index += 1) {
+    shape[priceKey(index)] = positive(t('purchasePages.request.terms.form.errors.price'))
+    shape[packsKey(index)] = positive(t('purchasePages.request.terms.form.errors.packs'))
+    shape[availabilityKey(index)] = z.string()
+  }
+  return z.object({
+    ...shape,
+    deliveryKind: z.enum(['same', 'amount', 'free', 'unknown']),
+    deliveryAmount: z.number().nullable(),
+    deliveryDate: z.string(),
+    minimumKind: z.enum(['same', 'amount', 'none', 'unknown']),
+    minimumAmount: z.number().nullable(),
+    comment: z.string().max(500, t('purchasePages.request.terms.form.errors.comment')),
+  }).superRefine((value, ctx) => {
+    if (value.deliveryKind === 'amount' && (value.deliveryAmount === null || value.deliveryAmount <= 0)) {
+      ctx.addIssue({ code: 'custom', path: ['deliveryAmount'], message: t('purchasePages.request.terms.form.errors.deliveryAmount') })
+    }
+    if (value.minimumKind === 'amount' && (value.minimumAmount === null || value.minimumAmount <= 0)) {
+      ctx.addIssue({ code: 'custom', path: ['minimumAmount'], message: t('purchasePages.request.terms.form.errors.minimumAmount') })
+    }
+    if (isEmptyTerms(buildTermsChange(toFormValues(value as Record<string, unknown>)))) {
+      ctx.addIssue({ code: 'custom', path: ['deliveryKind'], message: t('purchasePages.request.terms.form.errors.nothing') })
+    }
+  })
+})
+
+const termsDefaults = (): Record<string, unknown> => {
+  const defaults: Record<string, unknown> = {
+    deliveryKind: 'same',
+    deliveryAmount: null,
+    deliveryDate: '',
+    minimumKind: 'same',
+    minimumAmount: null,
+    comment: '',
+  }
+  for (let index = 0; index < lineCount.value; index += 1) {
+    defaults[priceKey(index)] = null
+    defaults[packsKey(index)] = null
+    defaults[availabilityKey(index)] = 'same'
+  }
+  return defaults
+}
+
+// The request is loaded after the form is created: the schema is read at validation time, from the loaded request.
+const lazyTermsSchema = {
+  '~standard': {
+    version: 1 as const,
+    vendor: 'optibuy',
+    validate: (value: unknown) => termsSchema.value['~standard'].validate(value),
+  },
 }
 
 const termsForm = useForm({
-  defaultValues: termsDefaults,
-  validators: { onBlur: termsSchema, onSubmit: termsSchema },
+  defaultValues: termsDefaults(),
+  validators: {
+    onBlur: lazyTermsSchema,
+    onSubmit: lazyTermsSchema,
+  },
   // Pressing the button on an incomplete form is how the user sees every remaining error.
   canSubmitWhenInvalid: true,
-  onSubmit: ({ value }) => {
-    if (!sub.value) {
-      return
-    }
-    const newTerms: TermsView = {}
-    const prices = sub.value.part.lines.flatMap((line, index) => {
-      const price = value[priceKey(index)]
-      return typeof price === 'number' ? [{ lineId: line.id, product: line.product, packPrice: kzt(price) }] : []
-    })
-    if (prices.length > 0) {
-      newTerms.prices = prices
-    }
-    const kind = value.deliveryKind as string
-    if (kind === 'amount' && typeof value.deliveryAmount === 'number') {
-      newTerms.delivery = { status: 'known', amount: kzt(value.deliveryAmount) }
-    }
-    else if (kind === 'free') {
-      newTerms.delivery = { status: 'free_confirmed' }
-    }
-    else if (kind === 'unknown') {
-      newTerms.delivery = { status: 'needs_clarification' }
-    }
-    if (typeof value.deliveryDate === 'string' && value.deliveryDate !== '') {
-      newTerms.deliveryDate = value.deliveryDate
-    }
-    const result = purchasesApi.mark(purchaseId.value, subId.value, {
-      type: 'changed',
-      comment: String(value.comment ?? ''),
-      newTerms,
-      by: session.me.value.displayName,
-    })
+  onSubmit: async ({ value }) => {
+    const newTerms = buildTermsChange(toFormValues(value))
+    const done = await sendMark('CHANGED', { comment: String(value.comment ?? ''), newTerms })
     termsOpen.value = false
-    if (!result.ok) {
-      toast({ title: t('purchasePages.request.marks.invalid'), tone: 'error' })
-      return
+    if (done) {
+      toast({ title: t('purchasePages.request.terms.form.saved'), description: t('purchasePages.request.terms.form.savedHint'), tone: 'success' })
     }
-    toast({ title: t('purchasePages.request.terms.form.saved'), description: t('purchasePages.request.terms.form.savedHint'), tone: 'success' })
   },
 })
 const termsDeliveryKind = useSelector(termsForm.store, state => state.values.deliveryKind as string)
+const termsMinimumKind = useSelector(termsForm.store, state => state.values.minimumKind as string)
 
-watch(termsOpen, (open) => {
-  if (!open) {
-    termsForm.reset()
-  }
+// Fresh defaults on every opening: the fields follow the lines of the loaded request.
+watch(termsOpen, () => {
+  termsForm.reset(termsDefaults())
 })
 
 /* ---------------------------------------------------------------- timeline */
 
 const eventIcons: Record<SubOrderEventType, IconName> = {
-  created: 'clipboard',
-  text_edited: 'copy',
-  marked_sent: 'check',
-  marked_confirmed: 'checkcircle',
-  marked_changed: 'refresh',
-  marked_declined: 'x',
+  CREATED: 'clipboard',
+  TEXT_EDITED: 'copy',
+  MARKED_SENT: 'check',
+  MARKED_CONFIRMED: 'checkcircle',
+  MARKED_CHANGED: 'refresh',
+  MARKED_DECLINED: 'x',
 }
 
-const isMark = (event: SubOrderEvent): boolean => event.type.startsWith('marked_')
+const isMark = (event: SubOrderEvent): boolean => event.type.startsWith('MARKED_')
 const timeline = computed(() => (sub.value ? sub.value.events.toReversed() : []))
 
-type TermsChange = { id: string, label: string, before: string | null, after: string }
+type TermsChangeRow = { id: string, label: string, before: string | null, after: string }
 
-const termsChanges = (event: SubOrderEvent): TermsChange[] => {
-  const changes: TermsChange[] = []
-  const next = event.newTerms
+const availabilityText = (value: Availability): string => t(`purchasePages.request.terms.form.availability.${value}`)
+
+const termsChanges = (event: SubOrderEvent): TermsChangeRow[] => {
+  const changes: TermsChangeRow[] = []
+  const lines = sub.value?.lines ?? []
+  const next = toTermsView(event.newTerms, lines)
   if (!next) {
     return changes
   }
-  const previous = event.previousTerms
+  const previous = toTermsView(event.previousTerms, lines)
   if (next.delivery) {
     changes.push({
       id: 'delivery',
@@ -332,6 +462,24 @@ const termsChanges = (event: SubOrderEvent): TermsChange[] => {
       after: priceText(price.packPrice),
     })
   })
+  next.packs?.forEach((item) => {
+    const before = previous?.packs?.find(entry => entry.lineId === item.lineId)
+    changes.push({
+      id: `packs-${item.lineId}`,
+      label: t('purchasePages.request.timeline.packs', { product: item.product }),
+      before: before ? String(before.packs) : null,
+      after: String(item.packs),
+    })
+  })
+  next.availability?.forEach((item) => {
+    const before = previous?.availability?.find(entry => entry.lineId === item.lineId)
+    changes.push({
+      id: `availability-${item.lineId}`,
+      label: t('purchasePages.request.timeline.availability', { product: item.product }),
+      before: before ? availabilityText(before.availability) : null,
+      after: availabilityText(item.availability),
+    })
+  })
   if ('deliveryDate' in next) {
     changes.push({
       id: 'date',
@@ -340,18 +488,23 @@ const termsChanges = (event: SubOrderEvent): TermsChange[] => {
       after: dateText(next.deliveryDate ?? null),
     })
   }
+  if (next.minimum) {
+    changes.push({
+      id: 'minimum',
+      label: t('purchasePages.request.timeline.minimum'),
+      before: null,
+      after: next.minimum.none ? t('purchasePages.request.terms.minNone') : (formatMoney(next.minimum.amount) ?? t('purchasePages.request.terms.minUnknown')),
+    })
+  }
   return changes
 }
 
 /* ---------------------------------------------------------------- misc */
 
-const revise = () => {
-  if (!purchase.value) {
-    return
+const doRevise = (): void => {
+  if (purchase.value) {
+    void revise(purchase.value.id)
   }
-  startDraftFromPurchase(cartApi, purchase.value, t('purchasePages.revise.title', { title: purchase.value.title }))
-  toast({ title: t('purchasePages.revise.done'), description: t('purchasePages.revise.doneHint'), tone: 'success' })
-  router.push(`/carts/${cartApi.cart.value.id}`)
 }
 
 const goToMarks = () => {
@@ -362,16 +515,14 @@ const goToMarks = () => {
 
 /** The one primary action on a phone: the next step of this request. */
 const mobileAction = computed(() => {
-  if (!sub.value || !canEdit.value || viewState.value !== 'ready') {
+  if (!sub.value || !canEdit.value) {
     return null
   }
-  if (sub.value.status === 'prepared') {
+  if (sub.value.status === 'PREPARED') {
     return { label: t('purchasePages.request.text.copy'), icon: 'copy' as IconName, run: copyText }
   }
   return allowed.value.length > 0 ? { label: t('purchasePages.request.marks.toMarks'), icon: 'check' as IconName, run: goToMarks } : null
 })
-
-const retry = () => router.replace({ query: { ...route.query, state: undefined } })
 
 const steps = computed(() => [
   { id: 'need', label: t('cart.steps.need') },
@@ -384,8 +535,8 @@ const steps = computed(() => [
 <template>
   <div>
     <OPageHeader
-      :title="sub ? t('purchasePages.request.heading', { supplier: sub.part.supplierName }) : t('purchasePages.request.notFound.title')"
-      :eyebrow="purchase?.title"
+      :title="sub ? t('purchasePages.request.heading', { supplier: sub.supplier.name }) : t('purchasePages.request.notFound.title')"
+      :eyebrow="purchase ? formatDate(purchase.createdAt) : undefined"
       :description="sub ? t('purchasePages.request.description') : undefined"
       :back="{ to: purchase ? `/purchases/${purchase.id}` : '/purchases', label: purchase ? t('purchasePages.request.back') : t('purchasePages.detail.back') }"
     >
@@ -396,7 +547,7 @@ const steps = computed(() => [
         <p class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
           <ODataStatus
             kind="request"
-            :value="sub.status"
+            :value="viewStatus"
           />
           <span
             v-if="userMarked"
@@ -412,27 +563,14 @@ const steps = computed(() => [
         </p>
         <OStepper
           :steps="steps"
-          :current="sub.status === 'prepared' ? 'requests' : 'marks'"
+          :current="sub.status === 'PREPARED' ? 'requests' : 'marks'"
         />
       </div>
     </OPageHeader>
 
-    <OEmptyState
-      v-if="!purchase || !sub"
-      kind="nothing-found"
-      :title="t('purchasePages.request.notFound.title')"
-      :description="t('purchasePages.request.notFound.text')"
-    >
-      <template #actions>
-        <OButton :to="purchase ? `/purchases/${purchase.id}` : '/purchases'">
-          {{ purchase ? t('purchasePages.request.back') : t('purchasePages.detail.notFound.action') }}
-        </OButton>
-      </template>
-    </OEmptyState>
-
     <!-- loading -->
     <div
-      v-else-if="viewState === 'loading'"
+      v-if="pending && !purchase && !apiError"
       class="flex flex-col gap-4"
       aria-busy="true"
     >
@@ -456,9 +594,23 @@ const steps = computed(() => [
       />
     </div>
 
+    <!-- not found: a request of another cafe looks exactly like a missing one -->
+    <OEmptyState
+      v-else-if="notFound"
+      kind="nothing-found"
+      :title="t('purchasePages.request.notFound.title')"
+      :description="t('purchasePages.request.notFound.text')"
+    >
+      <template #actions>
+        <OButton :to="purchase ? `/purchases/${purchase.id}` : '/purchases'">
+          {{ purchase ? t('purchasePages.request.back') : t('purchasePages.detail.notFound.action') }}
+        </OButton>
+      </template>
+    </OEmptyState>
+
     <!-- error -->
     <OAlert
-      v-else-if="viewState === 'error'"
+      v-else-if="apiError || !purchase || !sub"
       tone="error"
       :title="t('purchasePages.request.error.title')"
     >
@@ -468,21 +620,12 @@ const steps = computed(() => [
           variant="secondary"
           size="sm"
           icon-left="refresh"
-          @click="retry"
+          @click="refresh()"
         >
           {{ t('purchasePages.retry') }}
         </OButton>
       </template>
     </OAlert>
-
-    <!-- empty -->
-    <OEmptyState
-      v-else-if="viewState === 'empty'"
-      kind="no-data"
-      icon="clipboard"
-      :title="t('purchasePages.request.empty.title')"
-      :description="t('purchasePages.request.empty.text')"
-    />
 
     <div
       v-else
@@ -509,7 +652,7 @@ const steps = computed(() => [
           <OButton
             size="sm"
             icon-left="refresh"
-            @click="revise"
+            @click="doRevise"
           >
             {{ t('purchasePages.revise.button') }}
           </OButton>
@@ -532,7 +675,7 @@ const steps = computed(() => [
                   {{ t('purchasePages.request.lines.title') }}
                 </h2>
                 <p class="mt-1 text-sm text-muted">
-                  {{ t('purchasePages.request.lines.hint', { supplier: sub.part.supplierName }) }}
+                  {{ t('purchasePages.request.lines.hint', { supplier: sub.supplier.name }) }}
                 </p>
               </div>
             </template>
@@ -650,41 +793,23 @@ const steps = computed(() => [
               </OButton>
               <template v-if="canEdit">
                 <OButton
-                  v-if="links.whatsapp"
-                  :href="links.whatsapp"
+                  v-for="link in links"
+                  :key="link.href"
+                  :href="link.href"
                   target="_blank"
                   rel="noopener noreferrer"
                   variant="secondary"
-                  icon-left="external"
+                  :icon-left="channelIcons[link.kind]"
+                  :data-channel="link.kind"
                 >
-                  {{ t('purchase.request.whatsapp') }}<span class="sr-only"> {{ t('purchase.request.newTab') }}</span>
-                </OButton>
-                <OButton
-                  v-if="links.phone"
-                  :href="links.phone"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  variant="secondary"
-                  icon-left="phone"
-                >
-                  {{ t('purchase.request.phone') }}<span class="sr-only"> {{ t('purchase.request.newTab') }}</span>
-                </OButton>
-                <OButton
-                  v-if="links.email"
-                  :href="links.email"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  variant="secondary"
-                  icon-left="mail"
-                >
-                  {{ t('purchase.request.email') }}<span class="sr-only"> {{ t('purchase.request.newTab') }}</span>
+                  {{ t(`purchase.request.${link.kind}`) }}<span class="sr-only"> {{ t('purchase.request.newTab') }}</span>
                 </OButton>
               </template>
               <OButton
                 v-if="canEdit"
                 variant="ghost"
-                :disabled="textDraft === sub.generatedText"
-                @click="sub.requestTextEdited ? (resetOpen = true) : (textDraft = sub.generatedText)"
+                :disabled="!canReset"
+                @click="startReset"
               >
                 {{ t('purchasePages.request.text.reset') }}
               </OButton>
@@ -718,12 +843,12 @@ const steps = computed(() => [
                   {{ t('purchasePages.request.marks.title') }}
                 </h2>
                 <p class="mt-1 text-sm text-ink">
-                  {{ t(`purchasePages.request.marks.hint.${sub.status}`) }}
+                  {{ t(`purchasePages.request.marks.hint.${viewStatus}`) }}
                 </p>
               </div>
               <ODataStatus
                 kind="request"
-                :value="sub.status"
+                :value="viewStatus"
               />
             </template>
 
@@ -738,6 +863,8 @@ const steps = computed(() => [
                 :key="type"
                 :variant="markVariants[type]"
                 :icon-left="markIcons[type]"
+                :disabled="markBusy"
+                :data-mark="markKey(type)"
                 @click="startMark(type)"
               >
                 {{ markLabel(type) }}
@@ -850,7 +977,7 @@ const steps = computed(() => [
             </ul>
             <p class="text-xs leading-relaxed text-muted">
               {{ t('purchasePages.request.terms.minimum', { amount: minimumText ?? '' }) }}
-              <template v-if="sub.minimumOrder.met === 'no'">
+              <template v-if="minimum?.met === 'no'">
                 {{ ' ' }}{{ t('purchasePages.request.terms.minNotMet') }}
               </template>
             </p>
@@ -890,12 +1017,12 @@ const steps = computed(() => [
                 </span>
                 <div class="flex min-w-0 flex-1 flex-col gap-1">
                   <p class="text-sm font-semibold text-ink">
-                    {{ t(`purchasePages.request.timeline.type.${event.type}`) }}
+                    {{ t(`purchasePages.request.timeline.type.${event.type.toLowerCase()}`) }}
                   </p>
                   <p class="text-xs text-muted">
                     <time :datetime="event.at">{{ formatDateTime(event.at) }}</time>
-                    · {{ event.by }}
-                    <template v-if="isMark(event)">
+                    · {{ event.by.displayName }}
+                    <template v-if="isMark(event) && event.markedByUser">
                       · {{ t('purchasePages.request.timeline.byUser') }}
                     </template>
                   </p>
@@ -906,7 +1033,7 @@ const steps = computed(() => [
                     {{ event.comment }}
                   </p>
                   <ul
-                    v-if="event.type === 'marked_changed' && termsChanges(event).length > 0"
+                    v-if="event.type === 'MARKED_CHANGED' && termsChanges(event).length > 0"
                     class="flex flex-col gap-1.5 rounded-field bg-warn-bg px-3 py-2 text-sm"
                   >
                     <li
@@ -953,8 +1080,8 @@ const steps = computed(() => [
     <!-- mark: sent / confirmed / declined -->
     <ODialog
       v-model:open="markOpen"
-      :title="markType ? t(`purchasePages.request.markDialog.${markType}.title`) : ''"
-      :description="markType ? t(`purchasePages.request.markDialog.${markType}.text`, { supplier: sub?.part.supplierName ?? '' }) : undefined"
+      :title="markType ? t(`purchasePages.request.markDialog.${markKey(markType)}.title`) : ''"
+      :description="markType ? t(`purchasePages.request.markDialog.${markKey(markType)}.text`, { supplier: sub?.supplier.name ?? '' }) : undefined"
     >
       <div class="pb-1">
         <OTextarea
@@ -973,11 +1100,12 @@ const steps = computed(() => [
           {{ t('cart.cancel') }}
         </OButton>
         <OButton
-          :variant="markType === 'declined' ? 'danger' : 'primary'"
+          :variant="markType === 'DECLINED' ? 'danger' : 'primary'"
           :icon-left="markType ? markIcons[markType] : undefined"
+          :disabled="markBusy"
           @click="submitMark"
         >
-          {{ markType ? t(`purchasePages.request.markDialog.${markType}.confirm`) : '' }}
+          {{ markType ? t(`purchasePages.request.markDialog.${markKey(markType)}.confirm`) : '' }}
         </OButton>
       </template>
     </ODialog>
@@ -1013,23 +1141,43 @@ const steps = computed(() => [
     >
       <OForm :form="termsForm">
         <fieldset
-          v-if="sub && sub.part.lines.length > 0"
+          v-if="sub && sub.lines.length > 0"
           class="flex min-w-0 flex-col gap-4"
         >
           <legend class="mb-2 text-sm font-semibold text-ink">
-            {{ t('purchasePages.request.terms.form.prices') }}
+            {{ t('purchasePages.request.terms.form.lines') }}
           </legend>
-          <OFormInput
-            v-for="(line, index) in sub.part.lines"
-            :key="line.id"
-            :name="priceKey(index)"
-            type="number"
-            :min="0"
-            inputmode="decimal"
-            suffix="₸"
-            :label="t('purchasePages.request.terms.form.price', { product: line.product, pack: line.packLabel })"
-            :hint="t('purchasePages.request.terms.form.priceHint', { price: priceText(nowPart?.lines[index]?.packPrice ?? null) })"
-          />
+          <div
+            v-for="(row, index) in rows"
+            :key="row.line.id"
+            class="flex flex-col gap-3 rounded-field bg-canvas p-3"
+          >
+            <p class="text-sm font-semibold wrap-break-word text-ink">
+              {{ row.line.product }} · {{ row.line.packLabel }}
+            </p>
+            <OFormInput
+              :name="priceKey(index)"
+              type="number"
+              :min="0"
+              inputmode="decimal"
+              suffix="₸"
+              :label="t('purchasePages.request.terms.form.price', { product: row.line.product, pack: row.line.packLabel })"
+              :hint="t('purchasePages.request.terms.form.priceHint', { price: priceText(row.now.packPrice) })"
+            />
+            <OFormInput
+              :name="packsKey(index)"
+              type="number"
+              :min="1"
+              inputmode="numeric"
+              :label="t('purchasePages.request.terms.form.packs')"
+              :hint="t('purchasePages.request.terms.form.packsHint', { packs: row.now.packs })"
+            />
+            <OFormSelect
+              :name="availabilityKey(index)"
+              :options="availabilityOptions"
+              :label="t('purchasePages.request.terms.form.availability.label')"
+            />
+          </div>
         </fieldset>
 
         <OFormSelect
@@ -1053,6 +1201,22 @@ const steps = computed(() => [
           type="date"
           :label="t('purchasePages.request.terms.form.date')"
           :hint="t('purchasePages.request.terms.form.dateHint', { date: dateText(nowDate) })"
+        />
+        <OFormSelect
+          name="minimumKind"
+          :options="minimumKindOptions"
+          :label="t('purchasePages.request.terms.form.minimum.label')"
+          :hint="t('purchasePages.request.terms.form.minimum.hint', { minimum: minimumText ?? '' })"
+        />
+        <OFormInput
+          v-if="termsMinimumKind === 'amount'"
+          name="minimumAmount"
+          type="number"
+          :min="0"
+          inputmode="decimal"
+          suffix="₸"
+          :label="t('purchasePages.request.terms.form.minimum.amountLabel')"
+          required
         />
         <OFormTextarea
           name="comment"

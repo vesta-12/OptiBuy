@@ -685,11 +685,9 @@
         "searchPlaceholder": "Название, бренд или синоним",
         "categoryLabel": "Категория",
         "allCategories": "Все категории",
-        "demoOnly": "Только демо",
         "chips": {
           "search": "Поиск: {text}",
-          "category": "Категория: {name}",
-          "demo": "Только демо"
+          "category": "Категория: {name}"
         },
         "caption": "Товары каталога",
         "columns": {
@@ -697,12 +695,9 @@
           "category": "Категория",
           "brand": "Бренд",
           "unit": "Единица",
-          "offers": "Предложений",
-          "demo": "Демо"
+          "offers": "Предложений"
         },
         "noBrand": "бренд не указан",
-        "demoBadge": "Демо",
-        "notDemo": "не демо",
         "offersCount": "Публичных предложений: {count}",
         "edit": "Изменить",
         "merge": "Объединить…",
@@ -739,8 +734,6 @@
         "synonymPlaceholder": "Например, сүт",
         "addSynonym": "Добавить",
         "removeSynonym": "Убрать синоним: {name}",
-        "isDemo": "Демонстрационный товар",
-        "isDemoHint": "Помечается «демо» и не выдаётся за реальные данные.",
         "submitCreate": "Добавить товар",
         "submitEdit": "Сохранить товар",
         "doneCreate": "Товар «{name}» добавлен в список только в этом окне браузера.",

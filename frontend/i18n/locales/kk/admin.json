@@ -685,11 +685,9 @@
         "searchPlaceholder": "Атауы, бренд немесе синоним",
         "categoryLabel": "Санат",
         "allCategories": "Барлық санаттар",
-        "demoOnly": "Тек демо",
         "chips": {
           "search": "Іздеу: {text}",
-          "category": "Санат: {name}",
-          "demo": "Тек демо"
+          "category": "Санат: {name}"
         },
         "caption": "Каталог тауарлары",
         "columns": {
@@ -697,12 +695,9 @@
           "category": "Санат",
           "brand": "Бренд",
           "unit": "Бірлік",
-          "offers": "Ұсыныстар",
-          "demo": "Демо"
+          "offers": "Ұсыныстар"
         },
         "noBrand": "бренд көрсетілмеген",
-        "demoBadge": "Демо",
-        "notDemo": "демо емес",
         "offersCount": "Жария ұсыныстар: {count}",
         "edit": "Өзгерту",
         "merge": "Біріктіру…",
@@ -739,8 +734,6 @@
         "synonymPlaceholder": "Мысалы, сүт",
         "addSynonym": "Қосу",
         "removeSynonym": "Синонимді алып тастау: {name}",
-        "isDemo": "Демонстрациялық тауар",
-        "isDemoHint": "«Демо» деп белгіленеді және нақты деректер ретінде көрсетілмейді.",
         "submitCreate": "Тауар қосу",
         "submitEdit": "Тауарды сақтау",
         "doneCreate": "«{name}» тауары тізімге тек осы браузер терезесінде қосылды.",

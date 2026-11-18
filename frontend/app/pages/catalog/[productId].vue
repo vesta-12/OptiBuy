@@ -150,12 +150,6 @@ const offersError = computed(() => offers.error.value)
           <div class="flex min-w-0 flex-col gap-4">
             <div class="flex flex-wrap gap-1.5">
               <OBadge
-                v-if="detail.isDemo"
-                icon="info"
-              >
-                {{ $t('catalogPages.common.demo') }}
-              </OBadge>
-              <OBadge
                 v-if="detail.reviewStatus === 'UNREVIEWED'"
                 tone="warn"
                 icon="question"

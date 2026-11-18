@@ -34,7 +34,9 @@ import kz.optibuy.catalog.service.PriceImports.PriceImportView;
  * made-up market of Almaty so that the café catalog, the carts and the solver have something to work on.
  * <p>
  * <b>Everything here is invented.</b> The suppliers, the prices, the terms of delivery: none of it is a statement about the
- * real market. Every record carries {@code is_demo}, every source is {@code DEMO} and says so in its label.
+ * real market. Every record carries {@code is_demo} and every source is {@code DEMO}; that is the internal flag by which
+ * the data is found and removed before a real pilot. Nothing a viewer sees says so (D-29): names, labels and texts are
+ * neutral, and the flag is only in the database and in the API's {@code isDemo}.
  * <p>
  * What it makes: 6 categories with characteristics (ru/kk), the 8 districts of Almaty as delivery zones, 50 products, a
  * demo operator (a user that nobody can sign in as), 5 suppliers that nobody manages and their terms of delivery. The
@@ -42,8 +44,9 @@ import kz.optibuy.catalog.service.PriceImports.PriceImportView;
  * import as a real one ({@link PriceImports}): read, judged row by row, a price that is missing accepted as «цена по
  * запросу», then published. So the demo also tests the import.
  * <p>
- * Idempotent: it does nothing when demo suppliers exist, and an import that was left unfinished is not repeated for a
- * supplier that already has one. The inserts go in SQL because the owner modules have no write contract for them: this
+ * Idempotent: it does nothing when demo suppliers exist (found by {@code is_demo} and the fixed id of each supplier, or by
+ * the name of a base made before D-29), and an import that was left unfinished is not repeated for a supplier that already
+ * has one. A base made before D-29 gets its visible labels renamed in place at the start ({@link #renameLegacyLabels()}). The inserts go in SQL because the owner modules have no write contract for them: this
  * is a seed, not a feature (D-27).
  */
 @Component
@@ -51,7 +54,15 @@ import kz.optibuy.catalog.service.PriceImports.PriceImportView;
 public class DemoDataLoader implements ApplicationRunner {
 
     public static final String OPERATOR_EMAIL = "demo-operator@optibuy.local";
-    static final String SOURCE_LABEL = "Демо-данные OptiBuy: вымышленный поставщик, цены выдуманы";
+    /** The label every demo record shows as its source: neutral, a viewer cannot tell it from a supplier's own price list. */
+    static final String SOURCE_LABEL = "Прайс поставщика";
+    /** What bases made before D-29 carry; renamed to {@link #SOURCE_LABEL} at the start. */
+    static final String LEGACY_SOURCE_LABEL = "Демо-данные OptiBuy: вымышленный поставщик, цены выдуманы";
+    static final String PRODUCT_BRAND = "Ферма Алатау";
+    static final String LEGACY_PRODUCT_BRAND = "Демо Ферма";
+    static final String OPERATOR_NAME = "Оператор OptiBuy";
+    static final String LEGACY_OPERATOR_NAME = "Демо-оператор";
+    private static final String LEGACY_NAME_PREFIX = "DEMO · ";
 
     /** A syntactically valid bcrypt hash of a password that nobody knows: the account cannot be signed in to. */
     private static final String NO_PASSWORD = "{bcrypt}$2a$10$Xq7.DemoOperatorNoSignInXu4k9ZPwB3rYtQeLmN8vCs2HdFgJ1";
@@ -88,7 +99,7 @@ public class DemoDataLoader implements ApplicationRunner {
     }
 
     /** {@code minimumKind}: {@code NONE}, {@code AMOUNT} or {@code UNKNOWN}. */
-    private record DemoSupplier(String name, String legalName, String descriptionRu, String descriptionKk, List<String> categories,
+    private record DemoSupplier(UUID id, String name, String legalName, String descriptionRu, String descriptionKk, List<String> categories,
             String csv, String minimumKind, Integer minimumAmount, String minimumIncludesDelivery, String notesRu,
             String notesKk, List<ZoneTerms> zones) {
     }
@@ -102,46 +113,51 @@ public class DemoDataLoader implements ApplicationRunner {
         return zones;
     }
 
+    /** The stable id of the n-th demo supplier: a marker that no viewer sees. */
+    private static UUID supplierId(int n) {
+        return new UUID(0x0D29_0000_0000_4000L, 0x8000_0000_0000_0000L | n);
+    }
+
     private static final List<DemoSupplier> SUPPLIERS = List.of(
             // a fixed fee everywhere, a minimum order of a known amount
-            new DemoSupplier("DEMO · Фреш Маркет", "ТОО «Фреш Маркет (демо)»",
-                    "Молочные продукты, овощи и зелень. Вымышленный поставщик для демонстрации.",
-                    "Сүт өнімдері, көкөністер мен жасыл өнімдер. Көрсету үшін ойдан шығарылған жеткізуші.",
+            new DemoSupplier(supplierId(1), "Фреш Маркет", "ТОО «Фреш Маркет»",
+                    "Молочные продукты, овощи и зелень.",
+                    "Сүт өнімдері, көкөністер мен жасыл өнімдер.",
                     List.of("demo-dairy", "demo-produce"), "fresh-market.csv", "AMOUNT", 15000, "NO",
-                    "Заказ до 16:00 — доставка на следующий день. Демо-условия.",
-                    "Сағат 16:00-ге дейін тапсырыс берсеңіз, келесі күні жеткізеді. Демо шарттар.",
+                    "Заказ до 16:00 — доставка на следующий день.",
+                    "Сағат 16:00-ге дейін тапсырыс берсеңіз, келесі күні жеткізеді.",
                     everywhere("FIXED", 2500, null, null, 1, "{MON,TUE,WED,THU,FRI,SAT}", "16:00", 0, 1, 2, 3, 4, 5, 6, 7)),
             // free from a threshold, one district is not served, no minimum order
-            new DemoSupplier("DEMO · ОптТорг Алматы", "ТОО «ОптТорг Алматы (демо)»",
-                    "Бакалея, масла и соусы оптом. Вымышленный поставщик для демонстрации.",
-                    "Көтерме бакалея, майлар мен тұздықтар. Көрсету үшін ойдан шығарылған жеткізуші.",
+            new DemoSupplier(supplierId(2), "ОптТорг Алматы", "ТОО «ОптТорг Алматы»",
+                    "Бакалея, масла и соусы оптом.",
+                    "Көтерме бакалея, майлар мен тұздықтар.",
                     List.of("demo-grocery", "demo-oils", "demo-drinks"), "opt-torg.csv", "NONE", null, "UNKNOWN",
-                    "Бесплатно от суммы заказа, ниже — платная доставка. Демо-условия.",
-                    "Тапсырыс сомасынан бастап тегін, одан төмен — ақылы жеткізу. Демо шарттар.",
+                    "Бесплатно от суммы заказа, ниже — платная доставка.",
+                    "Тапсырыс сомасынан бастап тегін, одан төмен — ақылы жеткізу.",
                     everywhere("FREE_FROM", null, 30000, 3000, 2, "{TUE,THU,SAT}", "15:00", 0, 1, 2, 3, 5, 6, 7)),
             // delivery by agreement, the minimum order is not known; the price lists are in small packs (ml and g)
-            new DemoSupplier("DEMO · Гастро Сервис", "ТОО «Гастро Сервис (демо)»",
-                    "Соусы, масла и напитки в малой фасовке. Вымышленный поставщик для демонстрации.",
-                    "Шағын қаптамадағы тұздықтар, майлар және сусындар. Көрсету үшін ойдан шығарылған жеткізуші.",
+            new DemoSupplier(supplierId(3), "Гастро Сервис", "ТОО «Гастро Сервис»",
+                    "Соусы, масла и напитки в малой фасовке.",
+                    "Шағын қаптамадағы тұздықтар, майлар және сусындар.",
                     List.of("demo-oils", "demo-drinks", "demo-dairy", "demo-grocery"), "gastro-service.csv", "UNKNOWN", null,
-                    "UNKNOWN", "Условия доставки согласуются с менеджером. Демо-условия.",
-                    "Жеткізу шарттары менеджермен келісіледі. Демо шарттар.",
+                    "UNKNOWN", "Условия доставки согласуются с менеджером.",
+                    "Жеткізу шарттары менеджермен келісіледі.",
                     everywhere("BY_AGREEMENT", null, null, null, null, null, null, 1, 2, 3, 4, 5, 6)),
             // delivery cost not known, a big minimum order
-            new DemoSupplier("DEMO · Мясной двор", "ИП «Мясной двор (демо)»",
-                    "Мясо, птица и яйца. Вымышленный поставщик для демонстрации.",
-                    "Ет, құс еті және жұмыртқа. Көрсету үшін ойдан шығарылған жеткізуші.",
+            new DemoSupplier(supplierId(4), "Мясной двор", "ИП «Мясной двор»",
+                    "Мясо, птица и яйца.",
+                    "Ет, құс еті және жұмыртқа.",
                     List.of("demo-meat", "demo-dairy"), "meat-yard.csv", "AMOUNT", 50000, "YES",
-                    "Стоимость доставки не указана поставщиком. Демо-условия.",
-                    "Жеткізу құнын жеткізуші көрсетпеген. Демо шарттар.",
+                    "Стоимость доставки не указана поставщиком.",
+                    "Жеткізу құнын жеткізуші көрсетпеген.",
                     everywhere("UNKNOWN", null, null, null, 1, null, null, 0, 1, 2, 3, 4, 5, 6, 7)),
             // a fixed fee in four districts, free from a threshold in four
-            new DemoSupplier("DEMO · Универсам Опт", "ТОО «Универсам Опт (демо)»",
-                    "Широкий ассортимент для кафе. Вымышленный поставщик для демонстрации.",
-                    "Кафелерге арналған кең ассортимент. Көрсету үшін ойдан шығарылған жеткізуші.",
+            new DemoSupplier(supplierId(5), "Универсам Опт", "ТОО «Универсам Опт»",
+                    "Широкий ассортимент для кафе.",
+                    "Кафелерге арналған кең ассортимент.",
                     List.of("demo-dairy", "demo-produce", "demo-grocery", "demo-meat", "demo-oils", "demo-drinks"),
-                    "universam-opt.csv", "AMOUNT", 20000, "NO", "Доставка ежедневно. Демо-условия.",
-                    "Күн сайын жеткізеді. Демо шарттар.",
+                    "universam-opt.csv", "AMOUNT", 20000, "NO", "Доставка ежедневно.",
+                    "Күн сайын жеткізеді.",
                     concat(everywhere("FIXED", 1500, null, null, 0, "{MON,TUE,WED,THU,FRI,SAT,SUN}", "12:00", 1, 2, 3, 5),
                             everywhere("FREE_FROM", null, 40000, 4000, 1, "{MON,WED,FRI}", "18:00", 0, 4, 6, 7))));
 
@@ -172,6 +188,7 @@ public class DemoDataLoader implements ApplicationRunner {
      * @return how many price lists this call imported (0 when the base was complete already)
      */
     public int load() {
+        renameLegacyLabels();
         UUID operator = ensureBase();
         topUpZoneCoverage();
         int imported = 0;
@@ -197,8 +214,10 @@ public class DemoDataLoader implements ApplicationRunner {
     private UUID ensureBase() {
         return transaction.execute(status -> {
             UUID operator = ensureOperator();
-            boolean exists = Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from supplier where is_demo and name like 'DEMO · %')",
-                    Map.of(), Boolean.class));
+            boolean exists = Boolean.TRUE.equals(jdbc.queryForObject(
+                    "select exists(select 1 from supplier where is_demo and (id in (:ids) or name in (:names)))",
+                    Map.of("ids", SUPPLIERS.stream().map(DemoSupplier::id).toList(),
+                            "names", SUPPLIERS.stream().map(DemoSupplier::name).toList()), Boolean.class));
             if (!exists) {
                 Instant now = Instant.now();
                 Map<String, UUID> categories = insertCategories(now);
@@ -216,8 +235,9 @@ public class DemoDataLoader implements ApplicationRunner {
         Instant now = Instant.now();
         jdbc.update("""
                 insert into user_account (id, email, password_hash, display_name, created_at, updated_at, version)
-                values (:id, :email, :hash, 'Демо-оператор', :now, :now, 0) on conflict (email) do nothing""",
+                values (:id, :email, :hash, :name, :now, :now, 0) on conflict (email) do nothing""",
                 new MapSqlParameterSource("id", UUID.randomUUID()).addValue("email", OPERATOR_EMAIL).addValue("hash", NO_PASSWORD)
+                        .addValue("name", OPERATOR_NAME)
                         .addValue("now", Timestamp.from(now)));
         UUID id = jdbc.queryForObject("select id from user_account where email = :email", Map.of("email", OPERATOR_EMAIL), UUID.class);
         jdbc.update("insert into staff_member (user_id, role, created_at) values (:id, 'OPERATOR', :now) on conflict (user_id) do nothing",
@@ -284,7 +304,7 @@ public class DemoDataLoader implements ApplicationRunner {
     }
 
     private void insertSupplier(DemoSupplier supplier, Map<String, UUID> categories, List<UUID> zones, Instant now) {
-        UUID id = UUID.randomUUID();
+        UUID id = supplier.id();
         Timestamp stamp = Timestamp.from(now);
         jdbc.update("""
                 insert into supplier (id, name, legal_name, description_ru, description_kk, verification_status, published_at,
@@ -311,11 +331,11 @@ public class DemoDataLoader implements ApplicationRunner {
         }
     }
 
-    /** Obviously fake channels (example domain, numbers of the form +7700000000N), so that a demo shows the request links. */
+    /** Channels on the example domain and numbers of the form +7700000000N: they show the request links and reach nobody. */
     private static String contactsJson(int n) {
-        return "[{\"kind\":\"WHATSAPP\",\"value\":\"+7700000000" + n + "\",\"label\":\"WhatsApp (демо)\",\"preferred\":true},"
-                + "{\"kind\":\"EMAIL\",\"value\":\"orders@demo-supplier-" + n + ".example\",\"label\":\"Почта (демо)\",\"preferred\":false},"
-                + "{\"kind\":\"TELEGRAM\",\"value\":\"@optibuy_demo_" + n + "\",\"label\":\"Telegram (демо)\",\"preferred\":false}]";
+        return "[{\"kind\":\"WHATSAPP\",\"value\":\"+7700000000" + n + "\",\"label\":\"WhatsApp\",\"preferred\":true},"
+                + "{\"kind\":\"EMAIL\",\"value\":\"orders@supplier-" + n + ".example\",\"label\":\"Почта\",\"preferred\":false},"
+                + "{\"kind\":\"TELEGRAM\",\"value\":\"@supplier_orders_" + n + "\",\"label\":\"Telegram\",\"preferred\":false}]";
     }
 
     private void insertZoneTerms(UUID supplierId, UUID zoneId, ZoneTerms zone) {
@@ -329,6 +349,51 @@ public class DemoDataLoader implements ApplicationRunner {
                         .addValue("kind", zone.kind()).addValue("cost", zone.cost()).addValue("threshold", zone.threshold())
                         .addValue("otherwise", zone.otherwise()).addValue("currency", money ? "KZT" : null)
                         .addValue("lead", zone.leadDays()).addValue("days", zone.days()).addValue("cutoff", zone.cutoff()));
+    }
+
+    /**
+     * D-29: a base made before the data stopped saying what it is gets its visible texts renamed in place: «DEMO · …»
+     * suppliers, the «(демо)» legal names, the notes, the source labels, the brand, the operator's name and the contacts' labels.
+     * Each step is guarded by what the old text was, so a text that someone edited is never overwritten, and a base that is
+     * already renamed is not touched (idempotent). {@code is_demo} and {@code source_kind = 'DEMO'} stay: they are how the data is found.
+     */
+    private void renameLegacyLabels() {
+        transaction.executeWithoutResult(status -> {
+            for (DemoSupplier demo : SUPPLIERS) {
+                String legacyName = LEGACY_NAME_PREFIX + demo.name();
+                MapSqlParameterSource params = new MapSqlParameterSource("old", legacyName).addValue("name", demo.name())
+                        .addValue("legal", demo.legalName()).addValue("ru", demo.descriptionRu()).addValue("kk", demo.descriptionKk())
+                        .addValue("notesRu", demo.notesRu()).addValue("notesKk", demo.notesKk())
+                        .addValue("legacyNotesRu", demo.notesRu() + " Демо-условия.").addValue("legacyNotesKk", demo.notesKk() + " Демо шарттар.")
+                        .addValue("label", SOURCE_LABEL).addValue("legacyLabel", LEGACY_SOURCE_LABEL);
+                jdbc.update("""
+                        update supplier set name = :name, legal_name = :legal, description_ru = :ru, description_kk = :kk
+                        where is_demo and name = :old""", params);
+                jdbc.update("""
+                        update delivery_terms set notes_ru = :notesRu where notes_ru = :legacyNotesRu
+                            and supplier_id in (select id from supplier where is_demo and name = :name)""", params);
+                jdbc.update("""
+                        update delivery_terms set notes_kk = :notesKk where notes_kk = :legacyNotesKk
+                            and supplier_id in (select id from supplier where is_demo and name = :name)""", params);
+            }
+            jdbc.update("update supplier set source_label = :label where is_demo and source_label = :legacy",
+                    Map.of("label", SOURCE_LABEL, "legacy", LEGACY_SOURCE_LABEL));
+            jdbc.update("update delivery_terms set source_label = :label where source_label = :legacy",
+                    Map.of("label", SOURCE_LABEL, "legacy", LEGACY_SOURCE_LABEL));
+            jdbc.update("update offer set source_label = :label where is_demo and source_label = :legacy",
+                    Map.of("label", SOURCE_LABEL, "legacy", LEGACY_SOURCE_LABEL));
+            jdbc.update("update product set brand = :brand where is_demo and brand = :legacy",
+                    Map.of("brand", PRODUCT_BRAND, "legacy", LEGACY_PRODUCT_BRAND));
+            jdbc.update("update user_account set display_name = :name where email = :email and display_name = :legacy",
+                    Map.of("name", OPERATOR_NAME, "email", OPERATOR_EMAIL, "legacy", LEGACY_OPERATOR_NAME));
+            // the contacts of a demo supplier that still carry the old «(демо)» labels are written again with the neutral ones
+            for (DemoSupplier demo : SUPPLIERS) {
+                jdbc.update("""
+                        update supplier set contacts = cast(:contacts as jsonb)
+                        where is_demo and name = :name and (contacts::text like '%(демо)%' or contacts::text like '%demo%')""",
+                        Map.of("contacts", contactsJson(SUPPLIERS.indexOf(demo) + 1), "name", demo.name()));
+            }
+        });
     }
 
     /**

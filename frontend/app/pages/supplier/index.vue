@@ -1,106 +1,91 @@
 <script setup lang="ts">
-import { demoImports } from '~/mocks/imports'
-import { useDemoSession } from '~/mocks/session'
-import {
-  VERIFICATION_STATUSES,
-  deliveryGaps,
-  demoDelivery,
-  demoDocuments,
-  demoOffers,
-  documentRequirements,
-  offerCounts,
-  supplierDataFacts,
-  useDemoRetry,
-  useDemoVerification,
-  type VerificationStatus,
-} from '~/mocks/supplier'
-import { useDemoViewState } from '~/mocks/state'
 import { formatDate } from '~/utils/format'
+import { deliveryGaps } from '~/utils/supplier-view'
 
 /**
- * Обзор кабинета поставщика (F-SUP-10, S-03, D-08, K-1). Одна задача: понять, чего не хватает,
- * чтобы кафе увидели актуальные предложения. Только факты — без рейтинга и баллов.
+ * Обзор кабинета поставщика (F-SUP-10, S-03, D-08, K-1) на настоящем API. Эндпоинта обзора на бэкенде
+ * пока нет, поэтому картина собирается из профиля, списка предложений (счётчики берутся из
+ * `totalElements` фильтров) и условий доставки. Документы, заявка на проверку и импорт самим
+ * поставщиком отложены (D-27): здесь об этом сказано прямо, без выдуманных цифр.
+ * Одна задача: понять, чего не хватает, чтобы кафе увидели актуальные предложения. Только факты.
  */
 definePageMeta({ layout: 'supplier' })
 
 const { t } = useI18n()
 useHead({ title: () => t('supplierCabinet.overview.title') })
 
-const { can, organization } = useDemoSession()
-const viewState = useDemoViewState()
-const retry = useDemoRetry()
-const verification = useDemoVerification()
+const { can, activeMembership } = useSession()
+const api = useSupplierApi()
+const organizationId = useSupplierOrganizationId()
+const profileState = useOwnSupplierProfile()
 
-const offers = demoOffers()
-const documents = demoDocuments()
-const delivery = demoDelivery()
-const lastImport = demoImports()[0]!
+type OfferCounts = { published: number, draft: number, total: number, needsUpdate: number, unmatched: number }
 
-const isEmpty = computed(() => viewState.value === 'empty')
-const counts = computed(() => offerCounts(isEmpty.value ? [] : offers))
-const facts = computed(() => supplierDataFacts(isEmpty.value ? [] : offers, documents, delivery))
-const gaps = deliveryGaps(delivery)
+const counts = useRemote<OfferCounts>(async () => {
+  const total = async (query: Parameters<typeof api.listOffers>[0]) => (await api.listOffers({ ...query, size: 1 })).totalElements
+  const [published, draft, needsUpdate, unmatched] = await Promise.all([
+    total({ status: 'PUBLISHED' }),
+    total({ status: 'DRAFT' }),
+    total({ needsUpdate: true }),
+    total({ unmatched: true }),
+  ])
+  return { published, draft, total: published + draft, needsUpdate, unmatched }
+}, [organizationId], { enabled: () => organizationId.value !== null })
 
-const categoryIds = [...new Set(offers.filter(offer => offer.status !== 'ARCHIVED').map(offer => offer.categoryId).filter((id): id is string => id !== null))]
-const missing = computed(() => {
-  const requirements = documentRequirements(documents, categoryIds).filter(item => item.satisfiedBy.length === 0)
-  const byCategory = new Map<string, { name: string, types: string[] }>()
-  for (const item of requirements) {
-    const entry = byCategory.get(item.categoryId) ?? { name: item.categoryName, types: [] }
-    entry.types.push(t(`supplierCabinet.docTypes.${item.type}`))
-    byCategory.set(item.categoryId, entry)
-  }
-  return [...byCategory.entries()].map(([id, value]) => ({ id, ...value }))
-})
+const terms = useRemote(() => api.getDeliveryTerms(), [organizationId], { enabled: () => organizationId.value !== null })
+
+const profile = computed(() => profileState.profile.value)
+const verified = computed(() => profileState.verified.value)
+const loading = computed(() => (profileState.pending.value && profile.value === null) || (counts.pending.value && counts.data.value === null))
+const failed = computed(() => profileState.error.value !== null || counts.error.value !== null)
+const retry = async () => {
+  await Promise.all([profileState.refresh(), counts.refresh(), terms.refresh()])
+}
+
+const isEmpty = computed(() => counts.data.value !== null && counts.data.value.total === 0)
+const gaps = computed(() => (terms.data.value ? deliveryGaps(terms.data.value) : null))
 
 const deliveryProblems = computed(() => {
+  const found = gaps.value
+  if (!found) {
+    return []
+  }
   const problems: string[] = []
-  if (gaps.servedCount === 0) {
+  if (found.servedCount === 0) {
     problems.push(t('supplierCabinet.overview.missing.deliveryNoZones'))
   }
-  if (gaps.unknownCostCount > 0) {
-    problems.push(t('supplierCabinet.overview.missing.deliveryUnknownCost', { count: gaps.unknownCostCount }))
+  if (found.unknownCostCount > 0) {
+    problems.push(t('supplierCabinet.overview.missing.deliveryUnknownCost', { count: found.unknownCostCount }))
   }
-  if (gaps.minimumUnknown) {
+  if (found.minimumUnknown) {
     problems.push(t('supplierCabinet.overview.missing.deliveryMinimum'))
   }
   return problems
 })
 
-const verified = computed(() => verification.value === 'VERIFIED')
-const bannerTone = computed(() => ({ UNVERIFIED: 'warn', PENDING: 'info', REJECTED: 'error', VERIFIED: 'success' } as const)[verification.value])
-const bannerCta = computed(() => (verification.value === 'PENDING' ? 'status' : verification.value === 'REJECTED' ? 'retry' : 'start'))
-
-const importTone = computed(() => ({
-  UPLOADED: 'neutral', PARSING: 'info', NEEDS_MAPPING: 'warn', READY_FOR_REVIEW: 'warn',
-  PUBLISHING: 'info', PUBLISHED: 'success', FAILED: 'error', CANCELLED: 'neutral',
-} as const)[lastImport.status])
-
-const demoOptions = computed(() => VERIFICATION_STATUSES.map(status => ({ value: status, label: t(`supplierCabinet.verification.status.${status}`) })))
-const demoModel = computed({
-  get: () => verification.value,
-  set: (value: string) => {
-    verification.value = value as VerificationStatus
-  },
-})
+const facts = computed(() => [
+  { term: t('supplierCabinet.overview.facts.needsUpdate'), value: counts.data.value ? String(counts.data.value.needsUpdate) : null },
+  { term: t('supplierCabinet.overview.facts.deliveryUpdatedAt'), value: terms.data.value?.updatedAt ? formatDate(terms.data.value.updatedAt) : null },
+  { term: t('supplierCabinet.overview.facts.profileUpdatedAt'), value: profile.value?.updatedAt ? formatDate(profile.value.updatedAt) : null },
+])
 </script>
 
 <template>
   <div>
     <OPageHeader
       :title="$t('supplierCabinet.overview.title')"
-      :eyebrow="organization.name"
+      :eyebrow="activeMembership?.organizationName"
       :description="$t('supplierCabinet.overview.description')"
     />
 
     <div
-      v-if="viewState === 'loading'"
+      v-if="loading"
       class="grid grid-cols-1 gap-6"
       aria-busy="true"
     >
-      <div class="grid grid-cols-2 gap-4 @4xl:grid-cols-5">
+      <div class="grid grid-cols-2 gap-4 @4xl:grid-cols-4">
         <OSkeleton
-          v-for="index in 5"
+          v-for="index in 4"
           :key="index"
           shape="block"
           height="7rem"
@@ -119,7 +104,7 @@ const demoModel = computed({
     </div>
 
     <OAlert
-      v-else-if="viewState === 'error'"
+      v-else-if="failed"
       tone="error"
       :title="$t('supplierCabinet.common.errorTitle')"
     >
@@ -142,49 +127,33 @@ const demoModel = computed({
     >
       <OAlert
         v-if="!verified"
-        :tone="bannerTone"
-        :title="$t(`supplierCabinet.overview.banner.${verification}.title`)"
+        tone="warn"
+        :title="$t('supplierCabinet.overview.banner.UNVERIFIED.title')"
       >
-        <p>{{ $t(`supplierCabinet.overview.banner.${verification}.body`) }}</p>
+        <p>{{ $t('supplierCabinet.overview.banner.UNVERIFIED.body') }}</p>
         <ul class="mt-2 flex list-disc flex-col gap-1 pl-4">
           <li>{{ $t('supplierCabinet.overview.banner.limit.profile') }}</li>
           <li>{{ $t('supplierCabinet.overview.banner.limit.offers') }}</li>
           <li>{{ $t('supplierCabinet.overview.banner.limit.prepare') }}</li>
         </ul>
-        <template
-          v-if="can('PROFILE_MANAGE')"
-          #actions
-        >
-          <OButton
-            to="/supplier/verification"
-            size="sm"
-            icon-right="arrow"
-          >
-            {{ $t(`supplierCabinet.overview.banner.cta.${bannerCta}`) }}
-          </OButton>
-        </template>
+        <p class="mt-2">
+          {{ $t('supplierCabinet.overview.banner.byOperator') }}
+        </p>
       </OAlert>
 
       <OEmptyState
         v-if="isEmpty"
         kind="no-data"
-        icon="upload"
+        icon="package"
         :title="$t('supplierCabinet.overview.empty.title')"
-        :description="$t('supplierCabinet.overview.empty.description')"
+        :description="$t('supplierCabinet.overview.empty.descriptionOperator')"
       >
         <template
           v-if="can('CATALOG_MANAGE')"
           #actions
         >
           <OButton
-            to="/supplier/imports"
-            icon-left="upload"
-          >
-            {{ $t('supplierCabinet.overview.actions.upload') }}
-          </OButton>
-          <OButton
             to="/supplier/offers?new=1"
-            variant="secondary"
             icon-left="plus"
           >
             {{ $t('supplierCabinet.overview.actions.addOffer') }}
@@ -193,7 +162,7 @@ const demoModel = computed({
       </OEmptyState>
 
       <section
-        v-else
+        v-else-if="counts.data.value"
         aria-labelledby="overview-offers"
       >
         <h2
@@ -202,16 +171,16 @@ const demoModel = computed({
         >
           {{ $t('supplierCabinet.overview.offersTitle') }}
         </h2>
-        <div class="grid grid-cols-2 gap-4 @4xl:grid-cols-5">
+        <div class="grid grid-cols-2 gap-4 @4xl:grid-cols-4">
           <OStatCard
             :label="$t('supplierCabinet.overview.stats.total')"
-            :value="counts.total"
+            :value="counts.data.value.total"
             icon="package"
             to="/supplier/offers"
           />
           <OStatCard
             :label="$t('supplierCabinet.overview.stats.published')"
-            :value="counts.published"
+            :value="counts.data.value.published"
             icon="eye"
             tone="success"
             :hint="verified ? undefined : $t('supplierCabinet.overview.stats.publishedHidden')"
@@ -219,25 +188,17 @@ const demoModel = computed({
           />
           <OStatCard
             :label="$t('supplierCabinet.overview.stats.needsUpdate')"
-            :value="counts.needsUpdate"
+            :value="counts.data.value.needsUpdate"
             icon="refresh"
-            :tone="counts.needsUpdate > 0 ? 'warn' : 'neutral'"
+            :tone="counts.data.value.needsUpdate > 0 ? 'warn' : 'neutral'"
             :hint="$t('supplierCabinet.overview.stats.needsUpdateHint')"
             to="/supplier/offers?needsUpdate=1"
           />
           <OStatCard
-            :label="$t('supplierCabinet.overview.stats.unknownPrice')"
-            :value="counts.unknownPrice"
-            icon="question"
-            :tone="counts.unknownPrice > 0 ? 'warn' : 'neutral'"
-            :hint="$t('supplierCabinet.overview.stats.unknownPriceHint')"
-            to="/supplier/offers?priceUnknown=1"
-          />
-          <OStatCard
             :label="$t('supplierCabinet.overview.stats.unmatched')"
-            :value="counts.unmatched"
+            :value="counts.data.value.unmatched"
             icon="compare"
-            :tone="counts.unmatched > 0 ? 'warn' : 'neutral'"
+            :tone="counts.data.value.unmatched > 0 ? 'warn' : 'neutral'"
             :hint="$t('supplierCabinet.overview.stats.unmatchedHint')"
             to="/supplier/offers?unmatched=1"
           />
@@ -270,30 +231,8 @@ const demoModel = computed({
                   <h3 class="text-sm font-semibold text-ink">
                     {{ $t('supplierCabinet.overview.missing.documents') }}
                   </h3>
-                  <ul
-                    v-if="missing.length > 0"
-                    class="mt-1 flex flex-col gap-1 text-sm text-ink"
-                  >
-                    <li
-                      v-for="item in missing"
-                      :key="item.id"
-                      class="wrap-break-word"
-                    >
-                      <span class="font-medium">{{ item.name }}:</span> {{ item.types.join(', ') }}
-                    </li>
-                  </ul>
-                  <p
-                    v-else
-                    class="mt-1 flex items-center gap-1.5 text-sm text-success"
-                  >
-                    <OIcon
-                      name="checkcircle"
-                      :size="16"
-                    />
-                    {{ $t('supplierCabinet.overview.missing.documentsOk') }}
-                  </p>
-                  <p class="mt-1 text-xs text-muted">
-                    {{ $t('supplierCabinet.overview.missing.documentsNote') }}
+                  <p class="mt-1 text-sm text-muted">
+                    {{ $t('supplierCabinet.overview.missing.documentsLater') }}
                   </p>
                 </div>
                 <OButton
@@ -328,7 +267,7 @@ const demoModel = computed({
                     </li>
                   </ul>
                   <p
-                    v-else
+                    v-else-if="gaps"
                     class="mt-1 flex items-center gap-1.5 text-sm text-success"
                   >
                     <OIcon
@@ -369,15 +308,7 @@ const demoModel = computed({
                 class="flex flex-col gap-2"
               >
                 <OButton
-                  to="/supplier/imports"
-                  icon-left="upload"
-                  class="max-md:hidden"
-                >
-                  {{ $t('supplierCabinet.overview.actions.upload') }}
-                </OButton>
-                <OButton
                   to="/supplier/offers?new=1"
-                  variant="secondary"
                   icon-left="plus"
                 >
                   {{ $t('supplierCabinet.overview.actions.addOffer') }}
@@ -410,35 +341,18 @@ const demoModel = computed({
               >
                 {{ $t('supplierCabinet.overview.lastImport.title') }}
               </h2>
-              <div
-                v-if="!isEmpty"
-                class="flex min-w-0 flex-col gap-2 text-sm"
-              >
-                <p class="font-medium wrap-break-word text-ink">
-                  {{ lastImport.file.name }}
-                </p>
-                <div class="flex flex-wrap items-center gap-2">
-                  <OBadge :tone="importTone">
-                    {{ $t(`supplierCabinet.imports.status.${lastImport.status}`) }}
-                  </OBadge>
-                  <span class="text-xs text-muted">{{ formatDate(lastImport.createdAt) }}</span>
-                </div>
-                <OButton
-                  :to="`/supplier/imports/${lastImport.id}`"
-                  variant="ghost"
-                  size="sm"
-                  icon-right="arrow"
-                  class="self-start"
-                >
-                  {{ $t('supplierCabinet.overview.lastImport.open') }}
-                </OButton>
-              </div>
-              <p
-                v-else
-                class="text-sm text-muted"
-              >
-                {{ $t('supplierCabinet.overview.lastImport.none') }}
+              <p class="text-sm text-muted">
+                {{ $t('supplierCabinet.overview.lastImport.byOperator') }}
               </p>
+              <OButton
+                to="/supplier/imports"
+                variant="ghost"
+                size="sm"
+                icon-right="arrow"
+                class="self-start"
+              >
+                {{ $t('supplierCabinet.overview.lastImport.open') }}
+              </OButton>
             </OCard>
           </section>
         </div>
@@ -455,52 +369,12 @@ const demoModel = computed({
           <p class="text-sm text-muted">
             {{ $t('supplierCabinet.overview.facts.description') }}
           </p>
-          <ODescriptionList
-            :items="[
-              { term: $t('supplierCabinet.overview.facts.priceListUpdatedAt'), value: facts.priceListUpdatedAt ? formatDate(facts.priceListUpdatedAt) : null },
-              { term: $t('supplierCabinet.overview.facts.knownPrice'), value: $t('supplierCabinet.overview.facts.knownPriceValue', { known: facts.offersWithKnownPrice, total: facts.offersTotal }) },
-              { term: $t('supplierCabinet.overview.facts.needsUpdate'), value: String(facts.offersNeedingUpdate) },
-              { term: $t('supplierCabinet.overview.facts.deliveryUpdatedAt'), value: facts.deliveryTermsUpdatedAt ? formatDate(facts.deliveryTermsUpdatedAt) : null },
-              { term: $t('supplierCabinet.overview.facts.documents'), value: $t('supplierCabinet.overview.facts.documentsValue', { provided: facts.documentsProvided, verified: facts.documentsVerified }) },
-            ]"
-          />
+          <ODescriptionList :items="facts" />
           <p class="text-xs text-muted">
             {{ $t('supplierCabinet.overview.facts.note') }}
           </p>
         </OCard>
       </section>
-
-      <section
-        aria-labelledby="overview-demo"
-        class="rounded-component border border-dashed border-line-strong p-4"
-      >
-        <h2
-          id="overview-demo"
-          class="text-xs font-semibold tracking-wide text-muted uppercase"
-        >
-          {{ $t('supplierCabinet.common.demoTitle') }}
-        </h2>
-        <p class="mt-1 mb-3 text-xs text-muted">
-          {{ $t('supplierCabinet.common.demoVerification') }}
-        </p>
-        <div class="max-w-full overflow-x-auto">
-          <OSegmented
-            v-model="demoModel"
-            :options="demoOptions"
-            :label="$t('supplierCabinet.common.demoVerificationLabel')"
-          />
-        </div>
-      </section>
     </div>
-
-    <OMobileAction v-if="can('CATALOG_MANAGE') && viewState === 'ready'">
-      <OButton
-        to="/supplier/imports"
-        block
-        icon-left="upload"
-      >
-        {{ $t('supplierCabinet.overview.actions.upload') }}
-      </OButton>
-    </OMobileAction>
   </div>
 </template>

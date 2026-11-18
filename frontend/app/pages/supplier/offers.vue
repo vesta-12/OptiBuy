@@ -1,122 +1,114 @@
 <script setup lang="ts">
+import { useDebounceFn } from '@vueuse/core'
 import { useForm, useSelector } from '@tanstack/vue-form'
 import { z } from 'zod'
-import { demoCategories } from '~/mocks/catalog'
-import { useDemoSession } from '~/mocks/session'
-import {
-  MEASURE_UNITS,
-  PACK_KINDS,
-  PRICE_BASES,
-  SUPPLIER_DEMO_TODAY,
-  categoryName,
-  demoDocuments,
-  demoOffers,
-  isOfferExpired,
-  isOfferUnmatched,
-  isPackValid,
-  kzt,
-  missingDocumentTypes,
-  offerPublishIssues,
-  packTotal,
-  priceBasisProp,
-  useDemoRetry,
-  useDemoVerification,
-  useSupplierFormat,
-  type Availability,
-  type MeasureUnit,
-  type OfferPack,
-  type OfferStatus,
-  type PackKind,
-  type PriceBasis,
-  type PublishIssueCode,
-  type SupplierOffer,
-} from '~/mocks/supplier'
-import { useDemoViewState } from '~/mocks/state'
+import type { OfferStatus, PublishResult, SupplierOffer } from '~/utils/api-types-supplier'
+import { toApiError } from '~/utils/api-client'
 import { formatConstraintDate } from '~/utils/catalog-view'
 import { formatDate } from '~/utils/format'
 import type { IconName } from '~/utils/icons'
 import type { StatusTone } from '~/utils/status'
+import {
+  MEASURE_UNITS,
+  NONE,
+  PACK_KINDS,
+  PRICE_BASES,
+  blankOfferForm,
+  contentNumber,
+  hasValidDecimals,
+  isOfferExpired,
+  isPackValid,
+  offerFormToInput,
+  offerPublishIssues,
+  offerToFormValues,
+  priceBasisProp,
+  publishCodeKey,
+  supplierPackTotal,
+  type OfferFormValues,
+} from '~/utils/supplier-view'
 
 /**
- * Предложения поставщика (S-03, D-08, D-09, F-SUP-04, F-SUP-05). Список с поиском, фильтрами и
- * групповыми действиями: опубликовать, подтвердить актуальность, в архив. Цена всегда с основанием
- * («за упаковку» или за единицу); пустая цена — «цена по запросу», а не 0. Редактируют CATALOG_MANAGE.
- * Макет: изменения живут только на странице.
+ * Предложения поставщика (S-03, D-08, D-09, F-SUP-04, F-SUP-05) на настоящем API. Список с поиском,
+ * фильтрами и групповыми действиями: опубликовать, подтвердить актуальность, в архив. Цена всегда с
+ * основанием («за упаковку» или за единицу), выбранным явно; пустая цена — «цена по запросу», а не 0.
+ * Редактируют CATALOG_MANAGE. Публикацию решает сервер: причины отказа приходят кодами.
  */
 definePageMeta({ layout: 'supplier' })
 
-const { t } = useI18n()
+const PAGE_SIZE = 20
+const STATUS_FILTERS = ['all', 'DRAFT', 'PUBLISHED', 'ARCHIVED'] as const
+
+const { t, te } = useI18n()
 useHead({ title: () => t('supplierCabinet.offers.title') })
 
 const route = useRoute()
-const { can } = useDemoSession()
+const { can } = useSession()
 const { toast } = useToast()
-const viewState = useDemoViewState()
-const retry = useDemoRetry()
-const verification = useDemoVerification()
+const { handle } = useErrorHandling()
 const format = useSupplierFormat()
+const categories = useCategories()
+const supplierProfile = useOwnSupplierProfile()
 
 const canEdit = computed(() => can('CATALOG_MANAGE'))
-const verified = computed(() => verification.value === 'VERIFIED')
-const documents = demoDocuments()
+const verified = computed(() => supplierProfile.verified.value)
+const profileKnown = computed(() => supplierProfile.profile.value !== null)
 
-const offers = ref<SupplierOffer[]>(viewState.value === 'empty' ? [] : demoOffers())
+const todayIso = new Date().toISOString().slice(0, 10)
 
-/* ------------------------------------------------------------------ filters */
+/* ------------------------------------------------------------------ filters (server-side) */
 
 const queryFlag = (key: string) => route.query[key] === '1'
-const STATUS_FILTERS = ['active', 'DRAFT', 'PUBLISHED', 'ARCHIVED', 'all'] as const
 
 const search = ref(typeof route.query.q === 'string' ? route.query.q : '')
+const searchApplied = ref(search.value)
 const statusFilter = ref<string>(
-  typeof route.query.status === 'string' && (STATUS_FILTERS as readonly string[]).includes(route.query.status) ? route.query.status : 'active',
+  typeof route.query.status === 'string' && (STATUS_FILTERS as readonly string[]).includes(route.query.status) ? route.query.status : 'all',
 )
 const categoryFilter = ref<string>(typeof route.query.categoryId === 'string' ? route.query.categoryId : 'all')
 const needsUpdateOnly = ref(queryFlag('needsUpdate'))
 const unmatchedOnly = ref(queryFlag('unmatched'))
-const priceUnknownOnly = ref(queryFlag('priceUnknown'))
+const pageIndex = ref(0)
+
+const applySearch = useDebounceFn((value: string) => {
+  searchApplied.value = value
+}, 350)
+watch(search, value => applySearch(value))
+watch([searchApplied, statusFilter, categoryFilter, needsUpdateOnly, unmatchedOnly], () => {
+  pageIndex.value = 0
+})
+
+const offersState = useSupplierOffers(() => ({
+  q: searchApplied.value,
+  status: statusFilter.value === 'all' ? undefined : statusFilter.value as OfferStatus,
+  categoryId: categoryFilter.value === 'all' ? undefined : categoryFilter.value,
+  needsUpdate: needsUpdateOnly.value,
+  unmatched: unmatchedOnly.value,
+  page: pageIndex.value,
+  size: PAGE_SIZE,
+  sort: 'title',
+}))
+
+const offers = computed<SupplierOffer[]>(() => offersState.page.value?.items ?? [])
+const totalElements = computed(() => offersState.page.value?.totalElements ?? 0)
+const loading = computed(() => offersState.pending.value && offersState.page.value === null)
+const failed = computed(() => offersState.error.value !== null)
 
 const statusOptions = computed(() => STATUS_FILTERS.map(value => ({ value, label: t(`supplierCabinet.offers.statusFilter.${value}`) })))
 const categoryOptions = computed(() => [
   { value: 'all', label: t('supplierCabinet.offers.allCategories') },
-  ...demoCategories.map(category => ({ value: category.id, label: category.name })),
+  ...categories.categories.value.map(category => ({ value: category.id, label: category.name })),
 ])
+const categoryName = (id: string | null): string | null => categories.byId(id)?.name ?? null
 
-const filtered = computed(() => {
-  const text = search.value.trim().toLowerCase().replaceAll('ё', 'е')
-  return offers.value.filter((offer) => {
-    if (statusFilter.value === 'active' ? offer.status === 'ARCHIVED' : statusFilter.value !== 'all' && offer.status !== statusFilter.value) {
-      return false
-    }
-    if (categoryFilter.value !== 'all' && offer.categoryId !== categoryFilter.value) {
-      return false
-    }
-    if (needsUpdateOnly.value && !isOfferExpired(offer)) {
-      return false
-    }
-    if (unmatchedOnly.value && !isOfferUnmatched(offer)) {
-      return false
-    }
-    if (priceUnknownOnly.value && offer.price.amount !== null) {
-      return false
-    }
-    if (text) {
-      const haystack = [offer.title, offer.brand, offer.sku].filter(Boolean).join(' ').toLowerCase().replaceAll('ё', 'е')
-      return haystack.includes(text)
-    }
-    return true
-  })
-})
-
-const hasActiveFilters = computed(() => search.value.trim() !== '' || statusFilter.value !== 'active' || categoryFilter.value !== 'all'
-  || needsUpdateOnly.value || unmatchedOnly.value || priceUnknownOnly.value)
+const hasActiveFilters = computed(() => search.value.trim() !== '' || statusFilter.value !== 'all' || categoryFilter.value !== 'all'
+  || needsUpdateOnly.value || unmatchedOnly.value)
 const resetFilters = () => {
   search.value = ''
-  statusFilter.value = 'active'
+  searchApplied.value = ''
+  statusFilter.value = 'all'
   categoryFilter.value = 'all'
   needsUpdateOnly.value = false
   unmatchedOnly.value = false
-  priceUnknownOnly.value = false
 }
 
 /* ------------------------------------------------------------------ view-models */
@@ -128,7 +120,7 @@ type OfferView = {
   /** «6 л» for a multi-item pack, so the cafe's volume is clear at a glance; `null` for a single item. */
   total: string | null
   expired: boolean
-  issues: PublishIssueCode[]
+  issues: string[]
   missingDocs: string[]
   match: 'matched' | 'pending' | 'unmatched'
 }
@@ -138,16 +130,16 @@ const toView = (offer: SupplierOffer): OfferView => ({
   offer,
   pack: format.packLabel(offer.pack),
   total: isPackValid(offer.pack) && offer.pack.innerCount > 1
-    ? `${format.number(packTotal(offer.pack).value)} ${format.unitLabel(packTotal(offer.pack).unit)}`
+    ? `${format.number(supplierPackTotal(offer.pack).value)} ${format.unitLabel(supplierPackTotal(offer.pack).unit)}`
     : null,
   expired: isOfferExpired(offer),
-  // Reasons publication would be rejected are shown for every offer that is not published yet.
-  issues: offer.status === 'PUBLISHED' ? [] : offerPublishIssues(offer, verified.value),
-  missingDocs: missingDocumentTypes(documents, offer.categoryId).map(type => t(`supplierCabinet.docTypes.${type}`)),
+  // Reasons publication would be rejected are shown for every offer that is not published yet; the server decides.
+  issues: offer.status === 'PUBLISHED' || offer.status === 'ARCHIVED' || !profileKnown.value ? [] : offerPublishIssues(offer, verified.value),
+  missingDocs: offer.missingDocuments.map(type => (te(`supplierCabinet.docTypes.${type}`) ? t(`supplierCabinet.docTypes.${type}`) : type)),
   match: offer.productId === null ? 'unmatched' : offer.matchReview === 'PENDING_REVIEW' ? 'pending' : 'matched',
 })
 
-const views = computed(() => filtered.value.map(toView))
+const views = computed(() => offers.value.map(toView))
 
 const statusMeta: Record<OfferStatus, { tone: StatusTone, icon: IconName }> = {
   DRAFT: { tone: 'neutral', icon: 'clipboard' },
@@ -171,50 +163,46 @@ const columns = computed(() => [
 /* ------------------------------------------------------------------ selection and bulk actions */
 
 const selected = ref<string[]>([])
-watch(filtered, (next) => {
+watch(offers, (next) => {
   const visible = new Set(next.map(offer => offer.id))
   selected.value = selected.value.filter(id => visible.has(id))
 })
 const allChecked = computed<boolean | 'indeterminate'>(() => {
-  const count = filtered.value.filter(offer => selected.value.includes(offer.id)).length
-  return count === 0 ? false : count === filtered.value.length ? true : 'indeterminate'
+  const count = offers.value.filter(offer => selected.value.includes(offer.id)).length
+  return count === 0 ? false : count === offers.value.length ? true : 'indeterminate'
 })
 const toggleAll = (value: boolean | 'indeterminate') => {
-  selected.value = value === true ? filtered.value.map(offer => offer.id) : []
+  selected.value = value === true ? offers.value.map(offer => offer.id) : []
 }
 const toggleOne = (id: string, value: boolean | 'indeterminate') => {
   selected.value = value === true ? [...new Set([...selected.value, id])] : selected.value.filter(item => item !== id)
 }
-const selectedOffers = computed(() => offers.value.filter(offer => selected.value.includes(offer.id)))
 
-const NOW = `${SUPPLIER_DEMO_TODAY}T09:00:00Z`
-const patchOffers = (ids: string[], patch: (offer: SupplierOffer) => SupplierOffer) => {
-  offers.value = offers.value.map(offer => (ids.includes(offer.id) ? patch({ ...offer, version: offer.version + 1 }) : offer))
-}
-
-type PublishResult = { published: number, rejected: { offer: SupplierOffer, codes: PublishIssueCode[] }[] }
+const busy = ref(false)
 const publishResult = ref<PublishResult | null>(null)
+const titleOf = (offerId: string): string => offers.value.find(offer => offer.id === offerId)?.title ?? offerId
 
-const publishSelected = () => {
-  const accepted: string[] = []
-  const rejected: PublishResult['rejected'] = []
-  for (const offer of selectedOffers.value.filter(item => item.status !== 'PUBLISHED')) {
-    const codes = offerPublishIssues(offer, verified.value)
-    if (codes.length === 0) {
-      accepted.push(offer.id)
-    }
-    else {
-      rejected.push({ offer, codes })
-    }
+const publishSelected = async () => {
+  const ids = selected.value.filter(id => offers.value.find(offer => offer.id === id)?.status !== 'PUBLISHED')
+  if (ids.length === 0 || busy.value) {
+    return
   }
-  patchOffers(accepted, offer => ({ ...offer, status: 'PUBLISHED' }))
-  publishResult.value = { published: accepted.length, rejected }
-  selected.value = []
-  toast({
-    title: t('supplierCabinet.offers.publish.toast', { count: accepted.length }),
-    description: t('supplierCabinet.common.mockNote'),
-    tone: rejected.length > 0 ? 'warn' : 'success',
-  })
+  busy.value = true
+  try {
+    const result = await offersState.publish(ids)
+    publishResult.value = result
+    selected.value = []
+    toast({
+      title: t('supplierCabinet.offers.publish.toast', { count: result.published.length }),
+      tone: result.rejected.length > 0 ? 'warn' : 'success',
+    })
+  }
+  catch (error) {
+    handle(error)
+  }
+  finally {
+    busy.value = false
+  }
 }
 
 /* confirm actuality (F-SUP-05) */
@@ -223,24 +211,26 @@ const confirmOpen = ref(false)
 const KEEP = 'keep'
 const confirmSchema = z.object({
   availability: z.string(),
-  validUntil: z.string().refine(value => value === '' || value >= SUPPLIER_DEMO_TODAY, t('supplierCabinet.offers.confirm.errors.past')),
+  validUntil: z.string().refine(value => value === '' || value >= todayIso, t('supplierCabinet.offers.confirm.errors.past')),
 })
 const confirmForm = useForm({
-  defaultValues: { availability: KEEP, validUntil: '2026-11-10' },
+  defaultValues: { availability: KEEP, validUntil: '' },
   validators: { onBlur: confirmSchema, onSubmit: confirmSchema },
   canSubmitWhenInvalid: true,
-  onSubmit: ({ value }) => {
+  onSubmit: async ({ value }) => {
     const ids = selected.value
-    patchOffers(ids, offer => ({
-      ...offer,
-      priceUpdatedAt: NOW,
-      availabilityUpdatedAt: NOW,
-      availability: value.availability === KEEP ? offer.availability : (value.availability as Availability),
-      priceValidUntil: value.validUntil === '' ? offer.priceValidUntil : value.validUntil,
-    }))
-    confirmOpen.value = false
-    selected.value = []
-    toast({ title: t('supplierCabinet.offers.confirm.toast', { count: ids.length }), description: t('supplierCabinet.common.mockNote'), tone: 'success' })
+    try {
+      await offersState.confirm(ids, {
+        ...(value.availability === KEEP ? {} : { availability: value.availability as 'CONFIRMED' | 'UNKNOWN' | 'ABSENT' }),
+        ...(value.validUntil === '' ? {} : { priceValidUntil: value.validUntil }),
+      })
+      confirmOpen.value = false
+      selected.value = []
+      toast({ title: t('supplierCabinet.offers.confirm.toast', { count: ids.length }), tone: 'success' })
+    }
+    catch (error) {
+      handle(error, { form: confirmForm })
+    }
   },
 })
 const availabilityChoices = computed(() => [
@@ -251,17 +241,22 @@ const availabilityChoices = computed(() => [
 /* archive */
 
 const archiveOpen = ref(false)
-const archiveSelected = () => {
+const archiveSelected = async () => {
   const ids = selected.value
-  patchOffers(ids, offer => ({ ...offer, status: 'ARCHIVED' }))
-  archiveOpen.value = false
-  selected.value = []
-  toast({ title: t('supplierCabinet.offers.archive.toast', { count: ids.length }), description: t('supplierCabinet.common.mockNote'), tone: 'success' })
+  try {
+    await offersState.archive(ids)
+    archiveOpen.value = false
+    selected.value = []
+    toast({ title: t('supplierCabinet.offers.archive.toast', { count: ids.length }), tone: 'success' })
+  }
+  catch (error) {
+    archiveOpen.value = false
+    handle(error)
+  }
 }
 
 /* ------------------------------------------------------------------ create / edit */
 
-const NONE = 'none'
 const sheetOpen = ref(false)
 const editingId = ref<string | null>(null)
 const editingOffer = computed(() => offers.value.find(offer => offer.id === editingId.value) ?? null)
@@ -276,96 +271,42 @@ const schema = z.object({
     .refine(value => value !== null, t('supplierCabinet.offers.errors.innerCount')),
   contentValue: z.string().refine(value => Number(value.replace(',', '.')) > 0, t('supplierCabinet.offers.errors.contentValue')),
   contentUnit: z.string(),
-  amount: z.number().positive(t('supplierCabinet.offers.errors.amount')).nullable(),
+  amount: z.number().positive(t('supplierCabinet.offers.errors.amount')).refine(hasValidDecimals, t('supplierCabinet.offers.errors.amount')).nullable(),
   basis: z.string(),
   availability: z.string(),
-  validUntil: z.string().refine(value => value === '' || value >= SUPPLIER_DEMO_TODAY, t('supplierCabinet.offers.errors.validUntil')),
+  validUntil: z.string().refine(value => value === '' || value >= todayIso, t('supplierCabinet.offers.errors.validUntil')),
 }).superRefine((value, ctx) => {
+  // The basis is never inferred: with a price the supplier says what it is for.
   if (value.amount !== null && value.basis === NONE) {
     ctx.addIssue({ code: 'custom', path: ['basis'], message: t('supplierCabinet.offers.errors.basis') })
   }
 })
-type OfferFormValues = z.input<typeof schema>
 
-const blank: OfferFormValues = {
-  title: '',
-  sku: '',
-  brand: '',
-  categoryId: NONE,
-  packKind: 'CRATE',
-  innerCount: 1,
-  contentValue: '',
-  contentUnit: 'L',
-  amount: null,
-  basis: NONE,
-  availability: 'UNKNOWN',
-  validUntil: '',
-}
-
-const valuesOf = (offer: SupplierOffer): OfferFormValues => ({
-  title: offer.title,
-  sku: offer.sku ?? '',
-  brand: offer.brand ?? '',
-  categoryId: offer.categoryId ?? NONE,
-  packKind: offer.pack.kind,
-  innerCount: offer.pack.innerCount,
-  contentValue: offer.pack.content.value,
-  contentUnit: offer.pack.content.unit,
-  amount: offer.price.amount ? Number(offer.price.amount.amount) : null,
-  basis: offer.price.per ?? NONE,
-  availability: offer.availability,
-  validUntil: offer.priceValidUntil ?? '',
-})
-
-let createdCount = 0
 const form = useForm({
-  defaultValues: blank,
+  defaultValues: blankOfferForm() as OfferFormValues,
   validators: { onBlur: schema, onSubmit: schema },
   canSubmitWhenInvalid: true,
-  onSubmit: ({ value }) => {
-    const pack: OfferPack = {
-      kind: value.packKind as PackKind,
-      innerCount: value.innerCount ?? 1,
-      content: { value: value.contentValue.replace(',', '.'), unit: value.contentUnit as MeasureUnit },
-    }
-    const price = { amount: value.amount === null ? null : kzt(value.amount), per: value.basis === NONE ? null : (value.basis as PriceBasis) }
-    const base = {
-      title: value.title.trim(),
-      sku: value.sku.trim() || null,
-      brand: value.brand.trim() || null,
-      categoryId: value.categoryId === NONE ? null : value.categoryId,
-      pack,
-      price,
-      availability: value.availability as Availability,
-      priceValidUntil: value.validUntil || null,
-    }
+  onSubmit: async ({ value }) => {
+    const input = offerFormToInput(value)
     const existing = editingOffer.value
-    if (existing) {
-      // Price, pack or availability changes move the confirmation dates; title and SKU edits do not (S-03).
-      const priceChanged = JSON.stringify([existing.price, existing.pack]) !== JSON.stringify([price, pack])
-      const availabilityChanged = existing.availability !== base.availability
-      patchOffers([existing.id], offer => ({
-        ...offer,
-        ...base,
-        priceUpdatedAt: priceChanged ? NOW : offer.priceUpdatedAt,
-        availabilityUpdatedAt: availabilityChanged ? NOW : offer.availabilityUpdatedAt,
-      }))
+    try {
+      if (existing) {
+        await offersState.update(existing, input)
+      }
+      else {
+        await offersState.create(input)
+      }
+      sheetOpen.value = false
+      toast({ title: t(existing ? 'supplierCabinet.offers.saved.updated' : 'supplierCabinet.offers.saved.created'), tone: 'success' })
     }
-    else {
-      createdCount += 1
-      offers.value = [{
-        id: `off-new-${createdCount}`,
-        ...base,
-        productId: null,
-        priceUpdatedAt: NOW,
-        availabilityUpdatedAt: NOW,
-        status: 'DRAFT',
-        matchReview: 'PENDING_REVIEW',
-        version: 1,
-      }, ...offers.value]
+    catch (error) {
+      const apiError = toApiError(error)
+      handle(apiError, { form })
+      if (apiError.code === 'CONCURRENT_MODIFICATION') {
+        sheetOpen.value = false
+        await offersState.refresh()
+      }
     }
-    sheetOpen.value = false
-    toast({ title: t(existing ? 'supplierCabinet.offers.saved.updated' : 'supplierCabinet.offers.saved.created'), description: t('supplierCabinet.common.mockNote'), tone: 'success' })
   },
 })
 
@@ -373,18 +314,18 @@ const packSignature = useSelector(form.store, state => `${state.values.packKind}
 const amountValue = useSelector(form.store, state => state.values.amount)
 const packPreview = computed(() => {
   const [kind, count, value, unit] = packSignature.value.split('|')
-  const pack: OfferPack = { kind: kind as PackKind, innerCount: Number(count), content: { value: value ?? '', unit: unit as MeasureUnit } }
-  return isPackValid(pack) ? format.packEquation(pack) : t('supplierCabinet.offers.form.packIncomplete')
+  const pack = { kind: kind as never, innerCount: Number(count), content: { value: value ?? '', unit: unit as never }, label: null }
+  return isPackValid(pack) && Number.isFinite(contentNumber(pack)) ? format.packEquation(pack) : t('supplierCabinet.offers.form.packIncomplete')
 })
 
 const openEditor = (offer: SupplierOffer | null) => {
   editingId.value = offer?.id ?? null
-  form.reset(offer ? valuesOf(offer) : blank)
+  form.reset(offer ? offerToFormValues(offer) : blankOfferForm())
   sheetOpen.value = true
 }
 
 onMounted(() => {
-  if (route.query.new === '1' && canEdit.value && viewState.value === 'ready') {
+  if (route.query.new === '1' && canEdit.value) {
     openEditor(null)
   }
 })
@@ -397,7 +338,7 @@ const basisOptions = computed(() => [
 ])
 const formCategoryOptions = computed(() => [
   { value: NONE, label: t('supplierCabinet.offers.form.categoryNone') },
-  ...demoCategories.map(category => ({ value: category.id, label: category.name })),
+  ...categories.categories.value.map(category => ({ value: category.id, label: category.name })),
 ])
 const availabilityOptions = computed(() => (['CONFIRMED', 'UNKNOWN', 'ABSENT'] as const).map(value => ({ value, label: t(`supplierCabinet.availability.${value}`) })))
 
@@ -436,7 +377,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
 
     <div class="flex min-w-0 flex-col gap-5">
       <OAlert
-        v-if="!verified && viewState === 'ready'"
+        v-if="profileKnown && !verified"
         tone="warn"
         :title="$t('supplierCabinet.offers.notVerified.title')"
       >
@@ -458,7 +399,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
       <OAlert
         v-if="publishResult"
         :tone="publishResult.rejected.length > 0 ? 'warn' : 'success'"
-        :title="$t('supplierCabinet.offers.publish.resultTitle', { published: publishResult.published, rejected: publishResult.rejected.length })"
+        :title="$t('supplierCabinet.offers.publish.resultTitle', { published: publishResult.published.length, rejected: publishResult.rejected.length })"
         dismissible
         @close="publishResult = null"
       >
@@ -468,10 +409,10 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
         >
           <li
             v-for="item in publishResult.rejected"
-            :key="item.offer.id"
+            :key="item.offerId"
           >
-            <span class="font-semibold">{{ item.offer.title }}:</span>
-            {{ item.codes.map(code => $t(`supplierCabinet.offers.issue.${code}`)).join('; ') }}
+            <span class="font-semibold">{{ titleOf(item.offerId) }}:</span>
+            {{ $t(`supplierCabinet.offers.issue.${publishCodeKey(item.code)}`) }}
           </li>
         </ul>
         <p v-else>
@@ -480,7 +421,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
       </OAlert>
 
       <div
-        v-if="viewState === 'loading'"
+        v-if="loading"
         class="flex flex-col gap-3"
         aria-busy="true"
       >
@@ -503,7 +444,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
       </div>
 
       <OAlert
-        v-else-if="viewState === 'error'"
+        v-else-if="failed"
         tone="error"
         :title="$t('supplierCabinet.common.errorTitle')"
       >
@@ -513,7 +454,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
             variant="secondary"
             size="sm"
             icon-left="refresh"
-            @click="retry"
+            @click="offersState.refresh()"
           >
             {{ $t('supplierCabinet.common.retry') }}
           </OButton>
@@ -521,7 +462,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
       </OAlert>
 
       <OEmptyState
-        v-else-if="offers.length === 0"
+        v-else-if="totalElements === 0 && !hasActiveFilters"
         kind="no-data"
         icon="package"
         :title="$t('supplierCabinet.offers.empty.title')"
@@ -589,12 +530,6 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
             >
               {{ $t('supplierCabinet.offers.filters.unmatched') }}
             </OChip>
-            <OChip
-              v-model:pressed="priceUnknownOnly"
-              icon="question"
-            >
-              {{ $t('supplierCabinet.offers.filters.priceUnknown') }}
-            </OChip>
           </div>
           <div
             v-if="hasActiveFilters"
@@ -610,10 +545,10 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
               «{{ search.trim() }}»
             </OChip>
             <OChip
-              v-if="statusFilter !== 'active'"
+              v-if="statusFilter !== 'all'"
               removable
               :remove-label="$t('supplierCabinet.offers.filters.removeStatus')"
-              @remove="statusFilter = 'active'"
+              @remove="statusFilter = 'all'"
             >
               {{ $t(`supplierCabinet.offers.statusFilter.${statusFilter}`) }}
             </OChip>
@@ -637,12 +572,12 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
 
         <!-- выбор и групповые действия -->
         <div
-          v-if="canEdit && filtered.length > 0"
+          v-if="canEdit && offers.length > 0"
           class="flex flex-wrap items-center gap-x-4 gap-y-2"
         >
           <OCheckbox
             :model-value="allChecked"
-            :label="$t('supplierCabinet.offers.selectAll', { count: filtered.length })"
+            :label="$t('supplierCabinet.offers.selectAll', { count: offers.length })"
             @update:model-value="toggleAll"
           />
           <template v-if="selected.length > 0">
@@ -653,6 +588,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
             <OButton
               size="sm"
               icon-left="eye"
+              :loading="busy"
               @click="publishSelected"
             >
               {{ $t('supplierCabinet.offers.bulk.publish') }}
@@ -677,7 +613,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
         </div>
 
         <OEmptyState
-          v-if="filtered.length === 0"
+          v-if="offers.length === 0"
           kind="nothing-found"
           :description="$t('supplierCabinet.offers.nothingFound')"
         >
@@ -728,14 +664,6 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
                     size="sm"
                     :unknown-label="$t('supplierCabinet.offers.priceOnRequest')"
                   />
-                  <OBadge
-                    v-if="row.offer.price.amount && row.offer.price.per === null"
-                    tone="warn"
-                    icon="question"
-                    size="sm"
-                  >
-                    {{ $t('supplierCabinet.offers.basisUnknown') }}
-                  </OBadge>
                   <span class="text-xs text-muted">{{ row.pack }}<template v-if="row.total"> · {{ $t('supplierCabinet.offers.packTotal', { total: row.total }) }}</template></span>
                 </div>
               </template>
@@ -858,14 +786,6 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
                       size="sm"
                       :unknown-label="$t('supplierCabinet.offers.priceOnRequest')"
                     />
-                    <OBadge
-                      v-if="row.offer.price.amount && row.offer.price.per === null"
-                      tone="warn"
-                      icon="question"
-                      size="sm"
-                    >
-                      {{ $t('supplierCabinet.offers.basisUnknown') }}
-                    </OBadge>
                   </dd>
                   <dt class="text-muted">
                     {{ $t('supplierCabinet.offers.columns.availability') }}
@@ -933,6 +853,13 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
               </OCard>
             </li>
           </ul>
+          <OPagination
+            v-if="totalElements > PAGE_SIZE"
+            :page="pageIndex"
+            :size="PAGE_SIZE"
+            :total-elements="totalElements"
+            @update:page="pageIndex = $event"
+          />
         </template>
       </template>
     </div>
@@ -1048,7 +975,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
         <OFormInput
           name="validUntil"
           type="date"
-          :min="SUPPLIER_DEMO_TODAY"
+          :min="todayIso"
           :label="$t('supplierCabinet.offers.form.validUntil')"
           :hint="$t('supplierCabinet.offers.form.validUntilHint')"
         />
@@ -1088,7 +1015,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
         <OFormInput
           name="validUntil"
           type="date"
-          :min="SUPPLIER_DEMO_TODAY"
+          :min="todayIso"
           :label="$t('supplierCabinet.offers.confirm.validUntil')"
           :hint="$t('supplierCabinet.offers.confirm.validUntilHint')"
         />
@@ -1132,7 +1059,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
       </template>
     </ODialog>
 
-    <OMobileAction v-if="canEdit && viewState === 'ready'">
+    <OMobileAction v-if="canEdit && !loading && !failed">
       <OButton
         block
         icon-left="plus"

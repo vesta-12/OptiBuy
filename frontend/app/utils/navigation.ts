@@ -30,7 +30,8 @@ export const defaultNavItems = (t: (key: string) => string): NavItem[] =>
 
 /* ---------------------------------------------------------------- cabinets (FUNCTIONAL_SPEC §3) */
 
-type NavSeed = { to: string, labelKey: string, icon: IconName, permission?: Permission }
+/** `demo`: the screen still runs on demo data (D-27); it is listed on the test stand only. */
+type NavSeed = { to: string, labelKey: string, icon: IconName, permission?: Permission, demo?: true }
 
 /** Sidebar: primary sections + a secondary «Организация» group; mobile: 4 primary + «Ещё». */
 export type CabinetNav = {
@@ -46,11 +47,11 @@ const CAFE_PRIMARY: NavSeed[] = [
   { to: '/purchases', labelKey: 'nav.purchases', icon: 'clipboard', permission: 'PURCHASES_READ' },
 ]
 const CAFE_SECONDARY: NavSeed[] = [
-  { to: '/my-suppliers', labelKey: 'shell.nav.mySuppliers', icon: 'bookmark', permission: 'SUPPLIERS_READ' },
-  { to: '/reports', labelKey: 'shell.nav.reports', icon: 'compare', permission: 'REPORTS_READ' },
+  { to: '/my-suppliers', labelKey: 'shell.nav.mySuppliers', icon: 'bookmark', permission: 'SUPPLIERS_READ', demo: true },
+  { to: '/reports', labelKey: 'shell.nav.reports', icon: 'compare', permission: 'REPORTS_READ', demo: true },
   { to: '/org/branches', labelKey: 'shell.nav.branches', icon: 'pin', permission: 'BRANCHES_MANAGE' },
-  { to: '/org/members', labelKey: 'shell.nav.members', icon: 'user', permission: 'MEMBERS_READ' },
-  { to: '/org/settings', labelKey: 'shell.nav.organization', icon: 'settings', permission: 'ORGANIZATION_UPDATE' },
+  { to: '/org/members', labelKey: 'shell.nav.members', icon: 'user', permission: 'MEMBERS_READ', demo: true },
+  { to: '/org/settings', labelKey: 'shell.nav.organization', icon: 'settings', permission: 'ORGANIZATION_UPDATE', demo: true },
 ]
 const SUPPLIER_PRIMARY: NavSeed[] = [
   { to: '/supplier', labelKey: 'shell.nav.overview', icon: 'panel' },
@@ -62,20 +63,20 @@ const SUPPLIER_PRIMARY: NavSeed[] = [
 const SUPPLIER_SECONDARY: NavSeed[] = [
   { to: '/supplier/profile', labelKey: 'shell.nav.profile', icon: 'store', permission: 'PROFILE_MANAGE' },
   { to: '/supplier/verification', labelKey: 'shell.nav.verification', icon: 'shield', permission: 'PROFILE_MANAGE' },
-  { to: '/org/members', labelKey: 'shell.nav.members', icon: 'user', permission: 'MEMBERS_READ' },
-  { to: '/org/settings', labelKey: 'shell.nav.organization', icon: 'settings', permission: 'ORGANIZATION_UPDATE' },
+  { to: '/org/members', labelKey: 'shell.nav.members', icon: 'user', permission: 'MEMBERS_READ', demo: true },
+  { to: '/org/settings', labelKey: 'shell.nav.organization', icon: 'settings', permission: 'ORGANIZATION_UPDATE', demo: true },
 ]
 const ADMIN_PRIMARY: NavSeed[] = [
   { to: '/admin', labelKey: 'shell.nav.overview', icon: 'panel' },
-  { to: '/admin/catalog', labelKey: 'shell.nav.adminCatalog', icon: 'grid' },
-  { to: '/admin/suppliers', labelKey: 'shell.nav.adminSuppliers', icon: 'store' },
-  { to: '/admin/verifications', labelKey: 'shell.nav.adminVerifications', icon: 'shield' },
-  { to: '/admin/documents', labelKey: 'shell.nav.adminDocuments', icon: 'file' },
-  { to: '/admin/matching', labelKey: 'shell.nav.adminMatching', icon: 'compare' },
+  { to: '/admin/catalog', labelKey: 'shell.nav.adminCatalog', icon: 'grid', demo: true },
+  { to: '/admin/suppliers', labelKey: 'shell.nav.adminSuppliers', icon: 'store', demo: true },
+  { to: '/admin/verifications', labelKey: 'shell.nav.adminVerifications', icon: 'shield', demo: true },
+  { to: '/admin/documents', labelKey: 'shell.nav.adminDocuments', icon: 'file', demo: true },
+  { to: '/admin/matching', labelKey: 'shell.nav.adminMatching', icon: 'compare', demo: true },
   { to: '/admin/imports', labelKey: 'shell.nav.imports', icon: 'upload' },
 ]
 const ADMIN_SECONDARY: NavSeed[] = [
-  { to: '/admin/audit', labelKey: 'shell.nav.adminAudit', icon: 'list' },
+  { to: '/admin/audit', labelKey: 'shell.nav.adminAudit', icon: 'list', demo: true },
 ]
 
 const MORE: NavSeed = { to: '/more', labelKey: 'shell.nav.more', icon: 'menu' }
@@ -94,8 +95,9 @@ export const cabinetNav = (
   kind: keyof typeof CABINETS,
   t: (key: string) => string,
   can: (permission: Permission) => boolean,
+  showDemoScreens = true,
 ): CabinetNav => {
-  const allowed = (seed: NavSeed) => !seed.permission || can(seed.permission)
+  const allowed = (seed: NavSeed) => (showDemoScreens || !seed.demo) && (!seed.permission || can(seed.permission))
   const toItem = ({ to, labelKey, icon }: NavSeed): NavItem => ({ to, icon, label: t(labelKey) })
   const cabinet = CABINETS[kind]
   const primary = cabinet.primary.filter(allowed)

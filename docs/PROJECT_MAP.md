@@ -38,6 +38,7 @@
 | `docs/development/BACKEND_PROGRESS.md` | **Живая сводка бэкенда: читать перед работой в `backend/`.** Текущая задача, блокеры, подтверждения |
 | `docs/development/MVP_7DAY_PLAN.md` | **План MVP на 16–22.11 (v0.4):** оценка v0.3, урезанный объём, задачи BE/FE/QA по дням, что резать при отставании |
 | `docs/development/BACKEND_ROADMAP.md`, `BACKEND_DECISIONS_PENDING.md`, `tasks/` | Статусы всех задач плана, статусы решений `A-`, `G-`, `K-`, `D-`, `OPEN-`, чек-листы задач |
+| `docs/DEMO_SCRIPT.md`, `docs/demo/price-list-sample.csv`, `scripts/demo-setup.sh` | **Q-02, показ 22.11:** сценарий на 10–15 минут (кафе, поставщик, оператор), честный список ограничений, синтетический прайс для шага оператора, скрипт аккаунтов для показа (идемпотентный, случайные пароли в `scripts/.demo-credentials`, в git не попадают). |
 | `docs/SKILLS_MAP.md`, `.claude/skills/` | Скиллы и процедуры |
 | `AGENTS.md`, `CLAUDE.md` | Правила для AI-агентов |
 
@@ -88,6 +89,7 @@
 | `compose.yaml`, `.env.example` | Локальный стенд; `.env` не коммитится |
 | `frontend/Dockerfile`, `backend/Dockerfile` | Многоступенчатые сборки, запуск не от root |
 | `.github/workflows/ci.yml`, `.github/scripts/` | CI: фронтенд (lint/typecheck/test/build) и бэкенд (`mvnw verify`, неизменность влитых миграций) |
+| `frontend/app/utils/route-guard.ts`, `app/pages/soon.vue` | Правила кабинетов вынесены из middleware и покрыты тестами: оператор (`me.staffRole`) открывает `/admin/**` при любой организации; экраны на макетных данных вне `NUXT_PUBLIC_DEV_PAGES` ведут на «Раздел появится позже» |
 | `.claude/launch.json` | Превью: `frontend-dev` (3001), `stand` (3000) |
 
 ## Открытые вопросы и решения

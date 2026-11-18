@@ -60,3 +60,6 @@ cafe-documents/
 
 # Claude Code local state (project skills and launch.json are shared)
 .claude/settings.local.json
+
+# Demo accounts made by scripts/demo-setup.sh (random passwords)
+scripts/.demo-credentials

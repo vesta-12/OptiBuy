@@ -41,3 +41,12 @@ describe('isNavItemActive', () => {
     expect(isNavItemActive('/catalog/milk', '/catalog')).toBe(true)
   })
 })
+
+describe('cabinetNav without demo screens', () => {
+  it('hides screens that still run on demo data', () => {
+    const everything = () => true
+    expect(cabinetNav('CAFE', t, everything, false).secondary.map(item => item.to)).toEqual(['/org/branches'])
+    expect(cabinetNav('STAFF', t, everything, false).primary.map(item => item.to)).toEqual(['/admin', '/admin/imports'])
+    expect(cabinetNav('STAFF', t, everything, false).secondary).toEqual([])
+  })
+})

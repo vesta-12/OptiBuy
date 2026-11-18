@@ -23,7 +23,9 @@ const { handle } = useErrorHandling()
 const carts = useCarts()
 const mobileActions = useState('o-mobile-action-count', () => 0)
 
-const nav = computed(() => cabinetNav(props.kind, t, session.can))
+// Screens that still run on demo data are listed on the test stand only (D-27).
+const demoScreens = session.demoEnabled
+const nav = computed(() => cabinetNav(props.kind, t, session.can, demoScreens))
 const secondaryLabel = computed(() => (props.kind === 'STAFF' ? t('shell.nav.serviceGroup') : t('shell.nav.organizationGroup')))
 
 const branchId = computed({
@@ -41,13 +43,34 @@ const submitSearch = () => {
   router.push({ path: '/catalog', query: q ? { q } : {} })
 }
 
-const subtitle = computed(() => `${session.organization.value.name} · ${t(session.definition.value.labelKey)}`)
+// OptiBuy staff may also belong to an organization: in the admin area they are shown as staff.
+const subtitle = computed(() => props.kind === 'STAFF' && !session.isDemo.value
+  ? t('shell.roles.operator')
+  : `${session.organization.value.name} · ${t(session.definition.value.labelKey)}`)
+
+// Staff reach /admin from any cabinet, and staff with an organization of their own can go back to it.
+const staffItems = computed<MenuItem[]>(() => {
+  if (session.isDemo.value || !realSession.me.value?.staffRole) {
+    return []
+  }
+  const own = realSession.activeMembership.value
+  const target = props.kind !== 'STAFF'
+    ? { id: 'admin-area', label: t('shell.account.adminArea'), icon: 'shield' as const, to: '/admin' }
+    : own ? { id: 'org-cabinet', label: t('shell.account.orgCabinet'), icon: 'store' as const, to: homePathFor(own.organizationType) } : null
+  return target ? [{ ...target }, { type: 'separator', id: 'sep-staff' }] : []
+})
 
 const accountItems = computed<MenuItem[]>(() => [
   { type: 'label', id: 'who', label: subtitle.value },
-  { id: 'account', label: t('shell.account.profile'), icon: 'user', to: '/account' },
-  { id: 'security', label: t('shell.account.security'), icon: 'lock', to: '/account/security' },
-  { type: 'separator', id: 'sep-lang' },
+  ...staffItems.value,
+  // Profile and security still run on demo data (D-27): test stand only.
+  ...(demoScreens
+    ? [
+        { id: 'account', label: t('shell.account.profile'), icon: 'user', to: '/account' } as MenuItem,
+        { id: 'security', label: t('shell.account.security'), icon: 'lock', to: '/account/security' } as MenuItem,
+        { type: 'separator', id: 'sep-lang' } as MenuItem,
+      ]
+    : []),
   { type: 'label', id: 'lang', label: t('shell.account.language') },
   ...locales.value.map((option): MenuItem => ({
     id: `lang-${option.code}`,
@@ -171,7 +194,10 @@ onMounted(() => {
 
     <slot />
 
-    <p class="mt-12 border-t border-line pt-4 text-xs text-muted">
+    <p
+      v-if="demoScreens"
+      class="mt-12 border-t border-line pt-4 text-xs text-muted"
+    >
       {{ t('shell.demo.notice') }}
     </p>
   </OAppShell>

@@ -109,6 +109,10 @@ optibuy:
     # B0-08 (D-22): any request body except multipart; a larger one gets 413 PAYLOAD_TOO_LARGE.
     max-body-size: ${MAX_REQUEST_BODY_SIZE:1MB}
   # B0-07. The retention of 24 hours is a proposal waiting for the team's approval (B0-07.md).
+  # Q-03 (profile demo only): one password for the three accounts of a hosted demo stand; empty = no accounts are made.
+  demo:
+    accounts:
+      password: ${DEMO_ACCOUNTS_PASSWORD:}
   idempotency:
     retention: ${IDEMPOTENCY_RETENTION:PT24H}
     # A waiting request holds a database connection; keep this well below what the pool can afford.

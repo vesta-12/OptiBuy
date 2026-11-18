@@ -283,12 +283,6 @@ const state = computed<'loading' | 'error' | 'empty' | 'ready'>(() => {
 
               <div class="flex flex-wrap gap-1.5">
                 <OBadge
-                  v-if="item.isDemo"
-                  icon="info"
-                >
-                  {{ $t('catalogPages.common.demo') }}
-                </OBadge>
-                <OBadge
                   v-if="item.supplier.isMySupplier"
                   tone="info"
                   icon="bookmark"

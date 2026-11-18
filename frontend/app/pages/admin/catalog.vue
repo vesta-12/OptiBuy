@@ -87,7 +87,6 @@ const unitOptions = computed<SelectOption[]>(() => adminUnits.map(unit => ({
 
 const search = ref('')
 const categoryFilter = ref<string | null>(ALL)
-const demoOnly = ref(false)
 const page = ref(0)
 const PAGE_SIZE = 8
 
@@ -104,16 +103,16 @@ const filteredProducts = computed<AdminProduct[]>(() => {
       || categoryById(item.categoryId)?.parentId === categoryFilter.value
     const inSearch = !query || [item.name.ru, item.name.kk ?? '', item.brand ?? '', ...item.synonyms]
       .some(text => text.toLowerCase().replace('ё', 'е').includes(query))
-    return inCategory && inSearch && (!demoOnly.value || item.isDemo)
+    return inCategory && inSearch
   })
 })
 
 const pageRows = computed(() => filteredProducts.value.slice(page.value * PAGE_SIZE, (page.value + 1) * PAGE_SIZE))
-watch([search, categoryFilter, demoOnly], () => {
+watch([search, categoryFilter], () => {
   page.value = 0
 })
 
-type ProductChip = { id: 'search' | 'category' | 'demo', label: string }
+type ProductChip = { id: 'search' | 'category', label: string }
 const productChips = computed<ProductChip[]>(() => {
   const list: ProductChip[] = []
   if (search.value.trim()) {
@@ -121,9 +120,6 @@ const productChips = computed<ProductChip[]>(() => {
   }
   if (categoryFilter.value !== ALL) {
     list.push({ id: 'category', label: t('admin.catalog.products.chips.category', { name: categoryPath(categoryFilter.value ?? '') }) })
-  }
-  if (demoOnly.value) {
-    list.push({ id: 'demo', label: t('admin.catalog.products.chips.demo') })
   }
   return list
 })
@@ -134,14 +130,10 @@ const clearProductFilter = (id: ProductChip['id']) => {
   else if (id === 'category') {
     categoryFilter.value = ALL
   }
-  else {
-    demoOnly.value = false
-  }
 }
 const resetProductFilters = () => {
   search.value = ''
   categoryFilter.value = ALL
-  demoOnly.value = false
 }
 
 const productColumns = computed(() => [
@@ -150,7 +142,6 @@ const productColumns = computed(() => [
   { key: 'brand', label: t('admin.catalog.products.columns.brand') },
   { key: 'unit', label: t('admin.catalog.products.columns.unit') },
   { key: 'offers', label: t('admin.catalog.products.columns.offers'), align: 'end' as const },
-  { key: 'demo', label: t('admin.catalog.products.columns.demo') },
   { key: 'actions', label: t('admin.common.actions'), align: 'end' as const },
 ])
 
@@ -649,13 +640,6 @@ const dimensionLabel = (dimension: string) => t(`admin.catalog.dimensions.${dime
               :label="t('admin.catalog.products.categoryLabel')"
               :options="filterCategoryOptions"
             />
-            <OChip
-              v-model:pressed="demoOnly"
-              icon="info"
-              class="self-start @3xl:mb-1.5"
-            >
-              {{ t('admin.catalog.products.demoOnly') }}
-            </OChip>
           </div>
           <div
             v-if="productChips.length"
@@ -774,18 +758,6 @@ const dimensionLabel = (dimension: string) => t(`admin.catalog.dimensions.${dime
               <template #cell-offers="{ row }">
                 <span class="tabular-nums">{{ row.offersCount }}</span>
               </template>
-              <template #cell-demo="{ row }">
-                <OBadge
-                  v-if="row.isDemo"
-                  icon="info"
-                >
-                  {{ t('admin.catalog.products.demoBadge') }}
-                </OBadge>
-                <span
-                  v-else
-                  class="text-muted"
-                >—<span class="sr-only">{{ t('admin.catalog.products.notDemo') }}</span></span>
-              </template>
               <template #cell-actions="{ row }">
                 <span class="inline-flex flex-wrap justify-end gap-1">
                   <OButton
@@ -833,12 +805,6 @@ const dimensionLabel = (dimension: string) => t(`admin.catalog.dimensions.${dime
                       />{{ t('admin.catalog.noKk') }}
                     </p>
                   </div>
-                  <OBadge
-                    v-if="item.isDemo"
-                    icon="info"
-                  >
-                    {{ t('admin.catalog.products.demoBadge') }}
-                  </OBadge>
                 </template>
                 <p class="text-xs text-muted">
                   {{ categoryPath(item.categoryId) }} · {{ item.brand ?? t('admin.catalog.products.noBrand') }} · {{ unitLabel(item.baseUnit) }}
@@ -1514,12 +1480,6 @@ const dimensionLabel = (dimension: string) => t(`admin.catalog.dimensions.${dime
             </ul>
           </div>
         </OFormField>
-
-        <OFormSwitch
-          name="isDemo"
-          :label="t('admin.catalog.productForm.isDemo')"
-          :description="t('admin.catalog.productForm.isDemoHint')"
-        />
       </OForm>
       <template #footer>
         <OButton

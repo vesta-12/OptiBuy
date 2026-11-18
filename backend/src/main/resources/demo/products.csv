@@ -1,14 +1,14 @@
 category;name_ru;name_kk;brand;base_unit;attributes
-demo-dairy;Молоко 3,2 % 1 л;Сүт 3,2 % 1 л;Демо Ферма;L;fat_percent=3.2
-demo-dairy;Молоко 2,5 % 1 л;Сүт 2,5 % 1 л;Демо Ферма;L;fat_percent=2.5
-demo-dairy;Молоко 1,5 % 1 л;Сүт 1,5 % 1 л;Демо Ферма;L;fat_percent=1.5
-demo-dairy;Кефир 2,5 % 1 л;Кефир 2,5 % 1 л;Демо Ферма;L;fat_percent=2.5
-demo-dairy;Сметана 20 % 400 г;Қаймақ 20 % 400 г;Демо Ферма;KG;fat_percent=20
-demo-dairy;Творог 5 % 200 г;Сүзбе 5 % 200 г;Демо Ферма;KG;fat_percent=5
-demo-dairy;Сливки 10 % 500 мл;Кілегей 10 % 500 мл;Демо Ферма;L;fat_percent=10
-demo-dairy;Масло сливочное 82,5 % 180 г;Сары май 82,5 % 180 г;Демо Ферма;KG;fat_percent=82.5
+demo-dairy;Молоко 3,2 % 1 л;Сүт 3,2 % 1 л;Ферма Алатау;L;fat_percent=3.2
+demo-dairy;Молоко 2,5 % 1 л;Сүт 2,5 % 1 л;Ферма Алатау;L;fat_percent=2.5
+demo-dairy;Молоко 1,5 % 1 л;Сүт 1,5 % 1 л;Ферма Алатау;L;fat_percent=1.5
+demo-dairy;Кефир 2,5 % 1 л;Кефир 2,5 % 1 л;Ферма Алатау;L;fat_percent=2.5
+demo-dairy;Сметана 20 % 400 г;Қаймақ 20 % 400 г;Ферма Алатау;KG;fat_percent=20
+demo-dairy;Творог 5 % 200 г;Сүзбе 5 % 200 г;Ферма Алатау;KG;fat_percent=5
+demo-dairy;Сливки 10 % 500 мл;Кілегей 10 % 500 мл;Ферма Алатау;L;fat_percent=10
+demo-dairy;Масло сливочное 82,5 % 180 г;Сары май 82,5 % 180 г;Ферма Алатау;KG;fat_percent=82.5
 demo-dairy;Сыр Гауда 45 %;Гауда ірімшігі 45 %;;KG;fat_percent=45
-demo-dairy;Йогурт натуральный 2,5 % 125 г;Табиғи йогурт 2,5 % 125 г;Демо Ферма;KG;fat_percent=2.5
+demo-dairy;Йогурт натуральный 2,5 % 125 г;Табиғи йогурт 2,5 % 125 г;Ферма Алатау;KG;fat_percent=2.5
 demo-produce;Картофель мытый;Жуылған картоп;;KG;
 demo-produce;Морковь;Сәбіз;;KG;
 demo-produce;Лук репчатый;Пияз;;KG;

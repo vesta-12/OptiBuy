@@ -83,12 +83,6 @@ const sourceText = computed(() => {
       </div>
       <div class="flex flex-wrap items-center justify-end gap-1.5">
         <OBadge
-          v-if="props.offer.isDemo"
-          icon="info"
-        >
-          {{ $t('catalogPages.common.demo') }}
-        </OBadge>
-        <OBadge
           v-if="props.offer.visibility === 'PRIVATE'"
           tone="info"
           icon="lock"

@@ -401,15 +401,9 @@ const openAdd = (product: ProductSummary): void => {
               <template #actions>
                 <div class="flex w-full flex-col gap-3">
                   <div
-                    v-if="product.isDemo || product.reviewStatus === 'UNREVIEWED' || product.offers.hasPrivate"
+                    v-if="product.reviewStatus === 'UNREVIEWED' || product.offers.hasPrivate"
                     class="flex flex-wrap gap-1.5"
                   >
-                    <OBadge
-                      v-if="product.isDemo"
-                      icon="info"
-                    >
-                      {{ $t('catalogPages.common.demo') }}
-                    </OBadge>
                     <OBadge
                       v-if="product.reviewStatus === 'UNREVIEWED'"
                       tone="warn"

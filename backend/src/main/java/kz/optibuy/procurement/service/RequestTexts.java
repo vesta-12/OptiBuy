@@ -39,11 +39,17 @@ class RequestTexts {
             String purchased = quantity(line.path("purchasedQuantity"), language);
             long packs = line.path("packs").asLong();
             JsonNode overbuy = line.path("overbuy");
-            if (overbuy.isObject()) {
-                text.append(msg("REQUEST_TEXT.lineOverbuy", language, number, line.path("name").asString(""), pack, packs,
-                        purchased, quantity(line.path("neededQuantity"), language)));
+            String name = line.path("name").asString("");
+            String needed = quantity(line.path("neededQuantity"), language);
+            // the pack description is printed once: when the name already holds it, the short form is used
+            boolean packInName = containsNormalized(name, pack);
+            String key = "REQUEST_TEXT.line" + (overbuy.isObject() ? "Overbuy" : "") + (packInName ? "Short" : "");
+            if (packInName) {
+                text.append(overbuy.isObject() ? msg(key, language, number, name, packs, purchased, needed)
+                        : msg(key, language, number, name, packs, purchased));
             } else {
-                text.append(msg("REQUEST_TEXT.line", language, number, line.path("name").asString(""), pack, packs, purchased));
+                text.append(overbuy.isObject() ? msg(key, language, number, name, packs, pack, purchased, needed)
+                        : msg(key, language, number, name, packs, pack, purchased));
             }
             text.append('\n');
             number++;
@@ -104,6 +110,16 @@ class RequestTexts {
         BigDecimal value = new BigDecimal(quantity.path("value").asString("0")).stripTrailingZeros();
         String unit = quantity.path("unit").asString("");
         return value.toPlainString() + " " + msg("REFERENCE.unit." + unit + ".short", language);
+    }
+
+    /** Case-insensitive, commas and runs of spaces ignored: is the text already part of the name. */
+    static boolean containsNormalized(String name, String part) {
+        String needle = normalize(part);
+        return !needle.isEmpty() && normalize(name).contains(needle);
+    }
+
+    private static String normalize(String text) {
+        return text == null ? "" : text.toLowerCase(Locale.ROOT).replace(',', ' ').replaceAll("\\s+", " ").trim();
     }
 
     private String packLabel(JsonNode pack, Locale language) {

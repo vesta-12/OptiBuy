@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -14,8 +15,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
+
+import com.jayway.jsonpath.JsonPath;
 
 import kz.optibuy.ApiClient;
 import kz.optibuy.IntegrationTestSupport;
@@ -75,6 +79,10 @@ class DemoAccountsTests extends IntegrationTestSupport {
                 UUID.class);
         for (UUID organization : organizations) {
             String suppliers = "select id from supplier where organization_id = ?";
+            jdbc.update("delete from purchase where organization_id = ?", organization);
+            jdbc.update("delete from calculation where organization_id = ?", organization);
+            jdbc.update("delete from cart_item where cart_id in (select id from cart where organization_id = ?)", organization);
+            jdbc.update("delete from cart where organization_id = ?", organization);
             jdbc.update("delete from offer where supplier_id in (" + suppliers + ")", organization);
             jdbc.update("delete from delivery_zone_terms where supplier_id in (" + suppliers + ")", organization);
             jdbc.update("delete from delivery_terms where supplier_id in (" + suppliers + ")", organization);
@@ -213,6 +221,44 @@ class DemoAccountsTests extends IntegrationTestSupport {
                 + "/" + count("select count(*) from supplier where name = ?", DemoAccounts_SUPPLIER)
                 + "/" + count("select count(*) from staff_member where user_id in (select id from user_account where email = ?)",
                         DemoAccounts.OPERATOR_EMAIL);
+    }
+
+    /**
+     * Q-04: a typical basket of the café (milk, sugar, olive and sunflower oil, rice; 10 units each, extra volume allowed)
+     * in the district of its branch gives a calculation that is complete, with a confirmed total.
+     */
+    @Test
+    void aTypicalCafeBasketInTheCafesDistrictGivesAConfirmedTotal() throws Exception {
+        accounts.ensure(HOSTED_PASSWORD);
+        UUID cafe = organizationOf(DemoAccounts.CAFE_EMAIL);
+        ApiClient client = login(DemoAccounts.CAFE_EMAIL, HOSTED_PASSWORD);
+
+        String branches = body(client.get("/api/organizations/" + cafe + "/branches").andExpect(status().isOk()));
+        String branch = JsonPath.read(branches, "$[0].id");
+        String carts = "/api/organizations/" + cafe + "/carts";
+        String cart = carts + "/" + JsonPath.read(body(client.post(carts, Map.of("branchId", branch))
+                .andExpect(status().isCreated())), "$.id");
+        client.send(HttpMethod.PUT, cart + "/constraints", Map.of("desiredDeliveryDate", LocalDate.now().plusDays(5).toString(),
+                "supplierMode", "ANY", "selectedSupplierIds", List.of(), "excludedSupplierIds", List.of(), "maxSuppliers", 3,
+                "version", cartVersion(client, cart))).andExpect(status().isOk());
+        String[][] basket = {{"Молоко 3,2 % 1 л", "L"}, {"Сахар-песок 1 кг", "KG"}, {"Масло оливковое 500 мл", "L"},
+                {"Масло подсолнечное рафинированное 1 л", "L"}, {"Рис длиннозёрный", "KG"}};
+        for (String[] line : basket) {
+            UUID product = jdbc.queryForObject("select id from product where is_demo and name_ru = ?", UUID.class, line[0]);
+            client.post(cart + "/items", Map.of("kind", "CATALOG", "productId", product,
+                    "quantity", Map.of("value", "10", "unit", line[1]), "allowOverbuy", true,
+                    "cartVersion", cartVersion(client, cart))).andExpect(status().isCreated());
+        }
+
+        String calculation = body(client.post(cart + "/calculations", Map.of("cartVersion", cartVersion(client, cart)))
+                .andExpect(status().isCreated()));
+        assertThat((String) JsonPath.read(calculation, "$.outcome")).as(calculation).isEqualTo("COMPLETE");
+        assertThat((Object) JsonPath.read(calculation, "$.variants[0].totals.total")).as(calculation).isNotNull();
+        assertThat((Boolean) JsonPath.read(calculation, "$.variants[0].preliminary")).as(calculation).isFalse();
+    }
+
+    private static long cartVersion(ApiClient client, String cart) throws Exception {
+        return ((Number) JsonPath.read(body(client.get(cart)), "$.version")).longValue();
     }
 
     @Test

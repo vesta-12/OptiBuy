@@ -5,14 +5,21 @@ description: Поднять, пересобрать, проверить или �
 
 # Локальный стенд OptiBuy
 
-Стенд = `compose.yaml` в корне: `postgres` (18-alpine) → `backend` (Spring Boot, ждёт healthy БД) → `frontend` (Nuxt prod-сборка, ждёт healthy backend). Порты слушают только `127.0.0.1`.
+Стенд = `compose.yaml` в корне: `postgres` (18-alpine) → `backend` (Spring Boot, ждёт healthy БД) → `frontend` (Nuxt prod-сборка, ждёт healthy backend). Рядом `minio` (локальное S3, `D-30`) и одноразовый `minio-init`. Порты слушают только `127.0.0.1`.
 
 ## Поднять / пересобрать
 
 1. Docker Desktop должен работать: `docker info --format '{{.ServerVersion}}'`. Если ошибка `dockerDesktopLinuxEngine` — запустить `"C:\Program Files\Docker\Docker\Docker Desktop.exe"` и подождать ~30–60 с.
-2. `.env` в корне: если нет — `cp .env.example .env` (пароль локальный; `.env` не коммитить). Ключ очереди писем (`B0-09`) в примере нарочно пуст: удалить строку `OUTBOUND_KEYS=` и выполнить `echo "OUTBOUND_KEYS=k1:$(openssl rand -base64 32)" >> .env`. Без ключа `docker compose` не стартует («set OUTBOUND_KEYS in .env»). Письма стенда смотреть в Mailpit: http://127.0.0.1:8025.
+2. `.env` в корне: если нет — `cp .env.example .env` (пароль локальный; `.env` не коммитить). Ключ очереди писем (`B0-09`) в примере нарочно пуст: удалить строку `OUTBOUND_KEYS=` и выполнить `echo "OUTBOUND_KEYS=k1:$(openssl rand -base64 32)" >> .env`. Без ключа `docker compose` не стартует («set OUTBOUND_KEYS in .env»). Письма стенда смотреть в Mailpit: http://127.0.0.1:8025. В `.env` нужны `MINIO_ROOT_USER`/`MINIO_ROOT_PASSWORD` (плейсхолдеры в примере есть; без них compose не стартует).
 3. `docker compose up --build -d` (из корня репозитория; первая сборка 3–6 минут — запускать в фоне).
 4. Дождаться health: `docker compose ps` → все `healthy`/`running`.
+
+### MinIO и картинки товаров (`D-30`)
+
+- API: http://localhost:9000 (`MINIO_PORT`), консоль: http://127.0.0.1:9001 (`MINIO_CONSOLE_PORT`), вход — `MINIO_ROOT_USER`/`MINIO_ROOT_PASSWORD` из `.env`. Бакет `product-images`, публичное чтение: `curl -I http://localhost:9000/product-images/milk.webp` → 200 `image/webp`.
+- Картинки попадают туда так: `minio-init` (одноразовый контейнер `minio/mc`) при каждом `up` создаёт бакет, включает публичное чтение и зеркалит `frontend/public/product-images/` (смонтирована только для чтения). Новую картинку положить в эту папку и `docker compose up -d minio-init`.
+- URL в `product.image_url` ставит `DemoDataLoader` при старте бэкенда (профиль `demo`) из `DEMO_IMAGE_BASE_URL`; по умолчанию compose подставляет адрес MinIO. Если порт MinIO сменён, `DEMO_IMAGE_BASE_URL` в `.env` должен указывать на него (браузер ходит прямо в MinIO).
+- Образы `minio/minio` и `minio/mc` закреплены релизными тегами; если Docker Hub их не отдаёт, взять локально имеющиеся или заменить реестр/тег в `compose.yaml`.
 
 ## Проверить
 

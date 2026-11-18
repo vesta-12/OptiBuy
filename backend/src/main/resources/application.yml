@@ -113,6 +113,9 @@ optibuy:
   demo:
     accounts:
       password: ${DEMO_ACCOUNTS_PASSWORD:}
+    # D-30 (profile demo only): base URL of the product pictures of the prepared catalog (<base>/<slug>.webp); empty = leave
+    # product.image_url as it is. Local stand: MinIO (http://localhost:9000/product-images); Render: /product-images.
+    image-base-url: ${DEMO_IMAGE_BASE_URL:}
   idempotency:
     retention: ${IDEMPOTENCY_RETENTION:PT24H}
     # A waiting request holds a database connection; keep this well below what the pool can afford.

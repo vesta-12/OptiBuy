@@ -15,6 +15,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
@@ -175,11 +176,14 @@ public class DemoDataLoader implements ApplicationRunner {
     private final NamedParameterJdbcTemplate jdbc;
     private final TransactionTemplate transaction;
     private final PriceImports imports;
+    private final String imageBaseUrl;
 
-    DemoDataLoader(NamedParameterJdbcTemplate jdbc, PlatformTransactionManager transactionManager, PriceImports imports) {
+    DemoDataLoader(NamedParameterJdbcTemplate jdbc, PlatformTransactionManager transactionManager, PriceImports imports,
+            @Value("${optibuy.demo.image-base-url:}") String imageBaseUrl) {
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(transactionManager);
         this.imports = imports;
+        this.imageBaseUrl = imageBaseUrl == null ? "" : imageBaseUrl.strip();
     }
 
     @Override
@@ -196,6 +200,7 @@ public class DemoDataLoader implements ApplicationRunner {
         renameLegacyLabels();
         UUID operator = ensureBase();
         topUpZoneCoverage();
+        applyImages(imageBaseUrl);
         int imported = 0;
         for (UUID supplierId : jdbc.queryForList("select id from supplier where is_demo order by name", Map.<String, Object>of(), UUID.class)) {
             String name = jdbc.queryForObject("select name from supplier where id = :id", Map.of("id", supplierId), String.class);
@@ -347,7 +352,7 @@ public class DemoDataLoader implements ApplicationRunner {
         return ids;
     }
 
-    /** {@code products.csv}: category slug; Russian name; Kazakh name; brand; base unit; characteristics as {@code key=value;…}. */
+    /** {@code products.csv}: category slug; Russian name; Kazakh name; brand; base unit; characteristics as {@code key=value;…}; picture slug (see {@link #applyImages}). */
     private void insertProducts(Map<String, UUID> categories, Instant now) {
         List<String> lines = resource("products.csv").lines().skip(1).filter(line -> !line.isBlank()).toList();
         for (String line : lines) {
@@ -361,6 +366,48 @@ public class DemoDataLoader implements ApplicationRunner {
                             .addValue("unit", cells[4]).addValue("attributes", attributesJson(cells[5]))
                             .addValue("now", Timestamp.from(now)));
         }
+    }
+
+    /** The folder (a bucket in MinIO, a folder of the frontend's {@code public/}) that holds the pictures: part of every URL made here. */
+    static final String IMAGE_FOLDER = "product-images";
+
+    /**
+     * Product pictures (D-30, local test and presentation only): sets {@code product.image_url} of every demo product to
+     * {@code <base>/<slug>.webp}, the slug being the last column of {@code products.csv}. It also moves a base made earlier:
+     * a product whose URL is empty or already ends in {@code /product-images/<slug>.webp} (the URL of an older base) gets the
+     * new one; any other URL (an operator's, on another host) is never overwritten. An empty base changes nothing.
+     *
+     * @param baseUrl the address the browser loads the pictures from, without the file name (an absolute URL of MinIO or a
+     *                path of the frontend such as {@code /product-images}); empty = leave {@code image_url} as it is
+     * @return how many products were changed
+     */
+    public int applyImages(String baseUrl) {
+        String base = baseUrl == null ? "" : baseUrl.strip();
+        while (base.endsWith("/")) {
+            base = base.substring(0, base.length() - 1);
+        }
+        if (base.isEmpty()) {
+            return 0;
+        }
+        int changed = 0;
+        for (String line : resource("products.csv").lines().skip(1).filter(row -> !row.isBlank()).toList()) {
+            String[] cells = line.split(";", -1);
+            if (cells.length < 7 || cells[6].isBlank()) {
+                continue;
+            }
+            String slug = cells[6].strip();
+            changed += jdbc.update("""
+                    update product set image_url = :url, updated_at = :now
+                    where is_demo and name_ru = :ru and image_url is distinct from :url
+                        and (image_url is null or image_url like :older)""",
+                    new MapSqlParameterSource("url", base + "/" + slug + ".webp").addValue("ru", cells[1])
+                            .addValue("older", "%/" + IMAGE_FOLDER + "/" + slug + ".webp")
+                            .addValue("now", Timestamp.from(Instant.now())));
+        }
+        if (changed > 0) {
+            log.info("Demo data: {} product pictures point to {}", changed, base);
+        }
+        return changed;
     }
 
     private static String attributesJson(String text) {

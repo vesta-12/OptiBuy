@@ -207,10 +207,77 @@ public class DemoDataLoader implements ApplicationRunner {
                 imported++;
             }
         }
+        topUpOffers();
+        confirmAvailability();
         if (imported > 0) {
             log.info("Demo data loaded: {} price lists imported. All of it is made up.", imported);
         }
         return imported;
+    }
+
+    /** An offer added after the price lists: supplier (by name), article, product (by name), pack, price per pack. */
+    private record ExtraOffer(String supplier, String sku, String product, String packKind, int inner, String content, String unit,
+            String label, int price) {
+    }
+
+    /**
+     * Q-04: the offers that a typical café basket needs and the price lists lack (olive oil was sold only by the supplier
+     * whose delivery is by agreement). They are inserted in SQL for the same reason as the base is, and an article that exists is
+     * not touched, so this does nothing on a base that has them.
+     */
+    private static final List<ExtraOffer> EXTRA_OFFERS = List.of(
+            new ExtraOffer("Универсам Опт", "UO-101", "Масло оливковое 500 мл", "BOX", 12, "500", "ML", "короб 12 x 500 мл", 36000),
+            new ExtraOffer("ОптТорг Алматы", "OT-101", "Масло оливковое 500 мл", "BOX", 20, "500", "ML", "короб 20 x 500 мл", 58000));
+
+    private void topUpOffers() {
+        transaction.executeWithoutResult(status -> {
+            Timestamp now = Timestamp.from(Instant.now());
+            for (ExtraOffer offer : EXTRA_OFFERS) {
+                int inserted = jdbc.update("""
+                        insert into offer (id, supplier_id, product_id, category_id, title, sku, attributes, match_status, match_review,
+                            pack_kind, pack_inner_count, pack_content_value, pack_content_unit, pack_label, price_amount, price_currency,
+                            price_per, price_status, price_updated_at, availability, availability_updated_at, status, visibility,
+                            source_kind, source_label, price_import_id, is_demo, created_at, updated_at, version)
+                        select :id, s.id, p.id, p.category_id, p.name_ru, :sku, '[]'::jsonb, 'EXACT', 'CONFIRMED',
+                            :packKind, :inner, cast(:content as numeric), :unit, :label, :price, 'KZT', 'PACK',
+                            'CONFIRMED_BY_SUPPLIER', :now, 'CONFIRMED', :now, 'PUBLISHED', 'PUBLIC', 'DEMO',
+                            :sourceLabel, (select i.id from price_import i where i.supplier_id = s.id order by i.created_at limit 1),
+                            true, :now, :now, 0
+                        from supplier s, product p
+                        where s.is_demo and s.name = :supplier and p.is_demo and not p.archived and p.name_ru = :product
+                            and not exists (select 1 from offer where supplier_id = s.id and sku = :sku)""",
+                        new MapSqlParameterSource("id", UUID.randomUUID()).addValue("sku", offer.sku()).addValue("packKind", offer.packKind())
+                                .addValue("inner", offer.inner()).addValue("content", offer.content()).addValue("unit", offer.unit())
+                                .addValue("label", offer.label()).addValue("price", offer.price()).addValue("now", now)
+                                .addValue("sourceLabel", SOURCE_LABEL).addValue("supplier", offer.supplier())
+                                .addValue("product", offer.product()));
+                if (inserted > 0) {
+                    log.info("Demo data: {} now offers {}", offer.supplier(), offer.product());
+                }
+            }
+        });
+    }
+
+    /** The suppliers whose price lists say nothing about availability, and whose offers a café should be able to count on. */
+    private static final List<String> STOCKED_SUPPLIERS = List.of("Фреш Маркет", "ОптТорг Алматы", "Универсам Опт");
+
+    /**
+     * Q-04: the offers of the three suppliers with known delivery and minimum order that were imported without a stock figure
+     * get «в наличии», so that a usual basket has a confirmed total. An offer that someone has edited (it has an availability
+     * date) or whose price is «по запросу» is left alone; the other two suppliers stay unknown on purpose, to show what an
+     * unconfirmed total looks like.
+     */
+    private void confirmAvailability() {
+        transaction.executeWithoutResult(status -> {
+            int confirmed = jdbc.update("""
+                    update offer set availability = 'CONFIRMED', availability_updated_at = price_updated_at
+                    where is_demo and availability = 'UNKNOWN' and availability_updated_at is null and price_amount is not null
+                        and price_updated_at is not null and supplier_id in (select id from supplier where is_demo and name in (:names))""",
+                    Map.of("names", STOCKED_SUPPLIERS));
+            if (confirmed > 0) {
+                log.info("Demo data: availability confirmed on {} offers", confirmed);
+            }
+        });
     }
 
     // ------------------------------------------------------------------------------------------------- the base

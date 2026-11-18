@@ -294,6 +294,43 @@ class AdminPriceImportApiTests extends IntegrationTestSupport {
     }
 
     @Test
+    void aPriceWhoseBasisIsNotSaidIsAnErrorThatOnlyAnExplicitBasisEnds() throws Exception {
+        // no «За» column: the file does not say whether 9600 is for the box or for a litre (Q-01)
+        String text = "Артикул;Наименование;Категория;Фасовка;Цена\n"
+                + "A-1;Квазар " + tok() + ";" + categoryName + ";12х1 л;9600\n"
+                + "A-2;Пульсар " + tok() + ";" + categoryName + ";12х1 л;9100\n";
+        String importId = id(upload("price.csv", text));
+        String rows = body(operator.client().get(imports() + "/" + importId + "/rows?size=50"));
+        UUID first = rowId(rows, 2);
+        UUID second = rowId(rows, 3);
+        List<String> all = List.of(first.toString(), second.toString());
+
+        operator.client().get(imports() + "/" + importId).andExpect(jsonPath("$.stats.errors").value(2))
+                .andExpect(jsonPath("$.stats.warnings").value(0));
+        // an acknowledgement changes nothing: there is no warning to accept
+        bulk(importId, all, "ACKNOWLEDGE").andExpect(status().isOk()).andExpect(jsonPath("$.updated").value(0));
+        patch(importId, first, Map.of("acknowledged", true, "version", 0)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ERROR")).andExpect(jsonPath("$.issues[0].code").value("PRICE_BASIS_AMBIGUOUS"));
+        // nothing is publishable
+        publish(importId, importVersion(importId), UUID.randomUUID().toString()).andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select count(*) from offer where supplier_id = ?", Integer.class, supplier)).isZero();
+
+        // the person says what the price is for: per litre
+        patch(importId, first, Map.of("parsed", Map.of("price", Map.of("amount", Map.of("amount", "800.00", "currency", "KZT"),
+                "per", "L")), "version", 1)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("VALID"))
+                .andExpect(jsonPath("$.issues", hasSize(0))).andExpect(jsonPath("$.parsed.price.per").value("L"));
+        operator.client().get(imports() + "/" + importId + "/rows?size=50")
+                .andExpect(jsonPath("$.items[?(@.id=='" + second + "')].status").value(org.hamcrest.Matchers.hasItem("ERROR")));
+
+        publish(importId, importVersion(importId), UUID.randomUUID().toString()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.stats.published").value(1));
+        assertThat(jdbc.queryForObject("select count(*) from offer where supplier_id = ?", Integer.class, supplier)).isEqualTo(1);
+        Map<String, Object> offer = jdbc.queryForMap("select * from offer where supplier_id = ?", supplier);
+        assertThat(offer.get("price_per")).isEqualTo("L");
+        assertThat((BigDecimal) offer.get("price_amount")).isEqualByComparingTo("800");
+    }
+
+    @Test
     void bulkOperationsChangeOnlyWhatTheyCan() throws Exception {
         String text = header() + "A-1;Квазар " + tok() + ";" + categoryName + ";12х1 л;9600;упаковка\n"
                 + "A-2;Бетатрон " + tok() + ";" + categoryName + ";ящик 6 кг;;упаковка\n"

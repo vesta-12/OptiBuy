@@ -162,7 +162,7 @@ public class Carts {
                 found.getContent().stream().map(Cart::getCreatedBy).collect(java.util.stream.Collectors.toSet()));
         return found.map(cart -> new Summary(cart.getId(), cart.getTitle(), branchView(branches.get(cart.getBranchId())),
                 cart.getStatus(), cart.getUpdatedAt(), new UserView(cart.getCreatedBy(), names.getOrDefault(cart.getCreatedBy(), "")),
-                counts.getOrDefault(cart.getId(), 0L), openItems(cart)));
+                counts.getOrDefault(cart.getId(), 0L), openItems(cart), cart.getVersion()));
     }
 
     /** M-09: the items the newest calculation left open; a stale calculation says nothing about the need as it is now. */

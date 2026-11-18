@@ -50,6 +50,6 @@ public record CartView(UUID id, String title, BranchView branch, Cart.Status sta
 
     /** A row of the list ({@code CartSummary}). */
     public record Summary(UUID id, String title, BranchView branch, Cart.Status status, Instant updatedAt,
-            UserView createdBy, long itemsCount, long openItemsCount) {
+            UserView createdBy, long itemsCount, long openItemsCount, long version) {
     }
 }

@@ -432,7 +432,11 @@ class PriceImportEngineTests {
         // the price is kept per pack, as the only thing that is not a guess, and the row asks
         assertThat(row.price().per()).isEqualTo(PriceBasis.PACK);
         assertThat(codes(verdict)).containsExactly(Code.PRICE_BASIS_AMBIGUOUS);
-        assertThat(verdict.status()).isEqualTo("WARNING");
+        assertThat(verdict.status()).isEqualTo("ERROR");
+        // an acknowledgement does not help: only an explicit basis (PATCH of the price) ends the note
+        Verdict acknowledged = RowEvaluator.evaluate(row, MatchInfo.none(), false, true, null);
+        assertThat(acknowledged.status()).isEqualTo("ERROR");
+        assertThat(acknowledged.publishable(true)).isFalse();
 
         ParsedRow noPack = rows("Наименование;Категория;Цена\n", "Масло;Молочная продукция;14000").getFirst();
         assertThat(codes(judge(noPack))).contains(Code.PRICE_BASIS_AMBIGUOUS, Code.PACK_UNPARSED);

@@ -64,7 +64,7 @@ type Cart = {
   updatedAt: Instant
   version: number
 }
-type CartSummary = Pick<Cart, 'id' | 'title' | 'branch' | 'status' | 'updatedAt' | 'createdBy'> & { itemsCount: number; openItemsCount: number }
+type CartSummary = Pick<Cart, 'id' | 'title' | 'branch' | 'status' | 'updatedAt' | 'createdBy' | 'version'> & { itemsCount: number; openItemsCount: number }
 ```
 
 | Метод и путь | Тело → ответ | Статус | Функция |
@@ -86,7 +86,7 @@ type CartSummary = Pick<Cart, 'id' | 'title' | 'branch' | 'status' | 'updatedAt'
 - Все изменения элементов передают `cartVersion` и возвращают весь `Cart` с новым `version`. Фронтенд хранит один источник правды.
 - Количество должно быть больше 0, а единица — допустимой для категории. Иначе `400 VALIDATION_FAILED`.
 - Добавление того же товара каталога второй раз → `409 ITEM_ALREADY_IN_CART`; в ответе поле `itemId` — существующая позиция.
-- Изменение оформленной потребности → `409 CART_CHECKED_OUT`.
+- Изменение оформленной потребности → `409 CART_CHECKED_OUT`; в ответе поле `purchaseId` — закупка, в которую она превратилась (так же при повторном `checkout` и `calculations`).
 
 **Филиал и область доступа** (`G-4`, решение команды от 2026-11-06):
 - Участник, роль которого ограничена филиалами (`branchScope.all = false`), при создании потребности обязан выбрать один из своих филиалов. Без `branchId` → `400 VALIDATION_FAILED`, `errors[].field = "branchId"`.

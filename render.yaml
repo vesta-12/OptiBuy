@@ -1,0 +1,72 @@
+# Render Blueprint for the OptiBuy demo stand (free plan, Frankfurt).
+# Database: adopted existing free Postgres "optibuy-db" (expires 30 days after creation, see Render free plan).
+# Backend talks to the database over Render's private network; the frontend proxies /api/** to the backend's
+# public URL (free web services can't receive private-network traffic). Demo data: profile "demo" (D-29).
+databases:
+  - name: optibuy-db
+    plan: free
+    region: frankfurt
+    databaseName: optibuy_db
+    user: optibuy_db_user
+    postgresMajorVersion: "18"
+
+services:
+  - type: web
+    name: optibuy-backend
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: DB_URL
+        value: jdbc:postgresql://dpg-dbunbr2fngtc73dangd0-a:5432/optibuy_db
+      - key: DB_USERNAME
+        fromDatabase:
+          name: optibuy-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: optibuy-db
+          property: password
+      - key: SPRING_PROFILES_ACTIVE
+        value: demo
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: MANAGEMENT_PORT
+        value: "8081"
+      - key: LOG_FORMAT
+        value: ecs
+      - key: RATE_LIMIT_SECRET
+        generateValue: true
+      - key: OUTBOUND_KEYS
+        sync: false
+      - key: OUTBOUND_ACTIVE_KEY
+        value: k1
+      - key: MAIL_ENABLED
+        value: "false"
+      - key: SMS_ENABLED
+        value: "false"
+      - key: JAVA_TOOL_OPTIONS
+        value: -XX:MaxRAMPercentage=70 -XX:+UseSerialGC -Xss512k
+
+  - type: web
+    name: optibuy-frontend
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: ./frontend
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "3000"
+      - key: NUXT_PUBLIC_DEV_PAGES
+        value: "false"
+      - key: NUXT_API_PROXY_TARGET
+        sync: false

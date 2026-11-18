@@ -1,20 +1,28 @@
 <script setup lang="ts">
+import { useDebounceFn } from '@vueuse/core'
 import { useForm, useSelector } from '@tanstack/vue-form'
 import { z } from 'zod'
-import { DEMO_CART_ID, useDemoCart, type DemoCartItem } from '~/mocks/cart'
-import { demoSuppliers, productById } from '~/mocks/catalog'
-import { DEMO_TODAY } from '~/mocks/procurement'
-import { useDemoSession } from '~/mocks/session'
-import { useDemoViewState } from '~/mocks/state'
-import { formatConstraintDate, pluralForm, type ConstraintView } from '~/utils/catalog-view'
-import { formatDateTime, unitLabel, type QuantityUnit } from '~/utils/format'
+import type { CartConstraints, CartItem, CartItemPatch, MeasureUnit, ProductPick, SupplierRef } from '~/utils/api-types-procurement'
+import { pluralForm } from '~/utils/catalog-view'
+import { formatDateTime } from '~/utils/format'
+import {
+  ALL_MEASURE_UNITS,
+  cartStatusMeta,
+  canCalculate as cartCanCalculate,
+  localMissing,
+  measureUnitLabel,
+  parseQuantityValue,
+  quantityFractionDigits,
+  quantityStep,
+  toQuantityUnit,
+} from '~/utils/procurement-view'
 
 /**
- * Потребность (C-01, C-02, C-03, C-06, C-08; F-PRC-01…07). One task: say WHAT is needed (in litres,
- * kilos, pieces — not in packs) and under which conditions; then calculate the variants.
- * Analogs and surplus from packaging are OFF unless the user turns them on. The branch address and
- * the delivery date are never assumed: without them the calculation is not started.
- * MOCKUP: state is the in-memory demo draft from `~/mocks/cart`; edits are saved "on change".
+ * Потребность (C-01, C-02, C-03, C-06, C-08; F-PRC-01…07) on the real API. One task: say WHAT is
+ * needed (litres, kilos, pieces — not packs) and under which conditions; then calculate the variants.
+ * Analogs and extra volume are OFF unless the user turns them on. The branch, its delivery zone and
+ * the date are never assumed: without them the calculation is not started («Рассчитать» is disabled
+ * and the checklist says why). Every change is saved on the server with the cart version.
  */
 definePageMeta({ layout: 'cafe' })
 
@@ -24,191 +32,159 @@ useHead({ title: () => t('cart.title') })
 const route = useRoute()
 const router = useRouter()
 const { toast } = useToast()
-const session = useDemoSession()
-const viewState = useDemoViewState()
-const cartApi = useDemoCart()
-const { cart } = cartApi
+const { handle } = useErrorHandling()
+const session = useSession()
+const branchStore = useBranches()
+const api = useProcurementApi()
+const carts = useCarts()
 
-const notFound = computed(() => String(route.params.cartId) !== DEMO_CART_ID)
-const canEdit = computed(() => session.can('PURCHASES_EDIT'))
-const branch = computed(() => session.currentBranch.value)
+const cartId = String(route.params.cartId)
+const cartApi = useCart(cartId)
+const { cart, state } = cartApi
+const calculation = useCalculation(cartId)
 
-const stale = computed(() => cart.value.status === 'recalculation_required')
-const calculated = computed(() => cart.value.status === 'calculated')
-const items = computed(() => cart.value.items)
-const openItems = computed(() => items.value.filter(item => item.productId === null))
+const canEdit = computed(() => session.can('PURCHASES_EDIT') && cart.value?.status !== 'CHECKED_OUT')
+const checkedOut = computed(() => cart.value?.status === 'CHECKED_OUT')
+const stale = computed(() => cart.value?.status === 'RECALCULATION_REQUIRED')
+const calculated = computed(() => cart.value?.status === 'CALCULATED')
+const items = computed(() => cart.value?.items ?? [])
+const openItems = computed(() => items.value.filter(item => item.coverage === 'OPEN' || item.kind === 'CUSTOM'))
 
-/* ---------------------------------------------------------------- quantities (an empty field is never 0) */
+const today = ref('')
+const suppliers = ref<SupplierRef[]>([])
 
-const quantityDraft = reactive<Record<string, number | null>>({})
-
-const quantityOf = (item: DemoCartItem): number | null =>
-  item.id in quantityDraft ? quantityDraft[item.id]! : item.quantity
-
-const quantityError = (item: DemoCartItem): string | undefined => {
-  const value = quantityOf(item)
-  return value === null || value <= 0 ? t('cart.item.quantityError') : undefined
+const localDate = (): string => {
+  const now = new Date()
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
-const setQuantity = (item: DemoCartItem, value: number | null) => {
-  quantityDraft[item.id] = value
-  if (value !== null && value > 0) {
-    cartApi.updateItem(item.id, { quantity: value })
+const loadAll = async () => {
+  today.value = localDate()
+  try {
+    await Promise.all([
+      cartApi.load(),
+      branchStore.load(),
+      api.listSuppliers().then((page) => {
+        suppliers.value = page.items.map(row => row.supplier)
+      }).catch(() => {
+        // The picker stays empty; the rest of the need works without it.
+      }),
+    ])
+  }
+  catch (error) {
+    handle(error, { title: t('cart.error.title') })
+    return
+  }
+  // A suggestion on the comparison page sends the user to the control to change (date, suppliers).
+  if (route.hash) {
+    await nextTick()
+    focusField(route.hash.slice(1))
   }
 }
 
-const quantityStep = (unit: QuantityUnit): number => (unit === 'pcs' ? 10 : 1)
+onMounted(loadAll)
 
-const setBrand = (item: DemoCartItem, value: string | number | null) => {
-  const text = value === null ? '' : String(value)
-  cartApi.updateItem(item.id, { requiredBrand: text === '' ? null : text })
-}
-const setNote = (item: DemoCartItem, value: string | number | null) => {
-  const text = value === null ? '' : String(value)
-  cartApi.updateItem(item.id, { note: text === '' ? null : text })
-}
-
-const categoryOf = (item: DemoCartItem): string | undefined =>
-  item.productId ? productById(item.productId)?.category : undefined
-
-/* ---------------------------------------------------------------- constraints (C-06) */
-
-const constraints = computed(() => cart.value.constraints)
-
-const addDays = (iso: string, days: number): string => {
-  const date = new Date(`${iso}T12:00:00Z`)
-  date.setUTCDate(date.getUTCDate() + days)
-  return date.toISOString().slice(0, 10)
-}
-const dateShortcuts = [addDays(DEMO_TODAY, 1), addDays(DEMO_TODAY, 2)]
-
-const setDeliveryDate = (value: string | number | null) => {
-  const text = value === null ? '' : String(value)
-  cartApi.setConstraints({ deliveryDate: text === '' ? null : text })
-}
-
-const supplierModeOptions = computed(() => [
-  { value: 'any', label: t('cart.constraints.suppliers.any'), description: t('cart.constraints.suppliers.anyHint') },
-  {
-    value: 'mine',
-    label: t('cart.constraints.suppliers.mine'),
-    description: t('cart.constraints.suppliers.mineHint', { names: demoSuppliers.filter(supplier => supplier.mine).map(supplier => supplier.name).join(', ') }),
-  },
-  { value: 'selected', label: t('cart.constraints.suppliers.selected'), description: t('cart.constraints.suppliers.selectedHint') },
-])
-
-const setSupplierMode = (value: string | null) => {
-  if (value === 'any' || value === 'mine' || value === 'selected') {
-    cartApi.setConstraints({ supplierMode: value })
-  }
-}
-
-const toggleSupplier = (id: string, checked: boolean) => {
-  const current = constraints.value.selectedSupplierIds
-  cartApi.setConstraints({ selectedSupplierIds: checked ? [...new Set([...current, id])] : current.filter(item => item !== id) })
-}
-
-const maxSuppliersOptions = computed(() => [
-  { value: 'none', label: t('cart.constraints.max.none') },
-  { value: '1', label: t('cart.constraints.max.one') },
-  { value: '2', label: t('cart.constraints.max.two') },
-  { value: '3', label: t('cart.constraints.max.three') },
-])
-const setMaxSuppliers = (value: string | null) => {
-  cartApi.setConstraints({ maxSuppliers: value === null || value === 'none' ? null : Number(value) })
-}
-
-/** Read-only roles see the same conditions as a list. */
-const constraintViews = computed<ConstraintView[]>(() => {
-  const { deliveryDate, supplierMode, selectedSupplierIds, maxSuppliers } = constraints.value
-  const names = supplierMode === 'selected'
-    ? selectedSupplierIds.map(id => demoSuppliers.find(supplier => supplier.id === id)?.name).filter((name): name is string => Boolean(name))
-    : supplierMode === 'mine'
-      ? demoSuppliers.filter(supplier => supplier.mine).map(supplier => supplier.name)
-      : []
-  return [
-    { key: 'deliveryAddress', value: branch.value?.address ?? null },
-    { key: 'deliveryDate', value: deliveryDate },
-    { key: 'allowedSuppliers', value: supplierMode === 'any' ? t('cart.constraints.suppliers.any') : names },
-    { key: 'maxSuppliers', value: maxSuppliers },
-  ]
+/** The list in the header and on the home page shows what changed last. */
+watch(() => cart.value?.updatedAt, () => {
+  carts.load(true).catch(() => undefined)
 })
 
 /* ---------------------------------------------------------------- what is missing before the calculation (C-01) */
 
 type Missing = { code: string, text: string, action?: { label: string, to?: string, run?: () => void } }
 
-const focusDate = () => {
-  const field = document.getElementById('cart-delivery-date')
+const focusField = (id: string) => {
+  const field = document.getElementById(id)
   field?.scrollIntoView({ block: 'center' })
   field?.focus()
 }
 
 const missing = computed<Missing[]>(() => {
-  const list: Missing[] = []
-  if (items.value.length === 0) {
-    list.push({ code: 'ITEMS', text: t('cart.missing.items'), action: { label: t('cart.items.add'), to: '/catalog' } })
+  const current = cart.value
+  if (!current) {
+    return []
   }
-  if (!branch.value) {
-    list.push({ code: 'BRANCH', text: t('cart.missing.branch'), action: { label: t('cart.branch.change'), to: '/org/branches' } })
+  const list: Missing[] = current.missingForCalculation.map((code): Missing => {
+    switch (code) {
+      case 'ITEMS':
+        return { code, text: t('cart.missing.items'), action: { label: t('cart.items.add'), to: '/catalog' } }
+      case 'BRANCH':
+        return { code, text: t('cart.missing.branch'), action: { label: t('cart.missing.branchAction'), run: () => focusField('cart-branch') } }
+      case 'DELIVERY_ZONE':
+        return {
+          code,
+          text: t('cart.missing.zone', { name: current.branch?.name ?? '' }),
+          action: { label: t('cart.missing.zoneAction'), to: '/org/branches' },
+        }
+      default:
+        return { code, text: t('cart.missing.date'), action: { label: t('cart.missing.dateAction'), run: () => focusField('cart-delivery-date') } }
+    }
+  })
+  if (localMissing(current).includes('SUPPLIERS')) {
+    list.push({ code: 'SUPPLIERS', text: t('cart.missing.suppliers'), action: { label: t('cart.missing.suppliersAction'), run: () => focusField('cart-suppliers') } })
   }
-  else if (!branch.value.zone) {
-    list.push({ code: 'DELIVERY_ZONE', text: t('cart.missing.zone', { name: branch.value.name }), action: { label: t('cart.missing.zoneAction'), to: '/org/branches' } })
-  }
-  if (!constraints.value.deliveryDate) {
-    list.push({ code: 'DELIVERY_DATE', text: t('cart.missing.date'), action: { label: t('cart.missing.dateAction'), run: focusDate } })
-  }
-  if (constraints.value.supplierMode === 'selected' && constraints.value.selectedSupplierIds.length === 0) {
-    list.push({ code: 'SUPPLIERS', text: t('cart.missing.suppliers') })
-  }
-  items.value.filter(item => quantityError(item)).forEach(item =>
-    list.push({ code: `QUANTITY-${item.id}`, text: t('cart.missing.quantity', { name: item.name }) }))
   return list
 })
 
-const showMissing = computed(() => canEdit.value && items.value.length > 0 && missing.value.length > 0)
+const showMissing = computed(() => canEdit.value && missing.value.length > 0)
+const calculateReady = computed(() => cart.value !== null && cartCanCalculate(cart.value))
+
+/* ---------------------------------------------------------------- edits */
+
+const patchItem = (itemId: string, patch: CartItemPatch) => cartApi.patchItem(itemId, patch)
+const setConstraints = (constraints: CartConstraints) => cartApi.setConstraints(constraints)
+const setBranch = async (branchId: string) => {
+  await cartApi.setBranch(branchId)
+}
 
 /* ---------------------------------------------------------------- calculation */
 
-const calculate = () => {
-  if (missing.value.length > 0) {
-    toast({ title: t('cart.calculate.blockedTitle'), description: t('cart.calculate.blockedText'), tone: 'warn' })
-    nextTick(() => {
-      const alert = document.getElementById('cart-missing')
-      alert?.scrollIntoView({ block: 'center' })
-      alert?.focus()
-    })
+const calculate = async () => {
+  if (!cart.value || !calculateReady.value) {
+    nextTick(() => document.getElementById('cart-missing')?.focus())
     return
   }
-  cartApi.markCalculated()
-  router.push(`/carts/${cart.value.id}/compare`)
+  await cartApi.settle()
+  const current = cart.value
+  if (!current) {
+    return
+  }
+  const result = await calculation.run(current.version)
+  if (result) {
+    await router.push(`/carts/${cartId}/compare`)
+    return
+  }
+  // A refusal (missing data, a concurrent change): show the need as the server has it now.
+  await cartApi.load().catch(() => undefined)
 }
 
 const calculateLabel = computed(() => (stale.value ? t('cart.calculate.recalculate') : t('cart.calculate.button')))
-const canCalculate = computed(() => canEdit.value && items.value.length > 0)
+const canCalculateButton = computed(() => canEdit.value && items.value.length > 0)
 
 /* ---------------------------------------------------------------- rename */
 
 const renameOpen = ref(false)
 const renameValue = ref('')
 const openRename = () => {
-  renameValue.value = cart.value.title
+  renameValue.value = cart.value?.title ?? ''
   renameOpen.value = true
 }
-const saveRename = () => {
+const saveRename = async () => {
   const title = renameValue.value.trim()
   if (title === '') {
     return
   }
-  cart.value.title = title
-  cart.value.updatedAt = new Date().toISOString()
-  renameOpen.value = false
-  toast({ title: t('cart.rename.saved'), tone: 'success' })
+  const saved = await cartApi.rename(title)
+  if (saved) {
+    renameOpen.value = false
+    toast({ title: t('cart.rename.saved'), tone: 'success' })
+  }
 }
 
 /* ---------------------------------------------------------------- remove (confirmed) */
 
-const removeTarget = ref<DemoCartItem | null>(null)
+const removeTarget = ref<CartItem | null>(null)
 const removeOpen = computed({
   get: () => removeTarget.value !== null,
   set: (open) => {
@@ -217,21 +193,22 @@ const removeOpen = computed({
     }
   },
 })
-const confirmRemove = () => {
+const confirmRemove = async () => {
   const target = removeTarget.value
   if (!target) {
     return
   }
-  cartApi.removeItem(target.id)
-  Reflect.deleteProperty(quantityDraft, target.id)
   removeTarget.value = null
-  toast({ title: t('cart.removeDialog.done', { name: target.name }), tone: 'info' })
+  const saved = await cartApi.removeItem(target.id)
+  if (saved) {
+    toast({ title: t('cart.removeDialog.done', { name: target.name }), tone: 'info' })
+  }
 }
 
 /* ---------------------------------------------------------------- custom position (C-03) */
 
 const customOpen = ref(false)
-const unitOptions = (['l', 'kg', 'pcs', 'g', 'ml'] as const).map(unit => ({ value: unit, label: unitLabel(unit) }))
+const unitOptions = ALL_MEASURE_UNITS.map(unit => ({ value: unit, label: measureUnitLabel(unit) }))
 
 const customSchema = z.object({
   name: z.string().trim().min(1, t('cart.custom.errors.name')).max(120, t('cart.custom.errors.nameLong')),
@@ -241,17 +218,29 @@ const customSchema = z.object({
 })
 
 const customForm = useForm({
-  defaultValues: { name: '', quantity: null as number | null, unit: 'pcs', note: '' },
+  defaultValues: { name: '', quantity: null as number | null, unit: 'PCS', note: '' },
   validators: { onBlur: customSchema, onSubmit: customSchema },
   // Pressing «Добавить» on an incomplete form is how the user sees every remaining error.
   canSubmitWhenInvalid: true,
-  onSubmit: ({ value }) => {
-    cartApi.addCustom(value.name.trim(), value.quantity ?? 0, value.unit as QuantityUnit, value.note.trim() === '' ? null : value.note.trim())
-    customOpen.value = false
-    toast({ title: t('cart.custom.added'), description: t('cart.custom.addedHint'), tone: 'info' })
+  onSubmit: async ({ value }) => {
+    const quantity = parseQuantityValue(value.quantity)
+    if (quantity === null) {
+      return
+    }
+    const note = value.note.trim()
+    const saved = await cartApi.addItem({
+      kind: 'CUSTOM',
+      name: value.name.trim(),
+      quantity: { value: quantity, unit: value.unit as MeasureUnit },
+      ...(note === '' ? {} : { note }),
+    })
+    if (saved) {
+      customOpen.value = false
+      toast({ title: t('cart.custom.added'), description: t('cart.custom.addedHint'), tone: 'info' })
+    }
   },
 })
-const customUnit = useSelector(customForm.store, state => state.values.unit as QuantityUnit)
+const customUnit = useSelector(customForm.store, state => state.values.unit as MeasureUnit)
 
 watch(customOpen, (open) => {
   if (!open) {
@@ -259,11 +248,66 @@ watch(customOpen, (open) => {
   }
 })
 
+/* ---------------------------------------------------------------- link a custom position to the catalog (G-5) */
+
+const linkTarget = ref<CartItem | null>(null)
+const linkOpen = computed({
+  get: () => linkTarget.value !== null,
+  set: (open) => {
+    if (!open) {
+      linkTarget.value = null
+    }
+  },
+})
+const linkQuery = ref('')
+const linkResults = ref<ProductPick[]>([])
+const linkSearching = ref(false)
+const linkSearched = ref(false)
+
+const runLinkSearch = async () => {
+  const q = linkQuery.value.trim()
+  if (q === '') {
+    linkResults.value = []
+    linkSearched.value = false
+    return
+  }
+  linkSearching.value = true
+  try {
+    linkResults.value = (await api.searchProducts(q)).items
+    linkSearched.value = true
+  }
+  catch (error) {
+    handle(error)
+  }
+  finally {
+    linkSearching.value = false
+  }
+}
+const debouncedLinkSearch = useDebounceFn(runLinkSearch, 350)
+
+const openLink = (item: CartItem) => {
+  linkTarget.value = item
+  linkQuery.value = item.name
+  linkResults.value = []
+  linkSearched.value = false
+  runLinkSearch()
+}
+
+const link = async (product: ProductPick) => {
+  const target = linkTarget.value
+  if (!target) {
+    return
+  }
+  const saved = await cartApi.patchItem(target.id, { kind: 'CATALOG', productId: product.id })
+  if (saved) {
+    linkTarget.value = null
+    toast({ title: t('cart.link.done', { name: product.name }), description: t('cart.link.doneHint'), tone: 'success' })
+  }
+}
+
 /* ---------------------------------------------------------------- misc */
 
 const countText = (count: number): string => t(`cart.items.count.${pluralForm(count)}`, { count })
-
-const retry = () => router.replace({ query: { ...route.query, state: undefined } })
 
 const steps = computed(() => [
   { id: 'need', label: t('cart.steps.need') },
@@ -271,18 +315,22 @@ const steps = computed(() => [
   { id: 'requests', label: t('cart.steps.requests') },
   { id: 'marks', label: t('cart.steps.marks') },
 ])
+
+const title = computed(() => cart.value?.title ?? t('cart.untitled'))
+const activeBranches = computed(() => branchStore.active.value)
+const zoneMissing = computed(() => cart.value?.branch !== null && cart.value?.branch?.deliveryZoneId === null)
 </script>
 
 <template>
   <div>
     <OPageHeader
-      :title="notFound ? t('cart.notFound.title') : cart.title"
+      :title="state === 'notFound' ? t('cart.notFound.title') : title"
       :eyebrow="t('cart.eyebrow')"
-      :description="notFound ? undefined : t('cart.description')"
+      :description="state === 'notFound' ? undefined : t('cart.description')"
       :back="{ to: '/purchases', label: t('cart.back') }"
     >
       <template
-        v-if="!notFound && canEdit"
+        v-if="cart && canEdit"
         #actions
       >
         <div class="flex flex-wrap items-center gap-2 max-md:hidden">
@@ -293,8 +341,10 @@ const steps = computed(() => [
             {{ t('cart.rename.button') }}
           </OButton>
           <OButton
-            v-if="canCalculate"
+            v-if="canCalculateButton"
             icon-right="arrow"
+            :disabled="!calculateReady || calculation.running.value"
+            :aria-describedby="showMissing ? 'cart-missing' : undefined"
             @click="calculate"
           >
             {{ calculateLabel }}
@@ -303,16 +353,18 @@ const steps = computed(() => [
       </template>
 
       <div
-        v-if="!notFound"
+        v-if="cart"
         class="flex flex-col gap-4"
       >
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-          <ODataStatus
-            kind="purchase"
-            :value="cart.status"
-          />
+          <OBadge
+            :tone="cartStatusMeta[cart.status].tone"
+            :icon="cartStatusMeta[cart.status].icon"
+          >
+            {{ t(`cart.status.${cart.status}`) }}
+          </OBadge>
           <p
-            v-if="branch"
+            v-if="cart.branch"
             class="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 text-muted"
           >
             <OIcon
@@ -320,13 +372,7 @@ const steps = computed(() => [
               :size="16"
               class="shrink-0 text-action"
             />
-            <span class="wrap-break-word">{{ t('cart.branch.deliver', { address: branch.address }) }}</span>
-            <NuxtLink
-              to="/org/branches"
-              class="font-medium text-action hover:underline"
-            >
-              {{ t('cart.branch.change') }}
-            </NuxtLink>
+            <span class="wrap-break-word">{{ t('cart.branch.deliver', { address: cart.branch.name }) }}</span>
           </p>
           <p class="inline-flex items-center gap-1.5 text-muted">
             <OIcon
@@ -344,9 +390,9 @@ const steps = computed(() => [
       </div>
     </OPageHeader>
 
-    <!-- not found: only the demo draft exists -->
+    <!-- not found -->
     <OEmptyState
-      v-if="notFound"
+      v-if="state === 'notFound'"
       kind="nothing-found"
       :title="t('cart.notFound.title')"
       :description="t('cart.notFound.text')"
@@ -360,7 +406,7 @@ const steps = computed(() => [
 
     <!-- loading -->
     <div
-      v-else-if="viewState === 'loading'"
+      v-else-if="state === 'idle' || state === 'loading'"
       class="flex flex-col gap-4"
       aria-busy="true"
     >
@@ -386,7 +432,7 @@ const steps = computed(() => [
 
     <!-- error -->
     <OAlert
-      v-else-if="viewState === 'error'"
+      v-else-if="state === 'error' || !cart"
       tone="error"
       :title="t('cart.error.title')"
     >
@@ -396,40 +442,12 @@ const steps = computed(() => [
           variant="secondary"
           size="sm"
           icon-left="refresh"
-          @click="retry"
+          @click="loadAll"
         >
           {{ t('cart.error.retry') }}
         </OButton>
       </template>
     </OAlert>
-
-    <!-- empty -->
-    <OEmptyState
-      v-else-if="items.length === 0 || viewState === 'empty'"
-      kind="no-data"
-      icon="basket"
-      :title="t('cart.empty.title')"
-      :description="canEdit ? t('cart.empty.text') : t('cart.empty.textReadOnly')"
-    >
-      <template
-        v-if="canEdit"
-        #actions
-      >
-        <OButton
-          to="/catalog"
-          icon-left="search"
-        >
-          {{ t('cart.empty.catalog') }}
-        </OButton>
-        <OButton
-          variant="secondary"
-          icon-left="plus"
-          @click="customOpen = true"
-        >
-          {{ t('cart.items.addCustom') }}
-        </OButton>
-      </template>
-    </OEmptyState>
 
     <!-- ready -->
     <div
@@ -437,7 +455,26 @@ const steps = computed(() => [
       class="flex flex-col gap-6"
     >
       <OAlert
-        v-if="!canEdit"
+        v-if="checkedOut"
+        tone="success"
+        :title="t('cart.checkedOut.title')"
+      >
+        {{ t('cart.checkedOut.text') }}
+        <template
+          v-if="cart.purchaseId"
+          #actions
+        >
+          <OButton
+            size="sm"
+            variant="secondary"
+            :to="`/purchases/${cart.purchaseId}`"
+          >
+            {{ t('cart.checkedOut.open') }}
+          </OButton>
+        </template>
+      </OAlert>
+      <OAlert
+        v-else-if="!canEdit"
         tone="info"
       >
         {{ t('cart.readOnly') }}
@@ -452,12 +489,13 @@ const steps = computed(() => [
       >
         {{ t('cart.stale.text') }}
         <template
-          v-if="canCalculate"
+          v-if="canCalculateButton && calculateReady"
           #actions
         >
           <OButton
             size="sm"
             icon-left="refresh"
+            :disabled="calculation.running.value"
             @click="calculate"
           >
             {{ t('cart.calculate.recalculate') }}
@@ -557,110 +595,48 @@ const steps = computed(() => [
             </div>
           </div>
 
-          <ul class="flex flex-col gap-4">
+          <OEmptyState
+            v-if="items.length === 0"
+            kind="no-data"
+            icon="basket"
+            :title="t('cart.empty.title')"
+            :description="canEdit ? t('cart.empty.text') : t('cart.empty.textReadOnly')"
+          >
+            <template
+              v-if="canEdit"
+              #actions
+            >
+              <OButton
+                to="/catalog"
+                icon-left="search"
+              >
+                {{ t('cart.empty.catalog') }}
+              </OButton>
+              <OButton
+                variant="secondary"
+                icon-left="plus"
+                @click="customOpen = true"
+              >
+                {{ t('cart.items.addCustom') }}
+              </OButton>
+            </template>
+          </OEmptyState>
+
+          <ul
+            v-else
+            class="flex flex-col gap-4"
+          >
             <li
               v-for="item in items"
               :key="item.id"
             >
-              <OCard
-                as="article"
-                :aria-labelledby="`item-${item.id}`"
-              >
-                <template #header>
-                  <div class="min-w-0">
-                    <h3
-                      :id="`item-${item.id}`"
-                      class="font-display text-base font-semibold wrap-break-word text-ink"
-                    >
-                      {{ item.name }}
-                    </h3>
-                    <p class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                      <OBadge
-                        v-if="item.productId === null"
-                        tone="warn"
-                        icon="alert"
-                      >
-                        {{ t('cart.item.custom') }}
-                      </OBadge>
-                      <OBadge v-else-if="categoryOf(item)">
-                        {{ categoryOf(item) }}
-                      </OBadge>
-                    </p>
-                  </div>
-                  <div class="flex items-center gap-1">
-                    <OButton
-                      v-if="item.productId"
-                      variant="ghost"
-                      size="sm"
-                      :to="`/catalog/${item.productId}`"
-                    >
-                      {{ t('cart.item.offers') }}
-                    </OButton>
-                    <OButton
-                      v-if="canEdit"
-                      icon="trash"
-                      variant="ghost"
-                      size="sm"
-                      :label="t('cart.item.removeLabel', { name: item.name })"
-                      @click="removeTarget = item"
-                    />
-                  </div>
-                </template>
-
-                <p
-                  v-if="item.productId === null"
-                  class="text-xs leading-relaxed text-warn"
-                >
-                  {{ t('cart.item.customHint') }}
-                </p>
-
-                <div class="grid grid-cols-[minmax(0,1fr)] gap-4 @3xl:grid-cols-2">
-                  <OQuantityInput
-                    :model-value="quantityOf(item)"
-                    :unit="item.unit"
-                    :step="quantityStep(item.unit)"
-                    :max-fraction-digits="item.unit === 'pcs' ? 0 : 2"
-                    :label="t('cart.item.quantity')"
-                    :hint="t('cart.item.quantityHint', { unit: unitLabel(item.unit) })"
-                    :error="quantityError(item)"
-                    :readonly="!canEdit"
-                    @update:model-value="setQuantity(item, $event)"
-                  />
-                  <OInput
-                    :model-value="item.requiredBrand ?? ''"
-                    :label="t('cart.item.brand')"
-                    :placeholder="t('cart.item.brandPlaceholder')"
-                    :hint="t('cart.item.brandHint')"
-                    :readonly="!canEdit"
-                    @update:model-value="setBrand(item, $event)"
-                  />
-                </div>
-
-                <div class="flex flex-col gap-3 rounded-field bg-canvas p-3">
-                  <OSwitch
-                    :model-value="item.allowAnalogs"
-                    :label="t('cart.item.analogs')"
-                    :description="t('cart.item.analogsHint')"
-                    :disabled="!canEdit"
-                    @update:model-value="cartApi.updateItem(item.id, { allowAnalogs: $event })"
-                  />
-                  <OSwitch
-                    :model-value="item.allowOverbuy"
-                    :label="t('cart.item.overbuy')"
-                    :description="t('cart.item.overbuyHint')"
-                    :disabled="!canEdit"
-                    @update:model-value="cartApi.updateItem(item.id, { allowOverbuy: $event })"
-                  />
-                </div>
-
-                <OInput
-                  :model-value="item.note ?? ''"
-                  :label="t('cart.item.note')"
-                  :placeholder="t('cart.item.notePlaceholder')"
-                  :readonly="!canEdit"
-                  @update:model-value="setNote(item, $event)"
-                />
-              </OCard>
+              <ONeedItem
+                :item="item"
+                :can-edit="canEdit"
+                @patch="patchItem"
+                @remove="removeTarget = $event"
+                @link="openLink"
+              />
             </li>
           </ul>
         </section>
@@ -688,79 +664,22 @@ const steps = computed(() => [
               </div>
             </template>
 
-            <OConstraintList
-              v-if="!canEdit"
-              :constraints="constraintViews"
-            />
-
-            <div
-              v-else
-              class="flex flex-col gap-5"
+            <OAlert
+              v-if="zoneMissing"
+              tone="warn"
             >
-              <div class="flex flex-col gap-2">
-                <OInput
-                  id="cart-delivery-date"
-                  type="date"
-                  :model-value="constraints.deliveryDate ?? ''"
-                  :min="DEMO_TODAY"
-                  :label="t('cart.constraints.date.label')"
-                  :hint="t('cart.constraints.date.hint')"
-                  required
-                  @update:model-value="setDeliveryDate"
-                />
-                <div
-                  class="flex flex-wrap gap-2"
-                  role="group"
-                  :aria-label="t('cart.constraints.date.shortcuts')"
-                >
-                  <OChip
-                    v-for="date in dateShortcuts"
-                    :key="date"
-                    :pressed="constraints.deliveryDate === date"
-                    @update:pressed="setDeliveryDate(date)"
-                  >
-                    {{ formatConstraintDate(date) }}
-                  </OChip>
-                </div>
-              </div>
+              {{ t('cart.missing.zone', { name: cart.branch?.name ?? '' }) }}
+            </OAlert>
 
-              <div class="flex flex-col gap-3">
-                <ORadioGroup
-                  :model-value="constraints.supplierMode"
-                  :options="supplierModeOptions"
-                  :label="t('cart.constraints.suppliers.label')"
-                  @update:model-value="setSupplierMode"
-                />
-                <fieldset
-                  v-if="constraints.supplierMode === 'selected'"
-                  class="flex min-w-0 flex-col gap-3 rounded-field bg-canvas p-3"
-                >
-                  <legend class="px-1 text-xs font-semibold text-muted">
-                    {{ t('cart.constraints.suppliers.pick') }}
-                  </legend>
-                  <OCheckbox
-                    v-for="supplier in demoSuppliers"
-                    :key="supplier.id"
-                    :model-value="constraints.selectedSupplierIds.includes(supplier.id)"
-                    :label="supplier.name"
-                    :description="supplier.mine ? t('cart.constraints.suppliers.mineTag') : supplier.description"
-                    @update:model-value="toggleSupplier(supplier.id, $event === true)"
-                  />
-                </fieldset>
-              </div>
-
-              <OSelect
-                :model-value="constraints.maxSuppliers === null ? 'none' : String(constraints.maxSuppliers)"
-                :options="maxSuppliersOptions"
-                :label="t('cart.constraints.max.label')"
-                :hint="t('cart.constraints.max.hint')"
-                @update:model-value="setMaxSuppliers"
-              />
-
-              <p class="text-xs text-muted">
-                {{ t('cart.constraints.autosave') }}
-              </p>
-            </div>
+            <ONeedConstraints
+              :cart="cart"
+              :can-edit="canEdit"
+              :suppliers="suppliers"
+              :branches="activeBranches"
+              :today="today"
+              @update:constraints="setConstraints"
+              @update:branch="setBranch"
+            />
           </OCard>
 
           <OCard
@@ -790,10 +709,12 @@ const steps = computed(() => [
       </div>
     </div>
 
-    <OMobileAction v-if="!notFound && canCalculate && viewState === 'ready'">
+    <OMobileAction v-if="cart && canCalculateButton">
       <OButton
         block
         icon-right="arrow"
+        :disabled="!calculateReady || calculation.running.value"
+        :aria-describedby="showMissing ? 'cart-missing' : undefined"
         @click="calculate"
       >
         {{ calculateLabel }}
@@ -874,9 +795,10 @@ const steps = computed(() => [
         <div class="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
           <OFormQuantity
             name="quantity"
-            :unit="customUnit"
+            :unit="toQuantityUnit(customUnit)"
             :label="t('cart.custom.quantity')"
-            :step="customUnit === 'pcs' ? 10 : 1"
+            :step="quantityStep(customUnit)"
+            :max-fraction-digits="quantityFractionDigits(customUnit)"
             required
           />
           <OFormSelect
@@ -901,6 +823,63 @@ const steps = computed(() => [
           <OFormSubmit>{{ t('cart.custom.submit') }}</OFormSubmit>
         </div>
       </OForm>
+    </ODialog>
+
+    <!-- link a custom position to a catalog product -->
+    <ODialog
+      v-model:open="linkOpen"
+      :title="t('cart.link.title')"
+      :description="t('cart.link.description', { name: linkTarget?.name ?? '' })"
+    >
+      <div class="flex flex-col gap-4 pb-1">
+        <OInput
+          v-model="linkQuery"
+          type="search"
+          icon-left="search"
+          :label="t('cart.link.search')"
+          :placeholder="t('cart.link.placeholder')"
+          @update:model-value="debouncedLinkSearch()"
+        />
+        <p
+          v-if="linkSearching"
+          class="text-sm text-muted"
+          role="status"
+        >
+          {{ t('common.loading') }}
+        </p>
+        <p
+          v-else-if="linkSearched && linkResults.length === 0"
+          class="text-sm text-muted"
+          role="status"
+        >
+          {{ t('cart.link.empty') }}
+        </p>
+        <ul
+          v-if="linkResults.length > 0"
+          class="flex flex-col gap-2"
+        >
+          <li
+            v-for="product in linkResults"
+            :key="product.id"
+            class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-field bg-canvas px-3 py-2"
+          >
+            <span class="min-w-0">
+              <span class="block font-medium wrap-break-word text-ink">{{ product.name }}</span>
+              <span class="block text-xs text-muted">{{ [product.brand, product.categoryName].filter(Boolean).join(' · ') }}</span>
+            </span>
+            <OButton
+              size="sm"
+              variant="secondary"
+              @click="link(product)"
+            >
+              {{ t('cart.link.choose') }}
+            </OButton>
+          </li>
+        </ul>
+        <p class="text-xs leading-relaxed text-muted">
+          {{ t('cart.link.note') }}
+        </p>
+      </div>
     </ODialog>
   </div>
 </template>

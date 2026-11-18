@@ -47,6 +47,12 @@ const error = computed<string | undefined>(() => {
 const setValue = (value: unknown) => {
   clearServerError(form, props.name)
   field.api.handleChange(value)
+  // A blur error is not cleared by typing: it would stay on screen while the value is already valid and then
+  // vanish on the next blur, shifting the layout under the pointer (the click on the next control is lost).
+  // So a field that already shows an error is re-validated as it is edited.
+  if (field.state.meta.errorMap.onBlur) {
+    void field.api.validate('blur')
+  }
 }
 const onBlur = () => field.api.handleBlur()
 

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { cartStatusMeta, formatApiMoney } from '~/utils/procurement-view'
-import { demoCategories, demoProducts } from '~/mocks/catalog'
 import { useDemoMySuppliers } from '~/mocks/discovery'
 import { useDemoSession } from '~/mocks/session'
 import { useDemoViewState } from '~/mocks/state'
@@ -26,6 +25,9 @@ const branchStore = useBranches()
 const { handle } = useErrorHandling()
 const { mine: mySuppliers } = useDemoMySuppliers()
 const viewState = useDemoViewState()
+// «Мои поставщики» still runs on demo data (D-27): its teaser and onboarding step show on the test stand only.
+const demoEnabled = Boolean(useRuntimeConfig().public.devPages)
+const categoryStore = useCategories()
 
 useHead({ title: () => t('home.meta.title') })
 
@@ -50,10 +52,8 @@ const branchLabel = computed(() => {
   return `${branch.name} · ${branch.zone ?? t('home.branch.noZone')}`
 })
 
-const categories = computed(() => demoCategories.map(category => ({
-  ...category,
-  count: demoProducts.filter(product => product.categoryId === category.id).length,
-})))
+// Top-level categories from the real reference (F-REF-01).
+const categories = computed(() => categoryStore.tree.value)
 
 // Previous purchases, from the real API (F-HIS-01): the three last ones can be repeated.
 const session = useSession()
@@ -87,6 +87,7 @@ const onboarding = computed(() => [
     icon: 'bookmark' as const,
     to: '/my-suppliers',
     allowed: true,
+    demoOnly: true,
   },
   {
     id: 'catalog',
@@ -94,7 +95,7 @@ const onboarding = computed(() => [
     to: '/catalog',
     allowed: true,
   },
-])
+].filter(step => demoEnabled || !('demoOnly' in step)))
 
 const startNewPurchase = async () => {
   try {
@@ -404,14 +405,11 @@ const retry = () => navigateTo({ path: route.path, query: {} })
                 class="flex h-full min-w-0 flex-col items-start gap-3 rounded-component border border-line bg-surface p-4 text-ink no-underline shadow-soft transition-[box-shadow,translate] duration-short hover:-translate-y-0.5 hover:shadow-lift active:translate-y-0"
               >
                 <OIcon
-                  :name="category.icon"
+                  name="grid"
                   tone="mint"
                   :size="22"
                 />
                 <span class="text-sm font-semibold wrap-break-word">{{ category.name }}</span>
-                <span class="text-xs text-muted">
-                  {{ $t(`home.categories.products.${pluralForm(category.count)}`, { count: category.count }) }}
-                </span>
               </NuxtLink>
             </li>
           </ul>
@@ -504,6 +502,7 @@ const retry = () => navigateTo({ path: route.path, query: {} })
 
         <!-- my suppliers teaser -->
         <section
+          v-if="demoEnabled"
           aria-labelledby="home-suppliers-title"
           class="flex flex-col gap-4"
         >

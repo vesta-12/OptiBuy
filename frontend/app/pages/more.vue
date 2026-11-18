@@ -11,7 +11,7 @@ const { t } = useI18n()
 const session = useDemoSession()
 useHead({ title: () => t('shell.more.title') })
 
-const nav = computed(() => cabinetNav(session.kind.value, t, session.can))
+const nav = computed(() => cabinetNav(session.kind.value, t, session.can, session.demoEnabled))
 const groups = computed(() => [
   // Only what the bottom navigation does not already show.
   {
@@ -22,12 +22,14 @@ const groups = computed(() => [
   {
     id: 'account',
     title: t('shell.more.account'),
-    items: [
-      { to: '/account', label: t('shell.account.profile'), icon: 'user' as const },
-      { to: '/account/security', label: t('shell.account.security'), icon: 'lock' as const },
-    ],
+    items: session.demoEnabled
+      ? [
+          { to: '/account', label: t('shell.account.profile'), icon: 'user' as const },
+          { to: '/account/security', label: t('shell.account.security'), icon: 'lock' as const },
+        ]
+      : [],
   },
-])
+].filter(group => group.items.length > 0))
 </script>
 
 <template>

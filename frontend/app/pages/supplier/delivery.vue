@@ -1,51 +1,51 @@
 <script setup lang="ts">
 import { useForm, useSelector } from '@tanstack/vue-form'
 import { z } from 'zod'
-import { useDemoSession } from '~/mocks/session'
+import { toApiError } from '~/utils/api-client'
+import type { Tri, Weekday } from '~/utils/api-types-catalog'
+import { formatDate, formatMoney } from '~/utils/format'
 import {
   COST_KINDS,
   WEEKDAYS,
-  demoDelivery,
+  deliveryFieldPath,
+  deliveryFormToInput,
+  deliveryToForm,
+  hasValidDecimals,
   kzt,
-  useDemoRetry,
   type CostKind,
-  type DeliveryDraft,
-  type Weekday,
+  type DeliveryFormValues,
   type ZoneDraft,
-} from '~/mocks/supplier'
-import { useDemoViewState } from '~/mocks/state'
-import { formatDate, formatMoney } from '~/utils/format'
+} from '~/utils/supplier-view'
 
 /**
- * Условия доставки (D-09, OPEN-05, F-SUP-07, S-03). Условия задаёт поставщик: по районам Алматы, с
- * правилом стоимости, сроком, днями и временем приёма заказов, плюс минимальный заказ. Что не
- * заполнено — «не указано», а не «бесплатно» и не 0. «Бесплатно» выбирается только явно.
- * Меняет только DELIVERY_MANAGE. Макет: данные не отправляются.
+ * Условия доставки (D-09, OPEN-05, F-SUP-07, S-03) на настоящем API. Условия задаёт поставщик: по
+ * районам Алматы, с правилом стоимости, сроком, днями и временем приёма заказов, плюс минимальный
+ * заказ. Что не заполнено — «не указано», а не «бесплатно» и не 0. «Бесплатно» выбирается только
+ * явно. Район, которого нет в условиях, — «не обслуживается». Меняет только DELIVERY_MANAGE.
  */
 definePageMeta({ layout: 'supplier' })
 
 const { t } = useI18n()
 useHead({ title: () => t('supplierCabinet.delivery.title') })
 
-const { can } = useDemoSession()
+const { can } = useSession()
 const { toast } = useToast()
-const viewState = useDemoViewState()
-const retry = useDemoRetry()
+const { handle } = useErrorHandling()
+const state = useDeliveryTerms()
 const editable = computed(() => can('DELIVERY_MANAGE'))
 
-const initial: DeliveryDraft = demoDelivery()
-// `?state=empty`: the supplier has not filled anything yet — every zone is «не указано».
-if (viewState.value === 'empty') {
-  initial.zones = initial.zones.map(zone => ({ ...zone, served: false, costKind: 'UNKNOWN', fixedCost: null, freeFrom: null, belowCost: null, leadTimeDays: null, deliveryDays: [], cutoffTime: '' }))
-  initial.minimumOrder = { kind: 'UNKNOWN', amount: null, includesDelivery: 'UNKNOWN' }
-  initial.notesRu = ''
-  initial.updatedAt = null
-}
+const terms = computed(() => state.terms.value)
+const loading = computed(() => state.pending.value && terms.value === null)
+const failed = computed(() => state.error.value !== null)
+const everFilled = computed(() => terms.value?.updatedAt != null)
+const updatedAt = computed(() => terms.value?.updatedAt ?? null)
 
 /* ------------------------------------------------------------------ form */
 
 const positive = (value: number | null) => value !== null && value > 0
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
+
+const money = z.number().refine(hasValidDecimals, t('supplierCabinet.delivery.errors.fixedCost')).nullable()
 
 const schema = z.object({
   zones: z.array(z.object({
@@ -53,15 +53,15 @@ const schema = z.object({
     zoneName: z.string(),
     served: z.boolean(),
     costKind: z.enum(COST_KINDS),
-    fixedCost: z.number().nullable(),
-    freeFrom: z.number().nullable(),
-    belowCost: z.number().nullable(),
+    fixedCost: money,
+    freeFrom: money,
+    belowCost: money,
     leadTimeDays: z.number().int(t('supplierCabinet.delivery.errors.leadTime')).min(0, t('supplierCabinet.delivery.errors.leadTime')).max(30, t('supplierCabinet.delivery.errors.leadTime')).nullable(),
     deliveryDays: z.array(z.enum(WEEKDAYS)),
     cutoffTime: z.string().refine(value => value === '' || TIME.test(value), t('supplierCabinet.delivery.errors.cutoff')),
   })),
   minKind: z.enum(['UNKNOWN', 'NONE', 'AMOUNT']),
-  minAmount: z.number().nullable(),
+  minAmount: money,
   minIncludes: z.enum(['UNKNOWN', 'YES', 'NO']),
   notesRu: z.string().max(500, t('supplierCabinet.delivery.errors.notes')),
   notesKk: z.string().max(500, t('supplierCabinet.delivery.errors.notes')),
@@ -86,27 +86,46 @@ const schema = z.object({
   if (value.minKind === 'AMOUNT' && !positive(value.minAmount)) {
     ctx.addIssue({ code: 'custom', path: ['minAmount'], message: t('supplierCabinet.delivery.errors.minAmount') })
   }
+  if (value.notesRu.trim() === '' && value.notesKk.trim() !== '') {
+    ctx.addIssue({ code: 'custom', path: ['notesRu'], message: t('supplierCabinet.delivery.errors.notesRuFirst') })
+  }
 })
 
+const blank: DeliveryFormValues = { zones: [], minKind: 'UNKNOWN', minAmount: null, minIncludes: 'UNKNOWN', notesRu: '', notesKk: '' }
+
 const form = useForm({
-  defaultValues: {
-    zones: initial.zones,
-    minKind: initial.minimumOrder.kind,
-    minAmount: initial.minimumOrder.amount,
-    minIncludes: initial.minimumOrder.includesDelivery,
-    notesRu: initial.notesRu,
-    notesKk: initial.notesKk,
-  },
+  defaultValues: blank,
   validators: { onBlur: schema, onSubmit: schema },
   canSubmitWhenInvalid: true,
-  onSubmit: () => {
-    toast({
-      title: t('supplierCabinet.delivery.saved.title'),
-      description: t('supplierCabinet.delivery.saved.description'),
-      tone: 'info',
-    })
+  onSubmit: async ({ value }) => {
+    try {
+      const saved = await state.save(deliveryFormToInput(value))
+      form.reset(deliveryToForm(saved, zoneRows.value))
+      toast({
+        title: t('supplierCabinet.delivery.saved.title'),
+        description: t('supplierCabinet.delivery.saved.description'),
+        tone: 'success',
+      })
+    }
+    catch (error) {
+      const apiError = toApiError(error)
+      handle(apiError, { form, mapField: field => deliveryFieldPath(field, form.state.values) })
+      if (apiError.code === 'CONCURRENT_MODIFICATION') {
+        await state.refresh()
+      }
+    }
   },
 })
+
+/** Every zone of the city is a row; the names do not change while the user edits. */
+const zoneRows = shallowRef<{ id: string, name: string }[]>([])
+watch([terms, state.zones], ([value, zones], [previous]) => {
+  if (!value || zones.length === 0 || (value.version === previous?.version && zoneRows.value.length > 0)) {
+    return
+  }
+  zoneRows.value = zones.map(zone => ({ id: zone.id, name: zone.name }))
+  form.reset(deliveryToForm(value, zoneRows.value))
+}, { immediate: true })
 
 const values = useSelector(form.store, state => state.values)
 // Which amount fields each zone shows depends on «обслуживаем» and the rule; subscribe to just that.
@@ -119,7 +138,7 @@ const minKind = useSelector(form.store, state => state.values.minKind)
 
 const costOptions = computed(() => COST_KINDS.map(kind => ({ value: kind, label: t(`supplierCabinet.delivery.cost.${kind}`) })))
 const minKindOptions = computed(() => (['UNKNOWN', 'NONE', 'AMOUNT'] as const).map(kind => ({ value: kind, label: t(`supplierCabinet.delivery.minimum.kind.${kind}`) })))
-const includesOptions = computed(() => (['UNKNOWN', 'YES', 'NO'] as const).map(kind => ({ value: kind, label: t(`supplierCabinet.delivery.minimum.includes.${kind}`) })))
+const includesOptions = computed(() => (['UNKNOWN', 'YES', 'NO'] as Tri[]).map(kind => ({ value: kind, label: t(`supplierCabinet.delivery.minimum.includes.${kind}`) })))
 
 const toggleDay = (current: unknown, day: Weekday): Weekday[] => {
   const list = Array.isArray(current) ? (current as Weekday[]) : []
@@ -128,21 +147,26 @@ const toggleDay = (current: unknown, day: Weekday): Weekday[] => {
 
 /* ------------------------------------------------------------------ preview «Так увидит кафе» */
 
-const previewZoneId = ref<string | null>(initial.zones.find(zone => zone.served)?.zoneId ?? initial.zones[0]?.zoneId ?? null)
-const previewOptions = computed(() => initial.zones.map(zone => ({ value: zone.zoneId, label: zone.zoneName })))
+const previewZoneId = ref<string | null>(null)
+watch(zoneRows, (rows) => {
+  if (previewZoneId.value === null) {
+    previewZoneId.value = values.value.zones.find(zone => zone.served)?.zoneId ?? rows[0]?.id ?? null
+  }
+})
+const previewOptions = computed(() => zoneRows.value.map(zone => ({ value: zone.id, label: zone.name })))
 
-const money = (amount: number) => formatMoney(kzt(amount)) ?? ''
+const money_ = (amount: number) => formatMoney(kzt(amount)) ?? ''
 const costText = (zone: ZoneDraft): string | null => {
   switch (zone.costKind) {
-    case 'FIXED': return zone.fixedCost !== null && zone.fixedCost > 0 ? money(zone.fixedCost) : null
+    case 'FIXED': return zone.fixedCost !== null && zone.fixedCost > 0 ? money_(zone.fixedCost) : null
     case 'FREE': return t('supplierCabinet.delivery.preview.free')
     case 'FREE_FROM':
       if (zone.freeFrom === null || zone.freeFrom <= 0) {
         return null
       }
       return zone.belowCost !== null && zone.belowCost > 0
-        ? t('supplierCabinet.delivery.preview.freeFrom', { threshold: money(zone.freeFrom), below: money(zone.belowCost) })
-        : t('supplierCabinet.delivery.preview.freeFromUnknown', { threshold: money(zone.freeFrom) })
+        ? t('supplierCabinet.delivery.preview.freeFrom', { threshold: money_(zone.freeFrom), below: money_(zone.belowCost) })
+        : t('supplierCabinet.delivery.preview.freeFromUnknown', { threshold: money_(zone.freeFrom) })
     case 'BY_AGREEMENT': return t('supplierCabinet.delivery.preview.byAgreement')
     default: return null
   }
@@ -153,11 +177,11 @@ const previewItems = computed(() => {
   if (!zone) {
     return []
   }
-  const filled = initial.updatedAt !== null || values.value.zones.some(item => item.served)
+  const filled = everFilled.value || values.value.zones.some(item => item.served)
   const minimum = values.value.minKind === 'NONE'
     ? t('supplierCabinet.delivery.preview.noMinimum')
     : values.value.minKind === 'AMOUNT' && positive(values.value.minAmount)
-      ? `${money(values.value.minAmount ?? 0)} · ${t(`supplierCabinet.delivery.minimum.includesPreview.${values.value.minIncludes}`)}`
+      ? `${money_(values.value.minAmount ?? 0)} · ${t(`supplierCabinet.delivery.minimum.includesPreview.${values.value.minIncludes}`)}`
       : null
   return [
     { term: t('supplierCabinet.delivery.preview.coverage'), value: !filled ? null : zone.served ? t('supplierCabinet.delivery.preview.served') : t('supplierCabinet.delivery.preview.notServed') },
@@ -181,7 +205,7 @@ const unknownText = computed(() => t('supplierCabinet.delivery.preview.notSpecif
     />
 
     <div
-      v-if="viewState === 'loading'"
+      v-if="loading"
       class="grid grid-cols-1 gap-6 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
       aria-busy="true"
     >
@@ -206,7 +230,7 @@ const unknownText = computed(() => t('supplierCabinet.delivery.preview.notSpecif
     </div>
 
     <OAlert
-      v-else-if="viewState === 'error'"
+      v-else-if="failed"
       tone="error"
       :title="$t('supplierCabinet.common.errorTitle')"
     >
@@ -216,7 +240,7 @@ const unknownText = computed(() => t('supplierCabinet.delivery.preview.notSpecif
           variant="secondary"
           size="sm"
           icon-left="refresh"
-          @click="retry"
+          @click="state.refresh()"
         >
           {{ $t('supplierCabinet.common.retry') }}
         </OButton>
@@ -224,11 +248,11 @@ const unknownText = computed(() => t('supplierCabinet.delivery.preview.notSpecif
     </OAlert>
 
     <div
-      v-else
+      v-else-if="terms"
       class="flex flex-col gap-6"
     >
       <OAlert
-        v-if="initial.updatedAt === null"
+        v-if="!everFilled"
         tone="warn"
         :title="$t('supplierCabinet.delivery.notFilled.title')"
       >
@@ -260,13 +284,13 @@ const unknownText = computed(() => t('supplierCabinet.delivery.preview.notSpecif
             </p>
             <ul class="flex flex-col gap-3">
               <li
-                v-for="(zone, index) in initial.zones"
-                :key="zone.zoneId"
+                v-for="(zone, index) in zoneRows"
+                :key="zone.id"
               >
                 <OCard as="article">
                   <div class="flex flex-wrap items-center justify-between gap-3">
                     <h3 class="text-sm font-semibold text-ink">
-                      {{ zone.zoneName }}
+                      {{ zone.name }}
                     </h3>
                     <OFormSwitch
                       :name="`zones[${index}].served`"
@@ -433,8 +457,8 @@ const unknownText = computed(() => t('supplierCabinet.delivery.preview.notSpecif
             </OFormSubmit>
             <p class="text-xs text-muted">
               {{ $t('supplierCabinet.delivery.savedCalcNote') }}
-              <template v-if="initial.updatedAt">
-                {{ $t('supplierCabinet.delivery.updatedAt', { date: formatDate(initial.updatedAt) }) }}
+              <template v-if="updatedAt">
+                {{ $t('supplierCabinet.delivery.updatedAt', { date: formatDate(updatedAt ?? '') }) }}
               </template>
             </p>
           </div>
@@ -469,7 +493,7 @@ const unknownText = computed(() => t('supplierCabinet.delivery.preview.notSpecif
       </div>
     </div>
 
-    <OMobileAction v-if="editable && viewState === 'ready'">
+    <OMobileAction v-if="editable && terms">
       <OButton
         type="submit"
         form="delivery-form"

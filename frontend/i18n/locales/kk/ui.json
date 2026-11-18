@@ -1,1 +1,20 @@
-{}
+{
+  "ui": {
+    "stepper": {
+      "label": "Қадамдар",
+      "stepOf": "{total} қадамның {n}-і",
+      "completed": "өтілді"
+    },
+    "fileUpload": {
+      "choose": "Файлды таңдау",
+      "chooseMultiple": "Файлдарды таңдау",
+      "limits": "Пішімдер: {types}. Бір файл үшін {max} МБ-қа дейін.",
+      "rejectedTitle": "Бұл файлдар қосылмады",
+      "rejectedType": "«{name}» — бұл файл түрі жарамайды. Рұқсат етілген: {types}.",
+      "rejectedSize": "«{name}» — файл {max} МБ-тан үлкен."
+    },
+    "stat": {
+      "unknown": "Мәні белгісіз"
+    }
+  }
+}

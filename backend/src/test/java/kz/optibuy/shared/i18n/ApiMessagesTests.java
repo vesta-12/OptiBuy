@@ -32,6 +32,20 @@ class ApiMessagesTests {
         assertThat(messages.text("KEY", null, ApiLanguages.KK)).isEqualTo(new ApiMessages.Localized("по-русски", ApiLanguages.RU));
     }
 
+    /** D-28: Russian is the fallback of a missing Kazakh text, and the response header tells the client. */
+    @Test
+    void theFallbackToRussianIsReportedInContentLanguage() {
+        source.addMessage("KEY", ApiLanguages.RU, "по-русски");
+        org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+
+        ApiMessages.Localized found = messages.text("KEY", null, ApiLanguages.KK);
+        found.addTo(headers);
+
+        assertThat(found.text()).isEqualTo("по-русски");
+        assertThat(headers.getFirst("Content-Language")).isEqualTo("ru");
+        assertThat(headers.getFirst("Vary")).isEqualTo("Accept-Language");
+    }
+
     @Test
     void anotherLanguageMeansRussian() {
         source.addMessage("KEY", ApiLanguages.RU, "по-русски");

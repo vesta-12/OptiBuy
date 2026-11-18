@@ -57,7 +57,7 @@ class MessageBundleTests {
     private final Properties kk = load("messages_kk.properties");
 
     /** Kazakh keys without a text yet. Update it when a translation is added: it is not a target to hide. */
-    private static final Set<String> NOT_TRANSLATED_TO_KAZAKH = Set.of("IDEMPOTENCY_KEY_REUSED");
+    private static final Set<String> NOT_TRANSLATED_TO_KAZAKH = Set.of();
 
     // ---------------------------------------------------------------- what the code uses has a Russian text
 

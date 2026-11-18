@@ -36,6 +36,10 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
   const session = useSession()
   await session.load()
+  // The backend is still waking up (server render): no guard decision without a session; the browser asks again.
+  if (!session.loaded.value) {
+    return
+  }
 
   const branches = useBranches()
   const kind = session.kind.value

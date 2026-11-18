@@ -44,7 +44,7 @@ class RequestTextsTests {
         String text = text(RU, "Масло оливковое 500 мл", "{\"label\":\"500 мл\",\"content\":{\"value\":\"500\",\"unit\":\"ML\"}}", 20,
                 "{\"value\":\"10\",\"unit\":\"L\"}", null);
 
-        assertThat(text).contains("1. Масло оливковое 500 мл — 20 уп. (всего 10 л)").doesNotContain("500 мл, 500 мл");
+        assertThat(text).contains("1. Масло оливковое 500 мл — 20 уп., всего 10 л").doesNotContain("500 мл, 500 мл");
     }
 
     @Test
@@ -59,7 +59,7 @@ class RequestTextsTests {
         String text = text(RU, "Масло подсолнечное рафинированное", "{\"label\":\"ящик 6 × 1 л\",\"content\":{\"value\":\"1\",\"unit\":\"L\"}}",
                 3, "{\"value\":\"18\",\"unit\":\"L\"}", null);
 
-        assertThat(text).contains("1. Масло подсолнечное рафинированное — 3 уп. по ящик 6 × 1 л (всего 18 л)");
+        assertThat(text).contains("1. Масло подсолнечное рафинированное — 3 уп. (ящик 6 × 1 л), всего 18 л");
     }
 
     @Test
@@ -69,8 +69,8 @@ class RequestTextsTests {
         String longForm = text(RU, "Масло подсолнечное", "{\"label\":\"ящик 6 × 1 л\",\"content\":{\"value\":\"1\",\"unit\":\"L\"}}", 2,
                 "{\"value\":\"12\",\"unit\":\"L\"}", "{\"value\":\"2\",\"unit\":\"L\"}");
 
-        assertThat(shortForm).contains("— 24 уп. (всего 12 л, нужно 10 л)");
-        assertThat(longForm).contains("— 2 уп. по ящик 6 × 1 л (всего 12 л, нужно 10 л)");
+        assertThat(shortForm).contains("— 24 уп., всего 12 л, нужно 10 л");
+        assertThat(longForm).contains("— 2 уп. (ящик 6 × 1 л), всего 12 л, нужно 10 л");
     }
 
     @Test
@@ -80,7 +80,7 @@ class RequestTextsTests {
         String longForm = text(KK, "Масло", "{\"label\":\"ящик 6 × 1 л\",\"content\":{\"value\":\"1\",\"unit\":\"L\"}}", 3,
                 "{\"value\":\"18\",\"unit\":\"L\"}", null);
 
-        assertThat(shortForm).contains("1. Масло оливковое 500 мл — 20 қаптама (жалпы 10").doesNotContain("500 мл, 500 мл");
-        assertThat(longForm).contains("1. Масло — 3 қаптама, әрқайсысы ящик 6 × 1 л (жалпы 18");
+        assertThat(shortForm).contains("1. Масло оливковое 500 мл — 20 қаптама, жалпы 10").doesNotContain("500 мл, 500 мл");
+        assertThat(longForm).contains("1. Масло — 3 қаптама (ящик 6 × 1 л), жалпы 18");
     }
 }

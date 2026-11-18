@@ -95,7 +95,7 @@ type SupplierProductInput = {
 ## Предложения
 ```ts
 type OfferStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
-type SupplierOffer = Omit<Offer, 'supplier' | 'zoneCoverage' | 'visibility'> & {
+type SupplierOffer = Omit<Offer, 'supplier' | 'zoneCoverage' | 'visibility' | 'imageUrl'> & {
   status: OfferStatus
   sku: string | null
   categoryId: Uuid | null

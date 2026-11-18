@@ -5,6 +5,11 @@ import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -181,6 +186,66 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
         assertThat(loader.load()).isZero();
         assertThat(count("select count(*) from product where is_demo")).isEqualTo(products);
         assertThat(count("select count(*) from supplier where is_demo")).isEqualTo(5);
+    }
+
+    /** The Maven working directory of the tests is {@code backend/}. */
+    private static final Path IMAGES = Path.of("..", "frontend", "public", "product-images");
+
+    /** name_ru of every prepared product to its picture slug: the last column of {@code products.csv}. */
+    private static Map<String, String> pictureSlugs() throws IOException {
+        Map<String, String> slugs = new LinkedHashMap<>();
+        try (var in = DemoDataLoaderTests.class.getResourceAsStream("/demo/products.csv")) {
+            String text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            text.lines().skip(1).filter(line -> !line.isBlank()).forEach(line -> {
+                String[] cells = line.split(";", -1);
+                slugs.put(cells[1], cells[6]);
+            });
+        }
+        return slugs;
+    }
+
+    private String imageUrl(String nameRu) {
+        return jdbc.queryForObject("select image_url from product where is_demo and name_ru = ?", String.class, nameRu);
+    }
+
+    @Test
+    void everyPreparedProductGetsItsPictureAndEveryPictureIsAFileOfTheFrontend() throws IOException {
+        Map<String, String> slugs = pictureSlugs();
+        assertThat(slugs).hasSize(50);
+        try {
+            loader.applyImages("http://localhost:9000/product-images");
+            for (Map.Entry<String, String> entry : slugs.entrySet()) {
+                assertThat(imageUrl(entry.getKey())).isEqualTo("http://localhost:9000/product-images/" + entry.getValue() + ".webp");
+                assertThat(IMAGES.resolve(entry.getValue() + ".webp")).as("file of %s", entry.getValue()).isRegularFile();
+            }
+            // the same base again changes nothing; another base (Render: a path of the frontend, trailing slash) moves them all
+            assertThat(loader.applyImages("http://localhost:9000/product-images")).isZero();
+            assertThat(loader.applyImages("/product-images/")).isEqualTo(50);
+            assertThat(imageUrl("Молоко 3,2 % 1 л")).isEqualTo("/product-images/milk.webp");
+        } finally {
+            jdbc.update("update product set image_url = null where is_demo");
+        }
+    }
+
+    @Test
+    void anEmptyBaseChangesNothing() {
+        assertThat(loader.applyImages("")).isZero();
+        assertThat(loader.applyImages("  ")).isZero();
+        assertThat(loader.applyImages(null)).isZero();
+        assertThat(count("select count(*) from product where is_demo and image_url is not null")).isZero();
+    }
+
+    @Test
+    void anUrlOfAnotherHostIsNeverOverwritten() {
+        String operatorUrl = "https://cdn.example.com/photos/milk.jpg";
+        try {
+            jdbc.update("update product set image_url = ? where is_demo and name_ru = ?", operatorUrl, "Молоко 3,2 % 1 л");
+            assertThat(loader.applyImages("/product-images")).isEqualTo(49);
+            assertThat(imageUrl("Молоко 3,2 % 1 л")).isEqualTo(operatorUrl);
+            assertThat(imageUrl("Молоко 2,5 % 1 л")).isEqualTo("/product-images/milk.webp");
+        } finally {
+            jdbc.update("update product set image_url = null where is_demo");
+        }
     }
 
     @Test

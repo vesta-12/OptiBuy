@@ -292,12 +292,15 @@ const offersError = computed(() => offers.error.value)
             <OAlert tone="info">
               {{ $t('catalogPages.product.offers.notice') }}
             </OAlert>
-            <ul class="flex flex-col gap-4">
+            <ul class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               <li
                 v-for="offer in offerItems"
                 :key="offer.id"
               >
-                <OCatalogOffer :offer="offer" />
+                <OCatalogOffer
+                  :offer="offer"
+                  class="h-full"
+                />
               </li>
             </ul>
           </template>

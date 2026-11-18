@@ -43,6 +43,7 @@
                   "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
                   "title": "Молоко «Алатау» 3,2 %, ящик 10 × 1 л",
                   "brand": "Алатау",
+                  "imageUrl": null,
                   "attributes": [
                     {
                       "key": "fat",
@@ -168,6 +169,7 @@
                   "productId": "0192f0a0-7c3e-7a10-8b11-000000000302",
                   "title": "Кофе в зёрнах «Горный», мешок 5 кг",
                   "brand": "Горный",
+                  "imageUrl": null,
                   "attributes": [],
                   "match": {
                     "status": "EXACT",

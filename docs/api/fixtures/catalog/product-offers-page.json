@@ -18,6 +18,7 @@
         "title": "Молоко 3,2 % пастеризованное, ящик 6 × 1 л",
         "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
         "brand": "Алатау",
+        "imageUrl": null,
         "attributes": [
           {
             "key": "fat_percent",
@@ -85,6 +86,7 @@
         },
         "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
         "brand": "Домашнее",
+        "imageUrl": null,
         "attributes": [
           {
             "key": "fat_percent",
@@ -153,6 +155,7 @@
         },
         "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
         "brand": "Алатау",
+        "imageUrl": null,
         "attributes": [
           {
             "key": "fat_percent",
@@ -221,6 +224,7 @@
         },
         "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
         "brand": "Алатау",
+        "imageUrl": null,
         "attributes": [
           {
             "key": "fat_percent",
@@ -289,6 +293,7 @@
         },
         "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
         "brand": null,
+        "imageUrl": null,
         "attributes": [
           {
             "key": "fat_percent",

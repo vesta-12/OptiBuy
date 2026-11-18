@@ -49,7 +49,8 @@ public class OfferQueries {
                  and (pv.review_status = 'VERIFIED' or pv.created_by_supplier_id in (:published))))""";
 
     private static final String SELECT = """
-            select o.*, p.base_unit as product_base_unit, p.category_id as product_category_id
+            select o.*, p.base_unit as product_base_unit, p.category_id as product_category_id,
+                   p.image_url as product_image_url
             from offer o left join product p on p.id = o.product_id""";
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -70,11 +71,12 @@ public class OfferQueries {
      * rounded into a wrong price). The two JSON columns are left as text for the service to read.
      *
      * @param productBaseUnit the base unit of the product the offer is bound to; {@code null} without a product
+     * @param imageUrl the image of the product the offer is bound to; {@code null} without a product or a picture
      * @param categoryId the category the supplier gave the offer, or {@code null}
      * @param productCategoryId the category of the product, or {@code null} without a product
      */
     public record OfferRow(UUID id, UUID supplierId, UUID productId, UUID categoryId, UUID productCategoryId,
-            MeasureUnit productBaseUnit, String title, String brand, String attributesJson, String matchStatus,
+            MeasureUnit productBaseUnit, String title, String brand, String imageUrl, String attributesJson, String matchStatus,
             String matchDifferencesJson, PackSpec pack, Price price, String priceStatus, Instant priceUpdatedAt,
             LocalDate priceValidUntil, String availability, Instant availabilityUpdatedAt, String visibility,
             DataSource source, boolean demo) {
@@ -180,7 +182,8 @@ public class OfferQueries {
         return new OfferRow(rs.getObject("id", UUID.class), rs.getObject("supplier_id", UUID.class),
                 rs.getObject("product_id", UUID.class), rs.getObject("category_id", UUID.class),
                 rs.getObject("product_category_id", UUID.class), baseUnit == null ? null : MeasureUnit.valueOf(baseUnit),
-                rs.getString("title"), blankToNull(rs.getString("brand")), rs.getString("attributes"),
+                rs.getString("title"), blankToNull(rs.getString("brand")), blankToNull(rs.getString("product_image_url")),
+                rs.getString("attributes"),
                 rs.getString("match_status"), rs.getString("match_differences"), pack, price(rs),
                 rs.getString("price_status"), instant(rs, "price_updated_at"),
                 rs.getObject("price_valid_until", LocalDate.class), rs.getString("availability"),

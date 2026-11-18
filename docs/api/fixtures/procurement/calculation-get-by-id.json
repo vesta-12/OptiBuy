@@ -44,6 +44,7 @@
                   "productId": "0192f0a0-7c3e-7a10-8b11-000000000304",
                   "title": "Овсяный напиток «Лесной овёс», ящик 7 × 1 л",
                   "brand": "Лесной овёс",
+                  "imageUrl": null,
                   "attributes": [],
                   "match": {
                     "status": "ALLOWED_ANALOG",

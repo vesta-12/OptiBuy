@@ -9,12 +9,15 @@ import { formatMoney, unitLabel, type MoneyValue, type QuantityUnit } from '~/ut
 const props = withDefaults(defineProps<{
   value: MoneyValue | null | undefined
   basis?: 'total' | 'pack' | QuantityUnit
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'sm' | 'md' | 'lg' | 'card'
   unknownLabel?: string
+  /** The basis goes under the amount, right-aligned (narrow cards). */
+  stacked?: boolean
 }>(), {
   basis: 'total',
   size: 'md',
   unknownLabel: undefined,
+  stacked: false,
 })
 
 const formatted = computed(() => formatMoney(props.value))
@@ -23,13 +26,15 @@ const sizeClass = {
   sm: 'text-sm',
   md: 'text-base',
   lg: 'text-2xl md:text-3xl',
+  /** Grid-card price: balanced with the card title on desktop. */
+  card: 'text-2xl',
 } as const
 </script>
 
 <template>
   <span
     v-if="formatted"
-    class="inline-flex flex-wrap items-baseline gap-x-1.5"
+    :class="props.stacked ? 'inline-flex flex-col items-end' : 'inline-flex flex-wrap items-baseline gap-x-1.5'"
   >
     <span
       class="font-semibold text-ink tabular-nums"

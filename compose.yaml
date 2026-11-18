@@ -1,4 +1,5 @@
-# Local stand: PostgreSQL + Spring Boot backend + Nuxt frontend + Mailpit (catches all e-mail, sends nothing out).
+# Local stand: PostgreSQL + Spring Boot backend + Nuxt frontend + Mailpit (catches all e-mail, sends nothing out)
+# + MinIO (local S3 storage, D-30; product pictures of the prepared catalog, the browser loads them from MinIO directly).
 #   cp .env.example .env && docker compose up --build -d
 # Ports are bound to 127.0.0.1; the backend management port (8081, actuator health)
 # is never published to the host.
@@ -50,6 +51,11 @@ services:
       SPRING_MAIL_PORT: "1025"
       # No SMS provider is integrated (D-23); true would stop the start.
       SMS_ENABLED: "false"
+      # Q-03 (profile demo only): one password for the three demo accounts (cafe@, supplier@, operator@optibuy.local); empty = none.
+      DEMO_ACCOUNTS_PASSWORD: ${DEMO_ACCOUNTS_PASSWORD:-}
+      # D-30 (profile demo only): where the browser loads the pictures of the prepared catalog from: the public bucket of MinIO below.
+      # On a hosted stand without S3 (Render) it is /product-images (static files of the frontend), set in the service's Environment.
+      DEMO_IMAGE_BASE_URL: ${DEMO_IMAGE_BASE_URL:-http://localhost:${MINIO_PORT:-9000}/product-images}
     depends_on:
       postgres:
         condition: service_healthy
@@ -66,6 +72,49 @@ services:
       timeout: 5s
       retries: 30
       start_period: 40s
+
+  # D-30: local S3-compatible storage. API on 127.0.0.1:${MINIO_PORT}, console (login = MINIO_ROOT_USER/PASSWORD) on 127.0.0.1:${MINIO_CONSOLE_PORT}.
+  minio:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+    volumes:
+      - miniodata:/data
+    networks:
+      - stand
+    ports:
+      - "127.0.0.1:${MINIO_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # One-shot: bucket `product-images`, public read (anonymous download), and a mirror of frontend/public/product-images into it.
+  # Idempotent: a second run changes nothing but files that differ.
+  minio-init:
+    image: minio/mc:RELEASE.2025-08-13T08-35-41Z
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+    volumes:
+      - ./frontend/public/product-images:/images:ro
+    networks:
+      - stand
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" &&
+        mc mb --ignore-existing local/product-images &&
+        mc anonymous set download local/product-images &&
+        mc mirror --overwrite --remove --exclude "*.md" /images local/product-images
 
   mailpit:
     image: axllent/mailpit:v1.27.0
@@ -97,3 +146,4 @@ networks:
 
 volumes:
   pgdata:
+  miniodata:

@@ -18,6 +18,7 @@ export type RegisterInput = { email: string, password: string, displayName: stri
 
 export const useSession = () => {
   const api = useApi()
+  const serviceStarting = useServiceStarting()
   const me = useState<Me | null>('optibuy:me', () => null)
   const loaded = useState<boolean>('optibuy:me-loaded', () => false)
   const activeCookie = useCookie<string | null>('optibuy-active-org', {
@@ -38,7 +39,7 @@ export const useSession = () => {
   const homePath = computed(() => homePathFor(kind.value))
 
   /** Reads `me`. A 401 is the normal answer for a visitor and means "signed out", not an error. */
-  const refresh = async (): Promise<Me | null> => {
+  const readMe = async (): Promise<void> => {
     try {
       me.value = await api<Me>('/api/auth/me')
     }
@@ -50,7 +51,20 @@ export const useSession = () => {
         throw error
       }
     }
-    loaded.value = true
+  }
+
+  /**
+   * While the backend wakes up (Q-05) the browser keeps asking every few seconds and the starting page is shown;
+   * the server makes one try and leaves `loaded` false, so the browser asks again after hydration.
+   */
+  const refresh = async (): Promise<Me | null> => {
+    const outcome = await serviceStarting.run(async () => {
+      await readMe()
+      return true
+    })
+    if (outcome) {
+      loaded.value = true
+    }
     return me.value
   }
 
@@ -92,7 +106,7 @@ export const useSession = () => {
   }
 
   return {
-    me, loaded, isAuthenticated, memberships, activeMembership, kind, permissions, homePath,
+    me, loaded, starting: serviceStarting.starting, isAuthenticated, memberships, activeMembership, kind, permissions, homePath,
     can, load, refresh, login, register, logout, selectOrganization,
   }
 }

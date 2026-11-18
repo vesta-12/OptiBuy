@@ -2,10 +2,13 @@
 // Screen readers and browser translation rely on <html lang> following the chosen language (D-17).
 const { locale } = useI18n()
 useHead({ htmlAttrs: { lang: locale } })
+// Q-05: a calm page while the sleeping backend wakes up (the session load retries by itself).
+const { starting } = useServiceStarting()
 </script>
 
 <template>
-  <NuxtLayout>
+  <OServiceStarting v-if="starting" />
+  <NuxtLayout v-else>
     <NuxtPage />
   </NuxtLayout>
   <OToaster />

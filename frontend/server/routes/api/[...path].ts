@@ -1,4 +1,5 @@
 import { backendHeaders, DEFAULT_API_MAX_BODY_BYTES, isBoundedBody, payloadTooLarge, readAtMost, requestId } from '../../utils/api-proxy'
+import { coldStartFetch, DEFAULT_API_COLD_START_WAIT_MS, serviceStarting } from '../../utils/cold-start'
 
 /**
  * Same-origin proxy: /api/** → backend (NUXT_API_PROXY_TARGET at runtime).
@@ -14,9 +15,13 @@ import { backendHeaders, DEFAULT_API_MAX_BODY_BYTES, isBoundedBody, payloadTooLa
  *
  * B0-10 (D-24): X-Request-Id is chosen here by the backend's rule (the client's plain token or a new UUID) and sent
  * on, so the backend logs under the same id and the 413 of this proxy carries one too.
+ *
+ * Q-05: a backend that is waking up (connection refused, or Render's own 502/503/504) is waited for up to
+ * NUXT_API_COLD_START_WAIT_MS (150 s; 0 = off), repeating only requests that are safe to repeat (see coldStartFetch);
+ * when the wait runs out the answer is 503 SERVICE_STARTING instead of an opaque 502.
  */
 export default defineEventHandler(async (event) => {
-  const { apiProxyTarget, apiMaxBodyBytes } = useRuntimeConfig(event)
+  const { apiProxyTarget, apiMaxBodyBytes, apiColdStartWaitMs } = useRuntimeConfig(event)
   const target = new URL(event.path, apiProxyTarget).toString()
   const clientAddress = event.node.req.socket.remoteAddress
   const incoming = event.node.req.headers as Record<string, string | undefined>
@@ -25,9 +30,31 @@ export default defineEventHandler(async (event) => {
   // sets the same value
   setResponseHeader(event, 'x-request-id', id)
 
+  const waitConfigured = Number(apiColdStartWaitMs ?? DEFAULT_API_COLD_START_WAIT_MS)
+  const startingFetch = coldStartFetch(fetch, {
+    method: event.method,
+    waitMs: Number.isFinite(waitConfigured) ? waitConfigured : DEFAULT_API_COLD_START_WAIT_MS,
+    onGiveUp: () => {
+      const problem = serviceStarting(event.path, incoming['accept-language'], id)
+      return new Response(JSON.stringify(problem.body), {
+        status: 503,
+        headers: {
+          'content-type': 'application/problem+json',
+          'content-language': problem.language,
+          'retry-after': '10',
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+          'x-request-id': id,
+        },
+      })
+    },
+  })
+
   if (!isBoundedBody(event.method, incoming['content-type'])) {
     return proxyRequest(event, target, {
       streamRequest: true,
+      // a streamed (multipart) body cannot be re-sent: only a request without one is repeated
+      fetch: ['GET', 'HEAD', 'OPTIONS'].includes(event.method) ? startingFetch : fetch,
       headers: { 'x-forwarded-for': clientAddress ?? '', 'x-request-id': id },
     })
   }
@@ -48,6 +75,7 @@ export default defineEventHandler(async (event) => {
     return JSON.stringify(problem.body)
   }
   return sendProxy(event, target, {
+    fetch: startingFetch,
     fetchOptions: {
       method: event.method,
       body: new Uint8Array(body),

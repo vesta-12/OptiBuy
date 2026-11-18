@@ -1,260 +1,281 @@
 <script setup lang="ts">
-import { useForm } from '@tanstack/vue-form'
-import { z } from 'zod'
-import { formatStamp, importStatusMeta, useAdminData, type AdminImport, type ImportStatus } from '~/mocks/admin'
-import { useDemoViewState } from '~/mocks/state'
-import type { SelectOption } from '~/utils/forms'
+import { toApiError } from '~/utils/api-client'
+import type { ImportStatus, Page, PriceImport } from '~/utils/api-types-supplier'
+import { formatDate } from '~/utils/format'
+import type { StatusTone } from '~/utils/status'
 
 /**
- * /admin/imports (F-OPS-05, O-01, D-20) — public price lists imported on behalf of suppliers the
- * operator created (managed: false). Row review and publishing reuse the supplier-cabinet flow
- * (F-SUP-06) later; here only the list and the upload dialog exist.
+ * /admin/imports (F-OPS-05, O-01, D-20) on the real API: public price lists imported on behalf of a supplier
+ * profile the operator manages. Only OPERATOR sees the page (for everyone else it does not exist, as on the
+ * server). There is no list of supplier profiles for the operator yet, so the supplier id is typed in; the
+ * server answers 404 for a profile that is unknown or managed by an organization.
+ * The upload is synchronous: the answer already holds the parse result. Row review and publication are in
+ * <OAdminImportReview>. Imported files are data, never instructions.
  */
 definePageMeta({ layout: 'admin' })
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
+const { me } = useSession()
 const { toast } = useToast()
+const { handle } = useErrorHandling()
 useHead({ title: () => t('admin.imports.title') })
 
-const state = useDemoViewState()
-const { imports, suppliers, addImport } = useAdminData()
-
-const retry = () => router.replace({ query: { ...route.query, state: undefined } })
-
-const ALL = 'all'
-const STATUSES: ImportStatus[] = ['UPLOADED', 'PARSING', 'NEEDS_MAPPING', 'READY_FOR_REVIEW', 'PUBLISHING', 'PUBLISHED', 'FAILED', 'CANCELLED']
-
-const unmanaged = computed(() => suppliers.value.filter(item => !item.managed))
-const supplierOptions = computed<SelectOption[]>(() => unmanaged.value.map(item => ({ value: item.id, label: item.name })))
-
-const initialSupplier = typeof route.query.supplier === 'string' ? route.query.supplier : ALL
-const supplierFilter = ref<string | null>(initialSupplier)
-const statusFilter = ref<string | null>(ALL)
-
-const filterSupplierOptions = computed<SelectOption[]>(() => [{ value: ALL, label: t('admin.imports.allSuppliers') }, ...supplierOptions.value])
-const filterStatusOptions = computed<SelectOption[]>(() => [
-  { value: ALL, label: t('admin.imports.allStatuses') },
-  ...STATUSES.map(status => ({ value: status, label: t(`admin.enums.importStatus.${status}`) })),
-])
-
-const rows = computed<AdminImport[]>(() => {
-  if (state.value === 'empty') {
-    return []
-  }
-  return imports.value.filter(item =>
-    (supplierFilter.value === ALL || item.supplierId === supplierFilter.value)
-    && (statusFilter.value === ALL || item.status === statusFilter.value))
-})
-
-type FilterChip = { id: 'supplier' | 'status', label: string }
-const chips = computed<FilterChip[]>(() => {
-  const list: FilterChip[] = []
-  if (supplierFilter.value !== ALL) {
-    const name = supplierOptions.value.find(option => option.value === supplierFilter.value)?.label ?? ''
-    list.push({ id: 'supplier', label: t('admin.imports.chips.supplier', { name }) })
-  }
-  if (statusFilter.value !== ALL) {
-    list.push({ id: 'status', label: t('admin.imports.chips.status', { name: t(`admin.enums.importStatus.${statusFilter.value}`) }) })
-  }
-  return list
-})
-const clearFilter = (id: FilterChip['id']) => {
-  if (id === 'supplier') {
-    supplierFilter.value = ALL
-  }
-  else {
-    statusFilter.value = ALL
-  }
-}
-const resetFilters = () => {
-  supplierFilter.value = ALL
-  statusFilter.value = ALL
+if (me.value?.staffRole !== 'OPERATOR') {
+  throw createError({ statusCode: 404, statusMessage: 'Not found', fatal: true })
 }
 
-const columns = computed(() => [
-  { key: 'file', label: t('admin.imports.columns.file') },
-  { key: 'supplier', label: t('admin.imports.columns.supplier') },
-  { key: 'status', label: t('admin.imports.columns.status') },
-  { key: 'rows', label: t('admin.imports.columns.rows') },
-  { key: 'created', label: t('admin.imports.columns.created'), class: 'whitespace-nowrap' },
-  { key: 'actions', label: t('admin.common.actions'), align: 'end' as const },
-])
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const queryText = (key: string): string => (typeof route.query[key] === 'string' ? route.query[key] as string : '')
 
-/** Row counters that are really known; an import that was not parsed yet has none. */
-const statLines = (item: AdminImport): string[] => {
-  if (item.status === 'FAILED') {
-    return []
+const supplierInput = ref(queryText('supplier'))
+const supplierId = computed(() => (UUID.test(queryText('supplier')) ? queryText('supplier').toLowerCase() : ''))
+const selectedId = computed(() => queryText('import'))
+const supplierError = ref<string | undefined>(undefined)
+
+const api = useAdminPriceImports(() => supplierId.value)
+
+const openSupplier = () => {
+  const value = supplierInput.value.trim()
+  if (!UUID.test(value)) {
+    supplierError.value = t('admin.imports.supplier.invalid')
+    return
   }
-  if (item.status === 'UPLOADED' || item.status === 'PARSING') {
-    return [t('admin.imports.stats.parsing')]
-  }
-  if (item.status === 'NEEDS_MAPPING') {
-    return [t('admin.imports.stats.needsMapping', { count: item.stats.total })]
-  }
-  const { valid, warnings, errors, excluded, published } = item.stats
-  const lines = [
-    t('admin.imports.stats.total', { count: item.stats.total }),
-    t('admin.imports.stats.valid', { count: valid }),
-    t('admin.imports.stats.warnings', { count: warnings }),
-    t('admin.imports.stats.errors', { count: errors }),
-  ]
-  if (excluded > 0) {
-    lines.push(t('admin.imports.stats.excluded', { count: excluded }))
-  }
-  if (item.status === 'PUBLISHED') {
-    lines.push(t('admin.imports.stats.published', { count: published }))
-  }
-  return lines
+  supplierError.value = undefined
+  void router.push({ query: { supplier: value.toLowerCase() } })
 }
 
-const canReview = (item: AdminImport) => ['NEEDS_MAPPING', 'READY_FOR_REVIEW', 'PUBLISHED'].includes(item.status)
+/* ------------------------------------------------------------------ list */
 
-const openReview = (item: AdminImport) => {
-  toast({ title: t('admin.imports.reviewToast'), description: t('admin.imports.reviewToastText', { file: item.fileName }), tone: 'info' })
+const list = shallowRef<Page<PriceImport> | null>(null)
+const listPending = ref(false)
+const listError = ref<'notfound' | 'failed' | null>(null)
+const PAGE_SIZE = 20
+const pageIndex = ref(0)
+
+const loadList = async (): Promise<void> => {
+  if (supplierId.value === '') {
+    list.value = null
+    return
+  }
+  listPending.value = true
+  listError.value = null
+  try {
+    list.value = await api.list(pageIndex.value, PAGE_SIZE)
+  }
+  catch (raised) {
+    list.value = null
+    listError.value = toApiError(raised).status === 404 ? 'notfound' : 'failed'
+  }
+  finally {
+    listPending.value = false
+  }
+}
+watch([supplierId, pageIndex], () => {
+  void loadList()
+}, { immediate: true })
+
+const STATUS_TONES: Record<ImportStatus, StatusTone> = {
+  UPLOADED: 'neutral', PARSING: 'info', NEEDS_MAPPING: 'warn', READY_FOR_REVIEW: 'warn',
+  PUBLISHING: 'info', PUBLISHED: 'success', FAILED: 'error', CANCELLED: 'neutral',
 }
 
-/* -------------------------------------------------------------- new import dialog */
+/* ------------------------------------------------------------------ selected import */
 
-const dialogOpen = ref(false)
-const FORM_ID = 'admin-import-form'
+const current = shallowRef<PriceImport | null>(null)
+const currentPending = ref(false)
+const currentError = ref(false)
 
-const schema = z.object({
-  supplierId: z.string().nullable().refine(value => Boolean(value), t('admin.imports.form.supplierRequired')),
-  file: z.custom<File | null>(value => value instanceof File, t('admin.imports.form.fileRequired')),
-})
-
-const form = useForm({
-  defaultValues: { supplierId: null as string | null, file: null as File | null },
-  validators: { onBlur: schema, onSubmit: schema },
-  canSubmitWhenInvalid: true,
-  onSubmit: ({ value }) => {
-    if (!value.supplierId || !value.file) {
-      return
-    }
-    addImport(value.supplierId, value.file.name)
-    toast({ title: t('admin.common.mockNotSent'), description: t('admin.imports.form.done'), tone: 'info' })
-    dialogOpen.value = false
-  },
-})
-
-const openDialog = () => {
-  form.reset()
-  dialogOpen.value = true
+const loadCurrent = async (): Promise<void> => {
+  if (selectedId.value === '' || supplierId.value === '') {
+    current.value = null
+    return
+  }
+  currentPending.value = true
+  currentError.value = false
+  try {
+    current.value = await api.get(selectedId.value)
+  }
+  catch (raised) {
+    current.value = null
+    currentError.value = true
+    handle(raised)
+  }
+  finally {
+    currentPending.value = false
+  }
 }
+watch([selectedId, supplierId], () => {
+  void loadCurrent()
+}, { immediate: true })
+
+const openImport = (id: string) => {
+  void router.push({ query: { ...route.query, import: id } })
+}
+const closeImport = () => {
+  const { import: _closed, ...rest } = route.query
+  void router.push({ query: rest })
+}
+
+const onUpdated = (value: PriceImport) => {
+  current.value = value
+  list.value = list.value ? { ...list.value, items: list.value.items.map(item => (item.id === value.id ? value : item)) } : list.value
+}
+const onCancelled = async () => {
+  closeImport()
+  await loadList()
+}
+
+/* ------------------------------------------------------------------ upload */
+
+const picked = ref<File | null>(null)
+const uploading = ref(false)
+const onSelect = (files: File[]) => {
+  picked.value = files[0] ?? null
+}
+const upload = async () => {
+  if (!picked.value || uploading.value || supplierId.value === '') {
+    return
+  }
+  uploading.value = true
+  try {
+    const created = await api.upload(picked.value)
+    picked.value = null
+    toast({ title: t('supplierCabinet.imports.upload.toastTitle'), tone: 'success' })
+    current.value = created
+    await loadList()
+    void router.push({ query: { ...route.query, import: created.id } })
+  }
+  catch (error) {
+    handle(error)
+  }
+  finally {
+    uploading.value = false
+  }
+}
+const sizeKb = (size: number) => t('admin.common.sizeKb', { size: Math.max(1, Math.round(size / 1024)) })
 </script>
 
 <template>
   <div>
     <OPageHeader
-      :eyebrow="t('admin.imports.eyebrow')"
-      :title="t('admin.imports.title')"
-      :description="t('admin.imports.description')"
-    >
-      <template #actions>
-        <div class="hidden @3xl:block">
-          <OButton
-            icon-left="upload"
-            @click="openDialog"
-          >
-            {{ t('admin.imports.new') }}
-          </OButton>
-        </div>
-      </template>
-    </OPageHeader>
+      :eyebrow="$t('admin.imports.eyebrow')"
+      :title="$t('admin.imports.title')"
+      :description="$t('admin.imports.description')"
+    />
 
-    <OMobileAction>
-      <OButton
-        block
-        icon-left="upload"
-        @click="openDialog"
-      >
-        {{ t('admin.imports.new') }}
-      </OButton>
-    </OMobileAction>
-
-    <div class="flex flex-col gap-4">
-      <OAlert
-        tone="info"
-        icon="info"
-      >
-        {{ t('admin.imports.scopeNote') }}
+    <div class="flex min-w-0 flex-col gap-6">
+      <OAlert tone="info">
+        {{ $t('admin.imports.scopeNote') }}
       </OAlert>
 
-      <OAlert
-        v-if="state === 'error'"
-        tone="error"
-        :title="t('admin.common.errorTitle')"
-      >
-        {{ t('admin.imports.errorText') }}
-        <template #actions>
-          <OButton
-            size="sm"
-            variant="secondary"
-            icon-left="refresh"
-            @click="retry"
-          >
-            {{ t('admin.common.retry') }}
-          </OButton>
-        </template>
-      </OAlert>
-
-      <template v-else>
-        <div class="grid grid-cols-1 gap-3 @3xl:grid-cols-2">
-          <OSelect
-            v-model="supplierFilter"
-            :label="t('admin.imports.supplierFilter')"
-            :options="filterSupplierOptions"
-          />
-          <OSelect
-            v-model="statusFilter"
-            :label="t('admin.imports.statusFilter')"
-            :options="filterStatusOptions"
-          />
-        </div>
-        <div
-          v-if="chips.length"
-          class="flex flex-wrap items-center gap-2"
-          role="group"
-          :aria-label="t('admin.common.activeFilters')"
+      <OCard as="section">
+        <h2 class="font-display text-base font-semibold text-ink">
+          {{ $t('admin.imports.supplier.title') }}
+        </h2>
+        <form
+          class="flex flex-col gap-3 @3xl:flex-row @3xl:items-start"
+          novalidate
+          @submit.prevent="openSupplier"
         >
-          <OChip
-            v-for="chip in chips"
-            :key="chip.id"
-            removable
-            :remove-label="t('admin.common.removeFilter', { name: chip.label })"
-            @remove="clearFilter(chip.id)"
-          >
-            {{ chip.label }}
-          </OChip>
-          <OButton
-            variant="ghost"
-            size="sm"
-            @click="resetFilters"
-          >
-            {{ t('admin.common.resetFilters') }}
-          </OButton>
-        </div>
-
-        <div
-          v-if="state === 'loading'"
-          aria-busy="true"
-        >
-          <OTable
-            class="hidden @3xl:block"
-            loading
-            :columns="columns"
-            :rows="[]"
-            :row-key="(row: AdminImport) => row.id"
-            :caption="t('admin.imports.caption')"
+          <OInput
+            v-model="supplierInput"
+            class="min-w-0 flex-1"
+            autocomplete="off"
+            spellcheck="false"
+            :label="$t('admin.imports.supplier.label')"
+            :hint="$t('admin.imports.supplier.hint')"
+            :error="supplierError"
           />
-          <div class="flex flex-col gap-3 @3xl:hidden">
+          <OButton
+            type="submit"
+            class="@3xl:mt-6"
+            icon-left="search"
+          >
+            {{ $t('admin.imports.supplier.open') }}
+          </OButton>
+        </form>
+      </OCard>
+
+      <template v-if="supplierId !== ''">
+        <OAlert
+          v-if="listError === 'notfound'"
+          tone="warn"
+          :title="$t('admin.imports.supplier.notFoundTitle')"
+        >
+          {{ $t('admin.imports.supplier.notFoundBody') }}
+        </OAlert>
+        <OAlert
+          v-else-if="listError === 'failed'"
+          tone="error"
+          :title="$t('supplierCabinet.common.errorTitle')"
+        >
+          {{ $t('admin.imports.errorText') }}
+          <template #actions>
+            <OButton
+              variant="secondary"
+              size="sm"
+              icon-left="refresh"
+              @click="loadList()"
+            >
+              {{ $t('admin.common.retry') }}
+            </OButton>
+          </template>
+        </OAlert>
+
+        <template v-else>
+          <OCard as="section">
+            <h2 class="font-display text-base font-semibold text-ink">
+              {{ $t('admin.imports.form.title') }}
+            </h2>
+            <p class="text-sm text-muted">
+              {{ $t('admin.imports.form.description') }}
+            </p>
+            <div
+              v-if="picked"
+              class="flex min-w-0 flex-wrap items-center gap-3"
+            >
+              <p class="min-w-0 flex-1 text-sm break-all text-ink">
+                {{ picked.name }}
+                <span class="block text-xs text-muted">{{ sizeKb(picked.size) }}</span>
+              </p>
+              <OButton
+                variant="secondary"
+                size="sm"
+                icon-left="x"
+                @click="picked = null"
+              >
+                {{ $t('admin.imports.form.removeFile') }}
+              </OButton>
+              <OButton
+                icon-left="upload"
+                :loading="uploading"
+                @click="upload"
+              >
+                {{ $t('admin.imports.form.submit') }}
+              </OButton>
+            </div>
+            <OFileUpload
+              v-else
+              accept=".csv,.xlsx"
+              :max-size-mb="5"
+              :label="$t('admin.imports.form.dropLabel')"
+              :hint="$t('admin.imports.form.dropHint')"
+              @select="onSelect"
+            />
+          </OCard>
+
+          <div
+            v-if="listPending && list === null"
+            class="flex flex-col gap-3"
+            aria-busy="true"
+          >
             <OSkeleton
               v-for="index in 3"
               :key="index"
               shape="block"
-              height="8rem"
+              height="4.5rem"
             />
             <p
               class="sr-only"
@@ -263,217 +284,125 @@ const openDialog = () => {
               {{ $t('common.loading') }}
             </p>
           </div>
-        </div>
 
-        <OEmptyState
-          v-else-if="rows.length === 0"
-          :kind="chips.length ? 'nothing-found' : 'no-data'"
-          :title="chips.length ? t('admin.imports.noMatchTitle') : t('admin.imports.emptyTitle')"
-          :description="chips.length ? t('admin.imports.noMatchText') : t('admin.imports.emptyText')"
-        >
-          <template #actions>
-            <OButton
-              v-if="chips.length"
-              variant="secondary"
-              @click="resetFilters"
-            >
-              {{ t('admin.common.resetFilters') }}
-            </OButton>
-            <OButton
-              v-else
-              icon-left="upload"
-              @click="openDialog"
-            >
-              {{ t('admin.imports.new') }}
-            </OButton>
-          </template>
-        </OEmptyState>
+          <OEmptyState
+            v-else-if="list && list.items.length === 0"
+            kind="no-data"
+            icon="upload"
+            :title="$t('admin.imports.emptyTitle')"
+            :description="$t('admin.imports.emptyText')"
+          />
 
-        <template v-else>
-          <OTable
-            class="hidden @3xl:block"
-            :columns="columns"
-            :rows="rows"
-            :row-key="(row: AdminImport) => row.id"
-            :caption="t('admin.imports.caption')"
+          <section
+            v-else-if="list"
+            aria-labelledby="admin-imports-list"
           >
-            <template #cell-file="{ row }">
-              <span class="font-medium wrap-break-word">{{ row.fileName }}</span>
-            </template>
-            <template #cell-supplier="{ row }">
-              <NuxtLink
-                :to="`/admin/suppliers?id=${row.supplierId}`"
-                class="font-medium text-action hover:underline"
+            <h2
+              id="admin-imports-list"
+              class="mb-3 font-display text-base font-semibold text-ink"
+            >
+              {{ $t('admin.imports.caption') }}
+            </h2>
+            <ul class="grid grid-cols-1 gap-3 @4xl:grid-cols-2">
+              <li
+                v-for="item in list.items"
+                :key="item.id"
+                class="min-w-0"
               >
-                {{ row.supplierName }}
-              </NuxtLink>
-            </template>
-            <template #cell-status="{ row }">
-              <OBadge
-                :tone="importStatusMeta[row.status].tone"
-                :icon="importStatusMeta[row.status].icon"
+                <OCard as="article">
+                  <div class="flex min-w-0 items-start justify-between gap-3">
+                    <div class="min-w-0">
+                      <h3 class="text-sm font-semibold wrap-break-word text-ink">
+                        {{ item.file.name }}
+                      </h3>
+                      <p class="text-xs text-muted">
+                        {{ formatDate(item.createdAt) }} · {{ item.createdBy.displayName }}
+                      </p>
+                    </div>
+                    <OBadge
+                      :tone="STATUS_TONES[item.status]"
+                      size="sm"
+                      class="shrink-0"
+                    >
+                      {{ $t(`admin.enums.importStatus.${item.status}`) }}
+                    </OBadge>
+                  </div>
+                  <p
+                    v-if="item.status !== 'FAILED' && item.stats.total > 0"
+                    class="text-xs text-muted"
+                  >
+                    {{ $t('admin.imports.stats.total', { count: item.stats.total }) }} ·
+                    {{ $t('admin.imports.stats.valid', { count: item.stats.valid }) }} ·
+                    {{ $t('admin.imports.stats.warnings', { count: item.stats.warnings }) }} ·
+                    {{ $t('admin.imports.stats.errors', { count: item.stats.errors }) }}
+                  </p>
+                  <template #footer>
+                    <OButton
+                      variant="secondary"
+                      size="sm"
+                      icon-right="arrow"
+                      :aria-label="$t('supplierCabinet.imports.openFor', { name: item.file.name })"
+                      @click="openImport(item.id)"
+                    >
+                      {{ $t('supplierCabinet.imports.open') }}
+                    </OButton>
+                  </template>
+                </OCard>
+              </li>
+            </ul>
+            <OPagination
+              v-if="list.totalElements > PAGE_SIZE"
+              class="mt-4"
+              :page="pageIndex"
+              :size="PAGE_SIZE"
+              :total-elements="list.totalElements"
+              @update:page="pageIndex = $event"
+            />
+          </section>
+
+          <section
+            v-if="selectedId !== ''"
+            aria-labelledby="admin-import-detail"
+            class="min-w-0"
+          >
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <h2
+                id="admin-import-detail"
+                class="font-display text-base font-semibold text-ink"
               >
-                {{ t(`admin.enums.importStatus.${row.status}`) }}
-              </OBadge>
-              <p
-                v-if="row.failure"
-                class="mt-1 max-w-xs text-xs text-error"
-              >
-                {{ row.failure.message }}
-              </p>
-            </template>
-            <template #cell-rows="{ row }">
-              <ul class="flex max-w-sm flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted">
-                <li
-                  v-for="line in statLines(row)"
-                  :key="line"
-                >
-                  {{ line }}
-                </li>
-              </ul>
-            </template>
-            <template #cell-created="{ row }">
-              <span class="block tabular-nums">{{ formatStamp(row.createdAt) }}</span>
-              <span class="block text-xs text-muted">{{ row.createdBy }}</span>
-            </template>
-            <template #cell-actions="{ row }">
+                {{ $t('admin.imports.review.title') }}
+              </h2>
               <OButton
-                v-if="canReview(row)"
                 variant="ghost"
                 size="sm"
-                icon-right="arrow"
-                @click="openReview(row)"
+                icon-left="x"
+                @click="closeImport"
               >
-                {{ t('admin.imports.openReview') }}
+                {{ $t('admin.imports.review.close') }}
               </OButton>
-            </template>
-          </OTable>
-
-          <ul class="flex flex-col gap-3 @3xl:hidden">
-            <OCard
-              v-for="item in rows"
-              :key="item.id"
-              as="li"
+            </div>
+            <OSkeleton
+              v-if="currentPending && current === null"
+              shape="block"
+              height="10rem"
+            />
+            <OAlert
+              v-else-if="currentError"
+              tone="error"
+              :title="$t('supplierCabinet.common.errorTitle')"
             >
-              <template #header>
-                <h2 class="min-w-0 text-sm font-semibold wrap-break-word text-ink">
-                  {{ item.fileName }}
-                </h2>
-                <OBadge
-                  :tone="importStatusMeta[item.status].tone"
-                  :icon="importStatusMeta[item.status].icon"
-                >
-                  {{ t(`admin.enums.importStatus.${item.status}`) }}
-                </OBadge>
-              </template>
-              <p class="text-sm text-ink">
-                {{ item.supplierName }}
-              </p>
-              <p
-                v-if="item.failure"
-                class="text-xs text-error"
-              >
-                {{ item.failure.message }}
-              </p>
-              <ul class="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted">
-                <li
-                  v-for="line in statLines(item)"
-                  :key="line"
-                >
-                  {{ line }}
-                </li>
-              </ul>
-              <p class="text-xs text-muted">
-                {{ t('admin.common.byWhen', { name: item.createdBy, date: formatStamp(item.createdAt) }) }}
-              </p>
-              <template
-                v-if="canReview(item)"
-                #footer
-              >
-                <OButton
-                  variant="ghost"
-                  size="sm"
-                  icon-right="arrow"
-                  @click="openReview(item)"
-                >
-                  {{ t('admin.imports.openReview') }}
-                </OButton>
-              </template>
-            </OCard>
-          </ul>
-          <p class="text-xs text-muted">
-            {{ t('admin.imports.reviewNote') }}
-          </p>
+              {{ $t('supplierCabinet.common.errorBody') }}
+            </OAlert>
+            <OAdminImportReview
+              v-else-if="current"
+              :api="api"
+              :price-import="current"
+              @update:price-import="onUpdated"
+              @cancelled="onCancelled"
+            />
+          </section>
         </template>
       </template>
     </div>
-
-    <ODialog
-      v-model:open="dialogOpen"
-      :title="t('admin.imports.form.title')"
-      :description="t('admin.imports.form.description')"
-    >
-      <OForm
-        :id="FORM_ID"
-        :form="form"
-      >
-        <OFormSelect
-          name="supplierId"
-          :label="t('admin.imports.form.supplier')"
-          :hint="unmanaged.length ? t('admin.imports.form.supplierHint') : t('admin.imports.form.noSuppliers')"
-          :placeholder="t('admin.imports.form.supplierPlaceholder')"
-          :options="supplierOptions"
-          required
-        />
-        <OFormField
-          v-slot="field"
-          name="file"
-          :label="t('admin.imports.form.file')"
-          required
-        >
-          <div
-            v-if="field.value"
-            class="flex items-center gap-3 rounded-field border border-line bg-canvas px-3 py-2"
-          >
-            <OIcon
-              name="file"
-              tone="mint"
-              :size="18"
-            />
-            <span class="min-w-0 flex-1 text-sm font-medium wrap-break-word text-ink">{{ (field.value as File).name }}</span>
-            <OButton
-              variant="ghost"
-              size="sm"
-              @click="field.setValue(null)"
-            >
-              {{ t('admin.imports.form.removeFile') }}
-            </OButton>
-          </div>
-          <OFileUpload
-            v-else
-            accept=".xlsx,.csv"
-            :max-size-mb="5"
-            :label="t('admin.imports.form.dropLabel')"
-            :hint="t('admin.imports.form.dropHint')"
-            @select="files => field.setValue(files[0] ?? null)"
-          />
-        </OFormField>
-      </OForm>
-      <template #footer>
-        <OButton
-          variant="secondary"
-          @click="dialogOpen = false"
-        >
-          {{ t('admin.common.cancel') }}
-        </OButton>
-        <OButton
-          type="submit"
-          :form="FORM_ID"
-          icon-left="upload"
-        >
-          {{ t('admin.imports.form.submit') }}
-        </OButton>
-      </template>
-    </ODialog>
   </div>
 </template>

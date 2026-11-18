@@ -1,40 +1,43 @@
 <script setup lang="ts">
 import { useForm, useSelector } from '@tanstack/vue-form'
 import { z } from 'zod'
-import { demoCategories } from '~/mocks/catalog'
-import { useDemoSession } from '~/mocks/session'
-import {
-  CONTACT_KINDS,
-  demoDelivery,
-  demoSupplierProfile,
-  kzt,
-  useDemoRetry,
-  useDemoVerification,
-  type ContactDraft,
-  type ContactKind,
-} from '~/mocks/supplier'
-import { useDemoViewState } from '~/mocks/state'
+import { toApiError } from '~/utils/api-client'
+import type { SupplierProfile } from '~/utils/api-types-supplier'
 import type { SupplierSummary } from '~/utils/catalog-view'
 import { formatDate } from '~/utils/format'
+import {
+  CONTACT_KINDS,
+  contactProblem,
+  profileFormToPatch,
+  profileToForm,
+  type ContactDraft,
+  type ProfileFormValues,
+} from '~/utils/supplier-view'
+import type { ContactKind } from '~/utils/api-types-catalog'
 
 /**
- * Профиль компании (S-01, F-SUP-01, F-FIL-01): описание на ru/kk, категории, контакты, логотип.
+ * Профиль компании (S-01, F-SUP-01, F-FIL-01) на настоящем API: описание на ru/kk, категории, контакты.
  * Редактирует только PROFILE_MANAGE. Реквизиты живут в /org/settings. Правка профиля не обновляет
- * даты подтверждения цен и наличия (S-03). Макет: данные не отправляются.
+ * даты подтверждения цен и наличия (S-03). Загрузка логотипа отложена вместе с модулем файлов.
  */
 definePageMeta({ layout: 'supplier' })
 
 const { t } = useI18n()
 useHead({ title: () => t('supplierCabinet.profile.title') })
 
-const { can } = useDemoSession()
+const { can, activeMembership } = useSession()
 const { toast } = useToast()
-const viewState = useDemoViewState()
-const retry = useDemoRetry()
-const verification = useDemoVerification()
+const { handle } = useErrorHandling()
+const categories = useCategories()
+const state = useOwnSupplierProfile()
+const delivery = useDeliveryTerms()
 const editable = computed(() => can('PROFILE_MANAGE'))
-const profile = demoSupplierProfile
-const delivery = demoDelivery()
+
+const categoryList = computed(() => categories.categories.value)
+const verified = computed(() => state.verified.value)
+const profile = computed<SupplierProfile | null>(() => state.profile.value)
+const loading = computed(() => state.pending.value && profile.value === null)
+const failed = computed(() => state.error.value !== null)
 
 /* ------------------------------------------------------------------ contact rules per kind */
 
@@ -49,23 +52,13 @@ const CONTACT_RULES: Record<ContactKind, ContactRule> = {
   INSTAGRAM: { type: 'text', inputmode: 'text', placeholder: '@username' },
 }
 
-const isPhone = (value: string) => /^\+?[\d\s()-]+$/.test(value) && value.replace(/\D/g, '').length >= 10 && value.replace(/\D/g, '').length <= 15
-
 /** `null` — the value is fine for this kind; otherwise the message for the field. */
 const contactError = (contact: ContactDraft): string | null => {
-  const value = contact.value.trim()
-  if (value === '') {
-    return t('supplierCabinet.profile.errors.contactEmpty')
+  const problem = contactProblem(contact)
+  if (problem === null) {
+    return null
   }
-  const valid: Record<ContactKind, boolean> = {
-    WHATSAPP: isPhone(value),
-    PHONE: isPhone(value),
-    EMAIL: z.email().safeParse(value).success,
-    TELEGRAM: /^@[A-Za-z0-9_]{5,32}$/.test(value),
-    WEBSITE: /^https?:\/\/[^\s.]+\.\S+$/.test(value),
-    INSTAGRAM: /^(@[A-Za-z0-9._]{1,30}|https?:\/\/(www\.)?instagram\.com\/\S+)$/.test(value),
-  }
-  return valid[contact.kind] ? null : t(`supplierCabinet.profile.errors.contact.${contact.kind}`)
+  return problem === 'EMPTY' ? t('supplierCabinet.profile.errors.contactEmpty') : t(`supplierCabinet.profile.errors.contact.${contact.kind}`)
 }
 
 const schema = z.object({
@@ -87,23 +80,38 @@ const schema = z.object({
   })
 })
 
+const blank: ProfileFormValues = { descriptionRu: '', descriptionKk: '', categoryIds: [], contacts: [] }
+
 const form = useForm({
-  defaultValues: {
-    descriptionRu: profile.descriptionRu,
-    descriptionKk: profile.descriptionKk,
-    categoryIds: [...profile.categoryIds],
-    contacts: profile.contacts.map(contact => ({ ...contact })),
-  },
+  defaultValues: blank,
   validators: { onBlur: schema, onSubmit: schema },
   canSubmitWhenInvalid: true,
-  onSubmit: () => {
-    toast({
-      title: t('supplierCabinet.profile.saved.title'),
-      description: t('supplierCabinet.profile.saved.description'),
-      tone: 'info',
-    })
+  onSubmit: async ({ value }) => {
+    try {
+      const saved = await state.save(profileFormToPatch(value))
+      form.reset(profileToForm(saved))
+      toast({
+        title: t('supplierCabinet.profile.saved.title'),
+        description: t('supplierCabinet.profile.saved.description'),
+        tone: 'success',
+      })
+    }
+    catch (error) {
+      const apiError = toApiError(error)
+      handle(apiError, { form })
+      if (apiError.code === 'CONCURRENT_MODIFICATION') {
+        await state.refresh()
+      }
+    }
   },
 })
+
+// The form is filled when the profile arrives (and again after a reload that follows a version conflict).
+watch(profile, (value, previous) => {
+  if (value && value.version !== previous?.version) {
+    form.reset(profileToForm(value))
+  }
+}, { immediate: true })
 
 // Narrow subscriptions: the list re-renders on add/remove or a kind change, not on every keystroke.
 const contactCount = useSelector(form.store, state => state.values.contacts.length)
@@ -117,6 +125,7 @@ const addContact = () => {
 const removeContact = (index: number) => {
   form.removeFieldValue('contacts', index)
 }
+/** At most one contact is the main one: turning it on here turns it off elsewhere. */
 const setPreferred = (index: number, on: boolean) => {
   values.value.contacts.forEach((_, position) => {
     form.setFieldValue(`contacts[${position}].preferred` as 'contacts[0].preferred', on && position === index)
@@ -135,28 +144,25 @@ const toggleCategory = (current: unknown, id: string): string[] => {
   return list.includes(id) ? list.filter(item => item !== id) : [...list, id]
 }
 
-/* ------------------------------------------------------------------ logo */
-
-const logoFile = ref<File | null>(null)
-const onLogo = (files: File[]) => {
-  logoFile.value = files[0] ?? null
-}
-const sizeKb = (size: number) => Math.max(1, Math.round(size / 1024))
-
 /* ------------------------------------------------------------------ «Как вас видят кафе» */
 
-const servedNames = delivery.zones.filter(zone => zone.served).map(zone => zone.zoneName)
-const knownDelivery = delivery.zones.some(zone => zone.served && (zone.costKind === 'FIXED' || zone.costKind === 'FREE_FROM'))
+const organizationName = computed(() => activeMembership.value?.organizationName ?? '')
+const servedNames = computed(() => (delivery.terms.value?.zones ?? []).map(zone => zone.zoneName ?? '').filter(Boolean))
+const knownDelivery = computed(() => (delivery.terms.value?.zones ?? []).some(zone => zone.cost.kind === 'FIXED' || zone.cost.kind === 'FREE_FROM'))
+const minimumAmount = computed(() => {
+  const minimum = delivery.terms.value?.minimumOrder
+  return minimum?.kind === 'AMOUNT' ? minimum.amount : null
+})
 
 const channelOf: Partial<Record<ContactKind, 'whatsapp' | 'phone' | 'email'>> = { WHATSAPP: 'whatsapp', PHONE: 'phone', EMAIL: 'email' }
 
 const preview = computed<SupplierSummary>(() => ({
   id: 'preview',
-  name: profile.organizationName,
-  categories: demoCategories.filter(category => values.value.categoryIds.includes(category.id)).map(category => category.name),
-  deliveryZone: servedNames.length > 0 ? servedNames.slice(0, 2).join(', ') + (servedNames.length > 2 ? ` +${servedNames.length - 2}` : '') : undefined,
-  minOrder: delivery.minimumOrder.kind === 'AMOUNT' && delivery.minimumOrder.amount !== null ? kzt(delivery.minimumOrder.amount) : null,
-  deliveryStatus: knownDelivery ? 'known' : 'needs_clarification',
+  name: organizationName.value,
+  categories: categories.categories.value.filter(category => values.value.categoryIds.includes(category.id)).map(category => category.name),
+  deliveryZone: servedNames.value.length > 0 ? servedNames.value.slice(0, 2).join(', ') + (servedNames.value.length > 2 ? ` +${servedNames.value.length - 2}` : '') : undefined,
+  minOrder: minimumAmount.value,
+  deliveryStatus: knownDelivery.value ? 'known' : 'needs_clarification',
   deliveryCost: null,
   contacts: values.value.contacts.flatMap((contact) => {
     const channel = channelOf[contact.kind]
@@ -164,14 +170,8 @@ const preview = computed<SupplierSummary>(() => ({
   }),
   origin: 'claimed',
   source: t('supplierCabinet.profile.preview.source'),
-  updatedAt: profile.updatedAt,
+  updatedAt: profile.value?.updatedAt,
 }))
-
-const requisites = computed(() => [
-  { term: t('supplierCabinet.profile.requisites.legalName'), value: profile.requisites.legalName },
-  { term: t('supplierCabinet.profile.requisites.bin'), value: profile.requisites.bin },
-  { term: t('supplierCabinet.profile.requisites.address'), value: profile.requisites.address },
-])
 
 const showPreviewNote = () => {
   toast({ title: t('supplierCabinet.profile.preview.openTitle'), description: t('supplierCabinet.profile.preview.openBody'), tone: 'info' })
@@ -187,7 +187,7 @@ const showPreviewNote = () => {
     />
 
     <div
-      v-if="viewState === 'loading'"
+      v-if="loading"
       class="grid grid-cols-1 gap-6 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
       aria-busy="true"
     >
@@ -208,7 +208,7 @@ const showPreviewNote = () => {
     </div>
 
     <OAlert
-      v-else-if="viewState === 'error'"
+      v-else-if="failed"
       tone="error"
       :title="$t('supplierCabinet.common.errorTitle')"
     >
@@ -218,7 +218,7 @@ const showPreviewNote = () => {
           variant="secondary"
           size="sm"
           icon-left="refresh"
-          @click="retry"
+          @click="state.refresh()"
         >
           {{ $t('supplierCabinet.common.retry') }}
         </OButton>
@@ -226,7 +226,7 @@ const showPreviewNote = () => {
     </OAlert>
 
     <div
-      v-else
+      v-else-if="profile"
       class="grid grid-cols-1 gap-6 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @4xl:items-start"
     >
       <div class="flex min-w-0 flex-col gap-6">
@@ -291,9 +291,8 @@ const showPreviewNote = () => {
             >
               <div class="flex flex-wrap gap-2">
                 <OChip
-                  v-for="category in demoCategories"
+                  v-for="category in categoryList"
                   :key="category.id"
-                  :icon="category.icon"
                   :pressed="Array.isArray(field.value) && field.value.includes(category.id)"
                   @update:pressed="field.setValue(toggleCategory(field.value, category.id)); field.onBlur()"
                 >
@@ -380,41 +379,6 @@ const showPreviewNote = () => {
             </div>
           </OCard>
 
-          <OCard as="section">
-            <h2 class="font-display text-base font-semibold text-ink">
-              {{ $t('supplierCabinet.profile.sections.logo') }}
-            </h2>
-            <div
-              v-if="logoFile"
-              class="flex min-w-0 flex-wrap items-center gap-3"
-            >
-              <OAvatar
-                :name="profile.organizationName"
-                size="lg"
-              />
-              <p class="min-w-0 flex-1 text-sm break-all text-ink">
-                {{ logoFile.name }}
-                <span class="block text-xs text-muted">{{ $t('supplierCabinet.profile.logo.size', { size: sizeKb(logoFile.size) }) }}</span>
-              </p>
-              <OButton
-                variant="secondary"
-                size="sm"
-                icon-left="x"
-                @click="logoFile = null"
-              >
-                {{ $t('supplierCabinet.profile.logo.remove') }}
-              </OButton>
-            </div>
-            <OFileUpload
-              v-else
-              accept=".jpg,.jpeg,.png"
-              :max-size-mb="2"
-              :label="$t('supplierCabinet.profile.logo.label')"
-              :hint="$t('supplierCabinet.profile.logo.hint')"
-              @select="onLogo"
-            />
-          </OCard>
-
           <div class="flex flex-col items-start gap-2">
             <OFormSubmit class="max-md:hidden">
               {{ $t('supplierCabinet.profile.save') }}
@@ -433,7 +397,7 @@ const showPreviewNote = () => {
             {{ $t('supplierCabinet.profile.sections.description') }}
           </h2>
           <p class="text-sm break-words text-ink">
-            {{ profile.descriptionRu }}
+            {{ profile?.description?.ru }}
           </p>
         </OCard>
       </div>
@@ -449,7 +413,7 @@ const showPreviewNote = () => {
           {{ $t('supplierCabinet.profile.preview.description') }}
         </p>
         <OAlert
-          v-if="verification !== 'VERIFIED'"
+          v-if="!verified"
           tone="warn"
         >
           {{ $t('supplierCabinet.profile.preview.notPublished') }}
@@ -462,10 +426,6 @@ const showPreviewNote = () => {
           <h3 class="text-sm font-semibold text-ink">
             {{ $t('supplierCabinet.profile.requisites.title') }}
           </h3>
-          <ODescriptionList
-            :items="requisites"
-            layout="stacked"
-          />
           <p class="text-xs text-muted">
             {{ $t('supplierCabinet.profile.requisites.note') }}
           </p>
@@ -484,12 +444,12 @@ const showPreviewNote = () => {
           </template>
         </OCard>
         <p class="text-xs text-muted">
-          {{ $t('supplierCabinet.profile.preview.updated', { date: formatDate(profile.updatedAt) }) }}
+          {{ $t('supplierCabinet.profile.preview.updated', { date: formatDate(profile?.updatedAt ?? '') }) }}
         </p>
       </aside>
     </div>
 
-    <OMobileAction v-if="editable && viewState === 'ready'">
+    <OMobileAction v-if="editable && profile">
       <OButton
         type="submit"
         form="profile-form"

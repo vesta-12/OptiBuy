@@ -21,6 +21,9 @@ export type Membership = {
   permissions?: Permission[]
 }
 
+/** First-run tour state kept on the server (`PUT /api/auth/me/tour` replaces it whole). */
+export type TourState = { active: boolean, seen: string[] }
+
 export type Me = {
   id: Uuid
   displayName: string
@@ -28,6 +31,7 @@ export type Me = {
   staffRole: StaffRole | null
   accountType?: OrganizationType
   memberships: Membership[]
+  tour: TourState
 }
 
 export type Organization = {

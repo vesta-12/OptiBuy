@@ -23,8 +23,10 @@ public class AccountService {
 
     private final UserAccountRepository users;
     private final PasswordEncoder passwordEncoder;
+    private final TourService tours;
 
-    AccountService(UserAccountRepository users, PasswordEncoder passwordEncoder) {
+    AccountService(UserAccountRepository users, PasswordEncoder passwordEncoder, TourService tours) {
+        this.tours = tours;
         this.users = users;
         this.passwordEncoder = passwordEncoder;
     }
@@ -41,7 +43,9 @@ public class AccountService {
         }
         UserAccount user = new UserAccount(normalizedEmail, passwordEncoder.encode(rawPassword), displayName);
         try {
-            return users.saveAndFlush(user);
+            UserAccount saved = users.saveAndFlush(user);
+            tours.startFor(saved.getId()); // D-31: a new user gets the tour, in the same transaction
+            return saved;
         } catch (DataIntegrityViolationException e) {
             if (violatesEmailUniqueness(e)) {
                 throw emailTaken();

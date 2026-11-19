@@ -16,6 +16,10 @@
       "GOOGLE"
     ],
     "staffRole": null,
+    "tour": {
+      "active": true,
+      "seen": []
+    },
     "memberships": [],
     "version": 0
   }

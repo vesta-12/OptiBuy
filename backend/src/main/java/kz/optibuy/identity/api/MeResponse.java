@@ -8,10 +8,11 @@ import kz.optibuy.identity.persistence.OrganizationMembership;
 import kz.optibuy.staff.StaffRole;
 
 public record MeResponse(UUID id, String email, String displayName, List<MembershipSummary> memberships,
-        StaffRole staffRole) {
+        StaffRole staffRole, TourStateDto tour) {
 
-    static MeResponse of(AuthenticatedUser user, List<OrganizationMembership> memberships, StaffRole staffRole) {
+    static MeResponse of(AuthenticatedUser user, List<OrganizationMembership> memberships, StaffRole staffRole,
+            TourStateDto tour) {
         return new MeResponse(user.id(), user.email(), user.displayName(),
-                memberships.stream().map(MembershipSummary::from).toList(), staffRole);
+                memberships.stream().map(MembershipSummary::from).toList(), staffRole, tour);
     }
 }

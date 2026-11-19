@@ -16,6 +16,10 @@
       "PASSWORD"
     ],
     "staffRole": null,
+    "tour": {
+      "active": false,
+      "seen": []
+    },
     "memberships": [],
     "version": 0
   }

@@ -1,0 +1,13 @@
+{
+  "endpoint": "PUT /api/auth/me/tour",
+  "status": 200,
+  "type": "TourState",
+  "description": "Запрос: {\"active\": true, \"seen\": [\"catalog\", \"cart\", \"catalog\"]}. Повтор схлопнут, порядок первых вхождений сохранён",
+  "body": {
+    "active": true,
+    "seen": [
+      "catalog",
+      "cart"
+    ]
+  }
+}

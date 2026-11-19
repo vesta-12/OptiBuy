@@ -16,6 +16,7 @@ const cafeOwner: Me = {
   displayName: 'Айгерим',
   email: 'a@example.test',
   staffRole: null,
+  tour: { active: false, seen: [] },
   memberships: [
     { organizationId: 'org-1', organizationName: 'Кофейня', organizationType: 'CAFE', role: 'OWNER' },
     { organizationId: 'org-2', organizationName: 'Пекарня', organizationType: 'CAFE', role: 'MEMBER' },

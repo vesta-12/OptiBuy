@@ -49,6 +49,9 @@ public final class RouteRegistry {
 
             // ------------------------------------------------------------ any logged-in user, own data only
             RouteEntry.authenticated(GET, "/api/auth/me", 200, w -> RouteRequest.of("/api/auth/me")),
+            RouteEntry.authenticated(PUT, "/api/auth/me/tour", 200, w -> RouteRequest.of("/api/auth/me/tour",
+                    Map.of("active", true, "seen", List.of("catalog"))))
+                    .withoutVersion("D-31: last write wins, no version"), // own row only
             RouteEntry.authenticated(POST, "/api/organizations", 201, w -> RouteRequest.of("/api/organizations",
                     Map.of("name", "Route Check " + UUID.randomUUID(), "type", "CAFE"))),
             RouteEntry.authenticated(GET, "/api/organizations", 200, w -> RouteRequest.of("/api/organizations?page=0&size=20&sort=createdAt,desc")),

@@ -1,14 +1,9 @@
 /**
- * First-run tour state (pure part). A newly registered user gets `{ active: true, seen: [] }` right after onboarding;
- * an absent state means "existing user" and the tour never starts by itself. «Пропустить все подсказки» sets
- * `active: false` for good. The thin storage wrapper below is the only code that touches localStorage.
+ * First-run tour state (pure part). The state lives on the server (`Me.tour`): a newly registered user gets
+ * `{ active: true, seen: [] }`, users registered earlier `{ active: false, seen: [] }`. «Пропустить все подсказки»
+ * sets `active: false` for good.
  */
-
-export type TourState = { active: boolean, seen: string[] }
-
-export const TOUR_STORAGE_PREFIX = 'optibuy-tour:v1:'
-
-export const tourStorageKey = (userId: string): string => `${TOUR_STORAGE_PREFIX}${userId}`
+import type { TourState } from '~/utils/api-types'
 
 export const startFresh = (): TourState => ({ active: true, seen: [] })
 
@@ -22,43 +17,20 @@ export const markSeen = (state: TourState, tourKey: string): TourState =>
 
 export const skipAll = (state: TourState | null | undefined): TourState => ({ seen: [], ...state, active: false })
 
-/** Parses a stored value; anything that is not a valid state is treated as absent. */
-export const parseTourState = (raw: string | null): TourState | null => {
-  if (!raw) {
-    return null
-  }
+/**
+ * Optimistic save: `apply` updates the session's local `me.tour` at once, `put` sends it to the server
+ * (`PUT /api/auth/me/tour`, the whole state, last write wins). A failed request keeps the local value for
+ * this session: a hint must never break the page, so the error is swallowed and nothing is retried.
+ */
+export const saveTourState = async (
+  next: TourState,
+  io: { apply: (state: TourState) => void, put: (state: TourState) => Promise<unknown> },
+): Promise<void> => {
+  io.apply(next)
   try {
-    const value: unknown = JSON.parse(raw)
-    if (typeof value !== 'object' || value === null) {
-      return null
-    }
-    const { active, seen } = value as Record<string, unknown>
-    if (typeof active !== 'boolean' || !Array.isArray(seen) || !seen.every(item => typeof item === 'string')) {
-      return null
-    }
-    return { active, seen: [...seen] as string[] }
+    await io.put(next)
   }
   catch {
-    return null
-  }
-}
-
-/* ---------------------------------------------------------------- storage wrapper (browser only) */
-
-export const readTourState = (userId: string): TourState | null => {
-  try {
-    return parseTourState(localStorage.getItem(tourStorageKey(userId)))
-  }
-  catch {
-    return null
-  }
-}
-
-export const writeTourState = (userId: string, state: TourState): void => {
-  try {
-    localStorage.setItem(tourStorageKey(userId), JSON.stringify(state))
-  }
-  catch {
-    // storage is blocked or full: the tour simply will not be remembered
+    // the server did not take it: the tour state stays local until the next session read
   }
 }

@@ -6,11 +6,27 @@
  */
 import type { Driver } from 'driver.js'
 import type { MaybeRefOrGetter } from 'vue'
-import { markSeen, readTourState, restart as restartState, shouldShow, skipAll, writeTourState } from '~/utils/tour-state'
+import type { TourState } from '~/utils/api-types'
+import { markSeen, restart as restartState, saveTourState, shouldShow, skipAll } from '~/utils/tour-state'
 import { resolveTourSteps, TOURS, type TourKey } from '~/utils/tours'
 
 /** Delay after the page is ready: lets the layout settle before anchors are measured. */
 const START_DELAY_MS = 400
+
+/** Saves the tour state: the session's `me.tour` is updated at once, then the server gets it (see `saveTourState`). */
+export const useTourState = () => {
+  const session = useSession()
+  const api = useApi()
+  const save = (next: TourState): Promise<void> => saveTourState(next, {
+    apply: (state) => {
+      if (session.me.value) {
+        session.me.value = { ...session.me.value, tour: state }
+      }
+    },
+    put: state => api<TourState>('/api/auth/me/tour', { method: 'PUT', body: state }),
+  })
+  return { save }
+}
 
 type MountedTour = { key: TourKey, start: () => void }
 
@@ -25,6 +41,7 @@ export const useTour = (key: TourKey, options: { ready?: MaybeRefOrGetter<boolea
     return
   }
   const session = useSession()
+  const tourState = useTourState()
   const serviceStarting = useServiceStarting()
   const route = useRoute()
   const { t } = useI18n()
@@ -38,7 +55,7 @@ export const useTour = (key: TourKey, options: { ready?: MaybeRefOrGetter<boolea
   const isReady = (): boolean => toValue(options.ready ?? true)
   const canStart = (force: boolean): boolean => {
     const id = userId()
-    return id !== null && isReady() && !serviceStarting.starting.value && (force || shouldShow(readTourState(id), key))
+    return id !== null && isReady() && !serviceStarting.starting.value && (force || shouldShow(session.me.value?.tour, key))
   }
 
   const stop = (): void => {
@@ -71,9 +88,9 @@ export const useTour = (key: TourKey, options: { ready?: MaybeRefOrGetter<boolea
         return
       }
       closed = true
-      const state = readTourState(id)
+      const state = session.me.value?.tour
       if (state) {
-        writeTourState(id, skip ? skipAll(state) : markSeen(state, key))
+        void tourState.save(skip ? skipAll(state) : markSeen(state, key))
       }
       const current = instance
       instance = null
@@ -184,12 +201,12 @@ export const useTour = (key: TourKey, options: { ready?: MaybeRefOrGetter<boolea
 /** «Показать подсказки» (account menu): turns the tour on again and starts the tour of the current page, if it has one. */
 export const useTourControl = () => {
   const session = useSession()
+  const tourState = useTourState()
   const restart = (): void => {
-    const id = session.me.value?.id
-    if (!id) {
+    if (!session.me.value) {
       return
     }
-    writeTourState(id, restartState())
+    void tourState.save(restartState())
     mounted?.start()
   }
   return { restart }

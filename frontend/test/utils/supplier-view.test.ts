@@ -9,8 +9,10 @@ import {
   deliveryToForm,
   hasValidDecimals,
   isOfferExpired,
+  isOfferOnModeration,
   isPackValid,
   kzt,
+  newOfferInput,
   normalizeContactValue,
   offerFormToInput,
   offerPublishIssues,
@@ -68,8 +70,24 @@ describe('offer form → request', () => {
   })
 
   it('empty optional fields become null, and the category «не выбрана» is null', () => {
-    const input = offerFormToInput(filledOffer({ categoryId: NONE, sku: ' ', brand: '', validUntil: '' }))
-    expect(input).toMatchObject({ sku: null, brand: null, categoryId: null, priceValidUntil: null })
+    const input = offerFormToInput(filledOffer({ categoryId: NONE, brand: '', validUntil: '' }))
+    expect(input).toMatchObject({ brand: null, categoryId: null, priceValidUntil: null })
+  })
+
+  it('never sends a sku: the server generates it (D-32)', () => {
+    expect(offerFormToInput(filledOffer())).not.toHaveProperty('sku')
+    expect(offerToFormValues((offersList.body.items as unknown as SupplierOffer[])[0]!)).not.toHaveProperty('sku')
+  })
+
+  it('a new offer carries the product chosen in step 1', () => {
+    expect(newOfferInput(filledOffer(), 'prd-1')).toMatchObject({ productId: 'prd-1', title: 'Молоко 3,2 %' })
+  })
+
+  it('marks an offer of an unreviewed product as being on moderation', () => {
+    expect(isOfferOnModeration({ productReviewStatus: 'UNREVIEWED' })).toBe(true)
+    expect(isOfferOnModeration({ productReviewStatus: 'VERIFIED' })).toBe(false)
+    expect(isOfferOnModeration({ productReviewStatus: null })).toBe(false)
+    expect(isOfferOnModeration({})).toBe(false)
   })
 
   it('round-trips the form values of a server offer, including the unknown price', () => {

@@ -29,6 +29,9 @@ public interface OfferRepository extends JpaRepository<Offer, UUID>, JpaSpecific
             @Param("publishedSupplierIds") Collection<UUID> publishedSupplierIds,
             @Param("organizationId") UUID organizationId);
 
+    /** Whether the supplier already has an offer with this article, whatever its status (D-32: an article is never reused). */
+    boolean existsBySupplierIdAndSku(UUID supplierId, String sku);
+
     /** One public offer of this supplier, whatever its status; a private price list of a café is never the supplier's. */
     @Query("select o from Offer o where o.id = :id and o.supplierId = :supplierId and o.visibility = 'PUBLIC'")
     Optional<Offer> findOwn(@Param("id") UUID id, @Param("supplierId") UUID supplierId);

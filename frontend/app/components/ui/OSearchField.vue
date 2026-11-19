@@ -142,7 +142,7 @@ const rowClass = 'flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 
           :placeholder="props.placeholder"
           :aria-invalid="shell.invalid || props.invalid ? 'true' : undefined"
           :aria-describedby="joinIds(shell.describedBy, props.describedBy)"
-          class="min-w-0 flex-1 bg-transparent py-2.5 text-sm text-ink outline-hidden placeholder:text-muted"
+          class="min-w-0 flex-1 bg-transparent py-2.5 text-sm text-ink outline-hidden placeholder:text-muted [&::-webkit-search-cancel-button]:appearance-none"
           @input="onInput"
         />
         <OIcon

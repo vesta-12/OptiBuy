@@ -11,7 +11,12 @@
  * <p>
  * <b>May depend on:</b> {@code identity} (permissions), {@code shared}.
  * <p>
- * Not implemented yet. See {@code docs/architecture/backend-plan.md} (section 3.2) and {@code docs/api/}.
+ * Implemented so far (D-32): product pictures. {@code POST /api/organizations/{id}/files} (purpose {@code PRODUCT_IMAGE}
+ * only, type judged by the first bytes, up to 2 MB) and {@code GET /api/files/{id}/content}. The bytes live behind
+ * {@code storage.BlobStore}: {@code optibuy.files.store=s3} (MinIO) or {@code db} (table {@code stored_file_blob}).
+ * The public API of the module is {@link kz.optibuy.files.ProductImages}, used by {@code catalog}. The other purposes,
+ * download by signed link and {@code FileAccessPolicy} are not implemented. See
+ * {@code docs/architecture/backend-plan.md} (section 3.2) and {@code docs/api/}.
  */
 @ApplicationModule(displayName = "Files", allowedDependencies = {"identity", "shared"})
 package kz.optibuy.files;

@@ -283,7 +283,11 @@ class CatalogOffersApiTests extends CatalogApiTestSupport {
         get("/products/" + archived + "/offers").andExpect(status().isNotFound());
         get("/products/" + UUID.randomUUID() + "/offers").andExpect(status().isNotFound());
 
+        // D-32: the profile of the creator being published does not show the product; only an operator's decision does
         jdbc.update("update supplier set published_at = now() where id = ?", creator);
+        get("/products/" + unreviewed + "/offers").andExpect(status().isNotFound());
+
+        jdbc.update("update product set review_status = 'VERIFIED' where id = ?", unreviewed);
         get("/products/" + unreviewed + "/offers").andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
     }
 
@@ -291,7 +295,7 @@ class CatalogOffersApiTests extends CatalogApiTestSupport {
     void anOfferOfAProductHiddenFromCafesIsHiddenToo() throws Exception {
         UUID creator = insertSupplier(false);
         UUID unreviewed = insertProduct(category, "Микрозелень " + token(), "KG", "UNREVIEWED", creator);
-        // the creator is not published, so the product is hidden, and so is the offer of another supplier bound to it
+        // an unreviewed product is hidden (D-32), and so is the offer of another supplier bound to it
         UUID offer = insertOffer(supplier, unreviewed, 1, "1", "KG", "500.00", "PACK", "PUBLISHED", null);
 
         get("/offers/" + offer).andExpect(status().isNotFound());

@@ -34,6 +34,8 @@ import type { QuantityUnit } from './format'
 
 export const PACK_KINDS: PackKind[] = ['CRATE', 'BOX', 'PACK', 'BAG', 'BOTTLE', 'CAN', 'JAR', 'BUNCH', 'BUNDLE', 'PIECE']
 export const MEASURE_UNITS: MeasureUnit[] = ['L', 'ML', 'KG', 'G', 'PCS', 'BUNCH', 'BUNDLE']
+/** Base units a new product can have (D-32): the unit the category counts in, not a pack unit. */
+export const PRODUCT_BASE_UNITS: MeasureUnit[] = ['KG', 'L', 'PCS', 'BUNCH', 'BUNDLE']
 /** Price bases the supplier can pick: «за упаковку» or per unit of measure. */
 export type PriceBasis = 'PACK' | MeasureUnit
 export const PRICE_BASES: PriceBasis[] = ['PACK', 'L', 'KG', 'PCS']
@@ -102,7 +104,6 @@ export const priceBasisProp = (per: string | null): 'total' | 'pack' | QuantityU
 
 export type OfferFormValues = {
   title: string
-  sku: string
   brand: string
   categoryId: string
   packKind: string
@@ -119,7 +120,6 @@ export type OfferFormValues = {
 
 export const blankOfferForm = (): OfferFormValues => ({
   title: '',
-  sku: '',
   brand: '',
   categoryId: NONE,
   packKind: 'CRATE',
@@ -134,7 +134,6 @@ export const blankOfferForm = (): OfferFormValues => ({
 
 export const offerToFormValues = (offer: SupplierOffer): OfferFormValues => ({
   title: offer.title,
-  sku: offer.sku ?? '',
   brand: offer.brand ?? '',
   categoryId: offer.categoryId ?? NONE,
   packKind: offer.pack.kind,
@@ -154,7 +153,6 @@ export const offerToFormValues = (offer: SupplierOffer): OfferFormValues => ({
  */
 export const offerFormToInput = (values: OfferFormValues): OfferInput => ({
   title: values.title.trim(),
-  sku: values.sku.trim() || null,
   brand: values.brand.trim() || null,
   categoryId: values.categoryId === NONE ? null : values.categoryId,
   pack: {
@@ -169,6 +167,18 @@ export const offerFormToInput = (values: OfferFormValues): OfferInput => ({
   },
   priceValidUntil: values.validUntil || null,
   availability: values.availability as Availability,
+})
+
+/** D-32: the offer waits for the operator's decision on its product; cafes do not see it yet. */
+export const isOfferOnModeration = (offer: Pick<SupplierOffer, 'productReviewStatus'>): boolean => offer.productReviewStatus === 'UNREVIEWED'
+
+/**
+ * Offer form → body of «Добавить предложение»: the product chosen in step 1 is fixed and gives the offer its
+ * title, category and brand when the supplier did not change them (D-32). `sku` is never sent.
+ */
+export const newOfferInput = (values: OfferFormValues, productId: string): OfferInput => ({
+  ...offerFormToInput(values),
+  productId,
 })
 
 /** Reasons the server may reject a publication with (docs/api/06-supplier.md), as i18n suffixes. */

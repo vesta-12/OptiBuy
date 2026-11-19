@@ -81,6 +81,8 @@ public final class RouteWorld {
     private UUID purchasableCart; // M-09 purchases
     private UUID purchase; // M-09 purchases
     private UUID subOrder; // M-09 purchases
+    private UUID productImage; // D-32 files
+    private UUID unreviewedProduct; // D-32 moderation
 
     public RouteWorld(RouteTransport transport) {
         this(transport, null);
@@ -627,6 +629,57 @@ public final class RouteWorld {
     }
 
     /** A world that cannot be set up must stop the check, not turn into a false result. */
+    // ------------------------------------------------------------------------------------------------- D-32 files and moderation
+
+    /** A real PNG of one pixel; what matters to the server is its first bytes. */
+    public static final byte[] PNG = java.util.Base64.getDecoder().decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+
+    /** D-32: the upload of a product picture, as a form. */
+    public ApiClient.FilePart productImageUpload() {
+        return new ApiClient.FilePart("file", "route-" + importToken + ".png", "image/png", PNG, Map.of("purpose", "PRODUCT_IMAGE"));
+    }
+
+    /** D-32: a product picture uploaded by the owner of this organization, once per world; its id. */
+    public UUID productImage() {
+        if (productImage == null) {
+            Answer created = require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/files",
+                    productImageUpload(), Csrf.VALID), 201);
+            productImage = UUID.fromString(JsonPath.read(created.body(), "$.id"));
+        }
+        return productImage;
+    }
+
+    /** D-32: a valid {@code SupplierProductInput}; the name holds the token of the world, so its list can be told from another's. */
+    public Map<String, Object> productBody() {
+        return Map.of("categoryId", offerCategory(), "name", Map.of("ru", "Route product " + importToken + " " + UUID.randomUUID()),
+                "baseUnit", "KG", "imageFileId", productImage());
+    }
+
+    /**
+     * D-32: a product that a supplier made and no operator has checked, by SQL: a new one every call. Its name holds the token of the
+     * world, so that the operator's list is known to hold the objects of this check.
+     */
+    public UUID newUnreviewedProduct() {
+        requireDatabase();
+        UUID category = UUID.randomUUID();
+        database.jdbc().update("insert into category (id, slug, name_ru, created_at, updated_at, version) "
+                + "values (?, ?, ?, now(), now(), 0)", category, "route-" + category, "Route category " + category);
+        UUID product = UUID.randomUUID();
+        database.jdbc().update("insert into product (id, category_id, name_ru, base_unit, review_status, created_by_supplier_id, "
+                + "created_at, updated_at, version) values (?, ?, ?, 'KG', 'UNREVIEWED', ?, now(), now(), 0)",
+                product, category, "Route unreviewed " + importToken + " " + product, catalogSupplier());
+        return product;
+    }
+
+    /** D-32: one unreviewed product for the routes that read the queue; made on first use. */
+    public UUID unreviewedProduct() {
+        if (unreviewedProduct == null) {
+            unreviewedProduct = newUnreviewedProduct();
+        }
+        return unreviewedProduct;
+    }
+
     private static Answer require(Answer answer, int status) {
         if (answer.status() != status) {
             throw new IllegalStateException("Could not set up the test data: expected " + status + ", got " + answer);

@@ -40,7 +40,7 @@ import kz.optibuy.catalog.service.PriceImports.PriceImportView;
  * the data is found and removed before a real pilot. Nothing a viewer sees says so (D-29): names, labels and texts are
  * neutral, and the flag is only in the database and in the API's {@code isDemo}.
  * <p>
- * What it makes: 6 categories with characteristics (ru/kk), the 8 districts of Almaty as delivery zones, 50 products, a
+ * What it makes: 19 categories (ru/kk; the first six with characteristics), the 8 districts of Almaty as delivery zones, 50 products, a
  * demo operator (a user that nobody can sign in as), 5 suppliers that nobody manages and their terms of delivery. The
  * offers are <em>not</em> inserted: each supplier's price list (a CSV in {@code resources/demo}) goes through the same
  * import as a real one ({@link PriceImports}): read, judged row by row, a price that is missing accepted as «цена по
@@ -94,7 +94,21 @@ public class DemoDataLoader implements ApplicationRunner {
             new DemoCategory("demo-oils", "Масла и соусы", "Майлар мен тұздықтар", "[]"),
             new DemoCategory("demo-drinks", "Напитки", "Сусындар", """
                     [{"key":"carbonated","name":{"ru":"Газированный","kk":"Газдалған"},"type":"BOOLEAN","unit":null,
-                      "options":null,"filterable":true,"matchRelevant":false}]"""));
+                      "options":null,"filterable":true,"matchRelevant":false}]"""),
+            // D-32: thirteen more, so that a supplier finds a category for most of what a café buys. The Kazakh names are a draft (D-28).
+            new DemoCategory("demo-cheese", "Сыры", "Ірімшіктер", "[]"),
+            new DemoCategory("demo-eggs", "Яйца", "Жұмыртқа", "[]"),
+            new DemoCategory("demo-seafood", "Рыба и морепродукты", "Балық және теңіз өнімдері", "[]"),
+            new DemoCategory("demo-deli", "Колбасы и деликатесы", "Шұжықтар мен деликатестер", "[]"),
+            new DemoCategory("demo-greens", "Зелень", "Жасыл көкөністер", "[]"),
+            new DemoCategory("demo-bakery", "Хлеб и выпечка", "Нан және наубайхана өнімдері", "[]"),
+            new DemoCategory("demo-confectionery", "Кондитерские изделия", "Кондитерлік өнімдер", "[]"),
+            new DemoCategory("demo-spices", "Специи и приправы", "Дәмдеуіштер мен татымдықтар", "[]"),
+            new DemoCategory("demo-canned", "Консервы", "Консервілер", "[]"),
+            new DemoCategory("demo-frozen", "Замороженные продукты", "Мұздатылған өнімдер", "[]"),
+            new DemoCategory("demo-coffee-tea", "Кофе и чай", "Кофе және шай", "[]"),
+            new DemoCategory("demo-packaging", "Упаковка и одноразовая посуда", "Қаптама және бір рет қолданылатын ыдыс", "[]"),
+            new DemoCategory("demo-household", "Хозтовары и химия", "Шаруашылық тауарлары және химия", "[]"));
 
     /**
      * One zone of a supplier: the kind of cost ({@code FIXED}, {@code FREE_FROM}, {@code BY_AGREEMENT}, {@code UNKNOWN}), the
@@ -295,9 +309,10 @@ public class DemoDataLoader implements ApplicationRunner {
                     "select exists(select 1 from supplier where is_demo and (id in (:ids) or name in (:names)))",
                     Map.of("ids", SUPPLIERS.stream().map(DemoSupplier::id).toList(),
                             "names", SUPPLIERS.stream().map(DemoSupplier::name).toList()), Boolean.class));
+            // every start: a base made before D-32 gets the new categories too (nothing is inserted twice: slug is unique)
+            Map<String, UUID> categories = insertCategories(Instant.now());
             if (!exists) {
                 Instant now = Instant.now();
-                Map<String, UUID> categories = insertCategories(now);
                 List<UUID> zones = insertZones(now);
                 insertProducts(categories, now);
                 for (DemoSupplier supplier : SUPPLIERS) {

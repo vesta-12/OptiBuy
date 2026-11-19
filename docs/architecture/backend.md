@@ -41,7 +41,8 @@ kz.optibuy
 │   ├─ service/               бизнес-логика, @Transactional, проверки доступа
 │   └─ persistence/           JPA-сущности и Spring Data-репозитории
 ├─ optimization/              пока только package-info.java; engine/ — будущий алгоритм
-└─ reference, files, supplier, delivery, catalog, relationships, procurement    пока только package-info.java
+├─ files/                     D-32: картинки товаров (ProductImages, FilePurpose; api, service, persistence, storage/BlobStore)
+└─ reference, supplier, delivery, catalog, relationships, procurement    пока только package-info.java
 ```
 
 Правила:
@@ -62,10 +63,10 @@ kz.optibuy
 | `staff` | служебные роли сотрудников платформы (оператор); журнал служебных действий — позже | `StaffAccess`, `StaffRole` | `shared` |
 | `reference` | категории, характеристики, зоны доставки, типы документов | чтение справочников | `staff`, `shared` |
 | `identity` | пользователи, сессии, организации, филиалы, участники, приглашения, служебный доступ | `OrganizationAccess`, `AuthenticatedUser`, `Permission`, роли | `reference`, `staff`, `shared` |
-| `files` | метаданные файлов, S3, загрузка и скачивание | `FileAccessPolicy` и ссылки на файлы | `identity`, `shared` |
+| `files` | метаданные файлов, хранилище байтов `BlobStore` (`optibuy.files.store=s3\|db`: MinIO или таблица `stored_file_blob`), загрузка и скачивание; первая функция — картинки товаров (`D-32`, `V009`) | `ProductImages`, `FilePurpose` (`FileAccessPolicy` для остальных назначений — позже) | `identity`, `shared` |
 | `supplier` | профили поставщиков, контакты, верификация, заявки на профиль | справочник поставщиков | `identity`, `reference`, `files`, `staff`, `shared` |
 | `delivery` | условия доставки и минимальный заказ | условия поставщика по зоне | `identity`, `supplier`, `reference`, `shared` |
-| `catalog` | товары, предложения, сопоставление, импорт, документы поставщика | чтение товаров и предложений, `SupplierRelationLookup` | `identity`, `supplier`, `delivery`, `reference`, `files`, `staff`, `shared` |
+| `catalog` | товары, предложения, сопоставление, импорт, документы поставщика; модерация товаров оператором (`verify`, `merge`), сгенерированный `sku` у товара поставщика; видимость для кафе по `D-32`: только `VERIFIED`-товары и их предложения, `UNREVIEWED` для кафе — `404` (заменяет правило `D-07`, по которому товар опубликованного поставщика был виден) | чтение товаров и предложений, `SupplierRelationLookup` | `identity`, `supplier`, `delivery`, `reference`, `files`, `staff`, `shared` |
 | `relationships` | «Мои поставщики», личные контакты, условия кафе | `PurchaseFacts`, данные о поставщиках кафе | `identity`, `supplier`, `catalog`, `delivery`, `reference`, `shared` |
 | `optimization` | решатель, его неизменяемые входные и выходные записи | эти записи (с `B2-01`) и одна точка входа (с `B2-02`) | `shared` |
 | `procurement` | потребность, запуск расчётов, закупки, подзаказы, запросы, отметки, отчёты | идентификаторы закупок и подзаказов | все, кроме `files` |
@@ -73,6 +74,8 @@ kz.optibuy
 `ModularityTests` сравнивает код с этой картой, `ModuleMapTests` закрепляет сами объявления и проверяет, что в них нет циклов. Большинство модулей пока пусты, поэтому фактических зависимостей мало: `identity` и `shared` не зависят ни от кого, кроме разрешённого.
 
 **Модуль `staff` (`D-26`, `M-01`):** служебные роли, `StaffAccess` (`roleOf`, `requireOperator`: не сотрудник — `404`, как отсутствующий объект) и `StaffRole`; зависит только от `shared`, от него зависят `reference`, `identity`, `catalog`, `supplier`. Связи с `identity` нет: сотрудник — это `user_id` без внешнего ключа. Оператора назначают SQL (`D-27`, `backend/README.md`). Журнал служебных действий — позже.
+
+**Файлы и модерация товаров (`D-32`, миграция `V009__files_and_product_moderation.sql`).** `files`: `POST /api/organizations/{organizationId}/files` (`multipart`, только назначение `PRODUCT_IMAGE`, тип по первым байтам, до 2 МБ) и `GET /api/files/{fileId}/content`; байты за `BlobStore` (`S3BlobStore` или `DbBlobStore`). Настройки `optibuy.files.store` (`db` по умолчанию) и `optibuy.files.s3.{endpoint,region,access-key,secret-key,bucket,path-style}`; env `OPTIBUY_FILES_STORE`, `OPTIBUY_FILES_S3_*` (ключи — только из окружения). `catalog` обращается к файлам через `ProductImages.requireOwnReadyImage` (чужой, не готовый или не картинка — одинаковый `400`). Поставщик ищет товар (`GET …/supplier/products/search`) или создаёт новый (`POST …/supplier/products`, фото обязательно, `sku` генерирует сервер), новый товар `UNREVIEWED`; оператор проверяет (`verify`) или объединяет (`merge`, предложения переходят к целевому товару). Демобаза: 19 категорий.
 
 **Сохранённые расчёты** лежат в таблице `calculation` модуля `procurement` (`V007`, временно по `D-27`): `procurement` запускает расчёт и хранит его результат снимком, `optimization` остаётся без БД (`A-3`).
 
@@ -270,7 +273,7 @@ throw ApiException.rateLimited(Duration.ofSeconds(30));   // заголовок 
 ```
 
 * Строка в фабрике — для разработчика и лога, клиенту она не уходит. Клиент получает текст из бандлов по коду или по ключу из `withMessage`.
-* `of` принимает статусы 4xx и 5xx, кроме 500, и код в `UPPER_SNAKE`. Непредвиденный сбой не оборачивают: он сам станет общим `500 INTERNAL_ERROR` с подробностями в логе. Другие 5xx через `ApiException` пишутся в лог. Код модуля объявляет сам модуль; `ErrorCodes` хранит только общие.
+* `of` принимает статусы 4xx и 5xx, кроме 500, и код в `UPPER_SNAKE`. Непредвиденный сбой не оборачивают: он сам станет общим `500 INTERNAL_ERROR` с подробностями в логе. Другие 5xx через `ApiException` пишутся в лог. Код модуля объявляет сам модуль; `ErrorCodes` хранит только общие. `ARCHIVED_REFERENCE` (409) теперь выбрасывается с полем `entity` (`ReferenceEntity`): архивная категория, зона, товар (в том числе при `merge`), профиль.
 * `withProperty` добавляет поле, описанное в контракте кода. Значение — строка, `int` или `long`, логическое, UUID, enum (уходит его имя) или коллекция из них. Дробных чисел нет: деньги в API — строки. Строка уходит как есть, поэтому она должна быть безопасна для клиента, как и сообщение. Стандартные поля (`type`, `title`, `status`, `detail`, `instance`, `code`, `errors`) заменить нельзя.
 * `null` не принимается. Если значение необязательное, сначала проверить его и не вызывать `withProperty`, иначе вместо бизнес-ошибки получится 500.
 * `withHeader` работает по разрешающему списку, сейчас в нём только `Retry-After` с целым числом. Причина: многие заголовки меняют больше, чем кажется. Например, при `Pragma` или `Expires` Spring Security не ставит `no-store`.
@@ -401,6 +404,8 @@ RouteEntry.organization(PATCH, ORGANIZATION + "/branches/{branchId}", Permission
 **403 или 404.** `403` только участнику этой организации без права: объект есть, но ему нельзя. Всем остальным `404`, как у несуществующего объекта: существование чужого не раскрывается. `400` и отказ CSRF проверкой доступа не считаются.
 
 **Чего матрица не видит, и это на авторе маршрута.** Она проверяет только то, что есть в запросе записи. **Если в теле или параметрах есть id другого объекта (`branchId`, `offerId`), нужен отдельный тест:** участник своей организации подставляет id объекта чужой и получает `404`. То, что изменение сделало именно заявленное, — тоже тест модуля.
+
+**Маршруты `D-32`** (шесть): `GET …/supplier/products/search` (`SUPPLIER_DATA_READ`) и `POST …/supplier/products` (`CATALOG_MANAGE`, `201`) — `organization`; `POST …/files` (`CATALOG_MANAGE`, `201`, `multipart` через `ApiClient.FilePart`) — `organization`; `GET /api/files/{fileId}/content` — `authenticated` + `.sharedObject("fileId")` (картинки товаров не секретны, id случайный, владельца у объекта для проверки IDOR нет); `GET /api/admin/products`, `POST …/{id}/verify`, `POST …/{id}/merge` — `staff`. Миры запросов — `RouteWorld` (`productBody()`, `productImageUpload()`, `productImage()`, `newUnreviewedProduct()`).
 
 **Служебные маршруты (`staff`, `M-04`).** Запись `RouteEntry.staff(...)` проходит проверку оператора: оператор получает успех (положительный контроль), без сессии — `401`, любой пользователь без служебной роли, в том числе `OWNER` организации, — `404`, несуществующий объект и профиль поставщика с собственной организацией (`managed: true`) — одинаковый `404` (`RouteWorld`: `operator()`, `staffSupplier()`, `managedSupplier()`). Данные для запроса создаёт мир проверки через API (`priceImport()` загружает прайс). Маршрут с `Idempotency-Key` помечается `.idempotent()`: матрица шлёт новый ключ с каждым запросом. Загрузка файла — `multipart`: тело запроса `ApiClient.FilePart` (оба транспорта умеют его слать).
 

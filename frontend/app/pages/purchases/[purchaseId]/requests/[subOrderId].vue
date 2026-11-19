@@ -501,9 +501,9 @@ const termsChanges = (event: SubOrderEvent): TermsChangeRow[] => {
 
 /* ---------------------------------------------------------------- misc */
 
-const doRevise = (): void => {
+const doRevise = async (): Promise<void> => {
   if (purchase.value) {
-    void revise(purchase.value.id)
+    await revise(purchase.value.id)
   }
 }
 

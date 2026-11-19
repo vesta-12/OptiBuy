@@ -73,6 +73,7 @@ const ADMIN_PRIMARY: NavSeed[] = [
   { to: '/admin/verifications', labelKey: 'shell.nav.adminVerifications', icon: 'shield', demo: true },
   { to: '/admin/documents', labelKey: 'shell.nav.adminDocuments', icon: 'file', demo: true },
   { to: '/admin/matching', labelKey: 'shell.nav.adminMatching', icon: 'compare', demo: true },
+  { to: '/admin/moderation', labelKey: 'admin.moderation.nav', icon: 'shield' },
   { to: '/admin/imports', labelKey: 'shell.nav.imports', icon: 'upload' },
 ]
 const ADMIN_SECONDARY: NavSeed[] = [

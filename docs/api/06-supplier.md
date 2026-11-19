@@ -72,7 +72,7 @@ type VerificationRequest = {
 
 ## Товары, созданные поставщиком
 Если нужного товара в каталоге нет, поставщик создаёт его сам (`U-05`, решение команды; ответ 15 от 2026-11-06). Оператор заранее товар не заводит.
-- Новый товар имеет `reviewStatus: 'UNREVIEWED'` («не проверен оператором», см. [03](03-catalog.md)). Кафе видят его только после публикации профиля поставщика (`publishedAt` не `null`, то же правило, что у его предложений; `D-07`). Пока профиль не опубликован, товар видят только сам поставщик и операторы. Создавать товары можно и неверифицированному поставщику: они нужны, чтобы загрузить первый прайс; отдельного кода ошибки для этого нет. `UNREVIEWED` остаётся до проверки оператором.
+- Новый товар имеет `reviewStatus: 'UNREVIEWED'` («не проверен оператором», см. [03](03-catalog.md)). **D-32:** кафе не видят его вообще, пока модератор не проверит (`verify`) или не объединит (`merge`) товар; до этого товар видят только сам поставщик и операторы. Создавать товары можно и неверифицированному поставщику: они нужны, чтобы загрузить первый прайс; отдельного кода ошибки для этого нет. `UNREVIEWED` остаётся до проверки оператором.
 - Другие поставщики не могут привязывать к нему предложения, пока оператор его не проверит. Оператор проверяет, правит или объединяет товар с существующим (см. [08](08-admin.md)).
 - Права на общие справочники это не даёт: категория выбирается из существующих, единицы — из `MeasureUnit`.
 
@@ -84,11 +84,15 @@ type SupplierProductInput = {
   attributes?: { key: string; value: string }[]   // по AttributeDef категории
   baseUnit: MeasureUnit
   description?: LocalizedText | null
+  imageFileId: Uuid                        // D-32: обязательно; файл назначения PRODUCT_IMAGE этой организации, см. [07](07-files.md)
 }
+/** D-32: найденный товар каталога для выбора при добавлении предложения. */
+type ProductPick = { id: Uuid; name: string; brand: string | null; categoryId: Uuid; baseUnit: MeasureUnit; imageUrl: string | null; reviewStatus: ProductReviewStatus }
 ```
 | Метод и путь | Тело → ответ | Право | Статус | Функция |
 |---|---|---|---|---|
-| `POST …/supplier/products` | `SupplierProductInput` → `201 ProductDetail` (`reviewStatus: 'UNREVIEWED'`, `offers.count = 0`; кафе его не видят, пока профиль не опубликован) | `CATALOG_MANAGE` | план | F-SUP-04, F-OPS-01 |
+| `GET …/supplier/products/search` | `q` (от 2 символов), `categoryId`, `size` (≤ 20) → `ProductPick[]`; проверенные товары и непроверенные товары этого поставщика, архивные — нет | `SUPPLIER_DATA_READ` | изменение (D-32) | F-SUP-04 |
+| `POST …/supplier/products` | `SupplierProductInput` → `201 ProductDetail` (`reviewStatus: 'UNREVIEWED'`, `offers.count = 0`; кафе его не видят до проверки оператором, D-32) | `CATALOG_MANAGE` | план | F-SUP-04, F-OPS-01 |
 
 Ошибки: `400 VALIDATION_FAILED` (нет `categoryId`, `name.ru` или `baseUnit`, неизвестный ключ характеристики, единица не подходит категории); `404 NOT_FOUND` — категории нет. Проверка дублей на создании не блокирует: сходство находит оператор при проверке (предложение).
 
@@ -100,11 +104,12 @@ type SupplierOffer = Omit<Offer, 'supplier' | 'zoneCoverage' | 'visibility' | 'i
   sku: string | null
   categoryId: Uuid | null
   matchReview: 'AUTO' | 'PENDING_REVIEW' | 'CONFIRMED'   // сопоставление проверяет команда данных / оператор
+  productReviewStatus: ProductReviewStatus | null        // D-32: UNREVIEWED — товар на модерации, кафе предложение не видят
   missingDocuments: string[]               // типы документов, обязательные для категории (D-08)
   version: number
 }
 type OfferInput = {
-  title: string; sku?: string | null; brand?: string | null; categoryId?: Uuid | null
+  title: string; brand?: string | null; categoryId?: Uuid | null   // D-32: sku не передаётся, его генерирует сервер
   productId?: Uuid | null                  // предложенное поставщиком сопоставление; статус совпадения выставляет система
   attributes?: { key: string; value: string }[]
   pack: PackSpec
@@ -125,6 +130,8 @@ type OfferInput = {
 
 Правила:
 - `OfferInput.productId` может указывать на товар `UNREVIEWED` только если его создал этот же поставщик. Иначе `409 PRODUCT_NOT_REVIEWED` (при `POST` и `PATCH` предложения, при `PATCH` строки импорта). Такие товары не предлагаются кандидатами сопоставления в импорте.
+- **D-32, добавление предложения:** поставщик сначала ищет товар (`GET …/supplier/products/search`) и создаёт предложение с его `productId`. Если товара нет — создаёт новый (`POST …/supplier/products`, фото обязательно), получает `UNREVIEWED`-товар и создаёт предложение с его `productId`. Такое предложение можно опубликовать, но кафе его не видят, пока модератор не проверит или не объединит товар ([08](08-admin.md)); в списке поставщика у него отметка «На модерации» (`SupplierOffer.productReviewStatus = 'UNREVIEWED'`).
+- **D-32, артикул:** `sku` генерирует сервер при создании и больше не меняет: транслит названия, затем бренд (до 12 символов; не повторяется, если уже есть в названии), затем фасовка — например `SMETANA-20-FERMA-ALATAU-400G-X12`, без бренда `SMETANA-20-400G-X12`; объём из названия, совпадающий с фасовкой, не дублируется; только `A–Z`, `0–9` и `-`, до 40 символов; при совпадении у этого поставщика добавляется `-2`, `-3`… Переданный клиентом `sku` игнорируется. У старых предложений артикул остаётся прежним.
 - Изменение цены, фасовки или наличия обновляет `priceUpdatedAt` или `availabilityUpdatedAt`. Правка названия или описания — нет.
 - `confirm-actuality` — явное «данные актуальны на сегодня»: обновляет даты без изменения значений (`S-03`).
 - Публикация отклоняется с кодами:

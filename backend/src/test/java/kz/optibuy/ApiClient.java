@@ -144,16 +144,21 @@ public final class ApiClient {
         return found;
     }
 
-    /** A file sent as {@code multipart/form-data} (M-04): the body of a call in place of JSON. */
-    public record FilePart(String name, String filename, String contentType, byte[] content) {
+    /**
+     * A file sent as {@code multipart/form-data} (M-04): the body of a call in place of JSON. {@code fields} are the other
+     * parts of the form, plain text (D-32: {@code purpose}).
+     */
+    public record FilePart(String name, String filename, String contentType, byte[] content, Map<String, String> fields) {
+
+        public FilePart(String name, String filename, String contentType, byte[] content) {
+            this(name, filename, contentType, content, Map.of());
+        }
     }
 
     private ResultActions send(HttpMethod method, String uri, Object body, CsrfMode csrfMode, String explicitToken)
             throws Exception {
         org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder<?> request = body instanceof FilePart part
-                ? MockMvcRequestBuilders.multipart(method, uri)
-                        .file(new org.springframework.mock.web.MockMultipartFile(part.name(), part.filename(), part.contentType(), part.content()))
-                        .accept(MediaType.APPLICATION_JSON)
+                ? multipart(method, uri, part).accept(MediaType.APPLICATION_JSON)
                 : MockMvcRequestBuilders.request(method, uri).accept(MediaType.APPLICATION_JSON);
         if (body != null && !(body instanceof FilePart)) {
             request.contentType(MediaType.APPLICATION_JSON)
@@ -165,6 +170,15 @@ public final class ApiClient {
             request.header(CSRF_HEADER, explicitToken);
         }
         return perform(request);
+    }
+
+    private static org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder multipart(HttpMethod method,
+            String uri, FilePart part) {
+        org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder builder = MockMvcRequestBuilders
+                .multipart(method, uri)
+                .file(new org.springframework.mock.web.MockMultipartFile(part.name(), part.filename(), part.contentType(), part.content()));
+        part.fields().forEach(builder::param);
+        return builder;
     }
 
     /** A POST with a body of another media type (to test 415) and the normal CSRF header. */

@@ -360,7 +360,8 @@ class RouteChecksEffectivenessTests extends IntegrationTestSupport {
 
     @Test
     void aStaffRouteThatNothingServesIsCaught() {
-        caught(RouteEntry.staff(GET, "/api/admin/products", 200, w -> RouteRequest.of("/api/admin/products")),
+        // D-32 built /api/admin/products; the operator's categories are not built yet
+        caught(RouteEntry.staff(GET, "/api/admin/categories", 200, w -> RouteRequest.of("/api/admin/categories")),
                 "positive control, operator: expected 200, got 404");
     }
 

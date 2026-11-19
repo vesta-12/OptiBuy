@@ -17,6 +17,7 @@
 	<properties>
 		<java.version>25</java.version>
 		<spring-modulith.version>2.1.1</spring-modulith.version>
+		<aws-sdk.version>2.59.4</aws-sdk.version>
 	</properties>
 
 	<dependencies>
@@ -62,6 +63,18 @@
 			<groupId>org.apache.poi</groupId>
 			<artifactId>poi-ooxml</artifactId>
 			<version>5.5.1</version>
+		</dependency>
+		<!-- D-32: the S3 store of the files module (MinIO locally, any S3 later). Blocking Apache client only. -->
+		<dependency>
+			<groupId>software.amazon.awssdk</groupId>
+			<artifactId>s3</artifactId>
+			<version>${aws-sdk.version}</version>
+			<exclusions>
+				<exclusion>
+					<groupId>software.amazon.awssdk</groupId>
+					<artifactId>netty-nio-client</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 		<!-- Only the annotations (@ApplicationModule). No event registry / observability needed yet. -->
 		<dependency>

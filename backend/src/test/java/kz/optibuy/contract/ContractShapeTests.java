@@ -27,6 +27,7 @@ import kz.optibuy.contract.ContractFixtures.Fixture;
 import kz.optibuy.routes.RouteEntry;
 import kz.optibuy.routes.RouteKey;
 import kz.optibuy.routes.RouteRegistry;
+import kz.optibuy.routes.RouteWorld;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -45,7 +46,9 @@ class ContractShapeTests extends IntegrationTestSupport {
     private static final String ORG = "/api/organizations/{organizationId}";
 
     /** Routes of the registry without a scenario, with the reason. Empty: every route is compared. */
-    static final Map<RouteKey, String> EXEMPT_ROUTES = Map.of();
+    static final Map<RouteKey, String> EXEMPT_ROUTES = Map.of(
+            new RouteKey(HttpMethod.GET, "/api/files/{fileId}/content"),
+            "D-32: the answer is the bytes of a picture with its own Content-Type, not JSON; FilesApiTests reads its headers and bytes");
 
     @FunctionalInterface
     interface Request {
@@ -760,6 +763,86 @@ class ContractShapeTests extends IntegrationTestSupport {
                             Map.of("offerIds", java.util.List.of(offer)));
                 }),
                 // M-04 import: an operator uploads a price list of an unmanaged supplier and reviews it
+                // D-32 supplier products
+                fixture("supplier/product-search", HttpMethod.GET, SUPPLIER_PRODUCTS + "/search", t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    String token = "shapesearch" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+                    t.insertVerifiedProduct(t.insertOfferCategory(), "Сметана " + token);
+                    return seed.owner().client().get(seed.url("products/search?q=" + token));
+                }),
+                fixture("supplier/product-search-empty", HttpMethod.GET, SUPPLIER_PRODUCTS + "/search", t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    return seed.owner().client().get(seed.url("products/search?q=nothingmatchesthis" + UUID.randomUUID().toString().replace("-", "")));
+                }),
+                fixture("supplier/product-create", HttpMethod.POST, SUPPLIER_PRODUCTS, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    return seed.owner().client().post(seed.url("products"), Map.of("categoryId", t.insertOfferCategory(),
+                            "name", Map.of("ru", "Микрозелень, смесь"), "baseUnit", "KG", "imageFileId", t.uploadImage(seed.owner(), seed.org())));
+                }),
+                fixture("supplier/product-create-invalid", HttpMethod.POST, SUPPLIER_PRODUCTS, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    return seed.owner().client().post(seed.url("products"), Map.of("categoryId", t.insertOfferCategory(),
+                            "name", Map.of("ru", ""), "baseUnit", "KG", "imageFileId", t.uploadImage(seed.owner(), seed.org())));
+                }),
+                // D-32 files: product pictures
+                fixture("files/upload-product-image", HttpMethod.POST, FILES, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    return seed.owner().client().send(HttpMethod.POST, "/api/organizations/" + seed.org() + "/files",
+                            t.imagePart("smetana.png", RouteWorld.PNG));
+                }),
+                fixture("files/error-unsupported-media-type", HttpMethod.POST, FILES, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    return seed.owner().client().send(HttpMethod.POST, "/api/organizations/" + seed.org() + "/files",
+                            t.imagePart("smetana.jpg", "not a picture".getBytes(StandardCharsets.UTF_8)));
+                }),
+                fixture("files/error-payload-too-large", HttpMethod.POST, FILES, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    return seed.owner().client().send(HttpMethod.POST, "/api/organizations/" + seed.org() + "/files",
+                            t.imagePart("big.png", Arrays.copyOf(RouteWorld.PNG, 2 * 1024 * 1024 + 1)));
+                }),
+                fixture("files/error-validation-upload", HttpMethod.POST, FILES, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    return seed.owner().client().send(HttpMethod.POST, "/api/organizations/" + seed.org() + "/files",
+                            new ApiClient.FilePart("file", "a.png", "image/png", RouteWorld.PNG, Map.of()));
+                }),
+                fixture("files/error-malformed-purpose", HttpMethod.POST, FILES, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    return seed.owner().client().send(HttpMethod.POST, "/api/organizations/" + seed.org() + "/files",
+                            new ApiClient.FilePart("file", "a.png", "image/png", RouteWorld.PNG, Map.of("purpose", "NOT_A_PURPOSE")));
+                }),
+                // D-32 moderation of products by an operator
+                fixture("admin/products-list-unreviewed", HttpMethod.GET, ADMIN_PRODUCTS, t -> {
+                    ModerationSeed seed = t.seedModeration();
+                    return seed.operator().client().get(ADMIN_PRODUCTS + "?reviewStatus=UNREVIEWED&sort=createdAt,asc&q=" + seed.token());
+                }),
+                fixture("admin/error-not-found-non-staff", HttpMethod.GET, ADMIN_PRODUCTS,
+                        t -> t.seedSupplier().owner().client().get(ADMIN_PRODUCTS)),
+                fixture("admin/product-verify", HttpMethod.POST, ADMIN_PRODUCTS + "/{id}/verify", t -> {
+                    ModerationSeed seed = t.seedModeration();
+                    return seed.operator().client().post(ADMIN_PRODUCTS + "/" + seed.source() + "/verify", null);
+                }),
+                fixture("admin/product-merge", HttpMethod.POST, ADMIN_PRODUCTS + "/{id}/merge", t -> {
+                    ModerationSeed seed = t.seedModeration();
+                    return seed.operator().client().post(ADMIN_PRODUCTS + "/" + seed.source() + "/merge",
+                            Map.of("intoProductId", seed.target(), "version", 0));
+                }),
+                fixture("admin/error-archived-reference-merge-repeat", HttpMethod.POST, ADMIN_PRODUCTS + "/{id}/merge", t -> {
+                    ModerationSeed seed = t.seedModeration();
+                    seed.operator().client().post(ADMIN_PRODUCTS + "/" + seed.source() + "/merge",
+                            Map.of("intoProductId", seed.target(), "version", 0));
+                    return seed.operator().client().post(ADMIN_PRODUCTS + "/" + seed.source() + "/merge",
+                            Map.of("intoProductId", seed.target(), "version", 0));
+                }),
+                fixture("admin/error-concurrent-modification-merge", HttpMethod.POST, ADMIN_PRODUCTS + "/{id}/merge", t -> {
+                    ModerationSeed seed = t.seedModeration();
+                    return seed.operator().client().post(ADMIN_PRODUCTS + "/" + seed.source() + "/merge",
+                            Map.of("intoProductId", seed.target(), "version", 5));
+                }),
+                fixture("admin/error-validation-failed-merge-self", HttpMethod.POST, ADMIN_PRODUCTS + "/{id}/merge", t -> {
+                    ModerationSeed seed = t.seedModeration();
+                    return seed.operator().client().post(ADMIN_PRODUCTS + "/" + seed.source() + "/merge",
+                            Map.of("intoProductId", seed.source(), "version", 0));
+                }),
                 fixture("admin/price-imports-list", HttpMethod.GET, ADMIN_IMPORTS, t -> {
                     ImportSeed seed = t.seedImport(false);
                     return seed.operator().client().get(seed.imports() + "?page=0&size=20&sort=createdAt,desc");
@@ -846,6 +929,9 @@ class ContractShapeTests extends IntegrationTestSupport {
 
     private static final String SUPPLIER_OFFERS = ORG.replace("organizationId", "supplierOrgId") + "/supplier/offers"; // M-03 offers
     private static final String SUPPLIER_OFFER = SUPPLIER_OFFERS + "/{offerId}"; // M-03 offers
+    private static final String SUPPLIER_PRODUCTS = ORG.replace("organizationId", "supplierOrgId") + "/supplier/products"; // D-32 products
+    private static final String FILES = ORG + "/files"; // D-32 files
+    private static final String ADMIN_PRODUCTS = "/api/admin/products"; // D-32 moderation
     private static final String ADMIN_IMPORTS = "/api/admin/suppliers/{supplierId}/price-imports"; // M-04 import
     private static final String ADMIN_IMPORT = ADMIN_IMPORTS + "/{importId}"; // M-04 import
 
@@ -931,6 +1017,47 @@ class ContractShapeTests extends IntegrationTestSupport {
 
     private long versionOf(TestUser operator, String imports, String id) throws Exception {
         return ((Number) com.jayway.jsonpath.JsonPath.read(body(operator.client().get(imports + "/" + id)), "$.version")).longValue();
+    }
+
+    /** D-32: a product picture upload as a form. */
+    private ApiClient.FilePart imagePart(String name, byte[] content) {
+        return new ApiClient.FilePart("file", name, "image/png", content, Map.of("purpose", "PRODUCT_IMAGE"));
+    }
+
+    /** D-32: a real upload of a product picture through the API; the id of the file. */
+    private String uploadImage(TestUser who, UUID organization) throws Exception {
+        return com.jayway.jsonpath.JsonPath.read(body(who.client().send(HttpMethod.POST, "/api/organizations/" + organization + "/files",
+                imagePart("p.png", RouteWorld.PNG))), "$.id");
+    }
+
+    private UUID insertVerifiedProduct(UUID category, String name) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("insert into product (id, category_id, name_ru, base_unit, created_at, updated_at, version) "
+                + "values (?, ?, ?, 'KG', now(), now(), 0)", id, category, name);
+        return id;
+    }
+
+    /**
+     * D-32: an operator; a supplier organization whose owner made a product (so it is UNREVIEWED with an origin) and an offer
+     * on it; and a verified product to merge it into. {@code token} is in the names, so a list can be narrowed to this seed.
+     */
+    private record ModerationSeed(TestUser operator, UUID source, UUID target, String token) {
+    }
+
+    private ModerationSeed seedModeration() throws Exception {
+        TestUser operator = registerAndLogin("shape-moderator");
+        jdbc.update("insert into staff_member (user_id, role, created_at) values (?, 'OPERATOR', now())", operator.id());
+        SupplierSeed seed = seedSupplier();
+        UUID category = insertOfferCategory();
+        String token = "shapemod" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        UUID source = UUID.fromString(com.jayway.jsonpath.JsonPath.read(body(seed.owner().client().post(seed.url("products"),
+                Map.of("categoryId", category, "name", Map.of("ru", "Молоко " + token), "baseUnit", "L",
+                        "imageFileId", uploadImage(seed.owner(), seed.org())))), "$.id"));
+        Map<String, Object> offer = new java.util.LinkedHashMap<>(offerBody(category, "Молоко " + token, true));
+        offer.put("productId", source);
+        seed.owner().client().post(seed.url("offers"), offer);
+        UUID target = insertVerifiedProduct(category, "Молоко 3,2 % " + token);
+        return new ModerationSeed(operator, source, target, token);
     }
 
     /** M-03 supplier: a supplier organization (the owner logged in) and four delivery zones to fill the terms with. */

@@ -9,7 +9,7 @@
  *   <OForm :form="form"> <OFormInput name="email" label="Почта" /> <OFormSubmit>Войти</OFormSubmit> </OForm>
  */
 import type { AnyFormApi } from '@tanstack/vue-form'
-import type { InjectionKey } from 'vue'
+import { shallowReactive, type InjectionKey, type Ref } from 'vue'
 import type { IconName } from './icons'
 import type { Problem } from './problem'
 import { tv } from './variants'
@@ -42,6 +42,31 @@ export const FORM_CONTEXT: InjectionKey<AnyFormApi> = Symbol('optibuy-form')
  * that typing in one field does not re-render the others. No provider → no-op.
  */
 export const FORM_RENDER_PROBE: InjectionKey<(fieldName: string) => void> = Symbol('optibuy-form-render-probe')
+
+/**
+ * Submit state shared with buttons. Inside an <OForm> a submit <OButton> injects `FORM_SUBMITTING`.
+ * A submit button OUTSIDE the <form> element (side-sheet footer) is linked with the native
+ * `form="<id>"` attribute; for it, <OForm> publishes its submitting flag in a registry keyed by the
+ * form element id. The registry is filled in `onMounted` only, so it is client-only and never shared
+ * between SSR requests.
+ */
+export const FORM_SUBMITTING: InjectionKey<Readonly<Ref<boolean>>> = Symbol('optibuy-form-submitting')
+
+const submittingByFormId = shallowReactive(new Map<string, Readonly<Ref<boolean>>>())
+
+export const registerFormSubmitting = (id: string, submitting: Readonly<Ref<boolean>>): void => {
+  submittingByFormId.set(id, submitting)
+}
+
+export const unregisterFormSubmitting = (id: string, submitting: Readonly<Ref<boolean>>): void => {
+  if (submittingByFormId.get(id) === submitting) {
+    submittingByFormId.delete(id)
+  }
+}
+
+/** Whether the form with this element id is submitting right now (false when unknown). */
+export const isFormSubmitting = (id: string | undefined): boolean =>
+  id ? (submittingByFormId.get(id)?.value ?? false) : false
 
 export const provideForm = (form: AnyFormApi) => provide(FORM_CONTEXT, form)
 

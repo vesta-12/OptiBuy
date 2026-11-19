@@ -1,0 +1,7 @@
+{
+  "endpoint": "GET …/supplier/products/search",
+  "status": 200,
+  "type": "ProductPick[]",
+  "description": "D-32: ничего не найдено — пустой массив; поставщик создаёт новый товар (POST …/supplier/products).",
+  "body": []
+}

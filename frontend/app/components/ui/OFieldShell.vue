@@ -58,13 +58,7 @@ const hasLiveRegion = computed(() => Boolean(props.label || props.hint || props.
       class="mb-1.5 block p-0 text-xs font-semibold text-ink"
     >
       {{ props.label }}
-      <template v-if="props.required">
-        <span
-          aria-hidden="true"
-          class="text-error"
-        > *</span>
-        <span class="sr-only"> ({{ $t('common.required') }})</span>
-      </template>
+      <ORequiredMark v-if="props.required" />
     </component>
     <slot
       :id="controlId"

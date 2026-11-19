@@ -119,7 +119,7 @@ public class SupplierOffers {
             MatchView match, PackSpec pack, Price price, UnitPriceView unitPrice, String priceStatus,
             Instant priceUpdatedAt, LocalDate priceValidUntil, Availability availability,
             Instant availabilityUpdatedAt, DataSource source, boolean isDemo, String status, String sku,
-            UUID categoryId, String matchReview, List<String> missingDocuments, long version) {
+            UUID categoryId, String matchReview, String productReviewStatus, List<String> missingDocuments, long version) {
     }
 
     public record AttributeView(String key, String name, String value, String display) {
@@ -200,8 +200,10 @@ public class SupplierOffers {
         }
 
         Offer offer = Offer.draft(own.id(), title, pack, price, input.availability(), now);
-        offer.describe(title, blankToNull(input.sku(), "sku", MAX_SKU), blankToNull(input.brand(), "brand", MAX_BRAND),
-                input.categoryId(), attributes, now);
+        // D-32: the article is made here from the title, the brand and the pack; what the client sent as "sku" is ignored
+        String brand = blankToNull(input.brand(), "brand", MAX_BRAND);
+        String sku = SkuGenerator.generate(title, brand, pack, candidate -> offers.existsBySupplierIdAndSku(own.id(), candidate));
+        offer.describe(title, sku, brand, input.categoryId(), attributes, now);
         if (input.productId() != null) {
             offer.matchTo(input.productId(), now);
         }
@@ -230,7 +232,8 @@ public class SupplierOffers {
         LocalDate today = today();
 
         String title = changes.title() == null ? offer.getTitle() : checkedTitle(changes.title());
-        String sku = changes.sku() == null ? offer.getSku() : changes.sku().map(v -> blankToNull(v, "sku", MAX_SKU)).orElse(null);
+        // D-32: the article is made once, at creation; a "sku" in the request is ignored
+        String sku = offer.getSku();
         String brand = changes.brand() == null ? offer.getBrand()
                 : changes.brand().map(v -> blankToNull(v, "brand", MAX_BRAND)).orElse(null);
         UUID categoryId = offer.getCategoryId();
@@ -515,17 +518,21 @@ public class SupplierOffers {
     private Views views(List<Offer> found, Locale language) {
         Set<UUID> categoryIds = new HashSet<>();
         found.stream().map(Offer::getCategoryId).filter(java.util.Objects::nonNull).forEach(categoryIds::add);
-        return new Views(categories.findAll(categoryIds), language, today());
+        Set<UUID> productIds = new HashSet<>();
+        found.stream().map(Offer::getProductId).filter(java.util.Objects::nonNull).forEach(productIds::add);
+        return new Views(categories.findAll(categoryIds), products.reviewStatuses(productIds), language, today());
     }
 
     private final class Views {
 
         private final Map<UUID, CategoryRef> categoryById;
+        private final Map<UUID, String> productStatus;
         private final Locale language;
         private final LocalDate today;
 
-        Views(Map<UUID, CategoryRef> categoryById, Locale language, LocalDate today) {
+        Views(Map<UUID, CategoryRef> categoryById, Map<UUID, String> productStatus, Locale language, LocalDate today) {
             this.categoryById = categoryById;
+            this.productStatus = productStatus;
             this.language = language;
             this.today = today;
         }
@@ -544,7 +551,8 @@ public class SupplierOffers {
                     attributes(offer, category), match, pack, price, unitPrice(offer, pack), offer.priceStatusOn(today),
                     offer.getPriceUpdatedAt(), offer.getPriceValidUntil(), offer.getAvailability(),
                     offer.getAvailabilityUpdatedAt(), source, offer.isDemo(), offer.getStatus(), offer.getSku(),
-                    offer.getCategoryId(), offer.getMatchReview(), List.of(), offer.getVersion());
+                    offer.getCategoryId(), offer.getMatchReview(),
+                    offer.getProductId() == null ? null : productStatus.get(offer.getProductId()), List.of(), offer.getVersion());
         }
 
         /** «Ящик 12 × 1 л»: the form of the pack, how many items, what is in each. Text for people only. */

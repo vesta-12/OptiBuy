@@ -53,8 +53,8 @@ import kz.optibuy.supplier.SupplierDirectory;
  * <p>
  * Every method starts with the access check. What a café sees is decided here and in the queries, not in the screen:
  * <ul>
- *   <li>products that are not archived and are {@code VERIFIED}, or {@code UNREVIEWED} with a creator whose profile is
- *       published; a hidden product is "not found", like a missing one;</li>
+ *   <li>products that are not archived and {@code VERIFIED} (D-32: one that a supplier made stays hidden, with its
+ *       offers, until an operator verifies or merges it); a hidden product is "not found", like a missing one;</li>
  *   <li>offers that are published, from a published supplier, and public or from this café's own private price list.
  *       Another café's private offer is never counted.</li>
  * </ul>
@@ -344,15 +344,20 @@ public class CatalogProducts {
         }
 
         private List<AttributeDefinition> definitions() {
-            if (category == null) {
-                return List.of();
-            }
-            return category.attributeDefs().stream().map(def -> new AttributeDefinition(def.key(), def.name().in(language),
-                    def.type(), def.unit(),
-                    def.type() == AttributeType.ENUM
-                            ? def.options().stream().map(o -> new OptionLabel(o.value(), o.label().in(language))).toList()
-                            : null,
-                    def.filterable(), def.matchRelevant())).toList();
+            return CatalogProducts.definitions(category, language);
         }
+    }
+
+    /** What the category says about its characteristics, in the language of the request; shared with the supplier's cabinet. */
+    static List<AttributeDefinition> definitions(CategoryRef category, Locale language) {
+        if (category == null) {
+            return List.of();
+        }
+        return category.attributeDefs().stream().map(def -> new AttributeDefinition(def.key(), def.name().in(language),
+                def.type(), def.unit(),
+                def.type() == AttributeType.ENUM
+                        ? def.options().stream().map(o -> new OptionLabel(o.value(), o.label().in(language))).toList()
+                        : null,
+                def.filterable(), def.matchRelevant())).toList();
     }
 }

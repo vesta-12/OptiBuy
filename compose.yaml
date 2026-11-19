@@ -1,5 +1,6 @@
 # Local stand: PostgreSQL + Spring Boot backend + Nuxt frontend + Mailpit (catches all e-mail, sends nothing out)
-# + MinIO (local S3 storage, D-30; product pictures of the prepared catalog, the browser loads them from MinIO directly).
+# + MinIO (local S3 storage, D-30; product pictures of the prepared catalog, the browser loads them from MinIO directly;
+#   D-32: bucket `uploads` for the files that suppliers upload, private, read only by the backend).
 #   cp .env.example .env && docker compose up --build -d
 # Ports are bound to 127.0.0.1; the backend management port (8081, actuator health)
 # is never published to the host.
@@ -56,11 +57,22 @@ services:
       # D-30 (profile demo only): where the browser loads the pictures of the prepared catalog from: the public bucket of MinIO below.
       # On a hosted stand without S3 (Render) it is /product-images (static files of the frontend), set in the service's Environment.
       DEMO_IMAGE_BASE_URL: ${DEMO_IMAGE_BASE_URL:-http://localhost:${MINIO_PORT:-9000}/product-images}
+      # D-32: uploaded files (product pictures made by suppliers) go to the private bucket `uploads` of the MinIO below, which
+      # the backend reads and writes with the MinIO root account (local stand only). The browser never talks to MinIO for them:
+      # it loads /api/files/{id}/content from the backend. OPTIBUY_FILES_STORE=db keeps them in PostgreSQL instead.
+      OPTIBUY_FILES_STORE: ${OPTIBUY_FILES_STORE:-s3}
+      OPTIBUY_FILES_S3_ENDPOINT: http://minio:9000
+      OPTIBUY_FILES_S3_BUCKET: uploads
+      OPTIBUY_FILES_S3_ACCESS_KEY: ${MINIO_ROOT_USER}
+      OPTIBUY_FILES_S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy
       mailpit:
         condition: service_started
+      # the bucket `uploads` exists once this one-shot has run
+      minio-init:
+        condition: service_completed_successfully
     networks:
       - stand
     ports:
@@ -93,7 +105,8 @@ services:
       timeout: 5s
       retries: 20
 
-  # One-shot: bucket `product-images`, public read (anonymous download), and a mirror of frontend/public/product-images into it.
+  # One-shot: bucket `product-images`, public read (anonymous download), and a mirror of frontend/public/product-images into it;
+  # bucket `uploads` (D-32, files uploaded through the backend), private: no anonymous access, only the backend's account reads it.
   # Idempotent: a second run changes nothing but files that differ.
   minio-init:
     image: minio/mc:RELEASE.2025-08-13T08-35-41Z
@@ -114,6 +127,8 @@ services:
         mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" &&
         mc mb --ignore-existing local/product-images &&
         mc anonymous set download local/product-images &&
+        mc mb --ignore-existing local/uploads &&
+        mc anonymous set none local/uploads &&
         mc mirror --overwrite --remove --exclude "*.md" /images local/product-images
 
   mailpit:

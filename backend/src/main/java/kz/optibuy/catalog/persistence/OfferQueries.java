@@ -35,8 +35,9 @@ import kz.optibuy.shared.money.Money;
  * <p>
  * One rule decides what a café sees ({@link Scope}): the offer is published, its supplier's profile is published,
  * it is public or from the private price list of this very café (T-05), and the product it is bound to (if any) is
- * itself visible to cafés (not archived; verified, or made by a published supplier, D-07). An offer that is not
- * visible is "not found", like a missing one.
+ * itself visible to cafés: not archived and {@code VERIFIED}. A product that a supplier made stays hidden, with its
+ * offers, until an operator verifies or merges it (D-32, replaces D-07 for products). An offer that is not visible is
+ * "not found", like a missing one.
  */
 @Repository
 public class OfferQueries {
@@ -46,7 +47,7 @@ public class OfferQueries {
             and o.supplier_id in (:published)
             and (o.visibility = 'PUBLIC' or o.private_for_organization_id = :organizationId)
             and (o.product_id is null or exists (select 1 from product pv where pv.id = o.product_id and not pv.archived
-                 and (pv.review_status = 'VERIFIED' or pv.created_by_supplier_id in (:published))))""";
+                 and pv.review_status = 'VERIFIED'))""";
 
     private static final String SELECT = """
             select o.*, p.base_unit as product_base_unit, p.category_id as product_category_id,

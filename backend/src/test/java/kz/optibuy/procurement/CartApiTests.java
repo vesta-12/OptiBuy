@@ -509,12 +509,13 @@ class CartApiTests extends IntegrationTestSupport {
     void aHiddenOrMissingProductIsNotFound() throws Exception {
         UUID stranger = insertSupplier(false);
         UUID hidden = insertProduct("Скрытый " + UUID.randomUUID(), null, "L", "UNREVIEWED", stranger);
-        UUID visibleOfPublished = insertProduct("Видимый " + UUID.randomUUID(), null, "L", "UNREVIEWED", publishedSupplier);
+        UUID visibleOfPublished = insertProduct("Скрытый, профиль опубликован " + UUID.randomUUID(), null, "L", "UNREVIEWED", publishedSupplier);
         UUID cart = createCart(Map.of());
 
         addItem(cart, catalogItem(hidden, "1", "L")).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NOT_FOUND"));
         addItem(cart, catalogItem(UUID.randomUUID(), "1", "L")).andExpect(status().isNotFound());
-        addItem(cart, catalogItem(visibleOfPublished, "1", "L")).andExpect(status().isCreated());
+        // D-32: an unreviewed product is hidden even when the profile of its creator is published
+        addItem(cart, catalogItem(visibleOfPublished, "1", "L")).andExpect(status().isNotFound());
 
         addItem(cart, m("kind", "CUSTOM", "name", "Свободная", "quantity", m("value", "1", "unit", "L"))).andExpect(status().isCreated());
         UUID custom = UUID.fromString(((List<String>) JsonPath.read(body(owner.client().get(cartUrl(cart))), "$.items[?(@.kind=='CUSTOM')].id")).getFirst());

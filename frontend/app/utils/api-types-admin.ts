@@ -1,0 +1,42 @@
+/**
+ * Types of the operator product moderation (docs/api/08-admin.md, «Товары», D-32).
+ * Only what the moderation screen reads is typed.
+ */
+import type { MeasureUnit, ProductReviewStatus } from './api-types-catalog'
+import type { LocalizedText, UserRef } from './api-types-supplier'
+import type { Uuid } from './api-types'
+
+/** Who created the product; the service API only, a cafe never sees the origin. */
+export type ProductOrigin = { kind: 'OPERATOR' } | { kind: 'SUPPLIER', supplierOrganizationId: Uuid }
+
+export type AdminProduct = {
+  id: Uuid
+  name: LocalizedText
+  categoryId: Uuid
+  brand: string | null
+  baseUnit: MeasureUnit
+  imageUrl: string | null
+  isDemo: boolean
+  reviewStatus: ProductReviewStatus
+  origin: ProductOrigin
+  reviewedAt: string | null
+  reviewedBy: UserRef | null
+  mergedIntoProductId: Uuid | null
+  offersCount: number
+  createdAt: string
+  updatedAt: string
+  version: number
+}
+
+export type ProductMergeResult = { source: AdminProduct, target: AdminProduct, movedOffers: number }
+
+export type AdminProductsQuery = {
+  q?: string
+  categoryId?: string
+  reviewStatus?: ProductReviewStatus
+  originKind?: 'OPERATOR' | 'SUPPLIER'
+  archived?: boolean
+  page?: number
+  size?: number
+  sort?: 'name' | 'createdAt' | 'updatedAt' | 'offersCount'
+}

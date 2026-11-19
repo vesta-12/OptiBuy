@@ -67,8 +67,10 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
 
     @Test
     void theBaseIsMadeOnceWithTheExpectedContents() {
-        assertThat(count("select count(*) from category where slug like 'demo-%'")).isEqualTo(6);
-        assertThat(count("select count(*) from category where slug like 'demo-%' and name_kk is not null")).isEqualTo(6);
+        // six with the first demo base, thirteen more with D-32
+        assertThat(count("select count(*) from category where slug like 'demo-%'")).isEqualTo(19);
+        assertThat(count("select count(*) from category where slug like 'demo-%' and name_kk is not null")).isEqualTo(19);
+        assertThat(count("select count(*) from category where slug like 'demo-%' and attribute_defs = '[]'::jsonb")).isEqualTo(17);
         assertThat(count("select count(*) from category where slug = 'demo-dairy' and attribute_defs <> '[]'::jsonb")).isEqualTo(1);
         assertThat(count("select count(*) from delivery_zone where city = 'ALMATY' and name_ru like '%район' and archived = false"))
                 .isGreaterThanOrEqualTo(8);
@@ -87,6 +89,26 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
         String hash = jdbc.queryForObject("select password_hash from user_account where email = ?", String.class,
                 DemoDataLoader.OPERATOR_EMAIL);
         assertThat(hash).startsWith("{bcrypt}$2a$10$").hasSize(8 + 60);
+    }
+
+    @Test
+    void aBaseMadeBeforeD32GetsTheNewCategoriesOnTheNextStartAndNothingTwice() {
+        String thirteen = "('demo-cheese', 'demo-eggs', 'demo-seafood', 'demo-deli', 'demo-greens', 'demo-bakery', 'demo-confectionery', "
+                + "'demo-spices', 'demo-canned', 'demo-frozen', 'demo-coffee-tea', 'demo-packaging', 'demo-household')";
+        List<java.util.UUID> six = jdbc.queryForList("select id from category where slug in ('demo-dairy', 'demo-produce', 'demo-grocery', "
+                + "'demo-meat', 'demo-oils', 'demo-drinks') order by slug", java.util.UUID.class);
+        jdbc.update("delete from category where slug in " + thirteen);
+        assertThat(count("select count(*) from category where slug like 'demo-%'")).isEqualTo(6);
+
+        loader.load();
+        assertThat(count("select count(*) from category where slug in " + thirteen)).isEqualTo(13);
+        assertThat(count("select count(*) from category where slug like 'demo-%'")).isEqualTo(19);
+        assertThat(count("select count(*) from supplier where is_demo")).isEqualTo(5);
+
+        loader.load();
+        assertThat(count("select count(*) from category where slug like 'demo-%'")).isEqualTo(19);
+        assertThat(jdbc.queryForList("select id from category where slug in ('demo-dairy', 'demo-produce', 'demo-grocery', "
+                + "'demo-meat', 'demo-oils', 'demo-drinks') order by slug", java.util.UUID.class)).isEqualTo(six);
     }
 
     @Test

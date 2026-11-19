@@ -227,7 +227,7 @@ class CatalogProductsApiTests extends IntegrationTestSupport {
     }
 
     @Test
-    void anUnreviewedProductIsVisibleOnlyWhenItsCreatorIsPublished() throws Exception {
+    void anUnreviewedProductIsHiddenUntilAnOperatorVerifiesItWhateverItsCreatorIs() throws Exception {
         UUID creator = insertSupplier(false);
         UUID unreviewed = insertProduct(category, "Микрозелень " + token(), null, null, null, "KG", "[]", "UNREVIEWED", creator);
         UUID verified = insertProduct(category, "Салат " + token(), null, null, null, "KG", "[]", "VERIFIED", null);
@@ -237,9 +237,14 @@ class CatalogProductsApiTests extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.items[0].reviewStatus").value("VERIFIED"));
         get(unreviewed, "").andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NOT_FOUND"));
 
+        // D-32: a published profile of the creator is not enough any more
         jdbc.update("update supplier set published_at = now() where id = ?", creator);
+        list("?categoryId=" + category).andExpect(jsonPath("$.items", hasSize(1)));
+        get(unreviewed, "").andExpect(status().isNotFound());
+
+        jdbc.update("update product set review_status = 'VERIFIED' where id = ?", unreviewed);
         list("?categoryId=" + category).andExpect(jsonPath("$.items", hasSize(2)));
-        get(unreviewed, "").andExpect(status().isOk()).andExpect(jsonPath("$.reviewStatus").value("UNREVIEWED"));
+        get(unreviewed, "").andExpect(status().isOk()).andExpect(jsonPath("$.reviewStatus").value("VERIFIED"));
     }
 
     @Test

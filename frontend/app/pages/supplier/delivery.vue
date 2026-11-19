@@ -37,6 +37,8 @@ const editable = computed(() => can('DELIVERY_MANAGE'))
 const terms = computed(() => state.terms.value)
 const loading = computed(() => state.pending.value && terms.value === null)
 const failed = computed(() => state.error.value !== null)
+
+useTour('supplier-delivery', { ready: () => !loading.value && !failed.value && terms.value !== null && editable.value })
 const everFilled = computed(() => terms.value?.updatedAt != null)
 const updatedAt = computed(() => terms.value?.updatedAt ?? null)
 
@@ -272,7 +274,10 @@ const unknownText = computed(() => t('supplierCabinet.delivery.preview.notSpecif
           :form="form"
           class="min-w-0 gap-6"
         >
-          <section aria-labelledby="delivery-zones">
+          <section
+            aria-labelledby="delivery-zones"
+            data-tour="delivery-zones"
+          >
             <h2
               id="delivery-zones"
               class="mb-1 font-display text-base font-semibold text-ink"
@@ -452,7 +457,10 @@ const unknownText = computed(() => t('supplierCabinet.delivery.preview.notSpecif
           </section>
 
           <div class="flex flex-col items-start gap-2">
-            <OFormSubmit class="max-md:hidden">
+            <OFormSubmit
+              class="max-md:hidden"
+              data-tour="delivery-save"
+            >
               {{ $t('supplierCabinet.delivery.save') }}
             </OFormSubmit>
             <p class="text-xs text-muted">
@@ -498,6 +506,7 @@ const unknownText = computed(() => t('supplierCabinet.delivery.preview.notSpecif
         type="submit"
         form="delivery-form"
         block
+        data-tour="delivery-save"
       >
         {{ $t('supplierCabinet.delivery.save') }}
       </OButton>

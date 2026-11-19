@@ -52,6 +52,7 @@ const items = computed<MenuItem[]>(() => [
     <template #trigger>
       <button
         type="button"
+        data-tour="branch"
         class="flex min-h-11 max-w-full min-w-0 items-center gap-2.5 rounded-control border border-line bg-surface px-3 py-1.5 text-start transition-colors duration-short hover:bg-canvas"
         :aria-label="t('shell.branch.current', { name: current.name })"
       >

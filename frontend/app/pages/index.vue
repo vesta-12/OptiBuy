@@ -30,6 +30,7 @@ const demoEnabled = Boolean(useRuntimeConfig().public.devPages)
 const categoryStore = useCategories()
 
 useHead({ title: () => t('home.meta.title') })
+useTour('cafe-home', { ready: () => viewState.value !== 'loading' && viewState.value !== 'error' })
 
 const canEdit = computed(() => can('PURCHASES_EDIT'))
 const isFirstVisit = computed(() => viewState.value === 'empty')
@@ -331,6 +332,7 @@ const retry = () => navigateTo({ path: route.path, query: {} })
               to="/catalog"
               variant="pear"
               size="lg"
+              data-tour="start-purchase"
               icon-right="arrow"
             >
               {{ canEdit ? $t('home.banner.cta') : $t('home.banner.ctaBrowse') }}

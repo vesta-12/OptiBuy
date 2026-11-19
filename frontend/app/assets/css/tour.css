@@ -1,0 +1,153 @@
+/*
+ * First-run tour (driver.js popover). Only tokens from tokens.css / main.css @theme: both themes switch with them.
+ * driver.css sets `all: unset` on the popover, so every rule here is anchored on `.driver-popover.o-tour`.
+ */
+.driver-popover.o-tour {
+  display: block;
+  box-sizing: border-box;
+  min-width: 260px;
+  max-width: 340px;
+  padding: 1.25rem 1.25rem 1rem;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-component);
+  box-shadow: var(--lift);
+}
+
+@media (max-width: 480px) {
+  .driver-popover.o-tour {
+    min-width: 0;
+    max-width: calc(100vw - 32px);
+  }
+}
+
+.driver-popover.o-tour .driver-popover-title {
+  padding-inline-end: 2rem;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.driver-popover.o-tour .driver-popover-description {
+  margin-top: 0.4rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.driver-popover.o-tour .driver-popover-close-btn {
+  top: 0.75rem;
+  right: 0.75rem;
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font-size: 1.125rem;
+  line-height: 1;
+}
+
+.driver-popover.o-tour .driver-popover-close-btn:hover {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.driver-popover.o-tour .driver-popover-footer {
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  margin-top: 1rem;
+}
+
+.driver-popover.o-tour .driver-popover-progress-text {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.driver-popover.o-tour .driver-popover-navigation-btns {
+  gap: 0.5rem;
+}
+
+.driver-popover.o-tour .driver-popover-navigation-btns button + button {
+  margin-left: 0;
+}
+
+/* capsule controls, 44px touch target */
+.driver-popover.o-tour .driver-popover-footer-btn {
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  transition: background-color var(--duration-short), border-color var(--duration-short);
+}
+
+.driver-popover.o-tour .driver-popover-footer-btn:hover {
+  background: var(--bg);
+}
+
+/* primary: lagoon with its own ink token (never white on pear) */
+.driver-popover.o-tour .driver-popover-next-btn,
+.driver-popover.o-tour .driver-popover-done-btn {
+  border-color: transparent;
+  background: var(--action);
+  color: var(--on-action);
+}
+
+.driver-popover.o-tour .driver-popover-next-btn:hover,
+.driver-popover.o-tour .driver-popover-done-btn:hover {
+  background: var(--hover);
+}
+
+/* «Пропустить все подсказки»: quiet text button on its own row */
+.driver-popover.o-tour .o-tour-skip {
+  all: unset;
+  box-sizing: border-box;
+  flex-basis: 100%;
+  min-height: 2.75rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.driver-popover.o-tour .o-tour-skip:hover {
+  color: var(--ink);
+}
+
+.driver-popover.o-tour button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* arrow follows the card surface */
+.driver-popover.o-tour .driver-popover-arrow {
+  border-width: 6px;
+}
+
+.driver-popover.o-tour .driver-popover-arrow-side-top { border-top-color: var(--surface); }
+.driver-popover.o-tour .driver-popover-arrow-side-bottom { border-bottom-color: var(--surface); }
+.driver-popover.o-tour .driver-popover-arrow-side-left { border-left-color: var(--surface); }
+.driver-popover.o-tour .driver-popover-arrow-side-right { border-right-color: var(--surface); }
+
+@media (prefers-reduced-motion: reduce) {
+  .driver-popover.o-tour,
+  .driver-popover.o-tour * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

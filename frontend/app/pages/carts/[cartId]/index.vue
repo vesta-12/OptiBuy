@@ -46,6 +46,8 @@ const calculation = useCalculation(cartId)
 const canEdit = computed(() => session.can('PURCHASES_EDIT') && cart.value?.status !== 'CHECKED_OUT')
 const checkedOut = computed(() => cart.value?.status === 'CHECKED_OUT')
 const stale = computed(() => cart.value?.status === 'RECALCULATION_REQUIRED')
+useTour('cart', { ready: () => cart.value !== null && state.value === 'ready' })
+
 const calculated = computed(() => cart.value?.status === 'CALCULATED')
 const items = computed(() => cart.value?.items ?? [])
 const openItems = computed(() => items.value.filter(item => item.coverage === 'OPEN' || item.kind === 'CUSTOM'))
@@ -343,6 +345,7 @@ const zoneMissing = computed(() => cart.value?.branch !== null && cart.value?.br
           <OButton
             v-if="canCalculateButton"
             icon-right="arrow"
+            data-tour="calculate"
             :disabled="!calculateReady || calculation.running.value"
             :aria-describedby="showMissing ? 'cart-missing' : undefined"
             @click="calculate"
@@ -558,6 +561,7 @@ const zoneMissing = computed(() => cart.value?.branch !== null && cart.value?.br
         <!-- positions -->
         <section
           class="flex min-w-0 flex-col gap-4"
+          data-tour="need-items"
           aria-labelledby="cart-items-title"
         >
           <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
@@ -648,6 +652,7 @@ const zoneMissing = computed(() => cart.value?.branch !== null && cart.value?.br
         >
           <OCard
             as="section"
+            data-tour="need-conditions"
             aria-labelledby="cart-constraints-title"
           >
             <template #header>
@@ -713,6 +718,7 @@ const zoneMissing = computed(() => cart.value?.branch !== null && cart.value?.br
       <OButton
         block
         icon-right="arrow"
+        data-tour="calculate"
         :disabled="!calculateReady || calculation.running.value"
         :aria-describedby="showMissing ? 'cart-missing' : undefined"
         @click="calculate"

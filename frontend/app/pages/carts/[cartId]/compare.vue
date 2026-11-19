@@ -194,6 +194,8 @@ const goToConstraints = () => router.push({ path: `/carts/${cartId}`, hash: '#ca
 
 const confirmOpen = ref(false)
 const checkoutError = ref<string | null>(null)
+useTour('compare', { ready: () => !loading.value && !failed.value && !notFound.value && variants.value.length > 0 })
+
 const prepareLabel = computed(() => (selected.value ? t('cart.compare.prepare.button') : t('cart.compare.prepare.choose')))
 const canChoose = computed(() => canEdit.value && !stale.value && outcome.value !== 'NO_FEASIBLE_OPTION')
 
@@ -608,6 +610,7 @@ const steps = computed(() => [
             <li
               v-for="(variant, index) in variants"
               :key="variant.id"
+              :data-tour="index === 0 ? 'variants' : undefined"
               class="flex min-w-0 flex-col gap-2"
             >
               <OVariantCard
@@ -644,6 +647,7 @@ const steps = computed(() => [
           as="section"
           variant="mint"
           class="max-md:hidden"
+          data-tour="choose-variant"
           aria-labelledby="compare-next-title"
         >
           <h2
@@ -679,6 +683,7 @@ const steps = computed(() => [
     <OMobileAction v-if="calculation && canChoose">
       <OButton
         block
+        data-tour="choose-variant"
         :disabled="!selected"
         icon-right="arrow"
         @click="openConfirm"

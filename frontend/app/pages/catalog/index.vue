@@ -150,6 +150,8 @@ const state = computed<'loading' | 'error' | 'empty' | 'ready'>(() => {
   return items.value.length === 0 ? 'empty' : 'ready'
 })
 
+useTour('catalog', { ready: () => state.value === 'ready' })
+
 const priceFromOf = (product: ProductSummary) => {
   const from = product.offers.priceFrom
   return from ? { money: from.amount, basis: priceBasis(from.per), unit: unitText(from.per) } : null
@@ -171,6 +173,7 @@ const openAdd = (product: ProductSummary): void => {
       <OCard
         as="section"
         padding="sm"
+        data-tour="catalog-search"
         :aria-label="$t('catalogPages.catalog.filters.label')"
       >
         <div class="flex flex-col gap-3 @3xl:flex-row @3xl:items-center">
@@ -388,8 +391,9 @@ const openAdd = (product: ProductSummary): void => {
         </h2>
         <ul class="grid grid-cols-1 gap-4 @3xl:grid-cols-2 @6xl:grid-cols-3">
           <li
-            v-for="product in items"
+            v-for="(product, index) in items"
             :key="product.id"
+            :data-tour="index === 0 ? 'catalog-card' : undefined"
             class="min-w-0"
           >
             <OProductCard

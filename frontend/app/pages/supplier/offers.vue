@@ -93,6 +93,8 @@ const totalElements = computed(() => offersState.page.value?.totalElements ?? 0)
 const loading = computed(() => offersState.pending.value && offersState.page.value === null)
 const failed = computed(() => offersState.error.value !== null)
 
+useTour('supplier-offers', { ready: () => !loading.value && !failed.value && offers.value.length > 0 })
+
 const statusOptions = computed(() => STATUS_FILTERS.map(value => ({ value, label: t(`supplierCabinet.offers.statusFilter.${value}`) })))
 const categoryOptions = computed(() => [
   { value: 'all', label: t('supplierCabinet.offers.allCategories') },
@@ -492,6 +494,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
         <!-- поиск и фильтры -->
         <section
           :aria-label="$t('supplierCabinet.offers.filters.label')"
+          data-tour="offers-filters"
           class="flex min-w-0 flex-col gap-3"
         >
           <div class="grid grid-cols-1 gap-3 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
@@ -573,6 +576,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
         <!-- выбор и групповые действия -->
         <div
           v-if="canEdit && offers.length > 0"
+          data-tour="offers-actions"
           class="flex flex-wrap items-center gap-x-4 gap-y-2"
         >
           <OCheckbox
@@ -629,7 +633,10 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
 
         <template v-else>
           <!-- таблица (широкий экран) -->
-          <div class="hidden @3xl:block">
+          <div
+            class="hidden @3xl:block"
+            data-tour="offers-list"
+          >
             <OTable
               :columns="columns"
               :rows="views"
@@ -735,7 +742,10 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
           </div>
 
           <!-- карточки (телефон) -->
-          <ul class="flex flex-col gap-3 @3xl:hidden">
+          <ul
+            class="flex flex-col gap-3 @3xl:hidden"
+            data-tour="offers-list"
+          >
             <li
               v-for="row in views"
               :key="row.id"

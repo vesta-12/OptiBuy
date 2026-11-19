@@ -42,6 +42,8 @@ const retry = async () => {
   await Promise.all([profileState.refresh(), counts.refresh(), terms.refresh()])
 }
 
+useTour('supplier-home', { ready: () => !loading.value && !failed.value })
+
 const isEmpty = computed(() => counts.data.value !== null && counts.data.value.total === 0)
 const gaps = computed(() => (terms.data.value ? deliveryGaps(terms.data.value) : null))
 
@@ -208,6 +210,7 @@ const facts = computed(() => [
       <div class="grid grid-cols-1 gap-6 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <section
           aria-labelledby="overview-missing"
+          data-tour="supplier-checklist"
           class="min-w-0"
         >
           <OCard>

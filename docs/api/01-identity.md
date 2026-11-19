@@ -49,7 +49,14 @@ type Me = {
   signInMethods: SignInMethod[]
   staffRole: StaffRole | null
   memberships: Membership[]
+  tour: TourState                // D-31: подсказки для новых пользователей
   version: number
+}
+
+/** D-31. Ключи страниц тура — строки `[a-z][a-z-]{0,39}`; сервер их не толкует. */
+type TourState = {
+  active: boolean                // false — тур выключен («Пропустить все подсказки») или пользователь зарегистрирован до D-31
+  seen: string[]                 // страницы, тур которых пользователь уже прошёл или закрыл
 }
 
 type SignInResult =
@@ -140,6 +147,7 @@ type SignInResult =
 | Метод и путь | Тело → ответ | Статус | Функция |
 |---|---|---|---|
 | `GET /api/auth/me` | → `Me` | изменение (новые поля) | F-AUTH-10 |
+| `PUT /api/auth/me/tour` | `TourState` → `TourState`; последняя запись побеждает, без `version` | изменение (D-31) | F-AUTH-10 |
 | `PATCH /api/auth/me` | `{displayName?, locale?, version}` → `Me` | план | F-AUTH-10 |
 | `POST /api/auth/me/password` | `{currentPassword: string \| null, newPassword}` → `204`; остальные сессии завершаются | план | F-AUTH-10 |
 | `POST /api/auth/me/email` | `{newEmail, currentPassword?}` → `202`; письмо на новый адрес, смена — через `email/verify` | план | F-AUTH-10 |
@@ -150,6 +158,10 @@ type SignInResult =
 | `DELETE /api/auth/sessions/{id}` | → `204` | план | F-AUTH-11 |
 | `POST /api/auth/sessions/revoke-others` | → `204` | план | F-AUTH-11 |
 | `DELETE /api/auth/me` | `{confirmation: 'DELETE'}` → `204`; `409 SOLE_OWNER`, если пользователь — единственный владелец организации с другими участниками | план | F-AUTH-13 |
+
+**Подсказки (D-31):** состояние тура хранится на сервере, по одной записи на пользователя, и не зависит от браузера и устройства.
+- Новый пользователь (любой способ регистрации) получает `{active: true, seen: []}`; у пользователей, зарегистрированных раньше, записи нет — `GET /api/auth/me` отдаёт `{active: false, seen: []}`.
+- `PUT /api/auth/me/tour` заменяет состояние целиком. `seen` — не больше 50 уникальных ключей по шаблону выше, иначе `400 VALIDATION_FAILED`. Повторы в `seen` сервер схлопывает. Нужны вход и CSRF, как у остальных изменений; меняет только собственное состояние.
 
 ## Организации
 ```ts

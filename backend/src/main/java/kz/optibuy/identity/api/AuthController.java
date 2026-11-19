@@ -21,6 +21,7 @@ import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.DeferredCsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -30,6 +31,7 @@ import kz.optibuy.identity.AuthenticatedUser;
 import kz.optibuy.identity.persistence.UserAccount;
 import kz.optibuy.identity.service.AccountService;
 import kz.optibuy.identity.service.OrganizationService;
+import kz.optibuy.identity.service.TourService;
 import kz.optibuy.shared.api.ApiException;
 import kz.optibuy.shared.ratelimit.ClientAddress;
 import kz.optibuy.shared.ratelimit.RateLimiter;
@@ -56,6 +58,7 @@ class AuthController {
     private final AccountService accounts;
     private final OrganizationService organizations;
     private final StaffAccess staffAccess;
+    private final TourService tours;
     private final AuthenticationManager authenticationManager;
     private final SessionAuthenticationStrategy sessionAuthenticationStrategy;
     private final SecurityContextRepository securityContextRepository;
@@ -68,11 +71,12 @@ class AuthController {
             SecurityContextHolder.getContextHolderStrategy();
 
     AuthController(AccountService accounts, OrganizationService organizations,
-            StaffAccess staffAccess, AuthenticationManager authenticationManager, SessionAuthenticationStrategy sessionAuthenticationStrategy,
+            StaffAccess staffAccess, TourService tours, AuthenticationManager authenticationManager, SessionAuthenticationStrategy sessionAuthenticationStrategy,
             SecurityContextRepository securityContextRepository, RateLimiter rateLimiter, ClientAddress clientAddress) {
         this.accounts = accounts;
         this.organizations = organizations;
         this.staffAccess = staffAccess;
+        this.tours = tours;
         this.authenticationManager = authenticationManager;
         this.sessionAuthenticationStrategy = sessionAuthenticationStrategy;
         this.securityContextRepository = securityContextRepository;
@@ -127,6 +131,12 @@ class AuthController {
     @GetMapping("/me")
     MeResponse me(@AuthenticationPrincipal AuthenticatedUser user) {
         return MeResponse.of(user, organizations.allForUser(user.id()),
-                staffAccess.roleOf(user.id()).orElse(null));
+                staffAccess.roleOf(user.id()).orElse(null), TourStateDto.from(tours.of(user.id())));
+    }
+
+    /** D-31: replaces the onboarding tour state of the current user; the last write wins. */
+    @PutMapping("/me/tour")
+    TourStateDto replaceTour(@AuthenticationPrincipal AuthenticatedUser user, @Valid @RequestBody TourStateDto body) {
+        return TourStateDto.from(tours.replace(user.id(), body.active(), body.seen()));
     }
 }

@@ -16,6 +16,12 @@
       "PASSWORD"
     ],
     "staffRole": null,
+    "tour": {
+      "active": true,
+      "seen": [
+        "catalog"
+      ]
+    },
     "memberships": [
       {
         "membershipId": "0192f0a0-7c3e-7a10-8b11-0000000000b1",

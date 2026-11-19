@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -88,6 +89,12 @@ class ContractShapeTests extends IntegrationTestSupport {
                     t.createOrganization(user, "Cafe", "CAFE"); // so the memberships[] elements are compared too
                     return user.client().get("/api/auth/me");
                 }),
+                fixture("identity/auth-me-tour-update", HttpMethod.PUT, "/api/auth/me/tour",
+                        t -> t.registerAndLogin("shape-tour").client().send(HttpMethod.PUT, "/api/auth/me/tour",
+                                Map.of("active", true, "seen", List.of("catalog", "cart")))),
+                fixture("identity/auth-me-tour-invalid", HttpMethod.PUT, "/api/auth/me/tour",
+                        t -> t.registerAndLogin("shape-tour-bad").client().send(HttpMethod.PUT, "/api/auth/me/tour",
+                                Map.of("active", true, "seen", List.of("Bad Key")))),
                 fixture("identity/auth-login", HttpMethod.POST, "/api/auth/login", t -> {
                     TestUser user = t.registerAndLogin("shape-login");
                     t.createOrganization(user, "Cafe", "CAFE"); // so the memberships[] elements are compared too

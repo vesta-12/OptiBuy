@@ -1,15 +1,11 @@
-// @vitest-environment happy-dom
-import { beforeEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   markSeen,
-  parseTourState,
-  readTourState,
   restart,
+  saveTourState,
   shouldShow,
   skipAll,
   startFresh,
-  tourStorageKey,
-  writeTourState,
 } from '~/utils/tour-state'
 
 describe('tour state', () => {
@@ -43,60 +39,30 @@ describe('tour state', () => {
     expect(skipAll(null)).toEqual({ active: false, seen: [] })
     expect(shouldShow(skipAll(startFresh()), 'cart')).toBe(false)
   })
-
-  it('builds a per-user storage key', () => {
-    expect(tourStorageKey('u-1')).toBe('optibuy-tour:v1:u-1')
-  })
 })
 
-describe('parseTourState', () => {
-  it('treats absent and invalid values as absent', () => {
-    expect(parseTourState(null)).toBeNull()
-    expect(parseTourState('')).toBeNull()
-    expect(parseTourState('{not json')).toBeNull()
-    expect(parseTourState('42')).toBeNull()
-    expect(parseTourState('null')).toBeNull()
-    expect(parseTourState('{"active":"yes","seen":[]}')).toBeNull()
-    expect(parseTourState('{"active":true,"seen":[1]}')).toBeNull()
-    expect(parseTourState('{"active":true}')).toBeNull()
-  })
-
-  it('reads a valid state', () => {
-    expect(parseTourState('{"active":true,"seen":["catalog"]}')).toEqual({ active: true, seen: ['catalog'] })
-  })
-})
-
-describe('tour state storage', () => {
-  beforeEach(() => localStorage.clear())
-
-  it('round-trips through localStorage', () => {
-    expect(readTourState('u-1')).toBeNull()
-    writeTourState('u-1', { active: true, seen: ['cart'] })
-    expect(readTourState('u-1')).toEqual({ active: true, seen: ['cart'] })
-    expect(readTourState('u-2')).toBeNull()
-  })
-
-  it('ignores corrupt storage content', () => {
-    localStorage.setItem(tourStorageKey('u-1'), '{oops')
-    expect(readTourState('u-1')).toBeNull()
-  })
-
-  it('never throws when storage is blocked', () => {
-    const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
-    Object.defineProperty(globalThis, 'localStorage', {
-      configurable: true,
-      get: () => {
-        throw new Error('blocked')
+describe('saveTourState', () => {
+  it('applies the state at once and sends the whole state to the server', async () => {
+    const calls: string[] = []
+    const next = { active: true, seen: ['cart'] }
+    await saveTourState(next, {
+      apply: () => calls.push('apply'),
+      put: async (state) => {
+        calls.push(`put:${JSON.stringify(state)}`)
       },
     })
-    try {
-      expect(readTourState('u-1')).toBeNull()
-      expect(() => writeTourState('u-1', startFresh())).not.toThrow()
-    }
-    finally {
-      if (original) {
-        Object.defineProperty(globalThis, 'localStorage', original)
-      }
-    }
+    expect(calls).toEqual(['apply', 'put:{"active":true,"seen":["cart"]}'])
+  })
+
+  it('keeps the local value and does not throw when the request fails', async () => {
+    let local = startFresh()
+    const next = markSeen(local, 'catalog')
+    await expect(saveTourState(next, {
+      apply: (state) => {
+        local = state
+      },
+      put: () => Promise.reject(new Error('offline')),
+    })).resolves.toBeUndefined()
+    expect(local).toEqual({ active: true, seen: ['catalog'] })
   })
 })

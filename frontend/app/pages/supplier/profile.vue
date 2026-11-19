@@ -39,6 +39,8 @@ const profile = computed<SupplierProfile | null>(() => state.profile.value)
 const loading = computed(() => state.pending.value && profile.value === null)
 const failed = computed(() => state.error.value !== null)
 
+useTour('supplier-profile', { ready: () => !loading.value && !failed.value && profile.value !== null && editable.value })
+
 /* ------------------------------------------------------------------ contact rules per kind */
 
 type ContactRule = { type: 'tel' | 'email' | 'url' | 'text', inputmode: 'tel' | 'email' | 'url' | 'text', placeholder: string }
@@ -302,7 +304,10 @@ const showPreviewNote = () => {
             </OFormField>
           </OCard>
 
-          <OCard as="section">
+          <OCard
+            as="section"
+            data-tour="profile-contacts"
+          >
             <h2 class="font-display text-base font-semibold text-ink">
               {{ $t('supplierCabinet.profile.sections.contacts') }}
             </h2>

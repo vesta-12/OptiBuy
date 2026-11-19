@@ -31,6 +31,7 @@ const currentPath = computed(() => props.activePath ?? route.path)
   <aside class="flex w-58 shrink-0 flex-col border-r border-line bg-surface px-4 pt-7 pb-5">
     <OLogo class="mb-8 ms-3 h-8" />
     <nav
+      data-tour="nav"
       :aria-label="$t('overlays.navPrimary')"
       class="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto"
     >

@@ -30,6 +30,8 @@ const offerItems = computed(() => offers.data.value?.items ?? [])
 const canEdit = computed(() => can('PURCHASES_EDIT'))
 const notFound = computed(() => product.error.value?.status === 404)
 
+useTour('product', { ready: () => Boolean(detail.value) && !offers.pending.value && offerItems.value.length > 0 })
+
 useHead({ title: () => detail.value?.name ?? t('catalogPages.product.meta.title') })
 
 const sortOptions = computed<SelectOption[]>(() => [
@@ -220,6 +222,7 @@ const offersError = computed(() => offers.error.value)
               >
                 <OButton
                   icon-left="plus"
+                  data-tour="add-to-need"
                   @click="openAdd"
                 >
                   {{ $t('catalogPages.product.need.add') }}
@@ -294,8 +297,9 @@ const offersError = computed(() => offers.error.value)
             </OAlert>
             <ul class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               <li
-                v-for="offer in offerItems"
+                v-for="(offer, index) in offerItems"
                 :key="offer.id"
+                :data-tour="index === 0 ? 'product-offers' : undefined"
               >
                 <OCatalogOffer
                   :offer="offer"

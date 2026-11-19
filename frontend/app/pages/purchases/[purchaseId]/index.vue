@@ -28,6 +28,8 @@ const canEdit = computed(() => session.can('PURCHASES_EDIT'))
 const purchaseId = computed(() => String(route.params.purchaseId))
 const { data: purchase, error, pending, refresh } = usePurchase(() => purchaseId.value)
 
+useTour('purchase', { ready: () => Boolean(purchase.value) && (purchase.value?.subOrders.length ?? 0) > 0 })
+
 const apiError = computed(() => (error.value ? toApiError(error.value) : null))
 // A purchase of another cafe looks exactly like a missing one (404).
 const notFound = computed(() => apiError.value?.status === 404 || apiError.value?.status === 403)
@@ -301,6 +303,7 @@ const doRevise = (): void => {
           <!-- requests -->
           <section
             class="flex flex-col gap-4"
+            data-tour="requests"
             aria-labelledby="purchase-requests-title"
           >
             <div>

@@ -22,6 +22,7 @@ const branchStore = useBranches()
 const { handle } = useErrorHandling()
 const carts = useCarts()
 const mobileActions = useState('o-mobile-action-count', () => 0)
+const tourControl = useTourControl()
 
 // Screens that still run on demo data are listed on the test stand only (D-27).
 const demoScreens = session.demoEnabled
@@ -94,6 +95,13 @@ const accountItems = computed<MenuItem[]>(() => [
             router.push(homePathFor(roleDefinition(role).kind))
           },
         })),
+      ]
+    : []),
+  // First-run hints exist for the cafe and supplier cabinets only.
+  ...(props.kind !== 'STAFF' && realSession.me.value
+    ? [
+        { type: 'separator', id: 'sep-tour' } as MenuItem,
+        { id: 'tour-restart', label: t('tour.menu.restart'), icon: 'info', onSelect: () => tourControl.restart() } as MenuItem,
       ]
     : []),
   { type: 'separator', id: 'sep-out' },

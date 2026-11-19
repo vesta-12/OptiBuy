@@ -2,7 +2,7 @@ import tailwindcss from '@tailwindcss/vite'
 
 const I18N_AREAS = [
   'base', 'ui', 'shell', 'auth', 'account', 'org', 'home', 'catalog-pages',
-  'cart', 'purchases', 'my-suppliers', 'reports', 'supplier', 'admin',
+  'cart', 'purchases', 'my-suppliers', 'reports', 'supplier', 'admin', 'tour',
 ]
 
 export default defineNuxtConfig({

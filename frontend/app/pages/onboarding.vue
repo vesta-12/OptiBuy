@@ -3,6 +3,7 @@ import { useForm, useSelector } from '@tanstack/vue-form'
 import { z } from 'zod'
 import type { Organization, OrganizationType } from '~/utils/api-types'
 import { createAttemptKey, homePathFor, isOrganizationType } from '~/utils/session'
+import { startFresh, writeTourState } from '~/utils/tour-state'
 
 /**
  * F-ORG-01, F-ORG-03 · C-01, S-01, D-07, D-13. First run after registration on the real API:
@@ -75,6 +76,10 @@ const orgForm = useForm({
       onboardingType.value = null
       await session.refresh()
       session.selectOrganization(organization.id)
+      // A newly registered user gets the first-run tour (hints on each important page).
+      if (session.me.value) {
+        writeTourState(session.me.value.id, startFresh())
+      }
       chosenType.value = organization.type
       if (organization.type === 'SUPPLIER') {
         await navigateTo(homePathFor('SUPPLIER'), { replace: true })

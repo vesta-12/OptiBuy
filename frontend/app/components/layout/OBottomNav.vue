@@ -24,6 +24,7 @@ const currentPath = computed(() => props.activePath ?? route.path)
 
 <template>
   <nav
+    data-tour="nav"
     :aria-label="$t('overlays.navMobile')"
     class="bg-surface pt-2 pb-[env(safe-area-inset-bottom)]"
   >

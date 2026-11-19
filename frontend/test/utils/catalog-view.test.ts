@@ -5,75 +5,10 @@ import {
   formatPack,
   isConstraintSet,
   needsClarification,
-  planPacks,
   pluralForm,
 } from '~/utils/catalog-view'
 
 const normalizeSpaces = (value: string) => value.replace(/\s/g, ' ')
-
-describe('planPacks', () => {
-  it('T-06: 20 л with 12 × 1 л needs 2 packs, buys 24 л, overbuys 4 л', () => {
-    expect(planPacks({ value: 20, unit: 'l' }, { count: 12, size: 1, unit: 'l' })).toEqual({
-      status: 'ok',
-      unit: 'l',
-      packVolume: 12,
-      packs: 2,
-      purchased: 24,
-      overbuy: 4,
-    })
-  })
-
-  it('T-06: 20 л with 6 × 1 л needs 4 packs, buys 24 л, overbuys 4 л', () => {
-    expect(planPacks({ value: 20, unit: 'l' }, { count: 6, size: 1, unit: 'l' })).toMatchObject({
-      status: 'ok',
-      packs: 4,
-      purchased: 24,
-      overbuy: 4,
-    })
-  })
-
-  it('has no overbuy when the need is a whole number of packs', () => {
-    expect(planPacks({ value: 24, unit: 'l' }, { count: 12, size: 1, unit: 'l' })).toMatchObject({
-      packs: 2,
-      purchased: 24,
-      overbuy: 0,
-    })
-  })
-
-  it('buys one pack for a small need', () => {
-    expect(planPacks({ value: 1, unit: 'kg' }, { count: 1, size: 5, unit: 'kg' })).toMatchObject({
-      packs: 1,
-      purchased: 5,
-      overbuy: 4,
-    })
-  })
-
-  it('is not fooled by binary float noise (1.1 / 0.1 is not 12 packs)', () => {
-    expect(planPacks({ value: 1.1, unit: 'l' }, { count: 1, size: 0.1, unit: 'l' })).toMatchObject({
-      packs: 11,
-      purchased: 1.1,
-      overbuy: 0,
-    })
-  })
-
-  it('does not convert different units: л vs кг is not comparable', () => {
-    expect(planPacks({ value: 20, unit: 'kg' }, { count: 12, size: 1, unit: 'l' })).toEqual({ status: 'units_differ' })
-    // Even related units of the same quantity are not converted on our own.
-    expect(planPacks({ value: 500, unit: 'ml' }, { count: 12, size: 1, unit: 'l' })).toEqual({ status: 'units_differ' })
-  })
-
-  it('treats an empty, zero or negative need as no need, never as 0 packs', () => {
-    const pack = { count: 12, size: 1, unit: 'l' as const }
-    expect(planPacks({ value: null, unit: 'l' }, pack)).toEqual({ status: 'no_need' })
-    expect(planPacks({ value: 0, unit: 'l' }, pack)).toEqual({ status: 'no_need' })
-    expect(planPacks({ value: -3, unit: 'l' }, pack)).toEqual({ status: 'no_need' })
-  })
-
-  it('rejects an unusable pack', () => {
-    expect(planPacks({ value: 20, unit: 'l' }, { count: 0, size: 1, unit: 'l' })).toEqual({ status: 'invalid_pack' })
-    expect(planPacks({ value: 20, unit: 'l' }, { count: 12, size: 0, unit: 'l' })).toEqual({ status: 'invalid_pack' })
-  })
-})
 
 describe('formatPack', () => {
   it('writes a multi-item pack as count × size and a single item as size', () => {

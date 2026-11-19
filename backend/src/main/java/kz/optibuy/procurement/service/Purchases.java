@@ -65,7 +65,8 @@ public class Purchases {
 
     private static final int MAX_TEXT = 20000;
     private static final int MAX_COMMENT = 2000;
-    private static final Map<String, String> SORTABLE = Map.of("createdAt", "createdAt");
+    private static final Map<String, String> SORTABLE = Map.of("createdAt", "createdAt", "savedAt", "savedAt");
+    private static final int MAX_TITLE = 80;
     private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "createdAt");
 
     private static final Map<RequestStatus, Map<MarkType, RequestStatus>> MOVES = new EnumMap<>(RequestStatus.class);
@@ -103,19 +104,52 @@ public class Purchases {
     /** The history of the café: newest first by default. {@code statuses}: purchases with a sub-order in any of them. */
     @Transactional(readOnly = true)
     public Page<Summary> list(UUID organizationId, UUID userId, UUID branchId, UUID supplierId, List<RequestStatus> statuses,
-            LocalDate from, LocalDate to, Pageable pageable) {
+            boolean savedOnly, String titleText, LocalDate from, LocalDate to, Pageable pageable) {
         enter(organizationId, userId, PURCHASES_READ);
         Pageable page = PageRequests.restrictSort(pageable, SORTABLE, DEFAULT_SORT);
-        boolean newestFirst = page.getSort().getOrderFor("createdAt") == null
-                || page.getSort().getOrderFor("createdAt").isDescending();
+        boolean bySavedAt = page.getSort().getOrderFor("savedAt") != null;
+        Sort.Order order = page.getSort().getOrderFor(bySavedAt ? "savedAt" : "createdAt");
+        boolean newestFirst = order == null || order.isDescending();
+        String text = titleText == null || titleText.isBlank() ? null : titleText.strip().toLowerCase(java.util.Locale.ROOT);
+        if (text != null && text.length() > 200) {
+            throw new FieldValidationException("q", "VALIDATION.tooLong");
+        }
         Page<PurchaseRow> found = store.list(new Filter(organizationId, branchId, supplierId,
-                statuses == null ? List.of() : statuses.stream().map(RequestStatus::name).toList(), from, to), page, newestFirst);
+                statuses == null ? List.of() : statuses.stream().map(RequestStatus::name).toList(), from, to, savedOnly, text),
+                page, newestFirst, bySavedAt);
         return new PageImpl<>(views.summaries(found.getContent()), pageable, found.getTotalElements());
     }
 
     @Transactional(readOnly = true)
     public PurchaseView get(UUID organizationId, UUID userId, UUID purchaseId) {
         enter(organizationId, userId, PURCHASES_READ);
+        return views.purchase(ownPurchase(organizationId, purchaseId));
+    }
+
+    // ------------------------------------------------------------------------------------------------ saved baskets
+
+    /** F-HIS-05: keeps the purchase under a title of 1..80 characters, or renames it. */
+    @Transactional
+    public PurchaseView save(UUID organizationId, UUID userId, UUID purchaseId, String title) {
+        enter(organizationId, userId, PURCHASES_EDIT);
+        PurchaseRow purchase = ownPurchase(organizationId, purchaseId);
+        String text = title == null ? "" : title.strip();
+        if (text.isEmpty()) {
+            throw new FieldValidationException("title", "VALIDATION.required");
+        }
+        if (text.length() > MAX_TITLE) {
+            throw new FieldValidationException("title", "VALIDATION.tooLong");
+        }
+        store.save(organizationId, purchase.id(), text, clock.instant().truncatedTo(ChronoUnit.MICROS), userId);
+        return views.purchase(ownPurchase(organizationId, purchaseId));
+    }
+
+    /** Takes the purchase out of the saved ones; the purchase itself stays in the history. */
+    @Transactional
+    public PurchaseView unsave(UUID organizationId, UUID userId, UUID purchaseId) {
+        enter(organizationId, userId, PURCHASES_EDIT);
+        PurchaseRow purchase = ownPurchase(organizationId, purchaseId);
+        store.unsave(organizationId, purchase.id());
         return views.purchase(ownPurchase(organizationId, purchaseId));
     }
 
@@ -213,25 +247,42 @@ public class Purchases {
             if (!lines.isArray()) {
                 throw new FieldValidationException("newTerms.lines", "VALIDATION.invalid");
             }
-            List<String> known = new ArrayList<>();
-            json.readTree(sub.lines()).forEach(line -> known.add(line.path("id").asString()));
+            Map<String, JsonNode> known = new java.util.HashMap<>();
+            json.readTree(sub.lines()).forEach(line -> known.put(line.path("id").asString(), line));
             ArrayNode out = clean.putArray("lines");
             int index = 0;
             for (JsonNode line : lines) {
                 String field = "newTerms.lines[" + index++ + "]";
-                if (!line.isObject() || !known.contains(line.path("lineId").asString(""))) {
+                JsonNode row = line.isObject() ? known.get(line.path("lineId").asString("")) : null;
+                if (row == null) {
                     throw new FieldValidationException(field + ".lineId", "VALIDATION.invalid");
                 }
                 ObjectNode item = out.addObject();
                 item.put("lineId", line.path("lineId").asString());
-                if (line.hasNonNull("price")) {
-                    item.set("price", validPrice(line.get("price"), field + ".price"));
-                }
-                if (line.hasNonNull("packs")) {
-                    if (!line.get("packs").isIntegralNumber() || line.get("packs").asLong() < 1) {
-                        throw new FieldValidationException(field + ".packs", "VALIDATION.invalid");
+                boolean current = row.hasNonNull("offerId");
+                String[] foreign = current ? new String[] {"price", "packs"} : new String[] {"unitPrice", "quantity"};
+                for (String key : foreign) {
+                    if (line.hasNonNull(key)) {
+                        throw new FieldValidationException(field + "." + key, "VALIDATION.invalid");
                     }
-                    item.set("packs", line.get("packs"));
+                }
+                if (current) {
+                    if (line.hasNonNull("unitPrice")) {
+                        item.set("unitPrice", validMoney(line.get("unitPrice"), field + ".unitPrice"));
+                    }
+                    if (line.hasNonNull("quantity")) {
+                        item.put("quantity", QuantityRules.text(checkedQuantity(row, line.get("quantity"), field + ".quantity")));
+                    }
+                } else {
+                    if (line.hasNonNull("price")) {
+                        item.set("price", validPrice(line.get("price"), field + ".price"));
+                    }
+                    if (line.hasNonNull("packs")) {
+                        if (!line.get("packs").isIntegralNumber() || line.get("packs").asLong() < 1) {
+                            throw new FieldValidationException(field + ".packs", "VALIDATION.invalid");
+                        }
+                        item.set("packs", line.get("packs"));
+                    }
                 }
                 if (line.hasNonNull("availability")) {
                     String availability = line.get("availability").asString("");
@@ -279,6 +330,24 @@ public class Purchases {
         return clean;
     }
 
+    /** A new quantity of a D-33 line in its sale units, checked as the cart checks it (D-33). */
+    private java.math.BigDecimal checkedQuantity(JsonNode row, JsonNode quantity, String field) {
+        try {
+            if (!quantity.isNumber() && !quantity.isString()) {
+                throw new FieldValidationException(field, "VALIDATION.invalid");
+            }
+            JsonNode stored = row.path("saleUnit");
+            String label = stored.path("label").asString("");
+            kz.optibuy.catalog.SaleUnit unit = "WEIGHT".equals(stored.path("kind").asString(""))
+                    ? kz.optibuy.catalog.SaleUnit.weight(kz.optibuy.shared.measure.MeasureUnit.valueOf(stored.path("unit").asString("")),
+                            new java.math.BigDecimal(stored.path("step").asString("")), new java.math.BigDecimal(stored.path("min").asString("")), label)
+                    : kz.optibuy.catalog.SaleUnit.pack(label);
+            return QuantityRules.check(unit, new java.math.BigDecimal(quantity.asString()));
+        } catch (FieldValidationException | NumberFormatException invalid) {
+            throw new FieldValidationException(field, "VALIDATION.invalid");
+        }
+    }
+
     private JsonNode validPrice(JsonNode price, String field) {
         try {
             return json.valueToTree(json.treeToValue(price, Price.class));
@@ -305,8 +374,19 @@ public class Purchases {
         json.readTree(sub.lines()).forEach(line -> {
             ObjectNode node = json.createObjectNode();
             node.put("lineId", line.path("id").asString());
-            node.set("price", line.path("price"));
-            node.set("packs", line.path("packs"));
+            if (line.has("price")) {
+                node.set("price", line.path("price"));
+            }
+            if (line.path("unitPrice").isObject()) {
+                // a line from D-33: the price of one sale unit and the number of sale units
+                node.set("unitPrice", line.path("unitPrice"));
+            }
+            if (line.has("quantity")) {
+                node.set("quantity", line.path("quantity"));
+            }
+            if (line.has("packs")) {
+                node.set("packs", line.path("packs"));
+            }
             lines.put(line.path("id").asString(), node);
         });
         JsonNode delivery = json.readTree(sub.delivery());
@@ -327,6 +407,12 @@ public class Purchases {
                     }
                     if (line.has("packs")) {
                         node.set("packs", line.get("packs"));
+                    }
+                    if (line.has("unitPrice")) {
+                        node.set("unitPrice", line.get("unitPrice"));
+                    }
+                    if (line.has("quantity")) {
+                        node.set("quantity", line.get("quantity"));
                     }
                 }
             }

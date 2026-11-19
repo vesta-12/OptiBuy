@@ -5,7 +5,7 @@
  */
 
 export type TourKey
-  = | 'cafe-home' | 'catalog' | 'product' | 'cart' | 'compare' | 'purchase'
+  = | 'cafe-home' | 'catalog' | 'product' | 'cart' | 'checkout' | 'purchase'
     | 'supplier-home' | 'supplier-offers' | 'supplier-delivery' | 'supplier-profile'
 
 export type TourSide = 'top' | 'bottom' | 'left' | 'right'
@@ -41,16 +41,15 @@ export const TOURS: Record<TourKey, TourStepDef[]> = {
   ],
   'product': [
     step('product', 'offers', 'product-offers', 'top'),
-    step('product', 'addToNeed', 'add-to-need', 'left'),
+    step('product', 'addToCart', 'add-to-cart', 'top'),
   ],
   'cart': [
-    step('cart', 'items', 'need-items', 'top'),
-    step('cart', 'conditions', 'need-conditions', 'left'),
-    step('cart', 'calculate', 'calculate', 'bottom'),
+    step('cart', 'groups', 'cart-groups', 'top'),
+    step('cart', 'checkout', 'checkout', 'left'),
   ],
-  'compare': [
-    step('compare', 'variants', 'variants', 'top'),
-    step('compare', 'choose', 'choose-variant', 'left'),
+  'checkout': [
+    step('checkout', 'plans', 'checkout-plans', 'top'),
+    step('checkout', 'submit', 'checkout-submit', 'left'),
   ],
   'purchase': [
     step('purchase', 'requests', 'requests', 'top'),

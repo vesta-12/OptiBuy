@@ -19,5 +19,12 @@
     "form": {
       "invalidSubmit": "Белгіленген өрістерді тексеріңіз"
     }
+  },
+  "quantityStepper": {
+    "group": "Саны: {name}",
+    "remove": "Себеттен алып тастау: {name}",
+    "decrease": "Санын азайту: {name}",
+    "increase": "Санын көбейту: {name}",
+    "value": "Саны: {name}"
   }
 }

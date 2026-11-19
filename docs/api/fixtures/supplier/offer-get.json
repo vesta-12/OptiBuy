@@ -60,6 +60,17 @@
     "matchReview": "AUTO",
     "productReviewStatus": "VERIFIED",
     "missingDocuments": [],
-    "version": 2
+    "version": 2,
+    "soldByWeight": false,
+    "weightStep": null,
+    "weightMin": null,
+    "saleUnit": {
+      "kind": "PACK",
+      "label": "12 × 1 л"
+    },
+    "saleUnitPrice": {
+      "amount": "9600.00",
+      "currency": "KZT"
+    }
   }
 }

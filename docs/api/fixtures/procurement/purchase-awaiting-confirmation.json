@@ -22,27 +22,6 @@
       }
     },
     "desiredDeliveryDate": "2026-11-17",
-    "variantSnapshot": {
-      "strategies": [
-        "LOWEST_CONFIRMED_TOTAL"
-      ],
-      "preliminary": false,
-      "totals": {
-        "goodsKnown": {
-          "amount": "56400.00",
-          "currency": "KZT"
-        },
-        "deliveryKnown": {
-          "amount": "1500.00",
-          "currency": "KZT"
-        },
-        "total": {
-          "amount": "57900.00",
-          "currency": "KZT"
-        },
-        "overbuyCost": null
-      }
-    },
     "subOrders": [
       {
         "id": "0192f0a0-7c3e-7a10-8b11-000000000451",
@@ -65,41 +44,22 @@
         "lines": [
           {
             "id": "0192f0a0-7c3e-7a10-8b11-000000000461",
-            "itemId": "0192f0a0-7c3e-7a10-8b11-000000000411",
+            "offerId": "0192f0a0-7c3e-7a10-8b11-000000000711",
+            "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
             "name": "Молоко 3,2 %",
-            "pack": {
-              "kind": "CRATE",
-              "innerCount": 10,
-              "content": {
-                "value": "1",
-                "unit": "L"
-              },
-              "label": "ящик 10 × 1 л"
+            "brand": null,
+            "saleUnit": {
+              "kind": "PACK",
+              "label": "10 × 1 л"
             },
-            "packs": 2,
-            "purchasedQuantity": {
-              "value": "20",
-              "unit": "L"
-            },
-            "neededQuantity": {
-              "value": "20",
-              "unit": "L"
-            },
-            "overbuy": null,
-            "price": {
-              "amount": {
-                "amount": "7200.00",
-                "currency": "KZT"
-              },
-              "per": "PACK"
+            "quantity": "2",
+            "unitPrice": {
+              "amount": "7200.00",
+              "currency": "KZT"
             },
             "lineTotal": {
               "amount": "14400.00",
               "currency": "KZT"
-            },
-            "match": {
-              "status": "EXACT",
-              "differences": []
             }
           }
         ],
@@ -131,7 +91,7 @@
         },
         "openQuestions": [],
         "status": "AWAITING_CONFIRMATION",
-        "requestText": "Здравствуйте! Кофейня «Тополь» просит подтвердить заказ.\n\n1. Молоко «Алатау» 3,2 %, ящик 10 × 1 л — 2 уп. (20 л)\n\nЖелаемая дата доставки: 17.11.2026.\nАдрес: Алматы, проспект Абая, 150 (разгрузка со двора).\n\nПожалуйста, подтвердите наличие, цену и время доставки.",
+        "requestText": "Здравствуйте! Кофейня «Тополь» просит подтвердить заказ.\n\n1. Молоко 3,2 % — 2 × ящик 10 × 1 л\n\nЖелаемая дата доставки: 17.11.2026.\nАдрес: Алматы, проспект Абая, 150 (разгрузка со двора).\n\nПожалуйста, подтвердите наличие, цену и время доставки.",
         "requestTextEdited": false,
         "termsChanged": false,
         "events": [
@@ -191,41 +151,22 @@
         "lines": [
           {
             "id": "0192f0a0-7c3e-7a10-8b11-000000000462",
-            "itemId": "0192f0a0-7c3e-7a10-8b11-000000000412",
+            "offerId": "0192f0a0-7c3e-7a10-8b11-000000000711",
+            "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
             "name": "Кофе в зёрнах",
-            "pack": {
-              "kind": "BAG",
-              "innerCount": 1,
-              "content": {
-                "value": "5",
-                "unit": "KG"
-              },
-              "label": "мешок 5 кг"
+            "brand": null,
+            "saleUnit": {
+              "kind": "PACK",
+              "label": "5 кг"
             },
-            "packs": 2,
-            "purchasedQuantity": {
-              "value": "10",
-              "unit": "KG"
-            },
-            "neededQuantity": {
-              "value": "10",
-              "unit": "KG"
-            },
-            "overbuy": null,
-            "price": {
-              "amount": {
-                "amount": "21000.00",
-                "currency": "KZT"
-              },
-              "per": "PACK"
+            "quantity": "2",
+            "unitPrice": {
+              "amount": "21000.00",
+              "currency": "KZT"
             },
             "lineTotal": {
               "amount": "42000.00",
               "currency": "KZT"
-            },
-            "match": {
-              "status": "EXACT",
-              "differences": []
             }
           }
         ],
@@ -248,7 +189,7 @@
         },
         "openQuestions": [],
         "status": "AWAITING_CONFIRMATION",
-        "requestText": "Здравствуйте! Кофейня «Тополь» просит подтвердить заказ.\n\n1. Кофе в зёрнах «Горный», мешок 5 кг — 2 уп. (10 кг)\n\nЖелаемая дата доставки: 17.11.2026.\nАдрес: Алматы, проспект Абая, 150 (разгрузка со двора).\n\nПожалуйста, подтвердите наличие, цену и время доставки.",
+        "requestText": "Здравствуйте! Кофейня «Тополь» просит подтвердить заказ.\n\n1. Кофе в зёрнах — 2 × мешок 5 кг\n\nЖелаемая дата доставки: 17.11.2026.\nАдрес: Алматы, проспект Абая, 150 (разгрузка со двора).\n\nПожалуйста, подтвердите наличие, цену и время доставки.",
         "requestTextEdited": false,
         "termsChanged": false,
         "events": [
@@ -294,6 +235,22 @@
       "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
       "displayName": "Айгерим Сатыбалдина"
     },
-    "createdAt": "2026-11-14T08:30:00Z"
+    "createdAt": "2026-11-14T08:30:00Z",
+    "totals": {
+      "goodsKnown": {
+        "amount": "56400.00",
+        "currency": "KZT"
+      },
+      "deliveryKnown": {
+        "amount": "1500.00",
+        "currency": "KZT"
+      },
+      "total": {
+        "amount": "57900.00",
+        "currency": "KZT"
+      }
+    },
+    "plan": "AS_IS",
+    "saved": null
   }
 }

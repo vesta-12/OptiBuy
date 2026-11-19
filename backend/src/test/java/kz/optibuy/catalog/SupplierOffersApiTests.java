@@ -595,6 +595,87 @@ class SupplierOffersApiTests extends IntegrationTestSupport {
         return owner.client().get(url("/" + offerId));
     }
 
+    // ------------------------------------------------------------------------------------------------ D-33 sale unit
+
+    /** A bag of 25 kg priced per kg (or as given), optionally sold by weight. */
+    private static Map<String, Object> bag(String per, Boolean byWeight, String step, String min) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("title", "Картофель мытый");
+        body.put("pack", Map.of("kind", "BAG", "innerCount", 1, "content", Map.of("value", "25", "unit", "KG")));
+        body.put("price", price("190.00", per));
+        body.put("availability", "CONFIRMED");
+        if (byWeight != null) {
+            body.put("soldByWeight", byWeight);
+        }
+        if (step != null) {
+            body.put("weightStep", step);
+        }
+        if (min != null) {
+            body.put("weightMin", min);
+        }
+        return body;
+    }
+
+    @Test
+    void anOfferIsSoldByPackByDefaultAndSaysWhatOnePackCosts() throws Exception {
+        create(offer("Молоко 3,2 %", category, "9600.00", "PACK", "CONFIRMED")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.soldByWeight").value(false))
+                .andExpect(jsonPath("$.weightStep").value(nullValue()))
+                .andExpect(jsonPath("$.weightMin").value(nullValue()))
+                .andExpect(jsonPath("$.saleUnit.kind").value("PACK"))
+                .andExpect(jsonPath("$.saleUnit.label").value("12 × 1 л"))
+                .andExpect(jsonPath("$.saleUnitPrice.amount").value("9600.00"));
+        // a price per litre: one pack of 12 litres costs twelve times as much
+        create(offer("Молоко 2,5 %", category, "800.00", "L", "CONFIRMED")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.saleUnit.kind").value("PACK"))
+                .andExpect(jsonPath("$.saleUnitPrice.amount").value("9600.00"));
+        create(offer("Молоко по запросу", category, null, "PACK", "UNKNOWN")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.saleUnitPrice").value(nullValue()));
+    }
+
+    @Test
+    void anOfferSoldByWeightTakesTheDefaultStepAndMinimumFromTheContract() throws Exception {
+        create(bag("KG", true, null, null)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.soldByWeight").value(true))
+                .andExpect(jsonPath("$.weightStep").value("0.1"))
+                .andExpect(jsonPath("$.weightMin").value("0.1"))
+                .andExpect(jsonPath("$.saleUnit.kind").value("WEIGHT"))
+                .andExpect(jsonPath("$.saleUnit.unit").value("KG"))
+                .andExpect(jsonPath("$.saleUnit.step").value("0.1"))
+                .andExpect(jsonPath("$.saleUnit.min").value("0.1"))
+                .andExpect(jsonPath("$.saleUnit.label").value("кг"))
+                .andExpect(jsonPath("$.saleUnitPrice.amount").value("190.00"));
+        create(bag("KG", true, "0.5", "2")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.weightStep").value("0.5")).andExpect(jsonPath("$.weightMin").value("2"))
+                .andExpect(jsonPath("$.saleUnit.min").value("2"));
+    }
+
+    @Test
+    void weightFieldsAreCheckedOnTheField() throws Exception {
+        create(bag("PACK", true, null, null)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED")).andExpect(jsonPath("$.errors[0].field").value("soldByWeight"));
+        create(bag("KG", true, "0", null)).andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("weightStep"));
+        create(bag("KG", true, "0.0001", null)).andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("weightStep"));
+        create(bag("KG", true, "abc", null)).andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("weightStep"));
+        create(bag("KG", true, "0.5", "0.2")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("weightMin"));
+        assertThat(count("o.title = 'Картофель мытый'")).isZero();
+    }
+
+    @Test
+    void weightCanBeSwitchedOnAndOffAndItsFieldsAreForgottenWhenOff() throws Exception {
+        String id = id(create(bag("KG", null, null, null)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.saleUnit.kind").value("PACK")));
+
+        patch(id, Map.of("soldByWeight", true, "weightStep", "0.5", "weightMin", "1", "version", 0)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.saleUnit.kind").value("WEIGHT")).andExpect(jsonPath("$.saleUnit.step").value("0.5"))
+                .andExpect(jsonPath("$.version").value(1));
+        patch(id, Map.of("price", price("200.00", "PACK"), "version", 1)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("soldByWeight"));
+        patch(id, Map.of("soldByWeight", false, "version", 1)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.saleUnit.kind").value("PACK")).andExpect(jsonPath("$.weightStep").value(nullValue()))
+                .andExpect(jsonPath("$.soldByWeight").value(false));
+    }
+
     private ResultActions list(String query) throws Exception {
         return owner.client().get(url("") + query);
     }

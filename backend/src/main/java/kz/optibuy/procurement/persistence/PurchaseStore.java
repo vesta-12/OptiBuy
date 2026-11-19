@@ -28,8 +28,14 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class PurchaseStore {
 
+    /**
+     * {@code plan}: {@code AS_IS}, {@code FEWER_DELIVERIES}, or {@code LEGACY} (made before D-33 by a calculation). {@code totals}
+     * is JSON text ({@code goodsKnown, deliveryKnown, total}; a legacy purchase keeps more in it). The {@code saved*} fields are
+     * all set or all null.
+     */
     public record PurchaseRow(UUID id, UUID organizationId, UUID cartId, UUID calculationId, UUID variantId, UUID branchId,
-            String branchSnapshot, LocalDate desiredDeliveryDate, String variantSnapshot, UUID createdBy, Instant createdAt) {
+            String branchSnapshot, LocalDate desiredDeliveryDate, String variantSnapshot, UUID createdBy, Instant createdAt,
+            String plan, String totals, String savedTitle, Instant savedAt, UUID savedBy) {
     }
 
     public record SubOrderRow(UUID id, UUID purchaseId, UUID supplierId, String supplierSnapshot, String lines,
@@ -44,12 +50,14 @@ public class PurchaseStore {
     }
 
     /** The filter of the history; empty lists and nulls mean "any". */
-    public record Filter(UUID organizationId, UUID branchId, UUID supplierId, List<String> statuses, LocalDate from, LocalDate to) {
+    public record Filter(UUID organizationId, UUID branchId, UUID supplierId, List<String> statuses, LocalDate from, LocalDate to,
+            boolean savedOnly, String titleText) {
     }
 
     private static final String PURCHASE_COLUMNS = "p.id, p.organization_id, p.cart_id, p.calculation_id, p.variant_id, p.branch_id, "
             + "p.branch_snapshot::text as branch_snapshot, p.desired_delivery_date, p.variant_snapshot::text as variant_snapshot, "
-            + "p.created_by, p.created_at";
+            + "p.created_by, p.created_at, p.plan, coalesce(p.totals, p.variant_snapshot -> 'totals')::text as totals, "
+            + "p.saved_title, p.saved_at, p.saved_by_user_id";
     private static final String SUB_COLUMNS = "s.id, s.purchase_id, s.supplier_id, s.supplier_snapshot::text as supplier_snapshot, "
             + "s.lines::text as lines, s.goods_total_amount, s.goods_total_currency, s.delivery::text as delivery, "
             + "s.minimum_order::text as minimum_order, s.total_amount, s.total_currency, s.open_questions::text as open_questions, "
@@ -70,13 +78,28 @@ public class PurchaseStore {
 
     public void insertPurchase(PurchaseRow p) {
         jdbc.update("insert into purchase (id, organization_id, cart_id, calculation_id, variant_id, branch_id, branch_snapshot, "
-                + "desired_delivery_date, variant_snapshot, created_by, created_at) values (:id, :org, :cart, :calc, :variant, "
-                + ":branch, cast(:branchSnapshot as jsonb), :date, cast(:variantSnapshot as jsonb), :by, :at)",
+                + "desired_delivery_date, variant_snapshot, created_by, created_at, plan, totals) values (:id, :org, :cart, :calc, "
+                + ":variant, :branch, cast(:branchSnapshot as jsonb), :date, cast(:variantSnapshot as jsonb), :by, :at, :plan, "
+                + "cast(:totals as jsonb))",
                 new MapSqlParameterSource().addValue("id", p.id()).addValue("org", p.organizationId()).addValue("cart", p.cartId())
                         .addValue("calc", p.calculationId()).addValue("variant", p.variantId()).addValue("branch", p.branchId())
                         .addValue("branchSnapshot", p.branchSnapshot()).addValue("date", p.desiredDeliveryDate())
                         .addValue("variantSnapshot", p.variantSnapshot()).addValue("by", p.createdBy())
-                        .addValue("at", utc(p.createdAt())));
+                        .addValue("at", utc(p.createdAt())).addValue("plan", p.plan()).addValue("totals", p.totals()));
+    }
+
+    /** F-HIS-05: keeps the purchase under a title (a new title renames it). */
+    public void save(UUID organizationId, UUID purchaseId, String title, Instant at, UUID userId) {
+        jdbc.update("update purchase set saved_title = :title, saved_at = :at, saved_by_user_id = :by "
+                + "where id = :id and organization_id = :org",
+                new MapSqlParameterSource().addValue("title", title).addValue("at", utc(at)).addValue("by", userId)
+                        .addValue("id", purchaseId).addValue("org", organizationId));
+    }
+
+    public void unsave(UUID organizationId, UUID purchaseId) {
+        jdbc.update("update purchase set saved_title = null, saved_at = null, saved_by_user_id = null "
+                + "where id = :id and organization_id = :org",
+                new MapSqlParameterSource().addValue("id", purchaseId).addValue("org", organizationId));
     }
 
     public void insertSubOrder(SubOrderRow s) {
@@ -157,8 +180,11 @@ public class PurchaseStore {
                         rs.getString("comment"), rs.getString("previous_terms"), rs.getString("new_terms")));
     }
 
-    /** The history of the organization, newest first by default; {@code newestFirst} false reverses it. */
-    public Page<PurchaseRow> list(Filter filter, Pageable pageable, boolean newestFirst) {
+    /**
+     * The history of the organization, newest first by default; {@code newestFirst} false reverses it. {@code bySavedAt}
+     * orders by the time of saving (the saved baskets).
+     */
+    public Page<PurchaseRow> list(Filter filter, Pageable pageable, boolean newestFirst, boolean bySavedAt) {
         MapSqlParameterSource params = new MapSqlParameterSource().addValue("org", filter.organizationId());
         List<String> where = new ArrayList<>(List.of("p.organization_id = :org"));
         if (filter.branchId() != null) {
@@ -181,23 +207,33 @@ public class PurchaseStore {
             where.add("(p.created_at at time zone 'Asia/Almaty')::date <= :to");
             params.addValue("to", filter.to());
         }
+        if (filter.savedOnly()) {
+            where.add("p.saved_at is not null");
+        }
+        if (filter.titleText() != null) {
+            where.add("lower(p.saved_title) like :title escape '!'");
+            params.addValue("title", "%" + filter.titleText().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%");
+        }
         String clause = String.join(" and ", where);
         Long total = jdbc.queryForObject("select count(*) from purchase p where " + clause, params, Long.class);
         String direction = newestFirst ? "desc" : "asc";
         params.addValue("limit", pageable.getPageSize()).addValue("offset", pageable.getOffset());
         List<PurchaseRow> rows = jdbc.query("select " + PURCHASE_COLUMNS + " from purchase p where " + clause
-                + " order by p.created_at " + direction + ", p.id " + direction + " limit :limit offset :offset", params,
+                + " order by " + (bySavedAt ? "p.saved_at " : "p.created_at ") + direction + ", p.id " + direction
+                + " limit :limit offset :offset", params,
                 PurchaseStore::purchase);
         return new PageImpl<>(rows, pageable, total == null ? 0 : total);
     }
 
     private static PurchaseRow purchase(ResultSet rs, int n) throws SQLException {
         java.sql.Date date = rs.getDate("desired_delivery_date");
+        OffsetDateTime savedAt = rs.getObject("saved_at", OffsetDateTime.class);
         return new PurchaseRow(rs.getObject("id", UUID.class), rs.getObject("organization_id", UUID.class),
                 rs.getObject("cart_id", UUID.class), rs.getObject("calculation_id", UUID.class),
                 rs.getObject("variant_id", UUID.class), rs.getObject("branch_id", UUID.class), rs.getString("branch_snapshot"),
                 date == null ? null : date.toLocalDate(), rs.getString("variant_snapshot"), rs.getObject("created_by", UUID.class),
-                rs.getObject("created_at", OffsetDateTime.class).toInstant());
+                rs.getObject("created_at", OffsetDateTime.class).toInstant(), rs.getString("plan"), rs.getString("totals"),
+                rs.getString("saved_title"), savedAt == null ? null : savedAt.toInstant(), rs.getObject("saved_by_user_id", UUID.class));
     }
 
     private static SubOrderRow subOrder(ResultSet rs, int n) throws SQLException {

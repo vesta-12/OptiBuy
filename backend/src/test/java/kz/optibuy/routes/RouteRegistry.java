@@ -34,9 +34,7 @@ public final class RouteRegistry {
     private static final String ADMIN_PRODUCTS = "/api/admin/products"; // D-32 moderation
     private static final String ADMIN_IMPORTS = "/api/admin/suppliers/{supplierId}/price-imports"; // M-04 import
     private static final String ADMIN_IMPORT = ADMIN_IMPORTS + "/{importId}"; // M-04 import
-    private static final String CARTS = ORGANIZATION + "/carts"; // M-05 carts
-    private static final String CART = CARTS + "/{cartId}"; // M-05 carts
-    private static final String CALCULATIONS = CART + "/calculations"; // M-08 calculations
+    private static final String CART = ORGANIZATION + "/cart"; // D-33 cart
     private static final String PURCHASES = ORGANIZATION + "/purchases"; // M-09 purchases
     private static final String PURCHASE = PURCHASES + "/{purchaseId}"; // M-09 purchases
     private static final String SUB_ORDER = PURCHASE + "/sub-orders/{subOrderId}"; // M-09 purchases
@@ -246,79 +244,37 @@ public final class RouteRegistry {
                     w -> RouteRequest.of(ADMIN_PRODUCTS + "/" + w.newUnreviewedProduct() + "/merge",
                             Map.of("intoProductId", w.catalogProduct(), "version", 0))),
 
-            // ------------------------------------------------------------ M-05 carts: the need of a café
-            // Every read of a need holds the owner (createdBy) of this world, so a list that shows another café's needs fails.
-            // The ids of a need and of an item are the café's own: another café reaches neither (404 through its own path).
-            RouteEntry.organization(GET, CARTS, Permission.PURCHASES_READ, 200,
-                    w -> {
-                        w.cart();
-                        return RouteRequest.of("/api/organizations/" + w.organization + "/carts?page=0&size=20&sort=updatedAt,desc");
-                    }),
-            RouteEntry.organization(POST, CARTS, Permission.PURCHASES_EDIT, 201,
-                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/carts",
-                            Map.of("title", "Route cart " + UUID.randomUUID(), "branchId", w.branch()))),
+            // ------------------------------------------------------------ D-33 the cart of a branch and its checkout
+            // The cart belongs to a branch of this café; the offer in the path is a catalog object that belongs to no café, so a
+            // café sees it only by the rule of visibility (tested in CartApiTests). A branch of another café is 404 (CartApiTests).
             RouteEntry.organization(GET, CART, Permission.PURCHASES_READ, 200,
-                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/carts/" + w.cart())),
-            RouteEntry.organization(PATCH, CART, Permission.PURCHASES_EDIT, 200,
                     w -> {
-                        UUID cart = w.cart();
-                        return RouteRequest.of("/api/organizations/" + w.organization + "/carts/" + cart,
-                                Map.of("title", "Renamed " + UUID.randomUUID(), "version", w.cartVersion(cart)));
+                        w.cartLine();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/cart?branchId=" + w.branch());
                     }),
-            RouteEntry.organization(PUT, CART + "/constraints", Permission.PURCHASES_EDIT, 200,
+            RouteEntry.organization(PUT, CART + "/lines/{offerId}", Permission.PURCHASES_EDIT, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/cart/lines/" + w.catalogOffer() + "?branchId=" + w.branch(),
+                            Map.of("quantity", "3")))
+                    .sharedObject("offerId").withoutVersion("D-33: the last write wins, a line has no version"),
+            RouteEntry.organization(DELETE, CART + "/lines/{offerId}", Permission.PURCHASES_EDIT, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/cart/lines/" + w.cartLine() + "?branchId=" + w.branch()))
+                    .sharedObject("offerId"),
+            RouteEntry.organization(DELETE, CART, Permission.PURCHASES_EDIT, 200,
                     w -> {
-                        UUID cart = w.cart();
-                        return RouteRequest.of("/api/organizations/" + w.organization + "/carts/" + cart + "/constraints",
-                                Map.of("desiredDeliveryDate", "2099-01-01", "supplierMode", "MY_SUPPLIERS_ONLY",
-                                        "selectedSupplierIds", List.of(), "excludedSupplierIds", List.of(),
-                                        "maxSuppliers", 3, "version", w.cartVersion(cart)));
+                        w.cartLine();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/cart?branchId=" + w.branch());
                     }),
-            RouteEntry.organization(DELETE, CART, Permission.PURCHASES_EDIT, 204,
-                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/carts/" + w.disposableCart())),
-            RouteEntry.organization(POST, CART + "/items", Permission.PURCHASES_EDIT, 201,
+            RouteEntry.organization(POST, CART + "/checkout-preview", Permission.PURCHASES_READ, 200,
                     w -> {
-                        UUID cart = w.cart();
-                        return RouteRequest.of("/api/organizations/" + w.organization + "/carts/" + cart + "/items",
-                                Map.of("kind", "CUSTOM", "name", "Route item " + UUID.randomUUID(),
-                                        "quantity", Map.of("value", "3", "unit", "KG"), "cartVersion", w.cartVersion(cart)));
-                    }),
-            RouteEntry.organization(PATCH, CART + "/items/{itemId}", Permission.PURCHASES_EDIT, 200,
-                    w -> {
-                        UUID cart = w.cart();
-                        UUID item = w.cartItem();
-                        return RouteRequest.of("/api/organizations/" + w.organization + "/carts/" + cart + "/items/" + item,
-                                Map.of("note", "Route note " + UUID.randomUUID(), "cartVersion", w.cartVersion(cart)));
-                    }).withVersionField("cartVersion"),
-            RouteEntry.organization(DELETE, CART + "/items/{itemId}", Permission.PURCHASES_EDIT, 200,
-                    w -> {
-                        UUID cart = w.cart();
-                        UUID item = w.disposableCartItem();
-                        return RouteRequest.of("/api/organizations/" + w.organization + "/carts/" + cart + "/items/" + item
-                                + "?cartVersion=" + w.cartVersion(cart));
-                    }),
-
-            // ------------------------------------------------------------ M-08 calculations
-            // A calculation reads the need of this café only: the ids of a need and of a calculation are the café's own.
-            RouteEntry.organization(POST, CALCULATIONS, Permission.PURCHASES_EDIT, 201,
-                    w -> {
-                        UUID cart = w.calculableCart();
-                        return RouteRequest.of("/api/organizations/" + w.organization + "/carts/" + cart + "/calculations",
-                                Map.of("cartVersion", w.cartVersion(cart)));
-                    }),
-            RouteEntry.organization(GET, CALCULATIONS + "/latest", Permission.PURCHASES_READ, 200,
-                    w -> {
-                        w.calculation();
-                        return RouteRequest.of("/api/organizations/" + w.organization + "/carts/" + w.calculableCart() + "/calculations/latest");
-                    }),
-            RouteEntry.organization(GET, CALCULATIONS + "/{calculationId}", Permission.PURCHASES_READ, 200,
-                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/carts/" + w.calculableCart() + "/calculations/"
-                            + w.calculation())),
-
-            // ------------------------------------------------------------ M-09 checkout, purchases, requests to suppliers
-            // The ids of a purchase and of a sub-order are the café's own: another café reaches neither (404 through its own path).
+                        w.cartLine();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/cart/checkout-preview?branchId=" + w.branch());
+                    }).readOnlyPost(),
             RouteEntry.organization(POST, CART + "/checkout", Permission.PURCHASES_EDIT, 201,
-                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/carts/" + w.purchasableCart() + "/checkout",
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/cart/checkout?branchId=" + w.branch(),
                             w.checkoutBody())).idempotent(),
+
+            // ------------------------------------------------------------ M-09 purchases, requests to suppliers
+            // The ids of a purchase and of a sub-order are the café's own: another café reaches neither (404 through its own path).
             RouteEntry.organization(GET, PURCHASES, Permission.PURCHASES_READ, 200,
                     w -> {
                         w.purchase();
@@ -342,13 +298,14 @@ public final class RouteRegistry {
                         return RouteRequest.of("/api/organizations/" + w.organization + "/purchases/" + w.purchase() + "/sub-orders/"
                                 + sub + "/marks", Map.of("type", "SENT", "version", w.subOrderVersion(sub)));
                     }),
-            RouteEntry.organization(POST, PURCHASE + "/revise", Permission.PURCHASES_EDIT, 201,
-                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/purchases/" + w.purchase() + "/revise")),
-            RouteEntry.organization(POST, PURCHASE + "/repeat", Permission.PURCHASES_EDIT, 201,
+            RouteEntry.organization(POST, PURCHASE + "/repeat", Permission.PURCHASES_EDIT, 200,
                     w -> RouteRequest.of("/api/organizations/" + w.organization + "/purchases/" + w.purchase() + "/repeat")),
-            RouteEntry.organization(GET, CART + "/items/{itemId}/request-text", Permission.PURCHASES_READ, 200,
-                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/carts/" + w.purchasableCart() + "/items/"
-                            + w.purchasableItem() + "/request-text?supplierId=" + w.catalogSupplier())));
+            RouteEntry.organization(PUT, PURCHASE + "/saved", Permission.PURCHASES_EDIT, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/purchases/" + w.purchase() + "/saved",
+                            Map.of("title", "Корзина " + UUID.randomUUID())))
+                    .withoutVersion("D-33: the title is the whole state, the last write wins"),
+            RouteEntry.organization(DELETE, PURCHASE + "/saved", Permission.PURCHASES_EDIT, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/purchases/" + w.savedPurchase() + "/saved")));
 
     private RouteRegistry() {
     }

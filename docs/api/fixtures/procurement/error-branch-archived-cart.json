@@ -1,0 +1,14 @@
+{
+  "endpoint": "PUT …/cart/lines/{offerId}?branchId=",
+  "status": 409,
+  "type": "Problem",
+  "description": "Архивный филиал: изменение корзины отклонено.",
+  "body": {
+    "title": "Conflict",
+    "status": 409,
+    "detail": "Филиал в архиве: корзину можно смотреть, но нельзя менять.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/cart/lines/0192f0a0-7c3e-7a10-8b11-000000000711",
+    "code": "BRANCH_ARCHIVED",
+    "requestId": "d3b07384-d9a0-4c9e-a6b1-000000000901"
+  }
+}

@@ -192,19 +192,14 @@ public final class RouteChecks {
     }
 
     /**
-     * M-05 carts: the routes with an object inside another object of the same organization ({@code …/carts/{cartId}/items/{itemId}}).
+     * The routes with an object inside another object of the same organization ({@code …/purchases/{purchaseId}/sub-orders/{subOrderId}}).
      * {@link RouteCoverage} lets such a route pass only if it is listed here, because only this check looks at the inner id.
      */
     static final Set<RouteKey> INNER_OBJECT_CHECKED = Set.of(
-            new RouteKey(org.springframework.http.HttpMethod.PATCH, "/api/organizations/{organizationId}/carts/{cartId}/items/{itemId}"),
-            new RouteKey(org.springframework.http.HttpMethod.DELETE, "/api/organizations/{organizationId}/carts/{cartId}/items/{itemId}"),
-            // M-08: a calculation is looked up by its id inside its need
-            new RouteKey(org.springframework.http.HttpMethod.GET, "/api/organizations/{organizationId}/carts/{cartId}/calculations/{calculationId}"),
-            // M-09: a sub-order is looked up through its purchase, an item through its need
+            // M-09: a sub-order is looked up through its purchase
             new RouteKey(org.springframework.http.HttpMethod.PUT, "/api/organizations/{organizationId}/purchases/{purchaseId}/sub-orders/{subOrderId}/request-text"),
             new RouteKey(org.springframework.http.HttpMethod.POST, "/api/organizations/{organizationId}/purchases/{purchaseId}/sub-orders/{subOrderId}/request-text/reset"),
-            new RouteKey(org.springframework.http.HttpMethod.POST, "/api/organizations/{organizationId}/purchases/{purchaseId}/sub-orders/{subOrderId}/marks"),
-            new RouteKey(org.springframework.http.HttpMethod.GET, "/api/organizations/{organizationId}/carts/{cartId}/items/{itemId}/request-text"));
+            new RouteKey(org.springframework.http.HttpMethod.POST, "/api/organizations/{organizationId}/purchases/{purchaseId}/sub-orders/{subOrderId}/marks"));
 
     static boolean checksInnerObject(RouteEntry entry) {
         return INNER_OBJECT_CHECKED.contains(entry.key());

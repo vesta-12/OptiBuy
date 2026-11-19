@@ -54,6 +54,14 @@
       "url": null
     },
     "isDemo": false,
-    "title": "Помидоры тепличные, ящик 6 кг"
+    "title": "Помидоры тепличные, ящик 6 кг",
+    "saleUnit": {
+      "kind": "PACK",
+      "label": "6 кг"
+    },
+    "saleUnitPrice": {
+      "amount": "4800.00",
+      "currency": "KZT"
+    }
   }
 }

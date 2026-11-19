@@ -33,7 +33,6 @@ const groups: Group[] = [
     id: 'cafe',
     title: 'Кафе: закупка',
     role: 'CAFE_OWNER',
-    note: 'Сравнение открывается с результатом только после расчёта или с ?outcome=',
     screens: [
       { title: 'Главная', path: '/', states: ['empty'] },
       { title: 'Каталог', path: '/catalog', states: LIST_STATES },
@@ -42,10 +41,9 @@ const groups: Group[] = [
       { title: 'Поставщики', path: '/suppliers', states: LIST_STATES },
       { title: 'Профиль поставщика', path: '/suppliers/sup-a' },
       { title: 'Профиль из открытых источников', path: '/suppliers/sup-b' },
-      { title: 'Потребность', path: '/carts/cart-next-shift', states: ['empty'] },
-      { title: 'Сравнение: все позиции покрыты', path: '/carts/cart-next-shift/compare?outcome=complete' },
-      { title: 'Сравнение: предварительный', path: '/carts/cart-next-shift/compare?outcome=partial' },
-      { title: 'Сравнение: нет варианта', path: '/carts/cart-next-shift/compare?outcome=none' },
+      { title: 'Корзина', path: '/cart', states: ['empty'] },
+      { title: 'Сохранённые корзины', path: '/cart?tab=saved' },
+      { title: 'Оформление заказа', path: '/cart/checkout' },
       { title: 'Закупки', path: '/purchases', states: LIST_STATES },
       { title: 'Закупка', path: '/purchases/p-demo-1' },
       { title: 'Запрос поставщику', path: '/purchases/p-demo-1/requests/so-p-demo-1-a' },
@@ -103,6 +101,7 @@ const groups: Group[] = [
       { title: 'Заявки', path: '/admin/verifications', states: LIST_STATES },
       { title: 'Проверка документов', path: '/admin/documents', states: LIST_STATES },
       { title: 'Сопоставления', path: '/admin/matching', states: LIST_STATES },
+      { title: 'Модерация товаров', path: '/admin/moderation', states: LIST_STATES },
       { title: 'Импорты', path: '/admin/imports', states: LIST_STATES },
       { title: 'Журнал действий', path: '/admin/audit', states: LIST_STATES },
     ],
@@ -110,10 +109,10 @@ const groups: Group[] = [
 ]
 
 const reducedRoles = [
-  { title: 'Закупщик: потребность', path: '/carts/cart-next-shift', role: 'CAFE_PURCHASER' },
+  { title: 'Закупщик: корзина', path: '/cart', role: 'CAFE_PURCHASER' },
   { title: 'Закупщик: участники (нет доступа)', path: '/org/members', role: 'CAFE_PURCHASER' },
   { title: 'Закупщик: мои поставщики (только чтение)', path: '/my-suppliers', role: 'CAFE_PURCHASER' },
-  { title: 'Аналитик: потребность (только чтение)', path: '/carts/cart-next-shift', role: 'CAFE_ANALYST' },
+  { title: 'Аналитик: корзина (только чтение)', path: '/cart', role: 'CAFE_ANALYST' },
   { title: 'Аналитик: отчёты', path: '/reports', role: 'CAFE_ANALYST' },
   { title: 'Менеджер каталога: обзор', path: '/supplier', role: 'SUPPLIER_CATALOG_MANAGER' },
   { title: 'Менеджер каталога: профиль (нет доступа)', path: '/supplier/profile', role: 'SUPPLIER_CATALOG_MANAGER' },

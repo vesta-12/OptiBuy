@@ -3,6 +3,7 @@
  * (docs/api/02-reference.md). Unknown values are `null` / `UNKNOWN` — never 0 (docs/api/README.md).
  */
 import type { Uuid } from './api-types'
+import type { SaleUnit } from './api-types-procurement'
 
 export type Instant = string
 export type LocalDate = string
@@ -82,6 +83,9 @@ export type Offer = {
   visibility: 'PUBLIC' | 'PRIVATE'
   source: DataSource
   isDemo: boolean
+  /** D-33: how the offer is sold (whole packs or by weight) and the price of ONE sale unit. */
+  saleUnit: SaleUnit
+  saleUnitPrice: Money | null
 }
 
 export type ProductReviewStatus = 'VERIFIED' | 'UNREVIEWED'

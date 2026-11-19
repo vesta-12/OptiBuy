@@ -1,0 +1,14 @@
+{
+  "endpoint": "PUT …/cart/lines/{offerId}?branchId=",
+  "status": 404,
+  "type": "Problem",
+  "description": "Предложение скрыто от этого кафе, чужое личное или не существует: ответ один и тот же.",
+  "body": {
+    "title": "Not Found",
+    "status": 404,
+    "detail": "Предложение не найдено.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/cart/lines/0192f0a0-7c3e-7a10-8b11-000000000711",
+    "code": "NOT_FOUND",
+    "requestId": "d3b07384-d9a0-4c9e-a6b1-000000000904"
+  }
+}

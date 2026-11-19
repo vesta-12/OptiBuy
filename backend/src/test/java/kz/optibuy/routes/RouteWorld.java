@@ -72,13 +72,6 @@ public final class RouteWorld {
     private UUID managedSupplier; // M-04 import
     private UUID priceImport; // M-04 import
     private final String importToken = UUID.randomUUID().toString().substring(0, 8); // M-04 import
-    private UUID cart; // M-05 carts
-    private UUID disposableCart; // M-05 carts
-    private UUID cartItem; // M-05 carts
-    private UUID disposableCartItem; // M-05 carts
-    private UUID calculableCart; // M-08 calculations
-    private UUID calculation; // M-08 calculations
-    private UUID purchasableCart; // M-09 purchases
     private UUID purchase; // M-09 purchases
     private UUID subOrder; // M-09 purchases
     private UUID productImage; // D-32 files
@@ -435,130 +428,44 @@ public final class RouteWorld {
         return versions.getFirst().longValue();
     }
 
-    // ------------------------------------------------------------ M-05 carts: a need of the café, made by its owner
+    // ------------------------------------------------------------ D-33 cart, checkout, purchases
 
-    /** M-05 carts: one need of the organization, made on first use. */
-    public UUID cart() {
-        if (cart == null) {
-            cart = createCart();
-        }
-        return cart;
+    private String cartUrl() {
+        return "/api/organizations/" + organization + "/cart";
     }
 
-    /** M-05 carts: a need that a route may delete. */
-    public UUID disposableCart() {
-        if (disposableCart == null) {
-            disposableCart = createCart();
-        }
-        return disposableCart;
+    /** D-33: a line of the active cart of {@link #branch()}: the offer of {@link #catalogOffer()}, 2 packs. Put again on every call. */
+    public UUID cartLine() {
+        UUID offer = catalogOffer();
+        require(owner.call(HttpMethod.PUT, cartUrl() + "/lines/" + offer + "?branchId=" + branch(), Map.of("quantity", "2"), Csrf.VALID), 200);
+        return offer;
     }
 
-    /** M-05 carts: the version of a need, as a client reads it. */
-    public long cartVersion(UUID cartId) {
-        Answer answer = require(owner.call(HttpMethod.GET, "/api/organizations/" + organization + "/carts/" + cartId, null, Csrf.VALID), 200);
-        return ((Number) JsonPath.read(answer.body(), "$.version")).longValue();
-    }
-
-    /** M-05 carts: a free item of {@link #cart()}, for a route that changes one item. */
-    public UUID cartItem() {
-        if (cartItem == null) {
-            cartItem = addCartItem(cart());
-        }
-        return cartItem;
-    }
-
-    /** M-05 carts: a free item of {@link #cart()} for a route that removes it. */
-    public UUID disposableCartItem() {
-        if (disposableCartItem == null) {
-            disposableCartItem = addCartItem(cart());
-        }
-        return disposableCartItem;
-    }
-
-    /**
-     * M-08 calculations: a need that can be calculated (a branch in a zone, a date, an item). Calculating it does not
-     * change its version.
-     */
-    public UUID calculableCart() {
-        if (calculableCart == null) {
-            Answer branchInZone = require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/branches",
-                    Map.of("name", "Route calc branch " + UUID.randomUUID(),
-                            "address", Map.of("city", "ALMATY", "street", "ул. Проверки", "building", "2"),
-                            "deliveryZoneId", deliveryZone()), Csrf.VALID), 201);
-            UUID branchId = UUID.fromString(JsonPath.read(branchInZone.body(), "$.id"));
-            Answer created = require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/carts",
-                    Map.of("title", "Route calc cart " + UUID.randomUUID(), "branchId", branchId), Csrf.VALID), 201);
-            UUID cartId = UUID.fromString(JsonPath.read(created.body(), "$.id"));
-            require(owner.call(HttpMethod.PUT, "/api/organizations/" + organization + "/carts/" + cartId + "/constraints",
-                    Map.of("desiredDeliveryDate", "2099-01-01", "supplierMode", "ANY", "selectedSupplierIds", java.util.List.of(),
-                            "excludedSupplierIds", java.util.List.of(), "version", cartVersion(cartId)), Csrf.VALID), 200);
-            require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/carts/" + cartId + "/items",
-                    Map.of("kind", "CUSTOM", "name", "Route calc item " + UUID.randomUUID(),
-                            "quantity", Map.of("value", "2", "unit", "KG"), "cartVersion", cartVersion(cartId)), Csrf.VALID), 201);
-            calculableCart = cartId;
-        }
-        return calculableCart;
-    }
-
-    /** M-08 calculations: the id of a calculation of {@link #calculableCart()}, made on first use. */
-    public UUID calculation() {
-        if (calculation == null) {
-            UUID cartId = calculableCart();
-            Answer made = require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/carts/" + cartId + "/calculations",
-                    Map.of("cartVersion", cartVersion(cartId)), Csrf.VALID), 201);
-            calculation = UUID.fromString(JsonPath.read(made.body(), "$.id"));
-        }
-        return calculation;
-    }
-
-    // ------------------------------------------------------------ M-09 purchases: a checked-out need of the café
-
-    /**
-     * M-09: a need that can be checked out: a branch in a zone, a date and an item of the catalog that the published supplier
-     * of {@link #catalogOffer()} offers. The supplier has no delivery terms, so the variant is preliminary, which can be checked out.
-     */
-    public UUID purchasableCart() {
-        if (purchasableCart == null) {
-            catalogOffer();
-            Answer branchInZone = require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/branches",
-                    Map.of("name", "Route buy branch " + UUID.randomUUID(),
-                            "address", Map.of("city", "ALMATY", "street", "ул. Проверки", "building", "3"),
-                            "deliveryZoneId", deliveryZone()), Csrf.VALID), 201);
-            UUID branchId = UUID.fromString(JsonPath.read(branchInZone.body(), "$.id"));
-            Answer created = require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/carts",
-                    Map.of("title", "Route buy cart " + UUID.randomUUID(), "branchId", branchId), Csrf.VALID), 201);
-            UUID cartId = UUID.fromString(JsonPath.read(created.body(), "$.id"));
-            require(owner.call(HttpMethod.PUT, "/api/organizations/" + organization + "/carts/" + cartId + "/constraints",
-                    Map.of("desiredDeliveryDate", "2099-01-01", "supplierMode", "ANY", "selectedSupplierIds", java.util.List.of(),
-                            "excludedSupplierIds", java.util.List.of(), "version", cartVersion(cartId)), Csrf.VALID), 200);
-            require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/carts/" + cartId + "/items",
-                    Map.of("kind", "CATALOG", "productId", catalogProduct(),
-                            "quantity", Map.of("value", "2", "unit", "L"), "cartVersion", cartVersion(cartId)), Csrf.VALID), 201);
-            purchasableCart = cartId;
-        }
-        return purchasableCart;
-    }
-
-    /** M-09: the body of a checkout of {@link #purchasableCart()}: a calculation made now and its first variant. */
+    /** D-33: the body of a checkout of the cart of {@link #branch()}: the plan as in the cart and the fingerprint of a fresh preview. */
     public Map<String, Object> checkoutBody() {
-        UUID cartId = purchasableCart();
-        long version = cartVersion(cartId);
-        Answer made = require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/carts/" + cartId + "/calculations",
-                Map.of("cartVersion", version), Csrf.VALID), 201);
-        return Map.of("calculationId", JsonPath.<String>read(made.body(), "$.id"),
-                "variantId", JsonPath.<String>read(made.body(), "$.variants[0].id"), "cartVersion", version);
+        cartLine();
+        Answer preview = require(owner.call(HttpMethod.POST, cartUrl() + "/checkout-preview?branchId=" + branch(), null, Csrf.VALID), 200);
+        return Map.of("plan", "AS_IS", "fingerprint", JsonPath.<String>read(preview.body(), "$.fingerprint"),
+                "desiredDeliveryDate", "2099-01-01");
     }
 
     /** M-09: a purchase of the organization, made on first use. */
     public UUID purchase() {
         if (purchase == null) {
-            UUID cartId = purchasableCart();
-            Answer made = require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/carts/" + cartId + "/checkout",
-                    checkoutBody(), Csrf.VALID, Map.of("Idempotency-Key", UUID.randomUUID().toString())), 201);
+            Answer made = require(owner.call(HttpMethod.POST, cartUrl() + "/checkout?branchId=" + branch(), checkoutBody(), Csrf.VALID,
+                    Map.of("Idempotency-Key", UUID.randomUUID().toString())), 201);
             purchase = UUID.fromString(JsonPath.read(made.body(), "$.id"));
             subOrder = UUID.fromString(JsonPath.read(made.body(), "$.subOrders[0].id"));
         }
         return purchase;
+    }
+
+    /** D-33: a purchase that is kept under a title. */
+    public UUID savedPurchase() {
+        UUID id = purchase();
+        require(owner.call(HttpMethod.PUT, "/api/organizations/" + organization + "/purchases/" + id + "/saved",
+                Map.of("title", "Route saved " + importToken), Csrf.VALID), 200);
+        return id;
     }
 
     /** M-09: the first sub-order of {@link #purchase()}. */
@@ -573,27 +480,6 @@ public final class RouteWorld {
                 Csrf.VALID), 200);
         java.util.List<Number> versions = JsonPath.read(answer.body(), "$.subOrders[?(@.id=='" + subOrderId + "')].version");
         return versions.getFirst().longValue();
-    }
-
-    /** M-09: the id of an item of {@link #purchasableCart()}. */
-    public UUID purchasableItem() {
-        Answer answer = require(owner.call(HttpMethod.GET, "/api/organizations/" + organization + "/carts/" + purchasableCart(), null,
-                Csrf.VALID), 200);
-        return UUID.fromString(JsonPath.read(answer.body(), "$.items[0].id"));
-    }
-
-    private UUID createCart() {
-        Answer created = require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/carts",
-                Map.of("title", "Route cart " + UUID.randomUUID()), Csrf.VALID), 201);
-        return UUID.fromString(JsonPath.read(created.body(), "$.id"));
-    }
-
-    private UUID addCartItem(UUID cartId) {
-        Answer added = require(owner.call(HttpMethod.POST, "/api/organizations/" + organization + "/carts/" + cartId + "/items",
-                Map.of("kind", "CUSTOM", "name", "Route item " + UUID.randomUUID(),
-                        "quantity", Map.of("value", "2", "unit", "KG"), "cartVersion", cartVersion(cartId)), Csrf.VALID), 201);
-        java.util.List<String> ids = JsonPath.read(added.body(), "$.items[-1:].id");
-        return UUID.fromString(ids.getFirst());
     }
 
     private UUID createBranch(String name) {

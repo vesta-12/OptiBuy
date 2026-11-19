@@ -1,0 +1,240 @@
+{
+  "endpoint": "POST …/cart/checkout-preview?branchId=",
+  "status": 200,
+  "type": "CheckoutPreview",
+  "description": "Предпросмотр оформления: план «Как в корзине» и «Меньше доставок» (молоко переносится к поставщику, у которого уже есть заказ; та же бутылка 1 л). fingerprint передаётся в оформление.",
+  "body": {
+    "plans": [
+      {
+        "kind": "AS_IS",
+        "parts": [
+          {
+            "supplier": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000211",
+              "name": "ТОО «Алатау Молоко»",
+              "verificationStatus": "VERIFIED",
+              "managed": true,
+              "isMySupplier": false,
+              "isPrivateRecord": false
+            },
+            "lines": [
+              {
+                "offerId": "0192f0a0-7c3e-7a10-8b11-000000000711",
+                "fromOfferId": null,
+                "name": "Молоко 3,2 % 1 л",
+                "brand": "Алатау",
+                "saleUnit": {
+                  "kind": "PACK",
+                  "label": "1 л"
+                },
+                "quantity": "12",
+                "unitPrice": {
+                  "amount": "520.00",
+                  "currency": "KZT"
+                },
+                "lineTotal": {
+                  "amount": "6240.00",
+                  "currency": "KZT"
+                }
+              }
+            ],
+            "goodsTotal": {
+              "amount": "6240.00",
+              "currency": "KZT"
+            },
+            "delivery": {
+              "kind": "KNOWN",
+              "cost": {
+                "amount": "1500.00",
+                "currency": "KZT"
+              }
+            },
+            "minimumOrder": {
+              "rule": {
+                "kind": "AMOUNT",
+                "amount": {
+                  "amount": "5000.00",
+                  "currency": "KZT"
+                },
+                "includesDelivery": "NO"
+              },
+              "met": "YES",
+              "shortfall": null
+            },
+            "total": {
+              "amount": "7740.00",
+              "currency": "KZT"
+            }
+          },
+          {
+            "supplier": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000212",
+              "name": "ИП «Свежие овощи»",
+              "verificationStatus": "VERIFIED",
+              "managed": true,
+              "isMySupplier": false,
+              "isPrivateRecord": false
+            },
+            "lines": [
+              {
+                "offerId": "0192f0a0-7c3e-7a10-8b11-000000000713",
+                "fromOfferId": null,
+                "name": "Помидоры",
+                "brand": null,
+                "saleUnit": {
+                  "kind": "WEIGHT",
+                  "unit": "KG",
+                  "step": "0.5",
+                  "min": "1",
+                  "label": "кг"
+                },
+                "quantity": "2.5",
+                "unitPrice": {
+                  "amount": "1250.00",
+                  "currency": "KZT"
+                },
+                "lineTotal": {
+                  "amount": "3125.00",
+                  "currency": "KZT"
+                }
+              }
+            ],
+            "goodsTotal": {
+              "amount": "3125.00",
+              "currency": "KZT"
+            },
+            "delivery": {
+              "kind": "FREE"
+            },
+            "minimumOrder": {
+              "rule": {
+                "kind": "NONE"
+              },
+              "met": "YES",
+              "shortfall": null
+            },
+            "total": {
+              "amount": "3125.00",
+              "currency": "KZT"
+            }
+          }
+        ],
+        "deliveriesCount": 2,
+        "totals": {
+          "goodsKnown": {
+            "amount": "9365.00",
+            "currency": "KZT"
+          },
+          "deliveryKnown": {
+            "amount": "1500.00",
+            "currency": "KZT"
+          },
+          "total": {
+            "amount": "10865.00",
+            "currency": "KZT"
+          }
+        },
+        "differenceFromAsIs": null,
+        "replacements": 0
+      },
+      {
+        "kind": "FEWER_DELIVERIES",
+        "parts": [
+          {
+            "supplier": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000212",
+              "name": "ИП «Свежие овощи»",
+              "verificationStatus": "VERIFIED",
+              "managed": true,
+              "isMySupplier": false,
+              "isPrivateRecord": false
+            },
+            "lines": [
+              {
+                "offerId": "0192f0a0-7c3e-7a10-8b11-000000000714",
+                "fromOfferId": "0192f0a0-7c3e-7a10-8b11-000000000711",
+                "name": "Молоко 3,2 % 1 л",
+                "brand": "Алатау",
+                "saleUnit": {
+                  "kind": "PACK",
+                  "label": "1 л"
+                },
+                "quantity": "12",
+                "unitPrice": {
+                  "amount": "540.00",
+                  "currency": "KZT"
+                },
+                "lineTotal": {
+                  "amount": "6480.00",
+                  "currency": "KZT"
+                }
+              },
+              {
+                "offerId": "0192f0a0-7c3e-7a10-8b11-000000000713",
+                "fromOfferId": null,
+                "name": "Помидоры",
+                "brand": null,
+                "saleUnit": {
+                  "kind": "WEIGHT",
+                  "unit": "KG",
+                  "step": "0.5",
+                  "min": "1",
+                  "label": "кг"
+                },
+                "quantity": "2.5",
+                "unitPrice": {
+                  "amount": "1250.00",
+                  "currency": "KZT"
+                },
+                "lineTotal": {
+                  "amount": "3125.00",
+                  "currency": "KZT"
+                }
+              }
+            ],
+            "goodsTotal": {
+              "amount": "9605.00",
+              "currency": "KZT"
+            },
+            "delivery": {
+              "kind": "FREE"
+            },
+            "minimumOrder": {
+              "rule": {
+                "kind": "NONE"
+              },
+              "met": "YES",
+              "shortfall": null
+            },
+            "total": {
+              "amount": "9605.00",
+              "currency": "KZT"
+            }
+          }
+        ],
+        "deliveriesCount": 1,
+        "totals": {
+          "goodsKnown": {
+            "amount": "9605.00",
+            "currency": "KZT"
+          },
+          "deliveryKnown": {
+            "amount": "0.00",
+            "currency": "KZT"
+          },
+          "total": {
+            "amount": "9605.00",
+            "currency": "KZT"
+          }
+        },
+        "differenceFromAsIs": {
+          "amount": "-1260.00",
+          "currency": "KZT"
+        },
+        "replacements": 1
+      }
+    ],
+    "fingerprint": "c0ffee5b3a9d41f2a8c6d7e18f20a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4",
+    "blockedOfferIds": []
+  }
+}

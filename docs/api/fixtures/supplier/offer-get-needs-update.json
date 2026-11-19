@@ -55,6 +55,17 @@
     "missingDocuments": [
       "DECLARATION_OF_CONFORMITY"
     ],
-    "version": 2
+    "version": 2,
+    "soldByWeight": false,
+    "weightStep": null,
+    "weightMin": null,
+    "saleUnit": {
+      "kind": "PACK",
+      "label": "50 кг"
+    },
+    "saleUnitPrice": {
+      "amount": "16500.00",
+      "currency": "KZT"
+    }
   }
 }

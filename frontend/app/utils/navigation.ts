@@ -43,6 +43,7 @@ export type CabinetNav = {
 const CAFE_PRIMARY: NavSeed[] = [
   { to: '/', labelKey: 'nav.home', icon: 'panel' },
   { to: '/catalog', labelKey: 'nav.catalog', icon: 'grid', permission: 'CATALOG_READ' },
+  { to: '/cart', labelKey: 'nav.cart', icon: 'basket', permission: 'PURCHASES_READ' },
   { to: '/suppliers', labelKey: 'nav.suppliers', icon: 'store', permission: 'CATALOG_READ' },
   { to: '/purchases', labelKey: 'nav.purchases', icon: 'clipboard', permission: 'PURCHASES_READ' },
 ]
@@ -97,9 +98,14 @@ export const cabinetNav = (
   t: (key: string) => string,
   can: (permission: Permission) => boolean,
   showDemoScreens = true,
+  /** Counters by path (e.g. `{ '/cart': 3 }`); zero and missing counters show no badge. */
+  badges: Record<string, number> = {},
 ): CabinetNav => {
   const allowed = (seed: NavSeed) => (showDemoScreens || !seed.demo) && (!seed.permission || can(seed.permission))
-  const toItem = ({ to, labelKey, icon }: NavSeed): NavItem => ({ to, icon, label: t(labelKey) })
+  const toItem = ({ to, labelKey, icon }: NavSeed): NavItem => {
+    const count = badges[to]
+    return { to, icon, label: t(labelKey), ...(count ? { badge: count > 99 ? '99+' : count } : {}) }
+  }
   const cabinet = CABINETS[kind]
   const primary = cabinet.primary.filter(allowed)
   const secondary = cabinet.secondary.filter(allowed)

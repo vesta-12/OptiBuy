@@ -24,41 +24,22 @@
     "lines": [
       {
         "id": "0192f0a0-7c3e-7a10-8b11-000000000461",
-        "itemId": "0192f0a0-7c3e-7a10-8b11-000000000411",
+        "offerId": "0192f0a0-7c3e-7a10-8b11-000000000711",
+        "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
         "name": "Молоко 3,2 %",
-        "pack": {
-          "kind": "CRATE",
-          "innerCount": 10,
-          "content": {
-            "value": "1",
-            "unit": "L"
-          },
-          "label": "ящик 10 × 1 л"
+        "brand": null,
+        "saleUnit": {
+          "kind": "PACK",
+          "label": "10 × 1 л"
         },
-        "packs": 2,
-        "purchasedQuantity": {
-          "value": "20",
-          "unit": "L"
-        },
-        "neededQuantity": {
-          "value": "20",
-          "unit": "L"
-        },
-        "overbuy": null,
-        "price": {
-          "amount": {
-            "amount": "7200.00",
-            "currency": "KZT"
-          },
-          "per": "PACK"
+        "quantity": "2",
+        "unitPrice": {
+          "amount": "7200.00",
+          "currency": "KZT"
         },
         "lineTotal": {
           "amount": "14400.00",
           "currency": "KZT"
-        },
-        "match": {
-          "status": "EXACT",
-          "differences": []
         }
       }
     ],

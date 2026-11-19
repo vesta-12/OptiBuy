@@ -271,172 +271,101 @@ class ContractShapeTests extends IntegrationTestSupport {
                     t.insertDeliveryZone("Shape zone " + UUID.randomUUID(), null, "Описание", null, 10, false);
                     return t.registerAndLogin("shape-ref-zones").client().get("/api/reference/delivery-zones");
                 }),
-                // M-05 carts: the need of a café. The fixtures that need a calculation (calculated, checked out, recalculation
-                // required, partial open item) wait for M-08; the checked-out errors need a purchase.
-                fixture("procurement/carts-list", HttpMethod.GET, ORG + "/carts", t -> {
+                // D-33 the cart of a branch, its checkout, purchases, saved baskets, repeat. The cart is seeded with one supplier whose
+                // delivery is free from a threshold and has a minimum order, so the shape of delivery and minimum order is the contract's.
+                fixture("procurement/cart", HttpMethod.GET, ORG + "/cart", t -> {
                     CatalogSeed seed = t.seedCatalog();
-                    t.draftCart(seed);
-                    return seed.owner().client().get(seed.cartsUrl() + "?page=0&size=20&sort=updatedAt,desc");
+                    t.fillCart(seed);
+                    return seed.owner().client().get(seed.cartUrl());
                 }),
-                fixture("procurement/cart-create-with-branch", HttpMethod.POST, ORG + "/carts", t -> {
+                fixture("procurement/cart-empty", HttpMethod.GET, ORG + "/cart", t -> {
                     CatalogSeed seed = t.seedCatalog();
-                    return seed.owner().client().post(seed.cartsUrl(), Map.of("branchId", seed.branch(), "title", "Закупка"));
+                    return seed.owner().client().get(seed.cartUrl());
                 }),
-                fixture("procurement/cart-get-draft", HttpMethod.GET, ORG + "/carts/{cartId}", t -> {
+                fixture("procurement/cart-line-put", HttpMethod.PUT, ORG + "/cart/lines/{offerId}", t -> {
                     CatalogSeed seed = t.seedCatalog();
-                    UUID cart = t.draftCart(seed);
-                    return seed.owner().client().get(seed.cartsUrl() + "/" + cart);
+                    t.describeSupplier(seed, t.supplierOf(seed));
+                    return seed.owner().client().send(HttpMethod.PUT, seed.lineUrl(t.offerOf(seed, false)), Map.of("quantity", "12"));
                 }),
-                fixture("procurement/cart-patch-branch-recalculation-required", HttpMethod.PATCH, ORG + "/carts/{cartId}", t -> {
+                fixture("procurement/cart-line-delete", HttpMethod.DELETE, ORG + "/cart/lines/{offerId}", t -> {
                     CatalogSeed seed = t.seedCatalog();
-                    UUID cart = t.draftCart(seed);
-                    return seed.owner().client().patch(seed.cartsUrl() + "/" + cart,
-                            Map.of("title", "Вечерняя смена", "version", t.cartVersionOf(seed, cart)));
+                    t.fillCart(seed);
+                    return seed.owner().client().delete(seed.lineUrl(t.offerOf(seed, false)));
                 }),
-                fixture("procurement/cart-put-constraints-selected-suppliers", HttpMethod.PUT, ORG + "/carts/{cartId}/constraints", t -> {
+                fixture("procurement/cart-clear", HttpMethod.DELETE, ORG + "/cart", t -> {
                     CatalogSeed seed = t.seedCatalog();
-                    UUID cart = t.draftCart(seed);
-                    return seed.owner().client().send(HttpMethod.PUT, seed.cartsUrl() + "/" + cart + "/constraints",
-                            Map.of("desiredDeliveryDate", "2099-01-01", "supplierMode", "SELECTED_ONLY",
-                                    "selectedSupplierIds", java.util.List.of(t.supplierOf(seed)),
-                                    "excludedSupplierIds", java.util.List.of(), "maxSuppliers", 2,
-                                    "version", t.cartVersionOf(seed, cart)));
+                    t.fillCart(seed);
+                    return seed.owner().client().delete(seed.cartUrl());
                 }),
-                // contract: `DELETE …/carts/{cartId}` -> `204`; no fixture exists
-                bodyless("procurement/cart-delete", "DELETE …/carts/{cartId}", 204, HttpMethod.DELETE, ORG + "/carts/{cartId}", t -> {
+                fixture("procurement/error-branch-archived-cart", HttpMethod.PUT, ORG + "/cart/lines/{offerId}", t -> {
                     CatalogSeed seed = t.seedCatalog();
-                    return seed.owner().client().delete(seed.cartsUrl() + "/" + t.draftCart(seed));
+                    UUID second = t.createBranch(seed.owner(), seed.org(), "Второй");
+                    seed.owner().client().post("/api/organizations/" + seed.org() + "/branches/" + second + "/archive", null);
+                    return seed.owner().client().send(HttpMethod.PUT, seed.lineUrl(t.offerOf(seed, false), second), Map.of("quantity", "1"));
                 }),
-                fixture("procurement/cart-item-add-catalog-default", HttpMethod.POST, ORG + "/carts/{cartId}/items", t -> {
+                fixture("procurement/error-offer-unavailable", HttpMethod.PUT, ORG + "/cart/lines/{offerId}", t -> {
                     CatalogSeed seed = t.seedCatalog();
-                    UUID cart = t.emptyCart(seed);
-                    return seed.owner().client().post(seed.cartsUrl() + "/" + cart + "/items",
-                            Map.of("kind", "CATALOG", "productId", seed.product(), "quantity", Map.of("value", "20", "unit", "L"),
-                                    "cartVersion", t.cartVersionOf(seed, cart)));
+                    UUID offer = t.offerOf(seed, false);
+                    t.jdbc.update("update offer set availability = 'ABSENT' where id = ?", offer);
+                    return seed.owner().client().send(HttpMethod.PUT, seed.lineUrl(offer), Map.of("quantity", "1"));
                 }),
-                fixture("procurement/cart-item-patch-allow-analogs", HttpMethod.PATCH, ORG + "/carts/{cartId}/items/{itemId}", t -> {
+                fixture("procurement/error-validation-quantity", HttpMethod.PUT, ORG + "/cart/lines/{offerId}", t -> {
                     CatalogSeed seed = t.seedCatalog();
-                    UUID cart = t.draftCart(seed);
-                    UUID item = t.firstItemOf(seed, cart);
-                    return seed.owner().client().patch(seed.cartsUrl() + "/" + cart + "/items/" + item,
-                            Map.of("allowAnalogs", true, "cartVersion", t.cartVersionOf(seed, cart)));
+                    return seed.owner().client().send(HttpMethod.PUT, seed.lineUrl(t.offerOf(seed, false)), Map.of("quantity", "1.5"));
                 }),
-                fixture("procurement/cart-item-delete", HttpMethod.DELETE, ORG + "/carts/{cartId}/items/{itemId}", t -> {
+                fixture("procurement/error-not-found-offer-cart", HttpMethod.PUT, ORG + "/cart/lines/{offerId}", t -> {
                     CatalogSeed seed = t.seedCatalog();
-                    UUID cart = t.draftCart(seed);
-                    UUID item = t.firstItemOf(seed, cart);
-                    return seed.owner().client().delete(seed.cartsUrl() + "/" + cart + "/items/" + item
-                            + "?cartVersion=" + t.cartVersionOf(seed, cart));
+                    return seed.owner().client().send(HttpMethod.PUT, seed.lineUrl(UUID.randomUUID()), Map.of("quantity", "1"));
                 }),
-                fixture("procurement/error-item-already-in-cart", HttpMethod.POST, ORG + "/carts/{cartId}/items", t -> {
+                fixture("procurement/checkout-preview", HttpMethod.POST, ORG + "/cart/checkout-preview", t -> {
                     CatalogSeed seed = t.seedCatalog();
-                    UUID cart = t.draftCart(seed);
-                    return seed.owner().client().post(seed.cartsUrl() + "/" + cart + "/items",
-                            Map.of("kind", "CATALOG", "productId", seed.product(), "quantity", Map.of("value", "5", "unit", "L"),
-                                    "cartVersion", t.cartVersionOf(seed, cart)));
+                    t.fillCart(seed);
+                    return seed.owner().client().post(seed.previewUrl(), null);
                 }),
-                fixture("procurement/error-concurrent-modification-cart", HttpMethod.PATCH, ORG + "/carts/{cartId}", t -> {
+                fixture("procurement/error-cart-empty", HttpMethod.POST, ORG + "/cart/checkout-preview", t -> {
                     CatalogSeed seed = t.seedCatalog();
-                    UUID cart = t.draftCart(seed);
-                    return seed.owner().client().patch(seed.cartsUrl() + "/" + cart, Map.of("title", "Старое", "version", 99));
+                    return seed.owner().client().post(seed.previewUrl(), null);
                 }),
-                fixture("procurement/error-branch-archived-create-cart", HttpMethod.POST, ORG + "/carts", t -> {
+                fixture("procurement/checkout", HttpMethod.POST, ORG + "/cart/checkout", t -> {
                     CatalogSeed seed = t.seedCatalog();
-                    seed.owner().client().post("/api/organizations/" + seed.org() + "/branches/" + seed.branch() + "/archive", null);
-                    return seed.owner().client().post(seed.cartsUrl(), Map.of("branchId", seed.branch()));
+                    t.fillCart(seed);
+                    return t.checkoutRequest(seed, "AS_IS", t.fingerprintOf(seed), "2099-01-01");
                 }),
-                fixture("procurement/error-access-denied-create-cart", HttpMethod.POST, ORG + "/carts", t -> {
+                fixture("procurement/error-cart-has-unavailable-lines", HttpMethod.POST, ORG + "/cart/checkout", t -> {
                     CatalogSeed seed = t.seedCatalog();
-                    TestUser analyst = t.registerAndLogin("shape-cart-analyst");
-                    seed.owner().client().post("/api/organizations/" + seed.org() + "/members",
-                            Map.of("email", analyst.email(), "role", "MEMBER"));
-                    return analyst.client().post(seed.cartsUrl(), Map.of("title", "Нельзя"));
+                    t.fillCart(seed);
+                    String fingerprint = t.fingerprintOf(seed);
+                    t.jdbc.update("update offer set availability = 'ABSENT' where id = ?", t.offerOf(seed, false));
+                    return t.checkoutRequest(seed, "AS_IS", fingerprint, "2099-01-01");
                 }),
-                fixture("procurement/error-not-found-foreign-cart", HttpMethod.GET, ORG + "/carts/{cartId}", t -> {
+                fixture("procurement/error-plan-not-available", HttpMethod.POST, ORG + "/cart/checkout", t -> {
                     CatalogSeed seed = t.seedCatalog();
-                    return seed.owner().client().get(seed.cartsUrl() + "/" + UUID.randomUUID());
+                    t.fillCart(seed);
+                    return t.checkoutRequest(seed, "FEWER_DELIVERIES", t.fingerprintOf(seed), "2099-01-01");
                 }),
-                // M-08 calculations: the shape is the contract's for one supplier that delivers at a known price with a known
-                // minimum order, plus a free item that stays open (PARTIAL)
-                fixture("procurement/calculation-partial-open-item", HttpMethod.POST, ORG + "/carts/{cartId}/calculations", t -> {
+                fixture("procurement/error-offers-changed", HttpMethod.POST, ORG + "/cart/checkout", t -> {
                     CatalogSeed seed = t.seedCatalog();
-                    UUID cart = t.calculableCart(seed);
-                    return seed.owner().client().post(seed.cartsUrl() + "/" + cart + "/calculations",
-                            Map.of("cartVersion", t.cartVersionOf(seed, cart)));
-                }),
-                fixture("procurement/calculation-latest-complete", HttpMethod.GET, ORG + "/carts/{cartId}/calculations/latest", t -> {
-                    CatalogSeed seed = t.seedCatalog();
-                    UUID cart = t.calculableCart(seed);
-                    t.calculate(seed, cart);
-                    return seed.owner().client().get(seed.cartsUrl() + "/" + cart + "/calculations/latest");
-                }),
-                fixture("procurement/calculation-latest-stale", HttpMethod.GET, ORG + "/carts/{cartId}/calculations/{calculationId}", t -> {
-                    CatalogSeed seed = t.seedCatalog();
-                    UUID cart = t.calculableCart(seed);
-                    String id = t.calculate(seed, cart);
-                    return seed.owner().client().get(seed.cartsUrl() + "/" + cart + "/calculations/" + id);
-                }),
-                fixture("procurement/error-calculation-precondition", HttpMethod.POST, ORG + "/carts/{cartId}/calculations", t -> {
-                    CatalogSeed seed = t.seedCatalog();
-                    UUID cart = t.emptyCart(seed);
-                    return seed.owner().client().post(seed.cartsUrl() + "/" + cart + "/calculations",
-                            Map.of("cartVersion", t.cartVersionOf(seed, cart)));
-                }),
-                fixture("procurement/error-not-found-no-calculation", HttpMethod.GET, ORG + "/carts/{cartId}/calculations/latest", t -> {
-                    CatalogSeed seed = t.seedCatalog();
-                    return seed.owner().client().get(seed.cartsUrl() + "/" + t.emptyCart(seed) + "/calculations/latest");
-                }),
-                fixture("procurement/cart-get-partial-open-item", HttpMethod.GET, ORG + "/carts/{cartId}", t -> {
-                    CatalogSeed seed = t.seedCatalog();
-                    UUID cart = t.calculableCart(seed);
-                    t.calculate(seed, cart);
-                    return seed.owner().client().get(seed.cartsUrl() + "/" + cart);
-                }),
-                fixture("procurement/cart-get-recalculation-required", HttpMethod.GET, ORG + "/carts/{cartId}", t -> {
-                    CatalogSeed seed = t.seedCatalog();
-                    UUID cart = t.calculableCart(seed);
-                    t.calculate(seed, cart);
-                    seed.owner().client().patch(seed.cartsUrl() + "/" + cart + "/items/" + t.firstItemOf(seed, cart),
-                            Map.of("note", "Другой комментарий", "cartVersion", t.cartVersionOf(seed, cart)));
-                    return seed.owner().client().get(seed.cartsUrl() + "/" + cart);
-                }),
-                // M-09 checkout, purchases, requests to suppliers
-                fixture("procurement/checkout-prepared", HttpMethod.POST, ORG + "/carts/{cartId}/checkout", t -> {
-                    CatalogSeed seed = t.seedCatalog();
-                    return t.checkoutRequest(seed, t.calculableCart(seed));
-                }),
-                fixture("procurement/error-recalculation-required", HttpMethod.POST, ORG + "/carts/{cartId}/checkout", t -> {
-                    CatalogSeed seed = t.seedCatalog();
-                    UUID cart = t.calculableCart(seed);
-                    Map<String, Object> checkout = t.checkoutBodyOf(seed, cart);
-                    seed.owner().client().patch(seed.cartsUrl() + "/" + cart + "/items/" + t.firstItemOf(seed, cart),
-                            Map.of("note", "Другой комментарий", "cartVersion", t.cartVersionOf(seed, cart)));
-                    checkout.put("cartVersion", t.cartVersionOf(seed, cart));
-                    return seed.owner().client().withHeader("Idempotency-Key", UUID.randomUUID().toString())
-                            .post(seed.cartsUrl() + "/" + cart + "/checkout", checkout);
-                }),
-                fixture("procurement/error-offers-changed", HttpMethod.POST, ORG + "/carts/{cartId}/checkout", t -> {
-                    CatalogSeed seed = t.seedCatalog();
-                    UUID cart = t.calculableCart(seed);
-                    Map<String, Object> checkout = t.checkoutBodyOf(seed, cart);
+                    t.fillCart(seed);
+                    String fingerprint = t.fingerprintOf(seed);
                     t.jdbc.update("update offer set price_amount = price_amount + 100 where product_id = ? and price_amount is not null",
                             seed.product());
-                    return seed.owner().client().withHeader("Idempotency-Key", UUID.randomUUID().toString())
-                            .post(seed.cartsUrl() + "/" + cart + "/checkout", checkout);
+                    return t.checkoutRequest(seed, "AS_IS", fingerprint, "2099-01-01");
                 }),
-                fixture("procurement/error-cart-checked-out-checkout", HttpMethod.POST, ORG + "/carts/{cartId}/checkout", t -> {
+                fixture("procurement/error-validation-delivery-date", HttpMethod.POST, ORG + "/cart/checkout", t -> {
                     CatalogSeed seed = t.seedCatalog();
-                    UUID cart = t.calculableCart(seed);
-                    Map<String, Object> checkout = t.checkoutBodyOf(seed, cart);
-                    seed.owner().client().withHeader("Idempotency-Key", UUID.randomUUID().toString())
-                            .post(seed.cartsUrl() + "/" + cart + "/checkout", checkout);
-                    return seed.owner().client().withHeader("Idempotency-Key", UUID.randomUUID().toString())
-                            .post(seed.cartsUrl() + "/" + cart + "/checkout", checkout);
+                    t.fillCart(seed);
+                    return t.checkoutRequest(seed, "AS_IS", t.fingerprintOf(seed), "2020-01-01");
                 }),
                 fixture("procurement/purchases-list", HttpMethod.GET, ORG + "/purchases", t -> {
                     CatalogSeed seed = t.seedCatalog();
                     t.purchaseOf(seed);
                     return seed.owner().client().get(seed.purchasesUrl() + "?page=0&size=20&sort=createdAt,desc");
+                }),
+                fixture("procurement/purchases-list-saved", HttpMethod.GET, ORG + "/purchases", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    UUID[] ids = t.purchaseOf(seed);
+                    seed.owner().client().send(HttpMethod.PUT, seed.purchasesUrl() + "/" + ids[0] + "/saved", Map.of("title", "Закупка на неделю"));
+                    return seed.owner().client().get(seed.purchasesUrl() + "?saved=true&page=0&size=20&sort=savedAt,desc");
                 }),
                 fixture("procurement/purchase-awaiting-confirmation", HttpMethod.GET, ORG + "/purchases/{purchaseId}", t -> {
                     CatalogSeed seed = t.seedCatalog();
@@ -447,6 +376,22 @@ class ContractShapeTests extends IntegrationTestSupport {
                 fixture("procurement/error-not-found-foreign-purchase", HttpMethod.GET, ORG + "/purchases/{purchaseId}", t -> {
                     CatalogSeed seed = t.seedCatalog();
                     return seed.owner().client().get(seed.purchasesUrl() + "/" + UUID.randomUUID());
+                }),
+                fixture("procurement/purchase-saved", HttpMethod.PUT, ORG + "/purchases/{purchaseId}/saved", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    UUID[] ids = t.purchaseOf(seed);
+                    return seed.owner().client().send(HttpMethod.PUT, seed.purchasesUrl() + "/" + ids[0] + "/saved", Map.of("title", "Закупка на неделю"));
+                }),
+                fixture("procurement/purchase-unsaved", HttpMethod.DELETE, ORG + "/purchases/{purchaseId}/saved", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    UUID[] ids = t.purchaseOf(seed);
+                    seed.owner().client().send(HttpMethod.PUT, seed.purchasesUrl() + "/" + ids[0] + "/saved", Map.of("title", "Закупка на неделю"));
+                    return seed.owner().client().delete(seed.purchasesUrl() + "/" + ids[0] + "/saved");
+                }),
+                fixture("procurement/repeat", HttpMethod.POST, ORG + "/purchases/{purchaseId}/repeat", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    UUID[] ids = t.purchaseOf(seed);
+                    return seed.owner().client().post(seed.purchasesUrl() + "/" + ids[0] + "/repeat", Map.of());
                 }),
                 fixture("procurement/request-text-edit", HttpMethod.PUT, ORG + "/purchases/{purchaseId}/sub-orders/{subOrderId}/request-text", t -> {
                     CatalogSeed seed = t.seedCatalog();
@@ -474,22 +419,6 @@ class ContractShapeTests extends IntegrationTestSupport {
                     UUID[] ids = t.purchaseOf(seed);
                     t.mark(seed, ids, Map.of("type", "SENT"));
                     return t.markRequest(seed, ids, Map.of("type", "CHANGED"));
-                }),
-                fixture("procurement/purchase-repeat", HttpMethod.POST, ORG + "/purchases/{purchaseId}/repeat", t -> {
-                    CatalogSeed seed = t.seedCatalog();
-                    UUID[] ids = t.purchaseOf(seed);
-                    return seed.owner().client().post(seed.purchasesUrl() + "/" + ids[0] + "/repeat", Map.of());
-                }),
-                fixture("procurement/purchase-revise", HttpMethod.POST, ORG + "/purchases/{purchaseId}/revise", t -> {
-                    CatalogSeed seed = t.seedCatalog();
-                    UUID[] ids = t.purchaseOf(seed);
-                    return seed.owner().client().post(seed.purchasesUrl() + "/" + ids[0] + "/revise", null);
-                }),
-                fixture("procurement/open-item-request", HttpMethod.GET, ORG + "/carts/{cartId}/items/{itemId}/request-text", t -> {
-                    CatalogSeed seed = t.seedCatalog();
-                    UUID cart = t.calculableCart(seed);
-                    return seed.owner().client().get(seed.cartsUrl() + "/" + cart + "/items/" + t.firstItemOf(seed, cart)
-                            + "/request-text?supplierId=" + t.supplierOf(seed));
                 }),
                 // M-02 catalog: the product list and the card; the error fixtures are of the offers endpoint but of the same shape
                 fixture("catalog/products-page", HttpMethod.GET, ORG + "/catalog/products", t -> {
@@ -1099,8 +1028,20 @@ class ContractShapeTests extends IntegrationTestSupport {
             return "/api/organizations/" + org + "/catalog/products";
         }
 
-        String cartsUrl() { // M-05 carts
-            return "/api/organizations/" + org + "/carts";
+        String cartUrl() { // D-33 cart
+            return "/api/organizations/" + org + "/cart?branchId=" + branch;
+        }
+
+        String lineUrl(UUID offer) { // D-33 cart
+            return lineUrl(offer, branch);
+        }
+
+        String lineUrl(UUID offer, UUID branchId) { // D-33 cart
+            return "/api/organizations/" + org + "/cart/lines/" + offer + "?branchId=" + branchId;
+        }
+
+        String previewUrl() { // D-33 checkout
+            return "/api/organizations/" + org + "/cart/checkout-preview?branchId=" + branch;
         }
 
         String purchasesUrl() { // M-09 purchases
@@ -1116,25 +1057,26 @@ class ContractShapeTests extends IntegrationTestSupport {
         }
     }
 
-    /** M-09: the body of a checkout of a calculated need: a calculation made now and its first variant. */
-    private Map<String, Object> checkoutBodyOf(CatalogSeed seed, UUID cart) throws Exception {
-        long version = cartVersionOf(seed, cart);
-        String calculation = body(seed.owner().client().post(seed.cartsUrl() + "/" + cart + "/calculations", Map.of("cartVersion", version)));
-        Map<String, Object> checkout = new java.util.LinkedHashMap<>();
-        checkout.put("calculationId", com.jayway.jsonpath.JsonPath.<String>read(calculation, "$.id"));
-        checkout.put("variantId", com.jayway.jsonpath.JsonPath.<String>read(calculation, "$.variants[0].id"));
-        checkout.put("cartVersion", version);
-        return checkout;
+    /** D-33: the supplier of the seed gets its terms and the cart gets 12 packs of the offer with a known price. */
+    private void fillCart(CatalogSeed seed) throws Exception {
+        describeSupplier(seed, supplierOf(seed));
+        seed.owner().client().send(HttpMethod.PUT, seed.lineUrl(offerOf(seed, false)), Map.of("quantity", "12"));
     }
 
-    private ResultActions checkoutRequest(CatalogSeed seed, UUID cart) throws Exception {
+    private String fingerprintOf(CatalogSeed seed) throws Exception {
+        return com.jayway.jsonpath.JsonPath.read(body(seed.owner().client().post(seed.previewUrl(), null)), "$.fingerprint");
+    }
+
+    private ResultActions checkoutRequest(CatalogSeed seed, String plan, String fingerprint, String date) throws Exception {
         return seed.owner().client().withHeader("Idempotency-Key", UUID.randomUUID().toString())
-                .post(seed.cartsUrl() + "/" + cart + "/checkout", checkoutBodyOf(seed, cart));
+                .post("/api/organizations/" + seed.org() + "/cart/checkout?branchId=" + seed.branch(),
+                        Map.of("plan", plan, "fingerprint", fingerprint, "desiredDeliveryDate", date));
     }
 
     /** M-09: a purchase of the seeded café: its id and the id of its first sub-order. */
     private UUID[] purchaseOf(CatalogSeed seed) throws Exception {
-        String purchase = body(checkoutRequest(seed, calculableCart(seed)));
+        fillCart(seed);
+        String purchase = body(checkoutRequest(seed, "AS_IS", fingerprintOf(seed), "2099-01-01"));
         return new UUID[] {UUID.fromString(com.jayway.jsonpath.JsonPath.read(purchase, "$.id")),
                 UUID.fromString(com.jayway.jsonpath.JsonPath.read(purchase, "$.subOrders[0].id"))};
     }
@@ -1182,50 +1124,6 @@ class ContractShapeTests extends IntegrationTestSupport {
         jdbc.update("update delivery_zone_terms set cost_kind = 'FREE_FROM', threshold_amount = 30000, otherwise_amount = 2000, "
                 + "currency = 'KZT', lead_time_days = 1, delivery_days = array['MON', 'WED']::varchar(3)[], cutoff_time = '14:00' "
                 + "where supplier_id = ?", supplier);
-    }
-
-    /** M-05 carts: a need with a branch and no items. */
-    private UUID emptyCart(CatalogSeed seed) throws Exception {
-        return UUID.fromString(com.jayway.jsonpath.JsonPath.read(body(seed.owner().client().post(seed.cartsUrl(),
-                Map.of("branchId", seed.branch(), "title", "Закупка на неделю"))), "$.id"));
-    }
-
-    /** M-05 carts: a need with a branch, a catalog item and a free item. */
-    private UUID draftCart(CatalogSeed seed) throws Exception {
-        UUID cart = emptyCart(seed);
-        seed.owner().client().post(seed.cartsUrl() + "/" + cart + "/items",
-                Map.of("kind", "CATALOG", "productId", seed.product(), "quantity", Map.of("value", "20", "unit", "L"),
-                        "cartVersion", cartVersionOf(seed, cart)));
-        seed.owner().client().post(seed.cartsUrl() + "/" + cart + "/items",
-                Map.of("kind", "CUSTOM", "name", "Сироп фундук 1 л", "quantity", Map.of("value", "3", "unit", "L"),
-                        "note", "Нужен без красителей", "cartVersion", cartVersionOf(seed, cart)));
-        return cart;
-    }
-
-    /** M-08 calculations: a need of {@link #draftCart} that can be calculated: the supplier has terms and the date is set. */
-    private UUID calculableCart(CatalogSeed seed) throws Exception {
-        describeSupplier(seed, supplierOf(seed));
-        UUID cart = draftCart(seed);
-        seed.owner().client().send(HttpMethod.PUT, seed.cartsUrl() + "/" + cart + "/constraints",
-                Map.of("desiredDeliveryDate", "2099-01-01", "supplierMode", "ANY", "selectedSupplierIds", java.util.List.of(),
-                        "excludedSupplierIds", java.util.List.of(), "version", cartVersionOf(seed, cart)));
-        return cart;
-    }
-
-    /** M-08 calculations: calculates the need and returns the id of the calculation. */
-    private String calculate(CatalogSeed seed, UUID cart) throws Exception {
-        return com.jayway.jsonpath.JsonPath.read(body(seed.owner().client().post(seed.cartsUrl() + "/" + cart + "/calculations",
-                Map.of("cartVersion", cartVersionOf(seed, cart)))), "$.id");
-    }
-
-    private long cartVersionOf(CatalogSeed seed, UUID cart) throws Exception {
-        Number version = com.jayway.jsonpath.JsonPath.read(body(seed.owner().client().get(seed.cartsUrl() + "/" + cart)), "$.version");
-        return version.longValue();
-    }
-
-    private UUID firstItemOf(CatalogSeed seed, UUID cart) throws Exception {
-        return UUID.fromString(com.jayway.jsonpath.JsonPath.read(body(seed.owner().client().get(seed.cartsUrl() + "/" + cart)),
-                "$.items[0].id"));
     }
 
     private CatalogSeed seedCatalog() throws Exception {

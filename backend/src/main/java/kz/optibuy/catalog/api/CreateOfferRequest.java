@@ -10,6 +10,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import kz.optibuy.catalog.persistence.Offer.Availability;
+import kz.optibuy.catalog.service.SupplierOffers;
 import kz.optibuy.catalog.service.SupplierOffers.AttributeInput;
 import kz.optibuy.catalog.service.SupplierOffers.NewOffer;
 import kz.optibuy.shared.measure.PackSpec;
@@ -30,14 +31,18 @@ public record CreateOfferRequest(
         @NotNull PackSpec pack,
         @NotNull Price price,
         LocalDate priceValidUntil,
-        @NotNull Availability availability) {
+        @NotNull Availability availability,
+        Boolean soldByWeight,
+        String weightStep,
+        String weightMin) {
 
     public record AttributeRequest(@NotNull String key, @NotNull String value) {
     }
 
     NewOffer toService() {
         return new NewOffer(title, sku, brand, categoryId, productId, attributes(attributes), pack, price,
-                priceValidUntil, availability);
+                priceValidUntil, availability, Boolean.TRUE.equals(soldByWeight),
+                SupplierOffers.decimal("weightStep", weightStep), SupplierOffers.decimal("weightMin", weightMin));
     }
 
     static List<AttributeInput> attributes(List<AttributeRequest> attributes) {

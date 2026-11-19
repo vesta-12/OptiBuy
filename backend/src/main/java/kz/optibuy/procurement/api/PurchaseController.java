@@ -1,18 +1,16 @@
 package kz.optibuy.procurement.api;
 
-import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,21 +21,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import kz.optibuy.identity.AuthenticatedUser;
-import kz.optibuy.identity.OrganizationAccess;
-import kz.optibuy.identity.Permission;
-import kz.optibuy.procurement.service.CartView;
-import kz.optibuy.procurement.service.Checkouts;
-import kz.optibuy.procurement.service.OpenItemRequests;
-import kz.optibuy.procurement.service.OpenItemRequests.OpenItemRequest;
 import kz.optibuy.procurement.service.PurchaseRepeats;
+import kz.optibuy.procurement.service.PurchaseRepeats.RepeatResult;
 import kz.optibuy.procurement.service.PurchaseView;
 import kz.optibuy.procurement.service.PurchaseView.SubOrderView;
 import kz.optibuy.procurement.service.PurchaseView.Summary;
 import kz.optibuy.procurement.service.Purchases;
 import kz.optibuy.procurement.service.RequestStatus;
 import kz.optibuy.shared.api.PageResponse;
-import kz.optibuy.shared.idempotency.Idempotency;
-import kz.optibuy.shared.idempotency.IdempotentRequest;
 
 /**
  * Checkout, purchases and requests to suppliers ({@code docs/api/04-procurement.md}, "Оформление", "Закупка и запросы
@@ -47,35 +38,12 @@ import kz.optibuy.shared.idempotency.IdempotentRequest;
 @RequestMapping("/api/organizations/{organizationId}")
 class PurchaseController {
 
-    private final Checkouts checkouts;
     private final Purchases purchases;
     private final PurchaseRepeats repeats;
-    private final OpenItemRequests openItems;
-    private final Idempotency idempotency;
-    private final OrganizationAccess access;
 
-    PurchaseController(Checkouts checkouts, Purchases purchases, PurchaseRepeats repeats, OpenItemRequests openItems,
-            Idempotency idempotency, OrganizationAccess access) {
-        this.checkouts = checkouts;
+    PurchaseController(Purchases purchases, PurchaseRepeats repeats) {
         this.purchases = purchases;
         this.repeats = repeats;
-        this.openItems = openItems;
-        this.idempotency = idempotency;
-        this.access = access;
-    }
-
-    /** Needs an {@code Idempotency-Key}: the same key and body give the same purchase, made once. */
-    @PostMapping("/carts/{cartId}/checkout")
-    ResponseEntity<byte[]> checkout(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID organizationId,
-            @PathVariable UUID cartId, @Valid @RequestBody CheckoutRequest body, Locale language, HttpServletRequest http) {
-        return idempotency.execute(IdempotentRequest.from(http, user.id(), "procurement.checkout"),
-                () -> access.require(organizationId, user.id(), Permission.PURCHASES_EDIT),
-                () -> {
-                    PurchaseView purchase = checkouts.checkout(organizationId, user.id(), cartId, body.calculationId(),
-                            body.variantId(), body.cartVersion(), language);
-                    return ResponseEntity.created(URI.create("/api/organizations/" + organizationId + "/purchases/" + purchase.id()))
-                            .body(purchase);
-                });
     }
 
     @GetMapping("/purchases")
@@ -83,10 +51,12 @@ class PurchaseController {
             @RequestParam(name = "branchId", required = false) UUID branchId,
             @RequestParam(name = "supplierId", required = false) UUID supplierId,
             @RequestParam(name = "status", required = false) List<RequestStatus> status,
+            @RequestParam(name = "saved", required = false, defaultValue = "false") boolean saved,
+            @RequestParam(name = "q", required = false) String q,
             @RequestParam(name = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(name = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             Pageable pageable) {
-        return PageResponse.from(purchases.list(organizationId, user.id(), branchId, supplierId, status, from, to, pageable));
+        return PageResponse.from(purchases.list(organizationId, user.id(), branchId, supplierId, status, saved, q, from, to, pageable));
     }
 
     @GetMapping("/purchases/{purchaseId}")
@@ -115,27 +85,22 @@ class PurchaseController {
                 body.version());
     }
 
-    @PostMapping("/purchases/{purchaseId}/revise")
-    ResponseEntity<CartView> revise(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID organizationId,
-            @PathVariable UUID purchaseId, Locale language) {
-        return created(organizationId, repeats.revise(organizationId, user.id(), purchaseId, language));
-    }
-
+    /** The lines of the purchase go into the active cart of the branch, at the current prices. */
     @PostMapping("/purchases/{purchaseId}/repeat")
-    ResponseEntity<CartView> repeat(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID organizationId,
+    RepeatResult repeat(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID organizationId,
             @PathVariable UUID purchaseId, @RequestBody(required = false) RepeatRequest body, Locale language) {
-        return created(organizationId,
-                repeats.repeat(organizationId, user.id(), purchaseId, body == null ? null : body.branchId(), language));
+        return repeats.repeat(organizationId, user.id(), purchaseId, body == null ? null : body.branchId(), language);
     }
 
-    @GetMapping("/carts/{cartId}/items/{itemId}/request-text")
-    OpenItemRequest openItemRequest(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID organizationId,
-            @PathVariable UUID cartId, @PathVariable UUID itemId, @RequestParam(name = "supplierId") UUID supplierId,
-            Locale language) {
-        return openItems.of(organizationId, user.id(), cartId, itemId, supplierId, language);
+    @PutMapping("/purchases/{purchaseId}/saved")
+    PurchaseView save(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID organizationId,
+            @PathVariable UUID purchaseId, @Valid @RequestBody SavedRequest body) {
+        return purchases.save(organizationId, user.id(), purchaseId, body.title());
     }
 
-    private static ResponseEntity<CartView> created(UUID organizationId, CartView cart) {
-        return ResponseEntity.created(URI.create("/api/organizations/" + organizationId + "/carts/" + cart.id())).body(cart);
+    @DeleteMapping("/purchases/{purchaseId}/saved")
+    PurchaseView unsave(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID organizationId,
+            @PathVariable UUID purchaseId) {
+        return purchases.unsave(organizationId, user.id(), purchaseId);
     }
 }

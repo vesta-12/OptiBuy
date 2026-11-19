@@ -48,7 +48,9 @@
         "total": {
           "amount": "64700.00",
           "currency": "KZT"
-        }
+        },
+        "saved": null,
+        "linesCount": 3
       },
       {
         "id": "0192f0a0-7c3e-7a10-8b11-000000000442",
@@ -89,7 +91,9 @@
           "amount": "16200.00",
           "currency": "KZT"
         },
-        "total": null
+        "total": null,
+        "saved": null,
+        "linesCount": 3
       }
     ],
     "page": 0,

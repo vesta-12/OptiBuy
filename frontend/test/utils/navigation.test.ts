@@ -8,8 +8,25 @@ const allow = (...permissions: Permission[]) => (permission: Permission) => perm
 describe('cabinetNav', () => {
   it('hides cafe sections the role has no permission for', () => {
     const nav = cabinetNav('CAFE', t, allow('CATALOG_READ', 'PURCHASES_READ', 'SUPPLIERS_READ'))
-    expect(nav.primary.map(item => item.to)).toEqual(['/', '/catalog', '/suppliers', '/purchases'])
+    expect(nav.primary.map(item => item.to)).toEqual(['/', '/catalog', '/cart', '/suppliers', '/purchases'])
     expect(nav.secondary.map(item => item.to)).toEqual(['/my-suppliers'])
+  })
+
+  it('puts «Корзина» in the cafe navigation and on the phone, behind PURCHASES_READ', () => {
+    expect(cabinetNav('CAFE', t, allow('CATALOG_READ')).primary.map(item => item.to)).not.toContain('/cart')
+    const nav = cabinetNav('CAFE', t, () => true)
+    expect(nav.primary.find(item => item.to === '/cart')?.label).toBe('nav.cart')
+    expect(nav.mobile.map(item => item.to)).toContain('/cart')
+  })
+
+  it('shows the number of cart lines as a badge, and no badge for an empty cart', () => {
+    const withLines = cabinetNav('CAFE', t, () => true, true, { '/cart': 3 })
+    expect(withLines.primary.find(item => item.to === '/cart')?.badge).toBe(3)
+    expect(withLines.mobile.find(item => item.to === '/cart')?.badge).toBe(3)
+    expect(cabinetNav('CAFE', t, () => true, true, { '/cart': 120 }).primary.find(item => item.to === '/cart')?.badge).toBe('99+')
+    const empty = cabinetNav('CAFE', t, () => true, true, { '/cart': 0 })
+    expect(empty.primary.find(item => item.to === '/cart')?.badge).toBeUndefined()
+    expect(cabinetNav('CAFE', t, () => true).primary.find(item => item.to === '/cart')?.badge).toBeUndefined()
   })
 
   it('keeps the bottom navigation at five items, the last one being «Ещё»', () => {

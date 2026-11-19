@@ -228,6 +228,7 @@ public class DemoDataLoader implements ApplicationRunner {
         }
         topUpOffers();
         confirmAvailability();
+        markSoldByWeight();
         if (imported > 0) {
             log.info("Demo data loaded: {} price lists imported. All of it is made up.", imported);
         }
@@ -295,6 +296,31 @@ public class DemoDataLoader implements ApplicationRunner {
                     Map.of("names", STOCKED_SUPPLIERS));
             if (confirmed > 0) {
                 log.info("Demo data: availability confirmed on {} offers", confirmed);
+            }
+        });
+    }
+
+    /**
+     * D-33: vegetables, fruit and meat are sold by weight (step 0.5 kg, minimum 1 kg). A price per bag or box is first turned
+     * into a price per kg (the bag of 30 kg at 5 700 is 190 per kg), because a café counts kilograms here. Only demo offers
+     * of the two categories; run again it changes nothing.
+     */
+    private void markSoldByWeight() {
+        transaction.executeWithoutResult(status -> {
+            String demoWeighed = """
+                    from offer o left join product p on p.id = o.product_id
+                    where o.is_demo and not o.sold_by_weight and o.pack_content_unit = 'KG'
+                        and coalesce(o.category_id, p.category_id) in (select id from category where slug in ('demo-produce', 'demo-meat'))""";
+            jdbc.update("""
+                    update offer set price_amount = round(price_amount / (pack_inner_count * pack_content_value), 2), price_per = 'KG'
+                    where id in (select o.id """ + " " + demoWeighed + " " + """
+                        and o.price_per = 'PACK')""", Map.<String, Object>of());
+            int marked = jdbc.update("""
+                    update offer set sold_by_weight = true, weight_step = 0.5, weight_min = 1
+                    where id in (select o.id """ + " " + demoWeighed + " " + """
+                        and o.price_per = 'KG')""", Map.<String, Object>of());
+            if (marked > 0) {
+                log.info("Demo data: {} offers are sold by weight", marked);
             }
         });
     }

@@ -163,11 +163,11 @@ describe('самопроверка инфраструктуры', () => {
       body: { status, title: 'x', detail: 'x', instance: '/api/x', code, requestId: 'r-1' },
     })
     const mentions = errorCodeMentions(docs)
-    const declared = mentions.find(m => m.code === 'CART_CHECKED_OUT')!
-    expect(problemCodeIssues([problem('CART_CHECKED_OUT', declared.status)], mentions)).toEqual([])
-    const wrongStatus = problemCodeIssues([problem('CART_CHECKED_OUT', 422)], mentions)
+    const declared = mentions.find(m => m.code === 'CART_EMPTY')!
+    expect(problemCodeIssues([problem('CART_EMPTY', declared.status)], mentions)).toEqual([])
+    const wrongStatus = problemCodeIssues([problem('CART_EMPTY', 422)], mentions)
     expect(wrongStatus).toHaveLength(1)
-    expect(wrongStatus[0]!.problems[0]).toContain('CART_CHECKED_OUT')
+    expect(wrongStatus[0]!.problems[0]).toContain('CART_EMPTY')
     const invented = problemCodeIssues([problem('TOTALLY_MADE_UP', 400)], mentions)
     expect(invented[0]!.problems[0]).toContain('не объявлен')
   })

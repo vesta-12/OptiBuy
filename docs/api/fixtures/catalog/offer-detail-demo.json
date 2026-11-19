@@ -70,6 +70,14 @@
       "url": null
     },
     "isDemo": true,
-    "title": "Молоко 3,2 % (демо), ящик 6 × 1 л"
+    "title": "Молоко 3,2 % (демо), ящик 6 × 1 л",
+    "saleUnit": {
+      "kind": "PACK",
+      "label": "6 × 1 л"
+    },
+    "saleUnitPrice": {
+      "amount": "7000.00",
+      "currency": "KZT"
+    }
   }
 }

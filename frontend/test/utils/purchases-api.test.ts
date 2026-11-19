@@ -1,21 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../app/utils/api-client'
-import type { Cart } from '../../app/utils/api-types-procurement'
 import type { Purchase, SubOrder } from '../../app/utils/api-types-purchases'
 import { createSubOrderActions } from '../../app/utils/purchase-actions'
 import { createPurchasesApi } from '../../app/utils/purchases-api'
-import purchasesList from '../../../docs/api/fixtures/procurement/purchases-list.json'
 import purchaseMixed from '../../../docs/api/fixtures/procurement/purchase-mixed-statuses.json'
 import purchaseAwaiting from '../../../docs/api/fixtures/procurement/purchase-awaiting-confirmation.json'
 import markSent from '../../../docs/api/fixtures/procurement/mark-sent.json'
 import markChanged from '../../../docs/api/fixtures/procurement/mark-changed.json'
 import requestTextEdit from '../../../docs/api/fixtures/procurement/request-text-edit.json'
 import requestTextReset from '../../../docs/api/fixtures/procurement/request-text-reset.json'
-import purchaseRepeat from '../../../docs/api/fixtures/procurement/purchase-repeat.json'
-import purchaseRevise from '../../../docs/api/fixtures/procurement/purchase-revise.json'
 import invalidTransition from '../../../docs/api/fixtures/procurement/error-invalid-transition.json'
 import concurrent from '../../../docs/api/fixtures/procurement/error-concurrent-modification-sub-order.json'
-import openItemRequest from '../../../docs/api/fixtures/procurement/open-item-request.json'
 
 const ORG = 'org-1'
 
@@ -29,6 +24,12 @@ describe('purchases api: URLs and bodies', () => {
     const request = vi.fn(async () => ({}))
     return { request, api: createPurchasesApi(request as never, () => ORG) }
   }
+
+  it('lists the saved carts newest saved first with a title search', async () => {
+    const { request, api } = setup()
+    await api.list({ saved: true, sort: 'savedAt,desc', q: 'пятн', size: 12 })
+    expect(request).toHaveBeenCalledWith(`/api/organizations/${ORG}/purchases?page=0&size=12&saved=true&q=%D0%BF%D1%8F%D1%82%D0%BD&sort=savedAt%2Cdesc`)
+  })
 
   it('lists purchases with a repeated status, the filters and the default sort', async () => {
     const { request, api } = setup()
@@ -59,39 +60,28 @@ describe('purchases api: URLs and bodies', () => {
     expect(request).toHaveBeenCalledWith(`/api/organizations/${ORG}/purchases/p1/sub-orders/s1/marks`, { method: 'POST', body: { type: 'SENT', version: 2 } })
   })
 
-  it('repeats a purchase with an optional branch and revises it without a body', async () => {
+  it('repeats a purchase into the cart with an optional branch', async () => {
     const { request, api } = setup()
     await api.repeat('p1')
     await api.repeat('p1', 'b2')
-    await api.revise('p1')
     const calls = request.mock.calls as unknown as Call[]
     expect(calls[0]).toEqual([`/api/organizations/${ORG}/purchases/p1/repeat`, { method: 'POST', body: {} }])
     expect(calls[1]).toEqual([`/api/organizations/${ORG}/purchases/p1/repeat`, { method: 'POST', body: { branchId: 'b2' } }])
-    expect(calls[2]).toEqual([`/api/organizations/${ORG}/purchases/p1/revise`, { method: 'POST' }])
   })
 
-  it('reads the request text of an open item for one supplier', async () => {
+  it('saves, renames and unsaves a purchase', async () => {
     const { request, api } = setup()
-    await api.openItemRequest('c1', 'i1', 's1')
-    expect(request).toHaveBeenCalledWith(`/api/organizations/${ORG}/carts/c1/items/i1/request-text`, { query: { supplierId: 's1' } })
+    await api.save('p1', 'Пятница')
+    await api.unsave('p1')
+    const calls = request.mock.calls as unknown as Call[]
+    expect(calls[0]).toEqual([`/api/organizations/${ORG}/purchases/p1/saved`, { method: 'PUT', body: { title: 'Пятница' } }])
+    expect(calls[1]).toEqual([`/api/organizations/${ORG}/purchases/p1/saved`, { method: 'DELETE' }])
   })
 
-  it('returns the fixtures as typed answers', async () => {
-    const answers = new Map<string, unknown>([
-      ['list', purchasesList.body],
-      ['repeat', purchaseRepeat.body],
-      ['revise', purchaseRevise.body],
-    ])
-    const request = vi.fn(async (url: string) => (url.includes('/repeat') ? answers.get('repeat') : url.includes('/revise') ? answers.get('revise') : answers.get('list')))
-    const api = createPurchasesApi(request as never, () => ORG)
-    const page = await api.list()
-    expect(page.items[0]!.total).not.toBeUndefined()
-    const cart = await api.repeat('p1') as Cart
-    expect(cart.status).toBe('DRAFT')
-    expect(cart.repeatedFromPurchaseId).toBeTruthy()
-    expect(cart.constraints.desiredDeliveryDate).toBeNull()
-    expect(((await api.revise('p1')) as Cart).status).toBe('DRAFT')
-    expect(openItemRequest.body.requestText).toBeTruthy()
+  it('has no revise and no open-item request any more (D-33)', () => {
+    const { api } = setup()
+    expect('revise' in api).toBe(false)
+    expect('openItemRequest' in api).toBe(false)
   })
 })
 

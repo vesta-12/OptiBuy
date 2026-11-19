@@ -46,6 +46,8 @@ type Offer = {
   visibility: 'PUBLIC' | 'PRIVATE'         // PRIVATE — личный прайс этого кафе
   source: DataSource
   isDemo: boolean
+  saleUnit: SaleUnit                       // D-33, см. 04-procurement
+  saleUnitPrice: Money | null              // D-33: цена одной единицы продажи
 }
 
 /**
@@ -54,6 +56,7 @@ type Offer = {
  */
 type ProductReviewStatus = 'VERIFIED' | 'UNREVIEWED'
 
+/** D-33: бренд товара (`brand`) обязательно показывается в карточке каталога и в заголовке страницы товара. */
 type ProductSummary = {
   id: Uuid
   name: string

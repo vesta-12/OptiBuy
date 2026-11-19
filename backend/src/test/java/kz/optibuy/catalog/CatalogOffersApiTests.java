@@ -55,6 +55,29 @@ class CatalogOffersApiTests extends CatalogApiTestSupport {
     }
 
     @Test
+    void theSaleUnitSaysHowTheOfferIsSoldAndWhatOneUnitCosts() throws Exception {
+        UUID crate = insertOffer(supplier, milk, 6, "1.5", "L", "9000.00", "PACK", "PUBLISHED", null);
+        UUID perLitre = insertOffer(supplier, milk, 6, "1", "L", "1500.00", "L", "PUBLISHED", null);
+        UUID unknown = insertLitre(supplier, milk, null);
+        UUID weighed = insertOffer(supplier, milk, 1, "25", "KG", "190.00", "KG", "PUBLISHED", null);
+        jdbc.update("update offer set sold_by_weight = true, weight_step = 0.500, weight_min = 1.000 where id = ?", weighed);
+
+        get("/offers/" + crate).andExpect(status().isOk())
+                .andExpect(jsonPath("$.saleUnit.kind").value("PACK"))
+                .andExpect(jsonPath("$.saleUnit.label").value("6 × 1,5 л"))
+                .andExpect(jsonPath("$.saleUnit.step").doesNotExist())
+                .andExpect(jsonPath("$.saleUnitPrice.amount").value("9000.00"));
+        get("/offers/" + perLitre).andExpect(jsonPath("$.saleUnitPrice.amount").value("9000.00"));
+        get("/offers/" + unknown).andExpect(jsonPath("$.saleUnitPrice").value(nullValue()));
+        get("/offers/" + weighed).andExpect(jsonPath("$.saleUnit.kind").value("WEIGHT"))
+                .andExpect(jsonPath("$.saleUnit.unit").value("KG"))
+                .andExpect(jsonPath("$.saleUnit.step").value("0.5"))
+                .andExpect(jsonPath("$.saleUnit.min").value("1"))
+                .andExpect(jsonPath("$.saleUnit.label").value("кг"))
+                .andExpect(jsonPath("$.saleUnitPrice.amount").value("190.00"));
+    }
+
+    @Test
     void anUnknownPriceHasNoUnitPriceAndIsNeverZero() throws Exception {
         UUID unknown = insertLitre(supplier, milk, null);
         // a price per kilogram on a product counted in litres does not convert: known price, no unit price

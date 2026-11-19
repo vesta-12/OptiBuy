@@ -9,20 +9,25 @@ import java.util.Locale;
 
 import org.springframework.stereotype.Component;
 
+import kz.optibuy.catalog.SaleUnit;
 import kz.optibuy.shared.i18n.ApiMessages;
 
 import tools.jackson.databind.JsonNode;
 
 /**
- * The texts of requests to suppliers, in the language of the request, from the message bundles (M-09; C-10). A text holds
- * only what one supplier is asked about: its own lines, the delivery date and address, the questions about what is
- * unknown. It never holds a price, and nothing of another supplier. The texts are drafts for the user to read and send
- * themselves; nothing is sent from here.
+ * The texts of requests to suppliers, in the language of the request, from the message bundles (F-REQ-01; C-10; D-33). A text
+ * holds only what one supplier is asked about: its own lines as "Name (brand) — 3 × Bottle 1,5 l" or "Name — 2,5 kg", the
+ * delivery date and address, the questions about what is unknown. It never holds a price, and nothing of another supplier.
+ * The texts are drafts for the user to read and send themselves; nothing is sent from here.
  */
 @Component
 class RequestTexts {
 
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
+    /** One line of a request: the name the supplier gave, the brand, how much in the sale unit. */
+    record TextLine(String name, String brand, SaleUnit saleUnit, BigDecimal quantity) {
+    }
 
     private final ApiMessages messages;
 
@@ -30,29 +35,11 @@ class RequestTexts {
         this.messages = messages;
     }
 
-    /** @param lines the lines of one supplier as stored in the sub-order ({@code SubOrderLine}) */
-    String generate(Locale language, String cafeName, JsonNode address, LocalDate date, List<JsonNode> lines, List<String> questions) {
+    String generate(Locale language, String cafeName, JsonNode address, LocalDate date, List<TextLine> lines, List<String> questions) {
         StringBuilder text = new StringBuilder(msg("REQUEST_TEXT.greeting", language, cafeName)).append("\n\n");
         int number = 1;
-        for (JsonNode line : lines) {
-            String pack = packLabel(line.path("pack"), language);
-            String purchased = quantity(line.path("purchasedQuantity"), language);
-            long packs = line.path("packs").asLong();
-            JsonNode overbuy = line.path("overbuy");
-            String name = line.path("name").asString("");
-            String needed = quantity(line.path("neededQuantity"), language);
-            // the pack description is printed once: when the name already holds it, the short form is used
-            boolean packInName = containsNormalized(name, pack);
-            String key = "REQUEST_TEXT.line" + (overbuy.isObject() ? "Overbuy" : "") + (packInName ? "Short" : "");
-            if (packInName) {
-                text.append(overbuy.isObject() ? msg(key, language, number, name, packs, purchased, needed)
-                        : msg(key, language, number, name, packs, purchased));
-            } else {
-                text.append(overbuy.isObject() ? msg(key, language, number, name, packs, pack, purchased, needed)
-                        : msg(key, language, number, name, packs, pack, purchased));
-            }
-            text.append('\n');
-            number++;
+        for (TextLine line : lines) {
+            text.append(number++).append(". ").append(title(line)).append(" — ").append(quantity(line)).append('\n');
         }
         text.append('\n');
         if (date != null) {
@@ -84,52 +71,21 @@ class RequestTexts {
         return questions;
     }
 
-    /** The text of a request about one open item (no price anywhere). */
-    String openItem(Locale language, String name, JsonNode quantity, List<String> brands, String note) {
-        StringBuilder text = new StringBuilder(msg("OPEN_ITEM_REQUEST.text", language, name, quantity(quantity, language)));
-        if (!brands.isEmpty()) {
-            text.append(' ').append(msg("OPEN_ITEM_REQUEST.brands", language, String.join(", ", brands)));
+    /** "Name (brand)": the brand is added unless the name already has it. */
+    static String title(TextLine line) {
+        String name = line.name() == null ? "" : line.name();
+        String brand = line.brand();
+        if (brand == null || brand.isBlank() || name.toLowerCase(Locale.ROOT).contains(brand.toLowerCase(Locale.ROOT))) {
+            return name;
         }
-        if (note != null && !note.isBlank()) {
-            text.append(' ').append(msg("OPEN_ITEM_REQUEST.note", language, note));
-        }
-        return text.toString();
+        return name + " (" + brand + ")";
     }
 
-    /** The title of a repeated or revised need: the old title with a mark, within the limit of a title. */
-    String titleOf(String key, String title, Locale language) {
-        String text = msg(key, language, title);
-        return text.length() > 200 ? text.substring(0, 200) : text;
-    }
-
-    String note(String key, Locale language) {
-        return msg(key, language);
-    }
-
-    String quantity(JsonNode quantity, Locale language) {
-        BigDecimal value = new BigDecimal(quantity.path("value").asString("0")).stripTrailingZeros();
-        String unit = quantity.path("unit").asString("");
-        return value.toPlainString() + " " + msg("REFERENCE.unit." + unit + ".short", language);
-    }
-
-    /** Case-insensitive, commas and runs of spaces ignored: is the text already part of the name. */
-    static boolean containsNormalized(String name, String part) {
-        String needle = normalize(part);
-        return !needle.isEmpty() && normalize(name).contains(needle);
-    }
-
-    private static String normalize(String text) {
-        return text == null ? "" : text.toLowerCase(Locale.ROOT).replace(',', ' ').replaceAll("\\s+", " ").trim();
-    }
-
-    private String packLabel(JsonNode pack, Locale language) {
-        JsonNode label = pack.path("label");
-        if (label.isString() && !label.asString().isBlank()) {
-            return label.asString();
-        }
-        String content = quantity(pack.path("content"), language);
-        long inner = pack.path("innerCount").asLong(1);
-        return inner > 1 ? inner + " × " + content : content;
+    /** "3 × Bottle 1,5 l" for packs, "2,5 kg" by weight. */
+    static String quantity(TextLine line) {
+        String number = QuantityRules.text(line.quantity()).replace('.', ',');
+        return line.saleUnit().kind() == SaleUnit.Kind.WEIGHT ? number + " " + line.saleUnit().label()
+                : number + " × " + line.saleUnit().label();
     }
 
     private String address(JsonNode address, Locale language) {

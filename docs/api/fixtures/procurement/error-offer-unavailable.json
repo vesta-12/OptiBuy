@@ -1,0 +1,14 @@
+{
+  "endpoint": "PUT …/cart/lines/{offerId}?branchId=",
+  "status": 409,
+  "type": "Problem",
+  "description": "Предложение с availability = ABSENT.",
+  "body": {
+    "title": "Conflict",
+    "status": 409,
+    "detail": "Этого предложения нет в наличии, его нельзя положить в корзину.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/cart/lines/0192f0a0-7c3e-7a10-8b11-000000000711",
+    "code": "OFFER_UNAVAILABLE",
+    "requestId": "d3b07384-d9a0-4c9e-a6b1-000000000902"
+  }
+}

@@ -108,6 +108,6 @@ describe('OBasketSummary', () => {
   it('renders the primary action slot and states that this is not an accepted order', async () => {
     const { text } = await textOf([partWith({ status: 'free_confirmed' })])
     expect(text).toContain('Подготовить запросы')
-    expect(text).toContain('не заказ, принятый поставщиком')
+    expect(text).toContain('не подтверждение поставщика')
   })
 })

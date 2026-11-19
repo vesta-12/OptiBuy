@@ -20,7 +20,10 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+import kz.optibuy.catalog.SaleUnit;
 
 import kz.optibuy.catalog.persistence.OfferQueries;
 import kz.optibuy.catalog.persistence.OfferQueries.Found;
@@ -70,7 +73,8 @@ public class CatalogOffers {
     public record OfferView(UUID id, SupplierRef supplier, UUID productId, String title, String brand,
             String imageUrl, List<AttributeValue> attributes, Match match, PackSpec pack, Price price, UnitPrice unitPrice,
             String priceStatus, Instant priceUpdatedAt, LocalDate priceValidUntil, String availability,
-            Instant availabilityUpdatedAt, Tri zoneCoverage, String visibility, DataSource source, boolean isDemo) {
+            Instant availabilityUpdatedAt, Tri zoneCoverage, String visibility, DataSource source, boolean isDemo,
+            SaleUnit saleUnit, Money saleUnitPrice, @JsonIgnore String saleUnitKey) {
     }
 
     /** How the offer fits the product of the catalog. */
@@ -100,10 +104,11 @@ public class CatalogOffers {
     private final ProductSearch products;
     private final OfferQueries offers;
     private final AttributeLabels attributeLabels;
+    private final SaleUnits saleUnits;
     private final JsonMapper json;
 
     CatalogOffers(CatalogDoor door, SupplierDirectory suppliers, DeliveryCoverage delivery, CategoryDirectory categories,
-            ProductSearch products, OfferQueries offers, AttributeLabels attributeLabels, JsonMapper json) {
+            ProductSearch products, OfferQueries offers, AttributeLabels attributeLabels, SaleUnits saleUnits, JsonMapper json) {
         this.door = door;
         this.suppliers = suppliers;
         this.delivery = delivery;
@@ -111,6 +116,7 @@ public class CatalogOffers {
         this.products = products;
         this.offers = offers;
         this.attributeLabels = attributeLabels;
+        this.saleUnits = saleUnits;
         this.json = json;
     }
 
@@ -149,6 +155,16 @@ public class CatalogOffers {
     @Transactional(readOnly = true)
     public List<OfferView> visibleFor(UUID organizationId, Set<UUID> productIds, BranchRef branch, Locale language) {
         List<OfferRow> rows = offers.ofProductsForCalculation(new Scope(organizationId, suppliers.publishedIds()), productIds);
+        return views(rows, branch, language);
+    }
+
+    /**
+     * D-33: the visible offers among these ids (the cart of a café). An id that is not visible to this café is simply not
+     * in the answer. No access check: the caller has made it.
+     */
+    @Transactional(readOnly = true)
+    public List<OfferView> visibleByIds(UUID organizationId, Set<UUID> offerIds, BranchRef branch, Locale language) {
+        List<OfferRow> rows = offers.byIds(new Scope(organizationId, suppliers.publishedIds()), offerIds);
         return views(rows, branch, language);
     }
 
@@ -210,7 +226,10 @@ public class CatalogOffers {
         return new OfferView(row.id(), supplier, row.productId(), row.title(), row.brand(),
                 row.imageUrl(), attributeLabels.of(storedAttributes(row.attributesJson()), category, language), match(row), row.pack(),
                 row.price(), unitPrice(row), priceStatus(row, today), row.priceUpdatedAt(), row.priceValidUntil(),
-                row.availability(), row.availabilityUpdatedAt(), coverage, row.visibility(), row.source(), row.demo());
+                row.availability(), row.availabilityUpdatedAt(), coverage, row.visibility(), row.source(), row.demo(),
+                saleUnits.of(row.pack(), row.price(), row.soldByWeight(), row.weightStep(), row.weightMin(), language),
+                SaleUnits.unitPrice(row.pack(), row.price(), row.soldByWeight()),
+                SaleUnits.key(row.pack(), row.soldByWeight(), row.price().per()));
     }
 
     /** The status the supplier gave, but a price past its valid-until date needs an update (D-09). */

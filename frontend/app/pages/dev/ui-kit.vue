@@ -27,8 +27,6 @@ const sections = [
   { id: 'product', title: 'Товар' },
   { id: 'supplier', title: 'Поставщик' },
   { id: 'quantity', title: 'Количество' },
-  { id: 'constraints', title: 'Ограничения' },
-  { id: 'comparison', title: 'Сравнение' },
   { id: 'basket', title: 'Итог' },
   { id: 'documents', title: 'Документы' },
   { id: 'requests', title: 'Запросы' },
@@ -104,8 +102,6 @@ const sections = [
     <ShowcaseProduct />
     <ShowcaseSupplier />
     <ShowcaseQuantity />
-    <ShowcaseConstraints />
-    <ShowcaseComparison />
     <ShowcaseBasket />
     <ShowcaseDocuments />
     <ShowcaseRequests />

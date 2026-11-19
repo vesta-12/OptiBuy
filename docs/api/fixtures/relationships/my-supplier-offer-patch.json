@@ -64,6 +64,14 @@
       "label": "Личный прайс кафе от 05.11.2026",
       "url": null
     },
-    "isDemo": true
+    "isDemo": true,
+    "saleUnit": {
+      "kind": "PACK",
+      "label": "12 × 1 л"
+    },
+    "saleUnitPrice": {
+      "amount": "9300.00",
+      "currency": "KZT"
+    }
   }
 }

@@ -36,7 +36,9 @@ const form = useForm({
   validators: { onBlur: schema, onSubmit: schema },
   // Lets the button stay active so an incomplete form can be submitted to reveal every error.
   canSubmitWhenInvalid: true,
-  onSubmit: ({ value }) => {
+  onSubmit: async ({ value }) => {
+    // Imitates a request so the submit buttons' automatic loading state is visible.
+    await new Promise(resolve => setTimeout(resolve, 1200))
     result.value = JSON.stringify(value, null, 2)
   },
 })
@@ -69,7 +71,10 @@ const badgeClass = 'pointer-events-none absolute top-0 right-0 text-xs text-mute
     description="Демо «Ограничения закупки»: схема Zod, ошибка после ухода из поля или попытки отправки, ошибки сервера по полям. Данные никуда не отправляются."
   >
     <div class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
-      <OForm :form="form">
+      <OForm
+        id="showcase-constraints-form"
+        :form="form"
+      >
         <div class="relative">
           <OFormInput
             name="deliveryAddress"
@@ -158,6 +163,13 @@ const badgeClass = 'pointer-events-none absolute top-0 right-0 text-xs text-mute
         </div>
         <div class="flex flex-wrap items-center gap-3">
           <OFormSubmit>Сохранить ограничения</OFormSubmit>
+          <OButton
+            type="submit"
+            form="showcase-constraints-form"
+            variant="tonal"
+          >
+            Сохранить (кнопка связана через form="id")
+          </OButton>
           <OButton
             variant="secondary"
             @click="showServerError"

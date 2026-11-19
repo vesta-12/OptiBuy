@@ -152,6 +152,7 @@ const readOnlyItems = computed(() => [
 
         <OForm
           v-if="canEdit"
+          id="org-settings-form"
           :form="form"
         >
           <OFormInput
@@ -304,7 +305,8 @@ const readOnlyItems = computed(() => [
     <OMobileAction v-if="canEdit && viewState === 'ready'">
       <OButton
         block
-        @click="form.handleSubmit()"
+        type="submit"
+        form="org-settings-form"
       >
         {{ t('org.settings.save') }}
       </OButton>

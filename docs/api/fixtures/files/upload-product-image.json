@@ -1,0 +1,15 @@
+{
+  "endpoint": "POST /api/organizations/{orgId}/files",
+  "status": 201,
+  "type": "FileRef",
+  "description": "D-32: загружено фото товара (purpose=PRODUCT_IMAGE); тип определён по содержимому, файл сразу READY. Содержимое отдаёт GET /api/files/{fileId}/content.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-00000000705",
+    "name": "smetana.jpg",
+    "contentType": "image/jpeg",
+    "size": 183420,
+    "purpose": "PRODUCT_IMAGE",
+    "status": "READY",
+    "uploadedAt": "2026-11-19T08:30:00Z"
+  }
+}

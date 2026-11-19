@@ -1,6 +1,10 @@
 package kz.optibuy.catalog.persistence;
 
+import java.sql.ResultSet;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -33,5 +37,17 @@ public class OfferProducts {
                 (row, number) -> new Bound(row.getObject("id", UUID.class), "VERIFIED".equals(row.getString("review_status")),
                         row.getObject("created_by_supplier_id", UUID.class)));
         return found.stream().findFirst();
+    }
+
+    /** The review status of the products that exist, by id ({@code VERIFIED} or {@code UNREVIEWED}); archived ones too. */
+    public Map<UUID, String> reviewStatuses(Collection<UUID> productIds) {
+        Map<UUID, String> statuses = new HashMap<>();
+        if (!productIds.isEmpty()) {
+            jdbc.query("select id, review_status from product where id in (:ids)", new MapSqlParameterSource("ids", productIds),
+                    (ResultSet row) -> {
+                        statuses.put(row.getObject("id", UUID.class), row.getString("review_status"));
+                    });
+        }
+        return statuses;
     }
 }

@@ -119,7 +119,7 @@ const surface = (invalid: boolean) => fieldSurface({ invalid: invalid || props.i
         :aria-invalid="shell.invalid || props.invalid ? 'true' : undefined"
         :aria-describedby="joinIds(shell.describedBy, props.describedBy)"
         :class="cn(
-          'min-w-0 flex-1 bg-transparent py-2.5 text-sm text-ink outline-hidden placeholder:text-muted',
+          'min-w-0 flex-1 bg-transparent py-2.5 text-sm text-ink outline-hidden placeholder:text-muted [&::-webkit-search-cancel-button]:appearance-none',
           'disabled:cursor-not-allowed',
           isNumber && '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none',
         )"

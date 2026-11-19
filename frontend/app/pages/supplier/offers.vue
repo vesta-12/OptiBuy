@@ -2,7 +2,7 @@
 import { useDebounceFn } from '@vueuse/core'
 import { useForm, useSelector } from '@tanstack/vue-form'
 import { z } from 'zod'
-import type { OfferStatus, PublishResult, SupplierOffer } from '~/utils/api-types-supplier'
+import type { OfferStatus, SupplierProductPick, PublishResult, SupplierOffer } from '~/utils/api-types-supplier'
 import { toApiError } from '~/utils/api-client'
 import { formatConstraintDate } from '~/utils/catalog-view'
 import { formatDate } from '~/utils/format'
@@ -17,7 +17,9 @@ import {
   contentNumber,
   hasValidDecimals,
   isOfferExpired,
+  isOfferOnModeration,
   isPackValid,
+  newOfferInput,
   offerFormToInput,
   offerPublishIssues,
   offerToFormValues,
@@ -48,6 +50,7 @@ const { handle } = useErrorHandling()
 const format = useSupplierFormat()
 const categories = useCategories()
 const supplierProfile = useOwnSupplierProfile()
+const productApi = useSupplierProducts()
 
 const canEdit = computed(() => can('CATALOG_MANAGE'))
 const verified = computed(() => supplierProfile.verified.value)
@@ -125,6 +128,8 @@ type OfferView = {
   issues: string[]
   missingDocs: string[]
   match: 'matched' | 'pending' | 'unmatched'
+  /** D-32: the product waits for the operator, cafes do not see the offer yet. */
+  onModeration: boolean
 }
 
 const toView = (offer: SupplierOffer): OfferView => ({
@@ -139,6 +144,7 @@ const toView = (offer: SupplierOffer): OfferView => ({
   issues: offer.status === 'PUBLISHED' || offer.status === 'ARCHIVED' || !profileKnown.value ? [] : offerPublishIssues(offer, verified.value),
   missingDocs: offer.missingDocuments.map(type => (te(`supplierCabinet.docTypes.${type}`) ? t(`supplierCabinet.docTypes.${type}`) : type)),
   match: offer.productId === null ? 'unmatched' : offer.matchReview === 'PENDING_REVIEW' ? 'pending' : 'matched',
+  onModeration: isOfferOnModeration(offer),
 })
 
 const views = computed(() => offers.value.map(toView))
@@ -235,6 +241,7 @@ const confirmForm = useForm({
     }
   },
 })
+const confirmSubmitting = useSelector(confirmForm.store, state => state.isSubmitting)
 const availabilityChoices = computed(() => [
   { value: KEEP, label: t('supplierCabinet.offers.confirm.keep') },
   ...(['CONFIRMED', 'UNKNOWN', 'ABSENT'] as const).map(value => ({ value, label: t(`supplierCabinet.availability.${value}`) })),
@@ -243,8 +250,10 @@ const availabilityChoices = computed(() => [
 /* archive */
 
 const archiveOpen = ref(false)
+const archiving = ref(false)
 const archiveSelected = async () => {
   const ids = selected.value
+  archiving.value = true
   try {
     await offersState.archive(ids)
     archiveOpen.value = false
@@ -255,6 +264,9 @@ const archiveSelected = async () => {
     archiveOpen.value = false
     handle(error)
   }
+  finally {
+    archiving.value = false
+  }
 }
 
 /* ------------------------------------------------------------------ create / edit */
@@ -262,10 +274,12 @@ const archiveSelected = async () => {
 const sheetOpen = ref(false)
 const editingId = ref<string | null>(null)
 const editingOffer = computed(() => offers.value.find(offer => offer.id === editingId.value) ?? null)
+/** D-32: a new offer is made in two steps — the product, then the offer itself. */
+const sheetStep = ref<'product' | 'offer'>('product')
+const chosenProduct = ref<SupplierProductPick | null>(null)
 
 const schema = z.object({
   title: z.string().trim().min(1, t('supplierCabinet.offers.errors.title')).max(120, t('supplierCabinet.offers.errors.titleMax')),
-  sku: z.string().max(40, t('supplierCabinet.offers.errors.skuMax')),
   brand: z.string().max(60),
   categoryId: z.string(),
   packKind: z.string(),
@@ -291,19 +305,22 @@ const form = useForm({
   onSubmit: async ({ value }) => {
     const input = offerFormToInput(value)
     const existing = editingOffer.value
+    if (!existing && !chosenProduct.value) {
+      return
+    }
     try {
       if (existing) {
         await offersState.update(existing, input)
       }
-      else {
-        await offersState.create(input)
+      else if (chosenProduct.value) {
+        await offersState.create(newOfferInput(value, chosenProduct.value.id))
       }
       sheetOpen.value = false
       toast({ title: t(existing ? 'supplierCabinet.offers.saved.updated' : 'supplierCabinet.offers.saved.created'), tone: 'success' })
     }
     catch (error) {
       const apiError = toApiError(error)
-      handle(apiError, { form })
+      handle(apiError, { form, messages: { PRODUCT_NOT_REVIEWED: t('supplierCabinet.offers.errors.productNotReviewed') } })
       if (apiError.code === 'CONCURRENT_MODIFICATION') {
         sheetOpen.value = false
         await offersState.refresh()
@@ -312,6 +329,7 @@ const form = useForm({
   },
 })
 
+const formSubmitting = useSelector(form.store, state => state.isSubmitting)
 const packSignature = useSelector(form.store, state => `${state.values.packKind}|${state.values.innerCount}|${state.values.contentValue}|${state.values.contentUnit}`)
 const amountValue = useSelector(form.store, state => state.values.amount)
 const packPreview = computed(() => {
@@ -322,9 +340,40 @@ const packPreview = computed(() => {
 
 const openEditor = (offer: SupplierOffer | null) => {
   editingId.value = offer?.id ?? null
+  chosenProduct.value = null
+  sheetStep.value = offer ? 'offer' : 'product'
   form.reset(offer ? offerToFormValues(offer) : blankOfferForm())
   sheetOpen.value = true
 }
+
+/** Step 1 → step 2: the product gives the offer its name, category and brand; the pack unit starts at the product's own. */
+const chooseProduct = (product: SupplierProductPick) => {
+  chosenProduct.value = product
+  const blank = blankOfferForm()
+  form.reset({
+    ...blank,
+    title: product.name,
+    brand: product.brand ?? '',
+    categoryId: product.categoryId,
+    contentUnit: (MEASURE_UNITS as string[]).includes(product.baseUnit) ? product.baseUnit : blank.contentUnit,
+  })
+  sheetStep.value = 'offer'
+}
+const changeProduct = () => {
+  chosenProduct.value = null
+  sheetStep.value = 'product'
+}
+const sheetTitle = computed(() => {
+  if (editingOffer.value) {
+    return t('supplierCabinet.offers.form.titleEdit')
+  }
+  return sheetStep.value === 'product' ? t('supplierCabinet.offers.form.titleProduct') : t('supplierCabinet.offers.form.titleNew')
+})
+const sheetDescription = computed(() => (sheetStep.value === 'product' && !editingOffer.value
+  ? t('supplierCabinet.offers.form.descriptionProduct')
+  : t('supplierCabinet.offers.form.description')))
+/** With a product from the catalog the name, category and brand of the offer are the product's. */
+const productFixed = computed(() => chosenProduct.value !== null && editingOffer.value === null)
 
 onMounted(() => {
   if (route.query.new === '1' && canEdit.value) {
@@ -688,6 +737,18 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
                     :value="row.offer.availability.toLowerCase()"
                     size="sm"
                   />
+                  <template v-if="row.onModeration">
+                    <OBadge
+                      tone="info"
+                      icon="clock"
+                      size="sm"
+                    >
+                      {{ $t('supplierCabinet.offers.onModeration') }}
+                    </OBadge>
+                    <p class="max-w-56 text-xs whitespace-normal text-muted">
+                      {{ $t('supplierCabinet.offers.onModerationHint') }}
+                    </p>
+                  </template>
                 </div>
               </template>
               <template #cell-actuality="{ row }">
@@ -828,7 +889,21 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
                   >
                     {{ $t(`supplierCabinet.offers.match.${row.match}`) }}
                   </OBadge>
+                  <OBadge
+                    v-if="row.onModeration"
+                    tone="info"
+                    icon="clock"
+                    size="sm"
+                  >
+                    {{ $t('supplierCabinet.offers.onModeration') }}
+                  </OBadge>
                 </div>
+                <p
+                  v-if="row.onModeration"
+                  class="text-xs text-muted"
+                >
+                  {{ $t('supplierCabinet.offers.onModerationHint') }}
+                </p>
                 <p
                   v-if="row.missingDocs.length > 0"
                   class="text-xs text-warn"
@@ -874,34 +949,73 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
       </template>
     </div>
 
-    <!-- создание и правка -->
+    <!-- создание и правка: сначала товар (D-32), потом само предложение -->
     <OSheet
       v-model:open="sheetOpen"
-      :title="editingOffer ? $t('supplierCabinet.offers.form.titleEdit') : $t('supplierCabinet.offers.form.titleNew')"
-      :description="$t('supplierCabinet.offers.form.description')"
+      :title="sheetTitle"
+      :description="sheetDescription"
     >
+      <OProductPicker
+        v-if="sheetStep === 'product' && !editingOffer"
+        :api="productApi"
+        :categories="categories.categories.value"
+        @select="chooseProduct"
+        @cancel="sheetOpen = false"
+      />
       <OForm
+        v-else
         id="offer-form"
         :form="form"
       >
+        <section
+          v-if="chosenProduct"
+          :aria-label="$t('supplierCabinet.offers.form.productLegend')"
+          class="flex min-w-0 flex-col gap-3 rounded-field border border-line bg-canvas p-3"
+        >
+          <OProductPickRow
+            :product="chosenProduct"
+            :category-name="categoryName(chosenProduct.categoryId)"
+          />
+          <p
+            v-if="chosenProduct.reviewStatus === 'UNREVIEWED'"
+            class="text-xs text-muted"
+          >
+            {{ $t('supplierCabinet.offers.form.moderationNote') }}
+          </p>
+          <div>
+            <OButton
+              variant="ghost"
+              size="sm"
+              icon-left="back"
+              @click="changeProduct"
+            >
+              {{ $t('supplierCabinet.offers.form.changeProduct') }}
+            </OButton>
+          </div>
+        </section>
         <OFormInput
           name="title"
+          required
+          :readonly="productFixed"
           :label="$t('supplierCabinet.offers.form.title')"
           :placeholder="$t('supplierCabinet.offers.form.titlePlaceholder')"
-          required
         />
-        <div class="grid grid-cols-2 gap-3">
-          <OFormInput
-            name="sku"
-            :label="$t('supplierCabinet.offers.form.sku')"
-          />
-          <OFormInput
-            name="brand"
-            :label="$t('supplierCabinet.offers.form.brand')"
-          />
-        </div>
+        <OInput
+          v-if="editingOffer"
+          :model-value="editingOffer.sku ?? ''"
+          readonly
+          :label="$t('supplierCabinet.offers.form.sku')"
+          :hint="$t('supplierCabinet.offers.form.skuHint')"
+          :placeholder="$t('supplierCabinet.offers.form.skuNone')"
+        />
+        <OFormInput
+          name="brand"
+          :readonly="productFixed"
+          :label="$t('supplierCabinet.offers.form.brand')"
+        />
         <OFormSelect
           name="categoryId"
+          :disabled="productFixed"
           :label="$t('supplierCabinet.offers.form.category')"
           :hint="$t('supplierCabinet.offers.form.categoryHint')"
           :options="formCategoryOptions"
@@ -913,6 +1027,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
           </legend>
           <OFormSelect
             name="packKind"
+            required
             :label="$t('supplierCabinet.offers.form.packKind')"
             :options="kindOptions"
           />
@@ -921,6 +1036,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
               name="innerCount"
               type="number"
               inputmode="numeric"
+              required
               :min="1"
               :label="$t('supplierCabinet.offers.form.innerCount')"
               :hint="$t('supplierCabinet.offers.form.innerCountHint')"
@@ -928,12 +1044,14 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
             <OFormInput
               name="contentValue"
               inputmode="decimal"
+              required
               :label="$t('supplierCabinet.offers.form.contentValue')"
               :hint="$t('supplierCabinet.offers.form.contentValueHint')"
             />
           </div>
           <OFormSelect
             name="contentUnit"
+            required
             :label="$t('supplierCabinet.offers.form.contentUnit')"
             :options="unitOptions"
           />
@@ -990,7 +1108,10 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
           :hint="$t('supplierCabinet.offers.form.validUntilHint')"
         />
       </OForm>
-      <template #footer>
+      <template
+        v-if="sheetStep === 'offer' || editingOffer"
+        #footer
+      >
         <OButton
           variant="secondary"
           @click="sheetOpen = false"
@@ -1000,6 +1121,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
         <OButton
           type="submit"
           form="offer-form"
+          :loading="formSubmitting"
         >
           {{ $t('supplierCabinet.offers.form.save') }}
         </OButton>
@@ -1041,6 +1163,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
           type="submit"
           form="confirm-form"
           icon-left="check"
+          :loading="confirmSubmitting"
         >
           {{ $t('supplierCabinet.offers.confirm.submit') }}
         </OButton>
@@ -1062,6 +1185,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
         </OButton>
         <OButton
           variant="danger"
+          :loading="archiving"
           @click="archiveSelected"
         >
           {{ $t('supplierCabinet.offers.archive.confirm') }}

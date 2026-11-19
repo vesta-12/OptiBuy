@@ -3,7 +3,7 @@
 Модуль BE: `files`, хранилище — S3-совместимое (`D-11`, `K-6`). Функции: F-FIL-*.
 
 ```ts
-type FilePurpose = 'DOCUMENT' | 'VERIFICATION' | 'PRICE_LIST' | 'LOGO'
+type FilePurpose = 'DOCUMENT' | 'VERIFICATION' | 'PRICE_LIST' | 'LOGO' | 'PRODUCT_IMAGE'   // PRODUCT_IMAGE — D-32
 type FileRef = {
   id: Uuid
   name: string                             // исходное имя, очищенное от путей и управляющих символов
@@ -27,6 +27,9 @@ type FileRef = {
 | `DOCUMENT`, `VERIFICATION` | PDF, JPG, PNG | до 10 МБ |
 | `PRICE_LIST` | XLSX, CSV | до 5 МБ |
 | `LOGO` | JPG, PNG | до 2 МБ |
+| `PRODUCT_IMAGE` (D-32) | JPG, PNG, WEBP (тип проверяется по содержимому, не по имени) | до 2 МБ; фронтенд перед загрузкой уменьшает до 1600 px по длинной стороне |
+
+**D-32, фото товаров.** `POST /api/organizations/{orgId}/files` с `purpose=PRODUCT_IMAGE` доступен с правом `CATALOG_MANAGE`; файл сразу `READY`. Содержимое отдаёт `GET /api/files/{fileId}/content` (любой вошедший пользователь — фото товаров не секретны; `Cache-Control: private, max-age=31536000, immutable`; `404`, если файла нет или назначение не `PRODUCT_IMAGE`). `imageUrl` товара с таким фото — `/api/files/{fileId}/content`. Хранилище за интерфейсом модуля `files`: S3-совместимое (локально MinIO) или таблица в PostgreSQL (стенд Render без S3); выбирается настройкой `optibuy.files.store=s3|db`, API от этого не меняется.
 
 Правила:
 - **Тип файла** определяется по содержимому, а не по расширению. Несовпадение → `415 UNSUPPORTED_MEDIA_TYPE`, превышение размера → `413 PAYLOAD_TOO_LARGE`.

@@ -29,6 +29,9 @@ public final class RouteRegistry {
     private static final String SUPPLIER_DELIVERY_TERMS = "/api/organizations/{supplierOrgId}/supplier/delivery-terms"; // M-03 supplier cabinet
     private static final String SUPPLIER_OFFERS = "/api/organizations/{supplierOrgId}/supplier/offers"; // M-03 supplier offers
     private static final String SUPPLIER_OFFER = SUPPLIER_OFFERS + "/{offerId}"; // M-03 supplier offers
+    private static final String SUPPLIER_PRODUCTS = "/api/organizations/{supplierOrgId}/supplier/products"; // D-32 supplier products
+    private static final String FILES = ORGANIZATION + "/files"; // D-32 files
+    private static final String ADMIN_PRODUCTS = "/api/admin/products"; // D-32 moderation
     private static final String ADMIN_IMPORTS = "/api/admin/suppliers/{supplierId}/price-imports"; // M-04 import
     private static final String ADMIN_IMPORT = ADMIN_IMPORTS + "/{importId}"; // M-04 import
     private static final String CARTS = ORGANIZATION + "/carts"; // M-05 carts
@@ -209,6 +212,39 @@ public final class RouteRegistry {
             RouteEntry.organization(POST, SUPPLIER_OFFERS + "/confirm-actuality", Permission.CATALOG_MANAGE, 200,
                     w -> RouteRequest.of("/api/organizations/" + w.organization + "/supplier/offers/confirm-actuality",
                             Map.of("offerIds", List.of(w.newSupplierOffer())))),
+
+            // ------------------------------------------------------------ D-32 supplier products
+            // A product search sees the verified products and this supplier's own: the world of these routes is a supplier organization.
+            RouteEntry.organization(GET, SUPPLIER_PRODUCTS + "/search", Permission.SUPPLIER_DATA_READ, 200,
+                    w -> {
+                        w.supplierProfileVersion();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/supplier/products/search?q=route&size=5");
+                    }),
+            RouteEntry.organization(POST, SUPPLIER_PRODUCTS, Permission.CATALOG_MANAGE, 201,
+                    w -> {
+                        w.supplierProfileVersion();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/supplier/products", w.productBody());
+                    }),
+
+            // ------------------------------------------------------------ D-32 files: product pictures
+            // The upload needs CATALOG_MANAGE of the organization in the path. The content of a picture is for any signed-in user:
+            // the pictures of products are not secret, and the id of a file is random.
+            RouteEntry.organization(POST, FILES, Permission.CATALOG_MANAGE, 201,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/files", w.productImageUpload())),
+            RouteEntry.authenticated(GET, "/api/files/{fileId}/content", 200,
+                    w -> RouteRequest.of("/api/files/" + w.productImage() + "/content")).sharedObject("fileId"),
+
+            // ------------------------------------------------------------ D-32 moderation of products by an operator
+            // The world of these routes holds an operator and products that a supplier made and nobody has checked.
+            RouteEntry.staff(GET, ADMIN_PRODUCTS, 200, w -> {
+                w.unreviewedProduct();
+                return RouteRequest.of(ADMIN_PRODUCTS + "?reviewStatus=UNREVIEWED&page=0&size=20&sort=createdAt,desc");
+            }),
+            RouteEntry.staff(POST, ADMIN_PRODUCTS + "/{id}/verify", 200,
+                    w -> RouteRequest.of(ADMIN_PRODUCTS + "/" + w.newUnreviewedProduct() + "/verify")),
+            RouteEntry.staff(POST, ADMIN_PRODUCTS + "/{id}/merge", 200,
+                    w -> RouteRequest.of(ADMIN_PRODUCTS + "/" + w.newUnreviewedProduct() + "/merge",
+                            Map.of("intoProductId", w.catalogProduct(), "version", 0))),
 
             // ------------------------------------------------------------ M-05 carts: the need of a café
             // Every read of a need holds the owner (createdBy) of this world, so a list that shows another café's needs fails.

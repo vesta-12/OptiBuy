@@ -114,14 +114,15 @@ const timeline = computed<TimelineEntry[]>(() =>
     .flatMap(sub => sub.events.map(event => ({ event, supplier: sub.supplier.name, subOrderId: sub.id })))
     .sort((a, b) => b.event.at.localeCompare(a.event.at)))
 
-const doRepeat = (): void => {
+// Promises are returned: <OButton> shows its loading state until they settle.
+const doRepeat = async (): Promise<void> => {
   if (purchase.value) {
-    void repeat(purchase.value.id)
+    await repeat(purchase.value.id)
   }
 }
-const doRevise = (): void => {
+const doRevise = async (): Promise<void> => {
   if (purchase.value) {
-    void revise(purchase.value.id)
+    await revise(purchase.value.id)
   }
 }
 </script>

@@ -116,6 +116,17 @@ optibuy:
     # D-30 (profile demo only): base URL of the product pictures of the prepared catalog (<base>/<slug>.webp); empty = leave
     # product.image_url as it is. Local stand: MinIO (http://localhost:9000/product-images); Render: /product-images.
     image-base-url: ${DEMO_IMAGE_BASE_URL:}
+  # D-32: where the bytes of uploaded files (product pictures) are kept. db = a table in PostgreSQL (default; the Render
+  # stand has no S3), s3 = a private bucket of MinIO or any S3-compatible service. The API is the same either way.
+  files:
+    store: ${OPTIBUY_FILES_STORE:db}
+    s3:
+      endpoint: ${OPTIBUY_FILES_S3_ENDPOINT:}
+      region: ${OPTIBUY_FILES_S3_REGION:us-east-1}
+      access-key: ${OPTIBUY_FILES_S3_ACCESS_KEY:}
+      secret-key: ${OPTIBUY_FILES_S3_SECRET_KEY:}
+      bucket: ${OPTIBUY_FILES_S3_BUCKET:uploads}
+      path-style: ${OPTIBUY_FILES_S3_PATH_STYLE:true}
   idempotency:
     retention: ${IDEMPOTENCY_RETENTION:PT24H}
     # A waiting request holds a database connection; keep this well below what the pool can afford.

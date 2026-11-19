@@ -60,6 +60,7 @@
         "sku": "ML-032-12",
         "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000102",
         "matchReview": "AUTO",
+        "productReviewStatus": "VERIFIED",
         "missingDocuments": [],
         "version": 2
       },
@@ -102,6 +103,7 @@
         "sku": null,
         "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000101",
         "matchReview": "AUTO",
+        "productReviewStatus": "VERIFIED",
         "missingDocuments": [],
         "version": 0
       },
@@ -153,6 +155,7 @@
         "sku": "FL-50",
         "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000103",
         "matchReview": "AUTO",
+        "productReviewStatus": "VERIFIED",
         "missingDocuments": [
           "DECLARATION_OF_CONFORMITY"
         ],
@@ -220,6 +223,7 @@
         "sku": "ML-025-12",
         "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000102",
         "matchReview": "PENDING_REVIEW",
+        "productReviewStatus": null,
         "missingDocuments": [],
         "version": 1
       },
@@ -271,6 +275,7 @@
         "sku": "CU-5",
         "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000101",
         "matchReview": "AUTO",
+        "productReviewStatus": "VERIFIED",
         "missingDocuments": [],
         "version": 5
       }

@@ -17,8 +17,8 @@ import tools.jackson.databind.json.JsonMapper;
  * The search of the product list in SQL: text search, filters and the visibility rule that decides which products a
  * café may see at all. It returns the ids of one page and the total; the caller loads the rows.
  * <p>
- * Visible to cafés: not archived, and {@code VERIFIED}, or {@code UNREVIEWED} whose creator has a published profile
- * ({@code U-05}, {@code D-07}). A product that is hidden is simply not found, so a lookup of one product by id
+ * Visible to cafés: not archived and {@code VERIFIED} (D-32: a product that a supplier made stays hidden until an operator
+ * verifies or merges it). A product that is hidden is simply not found, so a lookup of one product by id
  * ({@link ProductFilter#productId()}) answers "not found" for it as for a missing one.
  */
 @Repository
@@ -38,7 +38,7 @@ public class ProductSearch {
     public enum Order { RELEVANCE, NAME_ASC, NAME_DESC }
 
     /**
-     * @param publishedSuppliers suppliers whose profile is published, from {@code SupplierDirectory}
+     * @param publishedSuppliers suppliers whose profile is published, from {@code SupplierDirectory}: only their offers count
      * @param productId one product only, or {@code null}
      * @param query the text as the user typed it, or {@code null}
      * @param brands any of these brands, case-insensitive; empty means any
@@ -70,12 +70,7 @@ public class ProductSearch {
     private String where(ProductFilter filter, MapSqlParameterSource params) {
         List<String> conditions = new ArrayList<>();
         conditions.add("not p.archived");
-        if (filter.publishedSuppliers().isEmpty()) {
-            conditions.add("p.review_status = 'VERIFIED'");
-        } else {
-            params.addValue("published", filter.publishedSuppliers());
-            conditions.add("(p.review_status = 'VERIFIED' or p.created_by_supplier_id in (:published))");
-        }
+        conditions.add("p.review_status = 'VERIFIED'");
         if (filter.productId() != null) {
             params.addValue("productId", filter.productId());
             conditions.add("p.id = :productId");
@@ -117,6 +112,7 @@ public class ProductSearch {
     /** The same rule as {@code OfferRepository.findVisible}: published, from a published supplier, public or this café's own. */
     private static String visibleOfferExists(MapSqlParameterSource params, ProductFilter filter) {
         params.addValue("organizationId", filter.organizationId());
+        params.addValue("published", filter.publishedSuppliers());
         return """
                 exists (select 1 from offer o where o.product_id = p.id and o.status = 'PUBLISHED'
                   and o.supplier_id in (:published)

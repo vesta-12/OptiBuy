@@ -3,6 +3,11 @@ import { iconPaths, type IconName } from '~/utils/icons'
 
 const variants = ['primary', 'secondary', 'tonal', 'pear', 'ghost', 'danger'] as const
 const iconNames = Object.keys(iconPaths) as IconName[]
+
+// Async @click: the returned Promise drives the button's own loading state (spinner, aria-busy, disabled).
+const fakeRequest = () => new Promise<void>((resolve) => {
+  setTimeout(resolve, 1500)
+})
 </script>
 
 <template>
@@ -57,6 +62,18 @@ const iconNames = Object.keys(iconPaths) as IconName[]
         label="Закрыть"
         variant="ghost"
       />
+    </div>
+    <div class="flex flex-wrap items-center gap-3">
+      <OButton
+        variant="secondary"
+        icon-left="refresh"
+        @click="fakeRequest"
+      >
+        Асинхронное действие (1,5 с)
+      </OButton>
+      <p class="text-xs text-muted">
+        Если обработчик клика возвращает Promise, кнопка сама показывает загрузку и не принимает повторные нажатия.
+      </p>
     </div>
     <OButton
       block

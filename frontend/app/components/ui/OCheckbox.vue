@@ -61,7 +61,9 @@ const descriptionId = computed(() => `${controlId.value}-description`)
       <label
         :for="controlId"
         :class="['text-sm leading-5 text-ink', props.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer']"
-      >{{ props.label }}</label>
+      >
+        {{ props.label }}<ORequiredMark v-if="props.required" />
+      </label>
       <p
         v-if="props.description"
         :id="descriptionId"

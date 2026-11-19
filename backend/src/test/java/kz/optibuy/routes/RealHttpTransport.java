@@ -62,6 +62,10 @@ public final class RealHttpTransport implements RouteTransport {
                 if (body instanceof ApiClient.FilePart part) {
                     String boundary = "----route" + java.util.UUID.randomUUID();
                     java.io.ByteArrayOutputStream multipart = new java.io.ByteArrayOutputStream();
+                    for (java.util.Map.Entry<String, String> field : part.fields().entrySet()) {
+                        multipart.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + field.getKey()
+                                + "\"\r\n\r\n" + field.getValue() + "\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    }
                     multipart.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + part.name() + "\"; filename=\""
                             + part.filename() + "\"\r\nContent-Type: " + part.contentType() + "\r\n\r\n")
                             .getBytes(java.nio.charset.StandardCharsets.UTF_8));

@@ -155,9 +155,8 @@ const visibleStatuses = (purchase: PurchaseSummary): SubOrderStatus[] =>
 
 const listError = computed(() => (history.error.value ? toApiError(history.error.value) : null))
 
-const repeatFor = (id: string): void => {
-  void repeat(id)
-}
+// Returned so that the button shows its own loading state until the repeat settles.
+const repeatFor = (id: string): Promise<void> => repeat(id)
 </script>
 
 <template>

@@ -51,6 +51,7 @@
     "sku": "FL-50",
     "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000103",
     "matchReview": "AUTO",
+    "productReviewStatus": "VERIFIED",
     "missingDocuments": [
       "DECLARATION_OF_CONFORMITY"
     ],

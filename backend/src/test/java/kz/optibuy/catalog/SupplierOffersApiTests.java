@@ -186,7 +186,8 @@ class SupplierOffersApiTests extends IntegrationTestSupport {
                 "attributes", List.of(Map.of("key", "fat", "value", "3.2")), "version", 0)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Молоко 3,2 %"))
                 .andExpect(jsonPath("$.brand").value("Алма"))
-                .andExpect(jsonPath("$.sku").value("ML-1"))
+                // D-32: the article is made once at creation; a "sku" in the request is ignored
+                .andExpect(jsonPath("$.sku").value("MOLOKO-1L-X12"))
                 .andExpect(jsonPath("$.attributes[0].key").value("fat"))
                 .andExpect(jsonPath("$.priceUpdatedAt").value("2020-01-01T00:00:00Z"))
                 .andExpect(jsonPath("$.availabilityUpdatedAt").value("2020-01-01T00:00:00Z"))
@@ -239,7 +240,7 @@ class SupplierOffersApiTests extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.priceStatus").value("UNKNOWN"))
                 .andExpect(jsonPath("$.priceUpdatedAt").value(nullValue()))
                 .andExpect(jsonPath("$.unitPrice").value(nullValue()))
-                .andExpect(jsonPath("$.sku").value(nullValue()))
+                .andExpect(jsonPath("$.sku").value("MOLOKO-1L-X12"))
                 .andExpect(jsonPath("$.productId").value(nullValue()))
                 .andExpect(jsonPath("$.match").value(nullValue()));
     }
@@ -424,7 +425,7 @@ class SupplierOffersApiTests extends IntegrationTestSupport {
     void theListFiltersAndSorts() throws Exception {
         UUID other = insertCategory(null, "c-" + UUID.randomUUID(), "Другая " + UUID.randomUUID(), null, 0, "[]", false);
         String token = UUID.randomUUID().toString().substring(0, 8);
-        String milk = id(create(withSku(offer("Молоко " + token, category, "9600.00", "PACK", "CONFIRMED"), "ML-" + token)));
+        String milk = id(create(offer("Молоко " + token, category, "9600.00", "PACK", "CONFIRMED")));
         String tomato = id(create(offer("Помидоры " + token, other, null, "PACK", "UNKNOWN")));
         String flour = id(create(offer("Мука " + token, category, "16500.00", "PACK", "CONFIRMED")));
         jdbc.update("update offer set price_valid_until = '2020-01-01', price_updated_at = '2020-01-01T00:00:00Z' where id = ?::uuid", flour);
@@ -437,7 +438,7 @@ class SupplierOffersApiTests extends IntegrationTestSupport {
         list(q + "&sort=title,desc").andExpect(jsonPath("$.items[*].id", contains(tomato, flour, milk)));
         list(q + "&sort=status,asc").andExpect(jsonPath("$.items[0].id").value(tomato));
         list(q + "&sort=priceUpdatedAt,asc").andExpect(jsonPath("$.items[0].id").value(flour));
-        list("?q=ml-" + token.toUpperCase()).andExpect(jsonPath("$.items", hasSize(1)))
+        list("?q=moloko-" + token.toUpperCase()).andExpect(jsonPath("$.items", hasSize(1)))
                 .andExpect(jsonPath("$.items[0].id").value(milk));
         list(q + "&status=ARCHIVED").andExpect(jsonPath("$.items[*].id", contains(tomato)));
         list(q + "&status=DRAFT&sort=title").andExpect(jsonPath("$.items[*].id", contains(milk, flour)));
@@ -619,11 +620,6 @@ class SupplierOffersApiTests extends IntegrationTestSupport {
         body.put("pack", Map.of("kind", "CRATE", "innerCount", 12, "content", Map.of("value", "1", "unit", "L")));
         body.put("price", price(amount, per));
         body.put("availability", availability);
-        return body;
-    }
-
-    private static Map<String, Object> withSku(Map<String, Object> body, String sku) {
-        body.put("sku", sku);
         return body;
     }
 

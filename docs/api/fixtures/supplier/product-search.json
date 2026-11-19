@@ -1,0 +1,26 @@
+{
+  "endpoint": "GET …/supplier/products/search",
+  "status": 200,
+  "type": "ProductPick[]",
+  "description": "D-32: поиск товара перед добавлением предложения (q от 2 символов): проверенные товары каталога и непроверенные товары этого поставщика; архивных нет.",
+  "body": [
+    {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000303",
+      "name": "Сметана 20%",
+      "brand": "Алма Молоко",
+      "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000312",
+      "baseUnit": "KG",
+      "imageUrl": "/api/files/0192f0a0-7c3e-7a10-8b11-00000000705/content",
+      "reviewStatus": "VERIFIED"
+    },
+    {
+      "id": "0192f0a0-7c3e-7a10-8b11-0000000003a1",
+      "name": "Сметана домашняя",
+      "brand": null,
+      "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000312",
+      "baseUnit": "KG",
+      "imageUrl": "/api/files/0192f0a0-7c3e-7a10-8b11-00000000706/content",
+      "reviewStatus": "UNREVIEWED"
+    }
+  ]
+}

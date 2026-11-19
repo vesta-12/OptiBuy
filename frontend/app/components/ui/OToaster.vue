@@ -86,7 +86,7 @@ const viewportLabel = (hotkey: string) => t('feedback.notifications', { hotkey }
     </ToastRoot>
     <ToastViewport
       :label="viewportLabel"
-      class="pointer-events-none fixed inset-x-0 bottom-0 z-50 m-0 flex list-none flex-col gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] outline-none md:inset-x-auto md:right-0 md:w-[26rem] md:p-6"
+      class="pointer-events-none fixed inset-x-0 bottom-0 z-60 m-0 flex list-none flex-col gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] outline-none md:inset-x-auto md:right-0 md:w-[26rem] md:p-6"
     />
   </ToastProvider>
 </template>

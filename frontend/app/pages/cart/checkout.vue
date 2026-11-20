@@ -21,7 +21,6 @@ const { toast } = useToast()
 const { handle } = useErrorHandling()
 
 useHead({ title: () => t('checkout.meta.title') })
-useTour('checkout', { ready: () => preview.value !== null && !blocked.value })
 
 const preview = shallowRef<CheckoutPreview | null>(null)
 const loading = ref(true)
@@ -48,6 +47,8 @@ const stale = computed(() => staleReason({
 
 const plans = computed(() => preview.value?.plans ?? [])
 const blocked = computed(() => (preview.value?.blockedOfferIds.length ?? 0) > 0)
+// after `preview` and `blocked`: the tour's watcher runs at once and reads them
+useTour('checkout', { ready: () => preview.value !== null && !blocked.value })
 const chosen = computed(() => (selected.value ? planByKind(preview.value, selected.value) : null))
 const noneFeasible = computed(() => plans.value.length > 0 && plans.value.every(plan => !plan.feasible))
 const unknownDeliveries = computed(() => chosen.value?.parts.filter(part => part.delivery.kind === 'UNKNOWN').length ?? 0)

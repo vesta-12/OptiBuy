@@ -69,6 +69,21 @@ class CheckoutOptimizerApiTests extends CartTestSupport {
     // ------------------------------------------------------------------------------------------------ the preview
 
     @Test
+    void anEmptyOrPartialOptionsBodyMeansFalseForWhatIsLeftOut() throws Exception {
+        UUID supplier = supplier("Алатау");
+        terms(supplier, "FIXED", "500", "NONE", null);
+        put(offer(supplier, product("Молоко"), "CRATE", 12, "1", "L", "5000", "PACK", "CONFIRMED", null), "1").andExpect(status().isOk());
+        String url = "/api/organizations/" + org + "/cart/checkout-preview?branchId=" + branch;
+
+        owner.client().post(url, java.util.Map.of()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.options.allowAlternatives").value(false))
+                .andExpect(jsonPath("$.options.allowOverbuy").value(false));
+        owner.client().post(url, java.util.Map.of("allowOverbuy", true)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.options.allowAlternatives").value(false))
+                .andExpect(jsonPath("$.options.allowOverbuy").value(true));
+    }
+
+    @Test
     void thePreviewHasFourPlansEchoesItsOptionsAndCheapestWinsThere() throws Exception {
         milkAtTwoSuppliers();
         put(milkAtDairy, "4").andExpect(status().isOk());

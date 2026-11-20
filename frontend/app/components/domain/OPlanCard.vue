@@ -94,7 +94,7 @@ const canChoose = computed(() => props.plan.feasible && !props.disabled)
           v-for="item in props.plan.unmet"
           :key="item.cartOfferId"
         >
-          <span class="font-semibold text-ink">{{ item.name }}:</span>
+          <span class="font-semibold text-ink">{{ item.name }}:</span>{{ ' ' }}
           <span class="text-muted">
             {{ uniqueReasons(item.reasons).map(reason => $t(`checkout.reason.${reason}`)).join('; ') }}
           </span>

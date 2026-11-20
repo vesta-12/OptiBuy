@@ -354,7 +354,18 @@ const offersError = computed(() => offers.error.value)
                 summary
                 heading-tag="h3"
                 :to="`/catalog/${item.id}`"
-              />
+              >
+                <template #actions>
+                  <OButton
+                    :to="`/catalog/${item.id}`"
+                    size="sm"
+                    icon-right="arrow"
+                    :aria-label="$t('catalogPages.catalog.chooseFor', { name: item.displayName ?? item.name })"
+                  >
+                    {{ $t('catalogPages.catalog.choose') }}
+                  </OButton>
+                </template>
+              </OProductCard>
             </li>
           </ul>
         </section>

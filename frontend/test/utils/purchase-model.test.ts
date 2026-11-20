@@ -9,8 +9,11 @@ import {
   contactLinks,
   currentTerms,
   isEmptyTerms,
+  isLegacyLine,
+  lineTitle,
   REQUEST_STATUS_ORDER,
   telegramUser,
+  toPurchaseLine,
   toSupplierPart,
   toViewStatus,
   withSubOrder,
@@ -141,6 +144,19 @@ describe('CHANGED form → TermsChange body', () => {
     expect(terms.lines).toEqual([{ lineId: 'l1', packs: 3, availability: 'ABSENT' }])
   })
 
+  it('a D-33 line sends quantity and unitPrice per sale unit, never packs or price', () => {
+    const terms = buildTermsChange({ ...base, lines: [{ lineId: 'l1', price: 1300, packs: 3, availability: 'same', sale: true }] })
+    expect(terms.lines).toEqual([{ lineId: 'l1', unitPrice: { amount: '1300.00', currency: 'KZT' }, quantity: '3' }])
+  })
+
+  it('never rounds a weighed quantity to a whole number', () => {
+    const terms = buildTermsChange({ ...base, lines: [{ lineId: 'l1', price: null, packs: 2.5, availability: 'same', sale: true }] })
+    expect(terms.lines).toEqual([{ lineId: 'l1', quantity: '2.5' }])
+    expect(buildTermsChange({ ...base, lines: [{ lineId: 'l1', price: null, packs: 0.125, availability: 'same', sale: true }] }).lines[0]!.quantity).toBe('0.125')
+    // a legacy line still rounds to whole packs
+    expect(buildTermsChange({ ...base, lines: [{ lineId: 'l1', price: null, packs: 2.5, availability: 'same' }] }).lines[0]!.packs).toBe(3)
+  })
+
   it('maps the delivery choices; an unknown delivery is UNKNOWN, a free one only when confirmed', () => {
     expect(buildTermsChange({ ...base, deliveryKind: 'amount', deliveryAmount: 2500 }).delivery).toEqual({ kind: 'KNOWN', cost: { amount: '2500.00', currency: 'KZT' } })
     expect(buildTermsChange({ ...base, deliveryKind: 'free' }).delivery).toEqual({ kind: 'FREE' })
@@ -185,5 +201,74 @@ describe('withSubOrder', () => {
     expect(next.statusCounts.CHANGED_BY_USER).toBe(0)
     expect(next.needsRecalculation).toBe(false)
     expect(purchase.statusCounts.CHANGED_BY_USER).toBe(1)
+  })
+})
+
+describe('purchase lines: D-33 shape and legacy shape', () => {
+  const sale = {
+    id: 'l1',
+    offerId: 'o1',
+    productId: 'p1',
+    name: 'Сметана 20 % 400 г',
+    brand: 'Ферма Алатау',
+    saleUnit: { kind: 'PACK', label: 'Стакан 400 г' },
+    quantity: '3',
+    unitPrice: { amount: '700.00', currency: 'KZT' },
+    lineTotal: { amount: '2100.00', currency: 'KZT' },
+  } as unknown as SubOrder['lines'][number]
+
+  const legacy = {
+    id: 'l2',
+    itemId: 'i1',
+    name: 'Молоко',
+    pack: { kind: 'CRATE', innerCount: 12, content: { value: '1', unit: 'L' }, label: null },
+    packs: 2,
+    purchasedQuantity: { value: '24', unit: 'L' },
+    neededQuantity: { value: '20', unit: 'L' },
+    overbuy: { value: '4', unit: 'L' },
+    price: { amount: { amount: '7200.00', currency: 'KZT' }, per: 'PACK' },
+    lineTotal: { amount: '14400.00', currency: 'KZT' },
+    match: { status: 'EXACT', differences: [] },
+    legacy: true,
+  } as unknown as SubOrder['lines'][number]
+
+  it('renders a new line as «Название · бренд — 3 × Стакан 400 г» without overbuy', () => {
+    const view = toPurchaseLine(sale)
+    expect(lineTitle(view)).toBe('Сметана 20 % 400 г · Ферма Алатау')
+    expect(view.display).toBe('3 × Стакан 400 г')
+    expect(view.legacy).toBeUndefined()
+    expect(view.packs).toBe(3)
+    expect(view.packPrice).toEqual({ amount: '700.00', currency: 'KZT' })
+    expect(view.needed).toBe(view.packs * view.packSize)
+  })
+
+  it('renders a weighed line with the measure and the decimal comma', () => {
+    const view = toPurchaseLine({ ...sale, saleUnit: { kind: 'WEIGHT', unit: 'KG', step: '0.5', min: '1', label: 'кг' }, quantity: '2.5' } as never)
+    expect(view.display).toBe('2,5 кг')
+  })
+
+  it('keeps an unknown price unknown', () => {
+    expect(toPurchaseLine({ ...sale, unitPrice: null, lineTotal: null } as never).packPrice).toBeNull()
+  })
+
+  it('reads a legacy line with its pack wording and marks it legacy', () => {
+    const view = toPurchaseLine(legacy)
+    expect(view.legacy).toBe(true)
+    expect(view.display).toBeUndefined()
+    expect(view.packs).toBe(2)
+    expect(view.packSize).toBe(12)
+    expect(view.needed).toBe(20)
+    expect(lineTitle(view)).toBe('Молоко')
+  })
+
+  it('treats a line without a sale unit as legacy even when the flag is missing', () => {
+    const { legacy: _flag, ...withoutFlag } = legacy as unknown as Record<string, unknown>
+    expect(isLegacyLine(withoutFlag as never)).toBe(true)
+    expect(isLegacyLine(sale)).toBe(false)
+  })
+
+  it('builds the supplier part from both shapes', () => {
+    const part = toSupplierPart({ ...changedSub, lines: [sale, legacy] })
+    expect(part.lines.map(line => line.id)).toEqual(['l1', 'l2'])
   })
 })

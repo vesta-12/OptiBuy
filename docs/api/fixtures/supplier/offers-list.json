@@ -62,7 +62,18 @@
         "matchReview": "AUTO",
         "productReviewStatus": "VERIFIED",
         "missingDocuments": [],
-        "version": 2
+        "version": 2,
+        "soldByWeight": false,
+        "weightStep": null,
+        "weightMin": null,
+        "saleUnit": {
+          "kind": "PACK",
+          "label": "12 × 1 л"
+        },
+        "saleUnitPrice": {
+          "amount": "9600.00",
+          "currency": "KZT"
+        }
       },
       {
         "id": "0192f0a0-7c3e-7a10-8b11-000000000613",
@@ -105,7 +116,15 @@
         "matchReview": "AUTO",
         "productReviewStatus": "VERIFIED",
         "missingDocuments": [],
-        "version": 0
+        "version": 0,
+        "soldByWeight": false,
+        "weightStep": null,
+        "weightMin": null,
+        "saleUnit": {
+          "kind": "PACK",
+          "label": "6 кг"
+        },
+        "saleUnitPrice": null
       },
       {
         "id": "0192f0a0-7c3e-7a10-8b11-000000000614",
@@ -159,7 +178,18 @@
         "missingDocuments": [
           "DECLARATION_OF_CONFORMITY"
         ],
-        "version": 2
+        "version": 2,
+        "soldByWeight": false,
+        "weightStep": null,
+        "weightMin": null,
+        "saleUnit": {
+          "kind": "PACK",
+          "label": "50 кг"
+        },
+        "saleUnitPrice": {
+          "amount": "16500.00",
+          "currency": "KZT"
+        }
       },
       {
         "id": "0192f0a0-7c3e-7a10-8b11-000000000615",
@@ -225,7 +255,18 @@
         "matchReview": "PENDING_REVIEW",
         "productReviewStatus": null,
         "missingDocuments": [],
-        "version": 1
+        "version": 1,
+        "soldByWeight": false,
+        "weightStep": null,
+        "weightMin": null,
+        "saleUnit": {
+          "kind": "PACK",
+          "label": "12 × 1 л"
+        },
+        "saleUnitPrice": {
+          "amount": "9600.00",
+          "currency": "KZT"
+        }
       },
       {
         "id": "0192f0a0-7c3e-7a10-8b11-000000000616",
@@ -277,7 +318,18 @@
         "matchReview": "AUTO",
         "productReviewStatus": "VERIFIED",
         "missingDocuments": [],
-        "version": 5
+        "version": 5,
+        "soldByWeight": false,
+        "weightStep": null,
+        "weightMin": null,
+        "saleUnit": {
+          "kind": "PACK",
+          "label": "5 кг"
+        },
+        "saleUnitPrice": {
+          "amount": "4500.00",
+          "currency": "KZT"
+        }
       }
     ],
     "page": 0,

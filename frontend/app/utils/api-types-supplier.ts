@@ -70,6 +70,10 @@ export type SupplierOffer = Omit<Offer, 'supplier' | 'zoneCoverage' | 'visibilit
   matchReview: MatchReview
   /** D-32: UNREVIEWED — the product waits for the operator, cafes do not see the offer yet. */
   productReviewStatus?: ProductReviewStatus | null
+  /** D-33: sold by weight (price per kg / l) with the supplier's step and minimum. */
+  soldByWeight: boolean
+  weightStep: string | null
+  weightMin: string | null
   missingDocuments: string[]
   version: number
 }
@@ -83,6 +87,10 @@ export type OfferInput = {
   price: Price
   priceValidUntil: LocalDate | null
   availability: Availability
+  /** D-33: «на развес»; then `price.per` is KG or L. */
+  soldByWeight?: boolean
+  weightStep?: string | null
+  weightMin?: string | null
 }
 
 /** D-32: a catalog product found by the supplier (`ProductPick` of docs/api/06-supplier.md; the cart has its own `ProductPick`). */

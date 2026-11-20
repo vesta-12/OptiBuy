@@ -5,7 +5,8 @@ import { z } from 'zod'
 import type { OfferStatus, SupplierProductPick, PublishResult, SupplierOffer } from '~/utils/api-types-supplier'
 import { toApiError } from '~/utils/api-client'
 import { formatConstraintDate } from '~/utils/catalog-view'
-import { formatDate } from '~/utils/format'
+import { formatDate, formatMoney } from '~/utils/format'
+import { formatQuantityNumber, parseDecimalField } from '~/utils/quantity'
 import type { IconName } from '~/utils/icons'
 import type { StatusTone } from '~/utils/status'
 import {
@@ -13,6 +14,7 @@ import {
   NONE,
   PACK_KINDS,
   PRICE_BASES,
+  WEIGHT_BASES,
   blankOfferForm,
   contentNumber,
   hasValidDecimals,
@@ -291,7 +293,24 @@ const schema = z.object({
   basis: z.string(),
   availability: z.string(),
   validUntil: z.string().refine(value => value === '' || value >= todayIso, t('supplierCabinet.offers.errors.validUntil')),
+  soldByWeight: z.boolean(),
+  weightStep: z.string(),
+  weightMin: z.string(),
 }).superRefine((value, ctx) => {
+  if (value.soldByWeight) {
+    // D-33: a weighed offer is priced per kg or per litre; step > 0 and minimum >= step.
+    if (!WEIGHT_BASES.includes(value.basis as never)) {
+      ctx.addIssue({ code: 'custom', path: ['basis'], message: t('supplierCabinet.offers.errors.weightBasis') })
+    }
+    const step = parseDecimalField(value.weightStep)
+    if (step === null) {
+      ctx.addIssue({ code: 'custom', path: ['weightStep'], message: t('supplierCabinet.offers.errors.weightStep') })
+    }
+    const min = value.weightMin.trim() === '' ? step : parseDecimalField(value.weightMin)
+    if (min === null || (step !== null && min < step)) {
+      ctx.addIssue({ code: 'custom', path: ['weightMin'], message: t('supplierCabinet.offers.errors.weightMin') })
+    }
+  }
   // The basis is never inferred: with a price the supplier says what it is for.
   if (value.amount !== null && value.basis === NONE) {
     ctx.addIssue({ code: 'custom', path: ['basis'], message: t('supplierCabinet.offers.errors.basis') })
@@ -332,10 +351,39 @@ const form = useForm({
 const formSubmitting = useSelector(form.store, state => state.isSubmitting)
 const packSignature = useSelector(form.store, state => `${state.values.packKind}|${state.values.innerCount}|${state.values.contentValue}|${state.values.contentUnit}`)
 const amountValue = useSelector(form.store, state => state.values.amount)
+const soldByWeight = useSelector(form.store, state => state.values.soldByWeight)
+const weightSignature = useSelector(form.store, state => `${state.values.weightStep}|${state.values.weightMin}|${state.values.basis}`)
+
+// Switching «на развес» on moves the basis to kg when it was not a weight basis (litres stay selectable).
+watch(soldByWeight, (on) => {
+  if (on && !WEIGHT_BASES.includes(form.getFieldValue('basis') as never)) {
+    form.setFieldValue('basis', 'KG')
+  }
+})
 const packPreview = computed(() => {
   const [kind, count, value, unit] = packSignature.value.split('|')
   const pack = { kind: kind as never, innerCount: Number(count), content: { value: value ?? '', unit: unit as never }, label: null }
   return isPackValid(pack) && Number.isFinite(contentNumber(pack)) ? format.packEquation(pack) : t('supplierCabinet.offers.form.packIncomplete')
+})
+
+/** «Кафе будут заказывать …»: how the sale unit looks to a cafe, from the current form values. */
+const saleUnitPreview = computed(() => {
+  if (soldByWeight.value) {
+    const [stepText = '', minText = '', basis = 'KG'] = weightSignature.value.split('|')
+    const step = parseDecimalField(stepText)
+    const min = minText.trim() === '' ? step : parseDecimalField(minText)
+    return step === null || min === null
+      ? t('supplierCabinet.offers.form.weight.previewIncomplete')
+      : t('supplierCabinet.offers.form.weight.previewWeight', {
+          unit: basis === 'L' ? t('supplierCabinet.offers.form.weight.unitL') : t('supplierCabinet.offers.form.weight.unitKg'),
+          step: formatQuantityNumber(step),
+          min: formatQuantityNumber(min),
+        })
+  }
+  const amount = amountValue.value
+  return amount === null
+    ? t('supplierCabinet.offers.form.weight.previewPackNoPrice', { pack: packPreview.value })
+    : t('supplierCabinet.offers.form.weight.previewPack', { pack: packPreview.value, price: formatMoney({ amount: String(amount), currency: 'KZT' }) ?? '' })
 })
 
 const openEditor = (offer: SupplierOffer | null) => {
@@ -384,8 +432,8 @@ onMounted(() => {
 const kindOptions = computed(() => PACK_KINDS.map(kind => ({ value: kind, label: format.kindLabel(kind) })))
 const unitOptions = computed(() => MEASURE_UNITS.map(unit => ({ value: unit, label: format.unitLabel(unit) })))
 const basisOptions = computed(() => [
-  { value: NONE, label: t('supplierCabinet.offers.form.basisNone') },
-  ...PRICE_BASES.map(basis => ({ value: basis, label: format.perLabel(basis) })),
+  ...(soldByWeight.value ? [] : [{ value: NONE, label: t('supplierCabinet.offers.form.basisNone') }]),
+  ...(soldByWeight.value ? WEIGHT_BASES : PRICE_BASES).map(basis => ({ value: basis, label: format.perLabel(basis) })),
 ])
 const formCategoryOptions = computed(() => [
   { value: NONE, label: t('supplierCabinet.offers.form.categoryNone') },
@@ -1091,6 +1139,41 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
           </OBadge>
           <p class="text-xs text-muted">
             {{ $t('supplierCabinet.offers.form.datesNote') }}
+          </p>
+        </fieldset>
+
+        <fieldset class="flex min-w-0 flex-col gap-3 rounded-field border border-line p-3">
+          <legend class="px-1 text-xs font-semibold text-ink">
+            {{ $t('supplierCabinet.offers.form.weight.legend') }}
+          </legend>
+          <OFormSwitch
+            name="soldByWeight"
+            :label="$t('supplierCabinet.offers.form.weight.switch')"
+            :description="$t('supplierCabinet.offers.form.weight.hint')"
+          />
+          <div
+            v-if="soldByWeight"
+            class="grid grid-cols-2 gap-3"
+          >
+            <OFormInput
+              name="weightStep"
+              inputmode="decimal"
+              required
+              :label="$t('supplierCabinet.offers.form.weight.step')"
+              :hint="$t('supplierCabinet.offers.form.weight.stepHint')"
+            />
+            <OFormInput
+              name="weightMin"
+              inputmode="decimal"
+              :label="$t('supplierCabinet.offers.form.weight.min')"
+              :hint="$t('supplierCabinet.offers.form.weight.minHint')"
+            />
+          </div>
+          <p
+            class="rounded-field bg-mint px-3 py-2 text-sm font-semibold text-action"
+            aria-live="polite"
+          >
+            {{ saleUnitPreview }}
           </p>
         </fieldset>
 

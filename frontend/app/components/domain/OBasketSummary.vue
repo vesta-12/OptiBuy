@@ -17,8 +17,11 @@ const props = withDefaults(defineProps<{
   /** Positions without any offer: not part of the total (C-03). */
   unclosedCount?: number
   title?: string
+  /** D-33: the totals are prices at the moment of checkout, not a calculation — no «Рассчитано» badge. */
+  snapshot?: boolean
 }>(), {
   unclosedCount: 0,
+  snapshot: false,
   title: undefined,
 })
 
@@ -49,6 +52,7 @@ const unclosedForm = computed(() => ruPluralForm(props.unclosedCount))
         {{ props.title ?? $t('purchase.basket.title') }}
       </h3>
       <ODataStatus
+        v-if="!props.snapshot || stale"
         kind="purchase"
         :value="props.purchaseStatus"
       />

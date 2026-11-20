@@ -1,0 +1,67 @@
+{
+  "endpoint": "GET …/purchases",
+  "status": 200,
+  "type": "Page<PurchaseSummary>",
+  "description": "Сохранённые корзины: ?saved=true&sort=savedAt,desc. В сводке — число строк и сохранение.",
+  "body": {
+    "items": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000441",
+        "branch": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000011",
+          "name": "Кофейня «Тополь» на Абая",
+          "address": {
+            "city": "ALMATY",
+            "street": "проспект Абая",
+            "building": "150",
+            "unit": null,
+            "comment": "Разгрузка со двора",
+            "location": {
+              "lat": 43.2389,
+              "lng": 76.8897
+            }
+          }
+        },
+        "desiredDeliveryDate": "2026-11-22",
+        "statusCounts": {
+          "PREPARED": 2,
+          "AWAITING_CONFIRMATION": 0,
+          "CONFIRMED_BY_USER": 0,
+          "CHANGED_BY_USER": 0,
+          "DECLINED_BY_USER": 0
+        },
+        "needsRecalculation": false,
+        "createdAt": "2026-11-19T09:10:00Z",
+        "createdBy": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+          "displayName": "Айгерим Сатыбалдина"
+        },
+        "saved": {
+          "title": "Закупка на неделю",
+          "savedAt": "2026-11-19T09:20:00Z",
+          "savedBy": {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+            "displayName": "Айгерим Сатыбалдина"
+          }
+        },
+        "supplierNames": [
+          "ТОО «Алатау Молоко»",
+          "ИП «Свежие овощи»"
+        ],
+        "linesCount": 3,
+        "totalKnown": {
+          "amount": "13745.00",
+          "currency": "KZT"
+        },
+        "total": {
+          "amount": "13745.00",
+          "currency": "KZT"
+        }
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 1,
+    "totalPages": 1
+  }
+}

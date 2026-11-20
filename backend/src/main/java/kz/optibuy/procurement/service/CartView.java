@@ -1,55 +1,52 @@
 package kz.optibuy.procurement.service;
 
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-import kz.optibuy.procurement.persistence.Cart;
-import kz.optibuy.procurement.persistence.Cart.SupplierMode;
-import kz.optibuy.procurement.persistence.CartItem.Kind;
-import kz.optibuy.shared.measure.Quantity;
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import kz.optibuy.catalog.SaleUnit;
+import kz.optibuy.optimization.PlannerResult.DeliveryCost;
+import kz.optibuy.shared.measure.Tri;
+import kz.optibuy.shared.money.Money;
 
 /**
- * A need as in the contract ({@code Cart}, {@code docs/api/04-procurement.md}). It is what the API sends, so the field
- * names are the contract's. {@code latestCalculation} is {@code null} and the {@code coverage} of every item is
- * {@code NOT_CALCULATED} until the need is calculated (M-08).
+ * The cart of a branch as in the contract ({@code Cart}, {@code docs/api/04-procurement.md}, "Корзина", D-33): the field
+ * names are the contract's. Prices, availability and delivery are the current ones: a cart is not a snapshot. An unknown
+ * amount is {@code null}, never zero. Quantities are decimal strings.
  */
-public record CartView(UUID id, String title, BranchView branch, Cart.Status status, List<ItemView> items,
-        ConstraintsView constraints, List<Missing> missingForCalculation, LatestCalculation latestCalculation,
-        UUID repeatedFromPurchaseId, UUID purchaseId, UserView createdBy, Instant createdAt, Instant updatedAt,
-        long version) {
-
-    /** What is missing before a calculation can run. */
-    public enum Missing { BRANCH, DELIVERY_ZONE, DELIVERY_DATE, ITEMS }
-
-    /** What the newest calculation says (M-08); {@code stale}: the need changed after it. */
-    public record LatestCalculation(UUID id, String outcome, Instant createdAt, boolean stale) {
-    }
-
-    /** {@code OPEN}: no suitable offer (after a calculation); {@code NOT_CALCULATED}: not calculated, or changed since. */
-    public enum Coverage { COVERED, OPEN, NOT_CALCULATED }
+public record CartView(UUID id, BranchView branch, List<LineView> lines, List<GroupView> groups, TotalsView totals,
+        Instant updatedAt) {
 
     public record BranchView(UUID id, String name, UUID deliveryZoneId) {
     }
 
-    public record UserView(UUID id, String displayName) {
+    public record SupplierRefView(UUID id, String name, String verificationStatus, boolean managed, boolean isMySupplier,
+            boolean isPrivateRecord) {
     }
 
-    public record ConstraintsView(LocalDate desiredDeliveryDate, SupplierMode supplierMode, List<UUID> selectedSupplierIds,
-            List<UUID> excludedSupplierIds, Integer maxSuppliers) {
+    public record ProductView(UUID id, String name, String brand, String imageUrl) {
     }
 
-    public record AttributeView(String key, String value) {
+    /** {@code problem}: {@code UNAVAILABLE} when the offer is gone, hidden or ABSENT; such a line cannot be ordered. */
+    public record LineView(UUID offerId, ProductView product, SupplierRefView supplier, SaleUnit saleUnit, Money unitPrice,
+            String quantity, Money lineTotal, String availability, String priceStatus, String problem, Instant addedAt) {
     }
 
-    public record ItemView(UUID id, Kind kind, UUID productId, String name, UUID categoryId, Quantity quantity,
-            List<String> requiredBrands, List<AttributeView> requiredAttributes, boolean allowAnalogs,
-            boolean allowOverbuy, Quantity maxOverbuy, String note, Coverage coverage, long version) {
+    /** {@code NONE}, {@code AMOUNT} with the amount and whether delivery counts, or {@code UNKNOWN}. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record MinimumRuleView(String kind, Money amount, Tri includesDelivery) {
     }
 
-    /** A row of the list ({@code CartSummary}). */
-    public record Summary(UUID id, String title, BranchView branch, Cart.Status status, Instant updatedAt,
-            UserView createdBy, long itemsCount, long openItemsCount, long version) {
+    public record MinimumOrderView(MinimumRuleView rule, Tri met, Money shortfall) {
+    }
+
+    /** One future delivery. */
+    public record GroupView(SupplierRefView supplier, List<LineView> lines, Money goodsTotal, DeliveryCost delivery,
+            MinimumOrderView minimumOrder, Money total) {
+    }
+
+    public record TotalsView(Money goodsKnown, Money deliveryKnown, Money total, int linesCount, int deliveriesCount) {
     }
 }

@@ -42,6 +42,8 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
     void removeTheDemoBase() {
         // the Q-01 test puts demo products into needs of its own
         jdbc.update("delete from cart_item where product_id in (select id from product where is_demo)");
+        jdbc.update("delete from cart_line where offer_id in (select id from offer where supplier_id in "
+                + "(select id from supplier where is_demo))");
         jdbc.update("delete from offer where supplier_id in (select id from supplier where is_demo)");
         jdbc.update("delete from price_import_row where price_import_id in (select id from price_import where supplier_id in "
                 + "(select id from supplier where is_demo))");
@@ -164,6 +166,31 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
     private static final String WORDS = "демо|demo|вымышл|выдуман|ойдан|тестов";
 
     /** D-29: the flag is inside (is_demo, source_kind), nothing a viewer reads says it. */
+    @Test
+    void vegetablesAndMeatAreSoldByWeightPerKgAndNothingElseIs() {
+        List<Map<String, Object>> weighed = jdbc.queryForList("select o.price_per, o.weight_step, o.weight_min, c.slug from offer o "
+                + "join product p on p.id = o.product_id join category c on c.id = p.category_id where o.is_demo and o.sold_by_weight");
+        assertThat(weighed).isNotEmpty();
+        assertThat(weighed).allSatisfy(row -> {
+            assertThat(row.get("price_per")).isEqualTo("KG");
+            assertThat(row.get("slug")).isIn("demo-produce", "demo-meat");
+            assertThat(((java.math.BigDecimal) row.get("weight_step")).compareTo(new java.math.BigDecimal("0.5"))).isZero();
+            assertThat(((java.math.BigDecimal) row.get("weight_min")).compareTo(java.math.BigDecimal.ONE)).isZero();
+        });
+        assertThat(jdbc.queryForObject("select count(*) from offer o join product p on p.id = o.product_id join category c on c.id = p.category_id "
+                + "where o.is_demo and not o.sold_by_weight and c.slug in ('demo-produce', 'demo-meat') and o.pack_content_unit = 'KG'",
+                Long.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from offer where is_demo and sold_by_weight and price_per = 'PACK'", Long.class)).isZero();
+    }
+
+    @Test
+    void severalCommonProductsAreOfferedInTheSamePackByTwoOrMoreSuppliers() {
+        Long products = jdbc.queryForObject("select count(*) from (select o.product_id from offer o where o.is_demo and o.status = 'PUBLISHED' "
+                + "and o.product_id is not null and not o.sold_by_weight group by o.product_id, o.pack_kind, o.pack_inner_count, "
+                + "o.pack_content_value, o.pack_content_unit having count(distinct o.supplier_id) >= 2) shared", Long.class);
+        assertThat(products).isGreaterThanOrEqualTo(3);
+    }
+
     @Test
     void noTextOfTheBaseSaysItIsDemo() {
         assertThat(count("select count(*) from supplier where is_demo and (name ~* ? or legal_name ~* ? or description_ru ~* ? "
@@ -352,12 +379,11 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
     }
 
     /**
-     * Q-01: on the demo base a café in any district, with three common products, gets a variant with a known price of the goods.
-     * (Earlier a café in a district that few demo suppliers served got a partial answer with ZONE_NOT_COVERED.) The amounts are
-     * whole packs, so that nothing is left open by the rule against extra volume.
+     * Q-01, D-33: on the demo base a café in any district can put an offer of each of three common products into its cart
+     * and the preview of the checkout has known goods and nothing blocked.
      */
     @Test
-    void aCafeInAnyDemoDistrictWithThreeCommonProductsGetsAVariantWithKnownGoods() throws Exception {
+    void aCafeInAnyDemoDistrictWithThreeCommonProductsGetsAPreviewWithKnownGoods() throws Exception {
         for (String district : DISTRICTS) {
             TestUser cafe = registerAndLogin("demo-zone");
             UUID org = createOrganization(cafe, "Cafe", "CAFE");
@@ -366,34 +392,24 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
                     Map.of("name", "Филиал", "address", Map.of("city", "ALMATY", "street", "ул. Абая", "building", "10"),
                             "deliveryZoneId", zone)).andExpect(status().isCreated())), "$.id");
 
-            String cartsUrl = "/api/organizations/" + org + "/carts";
-            String cart = body(cafe.client().post(cartsUrl, Map.of("branchId", branch)).andExpect(status().isCreated()));
-            String cartId = JsonPath.read(cart, "$.id");
-            long version = ((Number) JsonPath.read(cart, "$.version")).longValue();
-            String constraints = body(cafe.client().send(HttpMethod.PUT, cartsUrl + "/" + cartId + "/constraints",
-                    Map.of("desiredDeliveryDate", "2099-01-01", "supplierMode", "ANY", "selectedSupplierIds", List.of(),
-                            "excludedSupplierIds", List.of(), "version", version)).andExpect(status().isOk()));
-            version = ((Number) JsonPath.read(constraints, "$.version")).longValue();
-            for (String[] wanted : new String[][] {{"Молоко 3,2 % 1 л", "12", "L"}, {"Сахар-песок 1 кг", "50", "KG"},
-                {"Масло подсолнечное рафинированное 1 л", "12", "L"}}) {
+            for (String wanted : new String[] {"Молоко 3,2 % 1 л", "Сахар-песок 1 кг", "Масло подсолнечное рафинированное 1 л"}) {
                 String found = body(cafe.client().get("/api/organizations/" + org + "/catalog/products?onlyWithOffers=true&q="
-                        + wanted[0]).andExpect(status().isOk()));
-                List<String> ids = JsonPath.read(found, "$.items[?(@.name=='" + wanted[0] + "')].id");
-                assertThat(ids).as(wanted[0]).hasSize(1);
-                String updated = body(cafe.client().post(cartsUrl + "/" + cartId + "/items", Map.of("kind", "CATALOG",
-                        "productId", ids.getFirst(), "quantity", Map.of("value", wanted[1], "unit", wanted[2]), "cartVersion", version))
-                        .andExpect(status().isCreated()));
-                version = ((Number) JsonPath.read(updated, "$.version")).longValue();
+                        + wanted).andExpect(status().isOk()));
+                List<String> ids = JsonPath.read(found, "$.items[?(@.name=='" + wanted + "')].id");
+                assertThat(ids).as(wanted).hasSize(1);
+                String offers = body(cafe.client().get("/api/organizations/" + org + "/catalog/products/" + ids.getFirst()
+                        + "/offers?branchId=" + branch).andExpect(status().isOk()));
+                List<String> usable = JsonPath.read(offers, "$.items[?(@.price.amount != null && @.availability != 'ABSENT')].id");
+                assertThat(usable).as(wanted).isNotEmpty();
+                cafe.client().send(HttpMethod.PUT, "/api/organizations/" + org + "/cart/lines/" + usable.getFirst() + "?branchId=" + branch,
+                        Map.of("quantity", "2")).andExpect(status().isOk());
             }
 
-            String calculation = body(cafe.client().post(cartsUrl + "/" + cartId + "/calculations", Map.of("cartVersion", version))
-                    .andExpect(status().isCreated()));
-            assertThat((String) JsonPath.read(calculation, "$.outcome")).as(district).isIn("COMPLETE", "PARTIAL");
-            List<Object> variants = JsonPath.read(calculation, "$.variants");
-            assertThat(variants).as(district).isNotEmpty();
-            assertThat(new java.math.BigDecimal((String) JsonPath.read(calculation, "$.variants[0].totals.goodsKnown.amount")))
+            String preview = body(cafe.client().post("/api/organizations/" + org + "/cart/checkout-preview?branchId=" + branch, null)
+                    .andExpect(status().isOk()));
+            assertThat(new java.math.BigDecimal((String) JsonPath.read(preview, "$.plans[0].totals.goodsKnown.amount")))
                     .as(district).isPositive();
-            assertThat((List<?>) JsonPath.read(calculation, "$.variants[0].uncoveredItemIds")).as(district).isEmpty();
+            assertThat((List<?>) JsonPath.read(preview, "$.blockedOfferIds")).as(district).isEmpty();
         }
     }
 }

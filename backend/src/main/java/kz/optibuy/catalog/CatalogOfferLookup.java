@@ -1,6 +1,8 @@
 package kz.optibuy.catalog;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -8,6 +10,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import kz.optibuy.catalog.persistence.OfferQueries;
 import kz.optibuy.catalog.service.CatalogOffers;
 import kz.optibuy.catalog.service.CatalogOffers.OfferView;
 import kz.optibuy.identity.BranchRef;
@@ -15,7 +18,7 @@ import kz.optibuy.identity.CafeBranches;
 import kz.optibuy.shared.measure.Tri;
 
 /**
- * The offers of the catalog for the calculation of {@code procurement} (M-08). It does not check the access of a user:
+ * The offers of the catalog for the cart of {@code procurement} (D-33). It does not check the access of a user:
  * the caller has called {@code OrganizationAccess#require} first.
  * <p>
  * It uses the very code that builds what a café reads in the catalog, so there is one rule of what is visible: a
@@ -28,19 +31,22 @@ public class CatalogOfferLookup {
 
     private final CatalogOffers offers;
     private final CafeBranches cafes;
+    private final OfferQueries queries;
 
-    CatalogOfferLookup(CatalogOffers offers, CafeBranches cafes) {
+    CatalogOfferLookup(CatalogOffers offers, CafeBranches cafes, OfferQueries queries) {
+        this.queries = queries;
         this.offers = offers;
         this.cafes = cafes;
     }
 
     /**
+     * The visible offers bound to these products with an exact match (the alternatives of a cart: the product itself only).
+     *
      * @param branchId a branch of this café; its zone gives {@code zoneCoverage}
-     * @param language the language of the texts inside the snapshot
      * @throws kz.optibuy.shared.api.ApiException 404 for a branch that is not the café's
      */
     @Transactional(readOnly = true)
-    public List<SolverOfferData> visibleOffersFor(UUID cafeOrganizationId, Set<UUID> productIds, UUID branchId, Locale language) {
+    public List<CartOffer> visibleOffersFor(UUID cafeOrganizationId, Set<UUID> productIds, UUID branchId, Locale language) {
         if (productIds.isEmpty()) {
             return List.of();
         }
@@ -48,9 +54,31 @@ public class CatalogOfferLookup {
         return offers.visibleFor(cafeOrganizationId, productIds, branch, language).stream().map(CatalogOfferLookup::data).toList();
     }
 
-    private static SolverOfferData data(OfferView view) {
-        return new SolverOfferData(view.id(), view.supplier().id(), view.productId(), view.brand(), view.pack(), view.price(),
-                view.availability(), view.match() == null ? null : view.match().status(),
-                view.zoneCoverage() == null ? Tri.UNKNOWN : view.zoneCoverage(), view);
+    /** D-33: the visible offers among these ids. An offer this café may not see is not in the answer (the caller says 404). */
+    @Transactional(readOnly = true)
+    public List<CartOffer> visibleOffersByIds(UUID cafeOrganizationId, Set<UUID> offerIds, UUID branchId, Locale language) {
+        if (offerIds.isEmpty()) {
+            return List.of();
+        }
+        BranchRef branch = cafes.requireBranch(cafeOrganizationId, branchId);
+        return offers.visibleByIds(cafeOrganizationId, offerIds, branch, language).stream().map(CatalogOfferLookup::data).toList();
+    }
+
+    /**
+     * What is left to show of offers that are no longer visible (a cart keeps the line, marked unavailable): the title and the
+     * supplier. Only ids the caller already holds in a cart of this café; nothing about prices or terms.
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, OfferStub> stubsOf(Set<UUID> offerIds) {
+        Map<UUID, OfferStub> stubs = new HashMap<>();
+        queries.stubs(offerIds).forEach(stub -> stubs.put(stub.id(),
+                new OfferStub(stub.id(), stub.supplierId(), stub.productId(), stub.title(), stub.brand())));
+        return stubs;
+    }
+
+    private static CartOffer data(OfferView view) {
+        return new CartOffer(view.id(), view.supplier().id(), view.productId(), view.title(), view.brand(), view.imageUrl(),
+                view.saleUnit(), view.saleUnitKey(), view.saleUnitPrice(), view.availability(), view.priceStatus(),
+                view.zoneCoverage() == null ? Tri.UNKNOWN : view.zoneCoverage());
     }
 }

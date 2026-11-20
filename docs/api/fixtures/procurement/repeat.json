@@ -1,0 +1,219 @@
+{
+  "endpoint": "POST …/purchases/{purchaseId}/repeat",
+  "status": 200,
+  "type": "RepeatResult",
+  "description": "Повтор закупки: строки положены в активную корзину по текущим ценам; предложение, которого больше нет, и строка закупки до D-33 попали в skipped.",
+  "body": {
+    "cart": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000402",
+      "branch": {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000011",
+        "name": "Кофейня «Тополь» на Абая",
+        "deliveryZoneId": "0192f0a0-7c3e-7a10-8b11-000000000051"
+      },
+      "lines": [
+        {
+          "offerId": "0192f0a0-7c3e-7a10-8b11-000000000711",
+          "product": {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000301",
+            "name": "Молоко 3,2 % 1 л",
+            "brand": "Алатау",
+            "imageUrl": null
+          },
+          "supplier": {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000211",
+            "name": "ТОО «Алатау Молоко»",
+            "verificationStatus": "VERIFIED",
+            "managed": true,
+            "isMySupplier": false,
+            "isPrivateRecord": false
+          },
+          "saleUnit": {
+            "kind": "PACK",
+            "label": "1 л"
+          },
+          "unitPrice": {
+            "amount": "520.00",
+            "currency": "KZT"
+          },
+          "quantity": "12",
+          "lineTotal": {
+            "amount": "6240.00",
+            "currency": "KZT"
+          },
+          "availability": "CONFIRMED",
+          "priceStatus": "CONFIRMED_BY_SUPPLIER",
+          "problem": null,
+          "addedAt": "2026-11-19T09:00:00Z"
+        },
+        {
+          "offerId": "0192f0a0-7c3e-7a10-8b11-000000000712",
+          "product": {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000302",
+            "name": "Кефир 2,5 % 1 л",
+            "brand": "Алатау",
+            "imageUrl": null
+          },
+          "supplier": {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000211",
+            "name": "ТОО «Алатау Молоко»",
+            "verificationStatus": "VERIFIED",
+            "managed": true,
+            "isMySupplier": false,
+            "isPrivateRecord": false
+          },
+          "saleUnit": {
+            "kind": "PACK",
+            "label": "1 л"
+          },
+          "unitPrice": {
+            "amount": "480.00",
+            "currency": "KZT"
+          },
+          "quantity": "6",
+          "lineTotal": {
+            "amount": "2880.00",
+            "currency": "KZT"
+          },
+          "availability": "CONFIRMED",
+          "priceStatus": "CONFIRMED_BY_SUPPLIER",
+          "problem": null,
+          "addedAt": "2026-11-19T09:00:00Z"
+        }
+      ],
+      "groups": [
+        {
+          "supplier": {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000211",
+            "name": "ТОО «Алатау Молоко»",
+            "verificationStatus": "VERIFIED",
+            "managed": true,
+            "isMySupplier": false,
+            "isPrivateRecord": false
+          },
+          "lines": [
+            {
+              "offerId": "0192f0a0-7c3e-7a10-8b11-000000000711",
+              "product": {
+                "id": "0192f0a0-7c3e-7a10-8b11-000000000301",
+                "name": "Молоко 3,2 % 1 л",
+                "brand": "Алатау",
+                "imageUrl": null
+              },
+              "supplier": {
+                "id": "0192f0a0-7c3e-7a10-8b11-000000000211",
+                "name": "ТОО «Алатау Молоко»",
+                "verificationStatus": "VERIFIED",
+                "managed": true,
+                "isMySupplier": false,
+                "isPrivateRecord": false
+              },
+              "saleUnit": {
+                "kind": "PACK",
+                "label": "1 л"
+              },
+              "unitPrice": {
+                "amount": "520.00",
+                "currency": "KZT"
+              },
+              "quantity": "12",
+              "lineTotal": {
+                "amount": "6240.00",
+                "currency": "KZT"
+              },
+              "availability": "CONFIRMED",
+              "priceStatus": "CONFIRMED_BY_SUPPLIER",
+              "problem": null,
+              "addedAt": "2026-11-19T09:00:00Z"
+            },
+            {
+              "offerId": "0192f0a0-7c3e-7a10-8b11-000000000712",
+              "product": {
+                "id": "0192f0a0-7c3e-7a10-8b11-000000000302",
+                "name": "Кефир 2,5 % 1 л",
+                "brand": "Алатау",
+                "imageUrl": null
+              },
+              "supplier": {
+                "id": "0192f0a0-7c3e-7a10-8b11-000000000211",
+                "name": "ТОО «Алатау Молоко»",
+                "verificationStatus": "VERIFIED",
+                "managed": true,
+                "isMySupplier": false,
+                "isPrivateRecord": false
+              },
+              "saleUnit": {
+                "kind": "PACK",
+                "label": "1 л"
+              },
+              "unitPrice": {
+                "amount": "480.00",
+                "currency": "KZT"
+              },
+              "quantity": "6",
+              "lineTotal": {
+                "amount": "2880.00",
+                "currency": "KZT"
+              },
+              "availability": "CONFIRMED",
+              "priceStatus": "CONFIRMED_BY_SUPPLIER",
+              "problem": null,
+              "addedAt": "2026-11-19T09:00:00Z"
+            }
+          ],
+          "goodsTotal": {
+            "amount": "9120.00",
+            "currency": "KZT"
+          },
+          "delivery": {
+            "kind": "KNOWN",
+            "cost": {
+              "amount": "1500.00",
+              "currency": "KZT"
+            }
+          },
+          "minimumOrder": {
+            "rule": {
+              "kind": "AMOUNT",
+              "amount": {
+                "amount": "5000.00",
+                "currency": "KZT"
+              },
+              "includesDelivery": "NO"
+            },
+            "met": "YES",
+            "shortfall": null
+          },
+          "total": {
+            "amount": "10620.00",
+            "currency": "KZT"
+          }
+        }
+      ],
+      "totals": {
+        "goodsKnown": {
+          "amount": "9120.00",
+          "currency": "KZT"
+        },
+        "deliveryKnown": {
+          "amount": "1500.00",
+          "currency": "KZT"
+        },
+        "total": {
+          "amount": "10620.00",
+          "currency": "KZT"
+        },
+        "linesCount": 2,
+        "deliveriesCount": 1
+      },
+      "updatedAt": "2026-11-19T09:30:00Z"
+    },
+    "added": 2,
+    "skipped": [
+      {
+        "name": "Помидоры",
+        "reason": "UNAVAILABLE"
+      }
+    ]
+  }
+}

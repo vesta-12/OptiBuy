@@ -40,9 +40,10 @@ kz.optibuy
 │   ├─ api/                   REST-контроллеры и DTO-records
 │   ├─ service/               бизнес-логика, @Transactional, проверки доступа
 │   └─ persistence/           JPA-сущности и Spring Data-репозитории
-├─ optimization/              пока только package-info.java; engine/ — будущий алгоритм
+├─ optimization/              D-33: DeliveryPlanner (планы «Как в корзине» и «Меньше доставок»), PlannerInput/PlannerResult, правила доставки; engine/ — PlanSearch, DeliveryMath
 ├─ files/                     D-32: картинки товаров (ProductImages, FilePurpose; api, service, persistence, storage/BlobStore)
-└─ reference, supplier, delivery, catalog, relationships, procurement    пока только package-info.java
+├─ procurement/               D-33: корзина филиала (CartStore, Carts, CartCalculator), оформление (Checkouts), закупки (Purchases), повтор, тексты запросов
+└─ reference, supplier, delivery, catalog, relationships    (catalog — также SaleUnit, CatalogOfferLookup; остальные — по своим разделам)
 ```
 
 Правила:
@@ -68,8 +69,8 @@ kz.optibuy
 | `delivery` | условия доставки и минимальный заказ | условия поставщика по зоне | `identity`, `supplier`, `reference`, `shared` |
 | `catalog` | товары, предложения, сопоставление, импорт, документы поставщика; модерация товаров оператором (`verify`, `merge`), сгенерированный `sku` у товара поставщика; видимость для кафе по `D-32`: только `VERIFIED`-товары и их предложения, `UNREVIEWED` для кафе — `404` (заменяет правило `D-07`, по которому товар опубликованного поставщика был виден) | чтение товаров и предложений, `SupplierRelationLookup` | `identity`, `supplier`, `delivery`, `reference`, `files`, `staff`, `shared` |
 | `relationships` | «Мои поставщики», личные контакты, условия кафе | `PurchaseFacts`, данные о поставщиках кафе | `identity`, `supplier`, `catalog`, `delivery`, `reference`, `shared` |
-| `optimization` | решатель, его неизменяемые входные и выходные записи | эти записи (с `B2-01`) и одна точка входа (с `B2-02`) | `shared` |
-| `procurement` | потребность, запуск расчётов, закупки, подзаказы, запросы, отметки, отчёты | идентификаторы закупок и подзаказов | все, кроме `files` |
+| `optimization` | планировщик корзины `DeliveryPlanner` (D-33), его неизменяемые входные и выходные записи | эти записи и `DeliveryPlanner.plan` | `shared` |
+| `procurement` | корзина филиала (D-33), предпросмотр и оформление, закупки, подзаказы, запросы, отметки, сохранённые закупки, повтор | идентификаторы закупок и подзаказов | все, кроме `files` |
 
 `ModularityTests` сравнивает код с этой картой, `ModuleMapTests` закрепляет сами объявления и проверяет, что в них нет циклов. Большинство модулей пока пусты, поэтому фактических зависимостей мало: `identity` и `shared` не зависят ни от кого, кроме разрешённого.
 
@@ -77,7 +78,14 @@ kz.optibuy
 
 **Файлы и модерация товаров (`D-32`, миграция `V009__files_and_product_moderation.sql`).** `files`: `POST /api/organizations/{organizationId}/files` (`multipart`, только назначение `PRODUCT_IMAGE`, тип по первым байтам, до 2 МБ) и `GET /api/files/{fileId}/content`; байты за `BlobStore` (`S3BlobStore` или `DbBlobStore`). Настройки `optibuy.files.store` (`db` по умолчанию) и `optibuy.files.s3.{endpoint,region,access-key,secret-key,bucket,path-style}`; env `OPTIBUY_FILES_STORE`, `OPTIBUY_FILES_S3_*` (ключи — только из окружения). `catalog` обращается к файлам через `ProductImages.requireOwnReadyImage` (чужой, не готовый или не картинка — одинаковый `400`). Поставщик ищет товар (`GET …/supplier/products/search`) или создаёт новый (`POST …/supplier/products`, фото обязательно, `sku` генерирует сервер), новый товар `UNREVIEWED`; оператор проверяет (`verify`) или объединяет (`merge`, предложения переходят к целевому товару). Демобаза: 19 категорий.
 
-**Сохранённые расчёты** лежат в таблице `calculation` модуля `procurement` (`V007`, временно по `D-27`): `procurement` запускает расчёт и хранит его результат снимком, `optimization` остаётся без БД (`A-3`).
+**Корзина как в магазине (`D-33`, миграция `V010__kaspi_cart.sql`).** Заменяет потребность в кг/л, расчёт вариантов, аналоги, лишний объём, свободные позиции и `revise` (`docs/api/04-procurement.md`). Разделы `M-05`, `M-08` и «Реализовано (`M-09`)» ниже описывают прежнюю модель: маршруты потребности, расчёта, оформления варианта, `revise` и запроса по открытой позиции удалены, закупки до D-33 читаются как `plan = LEGACY`.
+* **Миграция.** `offer.sold_by_weight`, `weight_step`, `weight_min` (CHECK: на развес цена только за `KG`/`L`, шаг > 0, минимум ≥ шага). Старые потребности (`DRAFT`/`CALCULATED`/`RECALCULATION_REQUIRED`) стали `ABANDONED` и не показываются; новые статусы `ACTIVE` (одна на филиал, уникальный индекс) и `ABANDONED`. Таблица `cart_line (cart_id, offer_id, quantity numeric(12,3), position)`, `unique(cart_id, offer_id)`. В `purchase`: `calculation_id`, `variant_id`, `variant_snapshot` стали необязательными; `plan` (`AS_IS`/`FEWER_DELIVERIES`/`LEGACY`), `totals`, `saved_title/saved_at/saved_by_user_id`. Старые таблицы остаются.
+* **`catalog`.** `SaleUnit` (базовый пакет): `PACK` (метка из упаковки) или `WEIGHT` (`unit`, `step`, `min`); `saleUnitPrice` — цена одной единицы (за упаковку; цена за единицу × содержимое; неизвестная — `null`). Считает `SaleUnits`, поле есть у `Offer` кафе и `SupplierOffer`; `OfferInput` принимает `soldByWeight`, `weightStep` (по умолчанию 0,1), `weightMin` (по умолчанию шаг). `CatalogOfferLookup`: `visibleOffersByIds` (видимость — то же правило, что в каталоге), `visibleOffersFor` (альтернативы: тот же товар, точное совпадение), `stubsOf` (название и поставщик снятого предложения, чтобы строка осталась с `problem`).
+* **`optimization`.** `DeliveryPlanner.plan(PlannerInput) → PlannerResult(asIs, fewerDeliveries)`. Строку можно перенести только на тот же товар с тем же ключом единицы продажи у другого поставщика (не `ABSENT`, цена известна, зона не `NO`); перебор наборов поставщиков по возрастанию размера (до 14 в пуле), при равенстве — меньший известный итог, затем больше строк у своих. Доставка/минимальный заказ — `DeliveryMath` (неизвестное никогда не 0/бесплатно/выполнено).
+* **`procurement`.** `CartController` (`…/cart`, `…/cart/lines/{offerId}`, `…/cart/checkout-preview`, `…/cart/checkout`), `CartStore` (JDBC), `CartCalculator` (текущие цены, правила доставки, планы, отпечаток SHA-256), `Checkouts`, `Purchases` (сохранение, `q`, `sort=savedAt`), `PurchaseRepeats` (в активную корзину, `skipped`). Оформление — одна транзакция под блокировкой корзины; `Idempotency-Key`, операция `procurement.cart-checkout`. Тексты запросов: «Название (бренд) — N × единица» / «Название — 2,5 кг» (`RequestTexts`).
+* **Принятые мелочи, где контракт молчит.** Зона доставки `NO` или `UNKNOWN` даёт доставку `UNKNOWN/ZONE_UNKNOWN`; `repeat` отвечает `200`; строка снятого предложения отдаётся с `saleUnit = {PACK, label: ""}` и `problem = UNAVAILABLE`; итог плана `null`, если неизвестна цена или доставка (минимальный заказ на итог не влияет); количество в запросе — десятичная строка.
+
+**Сохранённые расчёты** (до D-33) лежат в таблице `calculation` модуля `procurement` (`V007`, временно по `D-27`): `procurement` запускает расчёт и хранит его результат снимком, `optimization` остаётся без БД (`A-3`).
 
 ### Обратные вызовы
 
@@ -378,6 +386,8 @@ ResponseEntity<byte[]> checkout(@PathVariable UUID orgId, @PathVariable UUID car
 - **Метрики очереди:** `optibuy.outbound.messages{status}`, `optibuy.outbound.oldest.due.age` (секунды), `optibuy.outbound.attempts{channel,result}` на `/actuator/metrics` порта управления. Датчики читают базу не чаще раза в 30 с, ошибка чтения — `NaN`.
 
 ## Реестр маршрутов
+
+D-33: `POST …/cart/checkout-preview` читает, но это `POST`: запись помечена `.readOnlyPost()`, матрица ждёт, что данные не изменятся, и требует право чтения. `PUT …/cart/lines/{offerId}` и `PUT …/purchases/{id}/saved` без версии (`withoutVersion`: последняя запись побеждает); предложение в пути — объект каталога без организации (`sharedObject("offerId")`), его видимость и чужой `branchId` проверяют `CartApiTests`.
 
 Код — `backend/src/test/java/kz/optibuy/routes`. Каждый маршрут контроллера есть в `RouteRegistry`, иначе падает сборка; запись без маршрута тоже её роняет. Подробности и таблица того, что ловится, — [B0-06](../development/tasks/B0-06.md).
 

@@ -91,7 +91,7 @@ public class SupplierOffers {
     /** What a new offer is made of ({@code OfferInput}). Optional texts that are blank are stored as nothing. */
     public record NewOffer(String title, String sku, String brand, UUID categoryId, UUID productId,
             List<AttributeInput> attributes, PackSpec pack, Price price, LocalDate priceValidUntil,
-            Availability availability) {
+            Availability availability, boolean soldByWeight, BigDecimal weightStep, BigDecimal weightMin) {
     }
 
     /**
@@ -100,7 +100,8 @@ public class SupplierOffers {
      */
     public record OfferChanges(String title, Optional<String> sku, Optional<String> brand, Optional<UUID> categoryId,
             Optional<UUID> productId, List<AttributeInput> attributes, PackSpec pack, Price price,
-            Optional<LocalDate> priceValidUntil, Availability availability) {
+            Optional<LocalDate> priceValidUntil, Availability availability, Boolean soldByWeight, Optional<BigDecimal> weightStep,
+            Optional<BigDecimal> weightMin) {
     }
 
     /** What the list asks for. */
@@ -119,7 +120,11 @@ public class SupplierOffers {
             MatchView match, PackSpec pack, Price price, UnitPriceView unitPrice, String priceStatus,
             Instant priceUpdatedAt, LocalDate priceValidUntil, Availability availability,
             Instant availabilityUpdatedAt, DataSource source, boolean isDemo, String status, String sku,
-            UUID categoryId, String matchReview, String productReviewStatus, List<String> missingDocuments, long version) {
+            UUID categoryId, String matchReview, String productReviewStatus, List<String> missingDocuments, long version,
+            boolean soldByWeight,
+            @com.fasterxml.jackson.annotation.JsonFormat(shape = com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING) BigDecimal weightStep,
+            @com.fasterxml.jackson.annotation.JsonFormat(shape = com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING) BigDecimal weightMin,
+            kz.optibuy.catalog.SaleUnit saleUnit, Money saleUnitPrice) {
     }
 
     public record AttributeView(String key, String name, String value, String display) {
@@ -136,15 +141,17 @@ public class SupplierOffers {
     private final OfferProducts products;
     private final CategoryDirectory categories;
     private final ApiMessages messages;
+    private final SaleUnits saleUnits;
     private final Clock clock;
 
     SupplierOffers(SupplierDirectory suppliers, OfferRepository offers, OfferProducts products,
-            CategoryDirectory categories, ApiMessages messages, ObjectProvider<Clock> clock) {
+            CategoryDirectory categories, ApiMessages messages, SaleUnits saleUnits, ObjectProvider<Clock> clock) {
         this.suppliers = suppliers;
         this.offers = offers;
         this.products = products;
         this.categories = categories;
         this.messages = messages;
+        this.saleUnits = saleUnits;
         this.clock = clock.getIfAvailable(Clock::systemUTC);
     }
 
@@ -208,6 +215,8 @@ public class SupplierOffers {
             offer.matchTo(input.productId(), now);
         }
         offer.changePriceValidUntil(input.priceValidUntil(), today(), now);
+        BigDecimal[] weight = checkedWeight(input.soldByWeight(), input.weightStep(), input.weightMin(), price);
+        offer.sellBy(input.soldByWeight(), weight[0], weight[1], now);
         return view(offers.saveAndFlush(offer), language);
     }
 
@@ -275,6 +284,12 @@ public class SupplierOffers {
         if (changes.availability() != null) {
             offer.changeAvailability(changes.availability(), now);
         }
+        boolean byWeight = changes.soldByWeight() == null ? offer.isSoldByWeight() : changes.soldByWeight();
+        BigDecimal step = changes.weightStep() == null ? offer.getWeightStep() : changes.weightStep().orElse(null);
+        BigDecimal min = changes.weightMin() == null ? offer.getWeightMin() : changes.weightMin().orElse(null);
+        BigDecimal[] weight = checkedWeight(byWeight, step, min, price != null ? price
+                : offer.price() != null ? offer.price() : Price.unknown(offer.getPricePer()));
+        offer.sellBy(byWeight, weight[0], weight[1], now);
         return view(offers.saveAndFlush(offer), language);
     }
 
@@ -451,6 +466,45 @@ public class SupplierOffers {
         return pack;
     }
 
+    /** A decimal sent as a string (Decimal of the contract); anything else is VALIDATION.invalid on the field. */
+    public static BigDecimal decimal(String field, String text) {
+        if (text == null) {
+            return null;
+        }
+        try {
+            return kz.optibuy.shared.money.DecimalText.parse(field, text);
+        } catch (kz.optibuy.shared.api.InvalidValueException notADecimal) {
+            throw new FieldValidationException(field, "VALIDATION.invalid");
+        }
+    }
+
+    static final BigDecimal MAX_WEIGHT = new BigDecimal("9999");
+
+    /**
+     * D-33: by weight the price must be per KG or L; the step (default 0.1) is above zero, the minimum (default the step) is
+     * not below it, both have at most three decimals and fit 9999. Not by weight: no step and no minimum.
+     *
+     * @return {step, min}, both null when not sold by weight
+     */
+    static BigDecimal[] checkedWeight(boolean soldByWeight, BigDecimal step, BigDecimal min, Price price) {
+        if (!soldByWeight) {
+            return new BigDecimal[] {null, null};
+        }
+        if (price.per() != PriceBasis.KG && price.per() != PriceBasis.L) {
+            throw new FieldValidationException("soldByWeight", "VALIDATION.weightNeedsKgOrL");
+        }
+        BigDecimal checkedStep = step == null ? SaleUnits.DEFAULT_STEP : step;
+        if (checkedStep.signum() <= 0 || checkedStep.stripTrailingZeros().scale() > 3 || checkedStep.compareTo(MAX_WEIGHT) > 0) {
+            throw new FieldValidationException("weightStep", "VALIDATION.invalid");
+        }
+        BigDecimal checkedMin = min == null ? checkedStep : min;
+        if (checkedMin.compareTo(checkedStep) < 0 || checkedMin.stripTrailingZeros().scale() > 3
+                || checkedMin.compareTo(MAX_WEIGHT) > 0) {
+            throw new FieldValidationException("weightMin", "VALIDATION.invalid");
+        }
+        return new BigDecimal[] {kz.optibuy.catalog.SaleUnit.plain(checkedStep), kz.optibuy.catalog.SaleUnit.plain(checkedMin)};
+    }
+
     /** A known price is above zero, and a price per unit is in a unit that the content of the pack converts to. */
     static Price checkedPrice(Price price, PackSpec pack) {
         if (price.isKnown() && !price.amount().isPositive()) {
@@ -552,7 +606,11 @@ public class SupplierOffers {
                     offer.getPriceUpdatedAt(), offer.getPriceValidUntil(), offer.getAvailability(),
                     offer.getAvailabilityUpdatedAt(), source, offer.isDemo(), offer.getStatus(), offer.getSku(),
                     offer.getCategoryId(), offer.getMatchReview(),
-                    offer.getProductId() == null ? null : productStatus.get(offer.getProductId()), List.of(), offer.getVersion());
+                    offer.getProductId() == null ? null : productStatus.get(offer.getProductId()), List.of(), offer.getVersion(),
+                    offer.isSoldByWeight(), kz.optibuy.catalog.SaleUnit.plain(offer.getWeightStep()),
+                    kz.optibuy.catalog.SaleUnit.plain(offer.getWeightMin()),
+                    saleUnits.of(pack, price, offer.isSoldByWeight(), offer.getWeightStep(), offer.getWeightMin(), language),
+                    SaleUnits.unitPrice(pack, price, offer.isSoldByWeight()));
         }
 
         /** «Ящик 12 × 1 л»: the form of the pack, how many items, what is in each. Text for people only. */

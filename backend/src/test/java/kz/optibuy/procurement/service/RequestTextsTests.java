@@ -2,6 +2,7 @@ package kz.optibuy.procurement.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
@@ -9,17 +10,21 @@ import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.ResourceBundleMessageSource;
 
+import kz.optibuy.catalog.SaleUnit;
+import kz.optibuy.procurement.service.RequestTexts.TextLine;
 import kz.optibuy.shared.i18n.ApiMessages;
+import kz.optibuy.shared.measure.MeasureUnit;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/** Q-04: the pack is described once in a line of a request text. */
+/** D-33: a line of a request is "Name (brand) — N × sale unit" or "Name — 2,5 kg", and holds no price. */
 class RequestTextsTests {
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Locale RU = Locale.forLanguageTag("ru");
     private static final Locale KK = Locale.forLanguageTag("kk");
+    private static final JsonNode ADDRESS = JSON.readTree("{\"city\":\"ALMATY\",\"street\":\"ул. Абая\",\"building\":\"10\"}");
 
     private final RequestTexts texts = new RequestTexts(new ApiMessages(messageSource()));
 
@@ -31,56 +36,46 @@ class RequestTextsTests {
         return source;
     }
 
-    private String text(Locale language, String name, String packJson, long packs, String purchased, String overbuyJson) {
-        JsonNode line = JSON.readTree("{\"name\":\"" + name + "\",\"pack\":" + packJson + ",\"packs\":" + packs
-                + ",\"purchasedQuantity\":" + purchased + ",\"neededQuantity\":{\"value\":\"10\",\"unit\":\"L\"}"
-                + (overbuyJson == null ? "" : ",\"overbuy\":" + overbuyJson) + "}");
-        JsonNode address = JSON.readTree("{\"city\":\"ALMATY\",\"street\":\"ул. Абая\",\"building\":\"10\"}");
-        return texts.generate(language, "Кафе", address, LocalDate.of(2026, 11, 22), List.of(line), List.of());
+    private String text(Locale language, TextLine... lines) {
+        return texts.generate(language, "Кафе", ADDRESS, LocalDate.of(2026, 11, 22), List.of(lines), List.of());
     }
 
     @Test
-    void aPackThatTheNameAlreadyHoldsIsNotRepeated() {
-        String text = text(RU, "Масло оливковое 500 мл", "{\"label\":\"500 мл\",\"content\":{\"value\":\"500\",\"unit\":\"ML\"}}", 20,
-                "{\"value\":\"10\",\"unit\":\"L\"}", null);
+    void aPackLineHasTheNameTheBrandAndTheNumberOfUnits() {
+        String text = text(RU, new TextLine("Молоко 3,2 %", "Алатау", SaleUnit.pack("Бутылка 1,5 л"), new BigDecimal("3")));
 
-        assertThat(text).contains("1. Масло оливковое 500 мл — 20 уп., всего 10 л").doesNotContain("500 мл, 500 мл");
+        assertThat(text).contains("1. Молоко 3,2 % (Алатау) — 3 × Бутылка 1,5 л")
+                .contains("Желаемая дата доставки: 22.11.2026.").contains("Адрес: Алматы, ул. Абая, 10.");
     }
 
     @Test
-    void theComparisonIgnoresCaseCommasAndSpaces() {
-        assertThat(RequestTexts.containsNormalized("Молоко 3,2 %  1 Л", "1 л")).isTrue();
-        assertThat(RequestTexts.containsNormalized("Кефир 2,5 % 1 л", "2.5 % 1 л")).isFalse();
-        assertThat(RequestTexts.containsNormalized("Молоко", "")).isFalse();
+    void aWeightLineHasADecimalCommaAndTheUnit() {
+        String text = text(RU, new TextLine("Помидоры", null, SaleUnit.weight(MeasureUnit.KG, new BigDecimal("0.5"), BigDecimal.ONE, "кг"),
+                new BigDecimal("2.5")));
+
+        assertThat(text).contains("1. Помидоры — 2,5 кг").doesNotContain("(");
     }
 
     @Test
-    void aPackThatTheNameDoesNotHoldIsPrintedOnce() {
-        String text = text(RU, "Масло подсолнечное рафинированное", "{\"label\":\"ящик 6 × 1 л\",\"content\":{\"value\":\"1\",\"unit\":\"L\"}}",
-                3, "{\"value\":\"18\",\"unit\":\"L\"}", null);
+    void aBrandThatTheNameAlreadyHoldsIsNotRepeated() {
+        String text = text(RU, new TextLine("Молоко Алатау 1 л", "алатау", SaleUnit.pack("Бутылка 1 л"), BigDecimal.TEN));
 
-        assertThat(text).contains("1. Масло подсолнечное рафинированное — 3 уп. (ящик 6 × 1 л), всего 18 л");
+        assertThat(text).contains("1. Молоко Алатау 1 л — 10 × Бутылка 1 л").doesNotContain("(алатау)");
     }
 
     @Test
-    void overbuyKeepsWhatIsNeededInBothForms() {
-        String shortForm = text(RU, "Масло оливковое 500 мл", "{\"label\":\"500 мл\",\"content\":{\"value\":\"500\",\"unit\":\"ML\"}}", 24,
-                "{\"value\":\"12\",\"unit\":\"L\"}", "{\"value\":\"2\",\"unit\":\"L\"}");
-        String longForm = text(RU, "Масло подсолнечное", "{\"label\":\"ящик 6 × 1 л\",\"content\":{\"value\":\"1\",\"unit\":\"L\"}}", 2,
-                "{\"value\":\"12\",\"unit\":\"L\"}", "{\"value\":\"2\",\"unit\":\"L\"}");
+    void theTextIsInKazakhToo() {
+        String text = text(KK, new TextLine("Сүт", null, SaleUnit.pack("Бөтелке 1 л"), BigDecimal.TWO));
 
-        assertThat(shortForm).contains("— 24 уп., всего 12 л, нужно 10 л");
-        assertThat(longForm).contains("— 2 уп. (ящик 6 × 1 л), всего 12 л, нужно 10 л");
+        assertThat(text).contains("1. Сүт — 2 × Бөтелке 1 л").contains("Мекенжай: Алматы");
     }
 
     @Test
-    void kazakhHasBothFormsToo() {
-        String shortForm = text(KK, "Масло оливковое 500 мл", "{\"label\":\"500 мл\",\"content\":{\"value\":\"500\",\"unit\":\"ML\"}}", 20,
-                "{\"value\":\"10\",\"unit\":\"L\"}", null);
-        String longForm = text(KK, "Масло", "{\"label\":\"ящик 6 × 1 л\",\"content\":{\"value\":\"1\",\"unit\":\"L\"}}", 3,
-                "{\"value\":\"18\",\"unit\":\"L\"}", null);
+    void questionsNameWhatIsUnknown() {
+        List<String> questions = texts.questions(RU, List.of("PRICE", "DELIVERY", "MINIMUM_ORDER"), List.of("Кефир"), List.of(),
+                LocalDate.of(2026, 11, 22));
 
-        assertThat(shortForm).contains("1. Масло оливковое 500 мл — 20 қаптама, жалпы 10").doesNotContain("500 мл, 500 мл");
-        assertThat(longForm).contains("1. Масло — 3 қаптама (ящик 6 × 1 л), жалпы 18");
+        assertThat(questions).hasSize(3);
+        assertThat(questions.getFirst()).contains("Кефир");
     }
 }

@@ -116,7 +116,13 @@ export type OfferFormValues = {
   basis: string
   availability: string
   validUntil: string
+  /** D-33: «Продаётся на развес» — then the basis is KG or L and the step and minimum apply. */
+  soldByWeight: boolean
+  weightStep: string
+  weightMin: string
 }
+
+export const DEFAULT_WEIGHT_STEP = '0,1'
 
 export const blankOfferForm = (): OfferFormValues => ({
   title: '',
@@ -130,6 +136,9 @@ export const blankOfferForm = (): OfferFormValues => ({
   basis: NONE,
   availability: 'UNKNOWN',
   validUntil: '',
+  soldByWeight: false,
+  weightStep: DEFAULT_WEIGHT_STEP,
+  weightMin: '',
 })
 
 export const offerToFormValues = (offer: SupplierOffer): OfferFormValues => ({
@@ -144,7 +153,24 @@ export const offerToFormValues = (offer: SupplierOffer): OfferFormValues => ({
   basis: offer.price.per,
   availability: offer.availability,
   validUntil: offer.priceValidUntil ?? '',
+  soldByWeight: offer.soldByWeight ?? false,
+  weightStep: (offer.weightStep ?? DEFAULT_WEIGHT_STEP).replace('.', ','),
+  weightMin: offer.weightMin ? offer.weightMin.replace('.', ',') : '',
 })
+
+const decimalText = (text: string): string => text.trim().replace(',', '.')
+
+/** D-33: step and minimum are sent only for a weighed offer; an empty minimum means «as the step». */
+export const weightInput = (values: Pick<OfferFormValues, 'soldByWeight' | 'weightStep' | 'weightMin'>): Pick<OfferInput, 'soldByWeight' | 'weightStep' | 'weightMin'> => {
+  if (!values.soldByWeight) {
+    return { soldByWeight: false, weightStep: null, weightMin: null }
+  }
+  const step = decimalText(values.weightStep) || '0.1'
+  return { soldByWeight: true, weightStep: step, weightMin: decimalText(values.weightMin) || step }
+}
+
+/** Weighed offers are priced per kg or per litre only. */
+export const WEIGHT_BASES: PriceBasis[] = ['KG', 'L']
 
 /**
  * Form → `OfferInput`. The basis is what the supplier picked; with a known amount it is required
@@ -167,6 +193,7 @@ export const offerFormToInput = (values: OfferFormValues): OfferInput => ({
   },
   priceValidUntil: values.validUntil || null,
   availability: values.availability as Availability,
+  ...weightInput(values),
 })
 
 /** D-32: the offer waits for the operator's decision on its product; cafes do not see it yet. */

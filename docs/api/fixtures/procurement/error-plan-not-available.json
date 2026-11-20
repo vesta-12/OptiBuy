@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST …/cart/checkout?branchId=",
+  "status": 409,
+  "type": "Problem",
+  "description": "Выбран FEWER_DELIVERIES, а перенос строк не уменьшает число доставок.",
+  "body": {
+    "title": "Conflict",
+    "status": 409,
+    "detail": "Плана «Меньше доставок» для этой корзины нет.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/cart/checkout",
+    "code": "PLAN_NOT_AVAILABLE",
+    "requestId": "d3b07384-d9a0-4c9e-a6b1-000000000907"
+  }
+}

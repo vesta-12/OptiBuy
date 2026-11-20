@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { priceBasis, unitText, type OfferSort } from '~/utils/catalog-api'
+import type { Offer } from '~/utils/api-types-catalog'
 import type { SelectOption } from '~/utils/forms'
 
 /**
- * Product page (F-CAT-02, F-CAT-03, F-PRC-02; C-02, C-03, C-08) on the real API: product detail,
- * its offers (sort, «показать неподходящие») and «Добавить в потребность». Price is «от …» from known
+ * Product page (F-CAT-02, F-CAT-03, F-CRT-02; C-02, C-03, C-08) on the real API: product detail,
+ * its sellers (sort, «показать неподходящие») and «В корзину» → a quantity stepper (D-33). Price is «от …» from known
  * prices only; price status, availability and zone coverage are separate facts on each offer.
  */
 definePageMeta({ layout: 'cafe' })
@@ -12,7 +13,7 @@ definePageMeta({ layout: 'cafe' })
 const { t } = useI18n()
 const route = useRoute()
 const { can } = useSession()
-const need = useAddToNeed()
+const cart = useCart()
 
 const productId = computed(() => String(route.params.productId))
 const product = useCatalogProduct(() => productId.value)
@@ -28,6 +29,9 @@ const offers = useProductOffers(() => productId.value, () => ({
 const detail = computed(() => product.data.value)
 const offerItems = computed(() => offers.data.value?.items ?? [])
 const canEdit = computed(() => can('PURCHASES_EDIT'))
+onMounted(() => {
+  cart.load().catch(() => undefined)
+})
 const notFound = computed(() => product.error.value?.status === 404)
 
 useTour('product', { ready: () => Boolean(detail.value) && !offers.pending.value && offerItems.value.length > 0 })
@@ -45,11 +49,7 @@ const priceFrom = computed(() => {
   return from ? { money: from.amount, basis: priceBasis(from.per), unit: unitText(from.per) } : null
 })
 
-const openAdd = (): void => {
-  if (detail.value) {
-    need.open({ id: detail.value.id, name: detail.value.name, baseUnit: detail.value.baseUnit })
-  }
-}
+const addOffer = (offer: Offer, quantity: number): Promise<void> => cart.setQuantity(offer.id, quantity)
 
 const offersError = computed(() => offers.error.value)
 </script>
@@ -82,7 +82,7 @@ const offersError = computed(() => offers.error.value)
     <template v-else>
       <OPageHeader
         :title="detail?.name ?? $t('common.loading')"
-        :eyebrow="detail ? [detail.categoryName, detail.brand].filter(Boolean).join(' · ') : undefined"
+        :eyebrow="detail ? [detail.brand, detail.categoryName].filter(Boolean).join(' · ') : undefined"
         :back="{ to: '/catalog', label: $t('catalogPages.product.back') }"
       />
 
@@ -185,7 +185,7 @@ const offersError = computed(() => offers.error.value)
                 id="product-need-title"
                 class="text-lg font-semibold text-ink"
               >
-                {{ $t('catalogPages.product.need.title') }}
+                {{ $t('catalogPages.product.choose.title') }}
               </h2>
               <p
                 v-if="detail.offers.count > 0"
@@ -211,23 +211,8 @@ const offersError = computed(() => offers.error.value)
                 />
               </p>
               <p class="text-sm text-muted">
-                {{ detail.offers.count > 0 ? $t('catalogPages.product.need.help', { unit: unitText(detail.baseUnit) }) : $t('catalogPages.product.need.noOffers') }}
+                {{ detail.offers.count > 0 ? $t('catalogPages.product.choose.help') : $t('catalogPages.product.choose.noOffers') }}
               </p>
-              <p class="text-sm text-muted">
-                {{ $t('catalogPages.product.need.notOrder') }}
-              </p>
-              <template
-                v-if="canEdit"
-                #footer
-              >
-                <OButton
-                  icon-left="plus"
-                  data-tour="add-to-need"
-                  @click="openAdd"
-                >
-                  {{ $t('catalogPages.product.need.add') }}
-                </OButton>
-              </template>
             </OCard>
           </div>
         </div>
@@ -295,15 +280,19 @@ const offersError = computed(() => offers.error.value)
             <OAlert tone="info">
               {{ $t('catalogPages.product.offers.notice') }}
             </OAlert>
-            <ul class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <ul class="flex flex-col gap-3">
               <li
                 v-for="(offer, index) in offerItems"
                 :key="offer.id"
                 :data-tour="index === 0 ? 'product-offers' : undefined"
               >
-                <OCatalogOffer
+                <OSellerRow
                   :offer="offer"
-                  class="h-full"
+                  :quantity="cart.quantityOf(offer.id)"
+                  :can-edit="canEdit"
+                  :data-tour="index === 0 ? 'add-to-cart' : undefined"
+                  @add="addOffer(offer, $event)"
+                  @update:quantity="addOffer(offer, $event)"
                 />
               </li>
             </ul>
@@ -311,12 +300,5 @@ const offersError = computed(() => offers.error.value)
         </section>
       </div>
     </template>
-
-    <ONeedQuantityDialog
-      :target="need.target.value"
-      :saving="need.saving.value"
-      @submit="need.add($event)"
-      @close="need.close()"
-    />
   </div>
 </template>

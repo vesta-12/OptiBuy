@@ -96,18 +96,17 @@ const availability = computed(() => props.offer?.availability ?? 'unknown')
 
       <div :class="slots.content()">
         <p
-          v-if="props.product.brand || props.product.category"
+          v-if="props.product.category"
           class="text-[11px] leading-tight font-medium tracking-wide text-muted uppercase"
         >
-          <template v-if="props.product.category">
-            {{ props.product.category }}
-          </template>
-          <template v-if="props.product.category && props.product.brand">
-            ·
-          </template>
-          <template v-if="props.product.brand">
-            {{ props.product.brand }}
-          </template>
+          {{ props.product.category }}
+        </p>
+        <p
+          v-if="props.product.brand"
+          data-testid="product-brand"
+          class="text-sm leading-tight font-semibold text-action"
+        >
+          {{ props.product.brand }}
         </p>
         <component
           :is="props.headingTag"

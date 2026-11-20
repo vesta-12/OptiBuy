@@ -5,7 +5,6 @@ import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -53,6 +52,7 @@ class DemoAccountsTests extends IntegrationTestSupport {
         removeTheAccounts();
         // the base of the loader, as DemoDataLoaderTests removes it
         jdbc.update("delete from cart_item where product_id in (select id from product where is_demo)");
+        jdbc.update("delete from cart_line where offer_id in (select id from offer where supplier_id in (select id from supplier where is_demo))");
         jdbc.update("delete from offer where supplier_id in (select id from supplier where is_demo)");
         jdbc.update("delete from price_import_row where price_import_id in (select id from price_import where supplier_id in "
                 + "(select id from supplier where is_demo))");
@@ -81,6 +81,7 @@ class DemoAccountsTests extends IntegrationTestSupport {
             String suppliers = "select id from supplier where organization_id = ?";
             jdbc.update("delete from purchase where organization_id = ?", organization);
             jdbc.update("delete from calculation where organization_id = ?", organization);
+            jdbc.update("delete from cart_line where cart_id in (select id from cart where organization_id = ?)", organization);
             jdbc.update("delete from cart_item where cart_id in (select id from cart where organization_id = ?)", organization);
             jdbc.update("delete from cart where organization_id = ?", organization);
             jdbc.update("delete from offer where supplier_id in (" + suppliers + ")", organization);
@@ -224,41 +225,34 @@ class DemoAccountsTests extends IntegrationTestSupport {
     }
 
     /**
-     * Q-04: a typical basket of the café (milk, sugar, olive and sunflower oil, rice; 10 units each, extra volume allowed)
-     * in the district of its branch gives a calculation that is complete, with a confirmed total.
+     * Q-04, D-33: a typical basket of the café (milk, sugar, olive and sunflower oil, rice; an offer of each in stock at one of
+     * the three suppliers with known terms) in the district of its branch has a preview with a known total and nothing blocked.
      */
     @Test
-    void aTypicalCafeBasketInTheCafesDistrictGivesAConfirmedTotal() throws Exception {
+    void aTypicalCafeBasketInTheCafesDistrictGivesAKnownTotal() throws Exception {
         accounts.ensure(HOSTED_PASSWORD);
         UUID cafe = organizationOf(DemoAccounts.CAFE_EMAIL);
         ApiClient client = login(DemoAccounts.CAFE_EMAIL, HOSTED_PASSWORD);
 
         String branches = body(client.get("/api/organizations/" + cafe + "/branches").andExpect(status().isOk()));
         String branch = JsonPath.read(branches, "$[0].id");
-        String carts = "/api/organizations/" + cafe + "/carts";
-        String cart = carts + "/" + JsonPath.read(body(client.post(carts, Map.of("branchId", branch))
-                .andExpect(status().isCreated())), "$.id");
-        client.send(HttpMethod.PUT, cart + "/constraints", Map.of("desiredDeliveryDate", LocalDate.now().plusDays(5).toString(),
-                "supplierMode", "ANY", "selectedSupplierIds", List.of(), "excludedSupplierIds", List.of(), "maxSuppliers", 3,
-                "version", cartVersion(client, cart))).andExpect(status().isOk());
-        String[][] basket = {{"Молоко 3,2 % 1 л", "L"}, {"Сахар-песок 1 кг", "KG"}, {"Масло оливковое 500 мл", "L"},
-                {"Масло подсолнечное рафинированное 1 л", "L"}, {"Рис длиннозёрный", "KG"}};
-        for (String[] line : basket) {
-            UUID product = jdbc.queryForObject("select id from product where is_demo and name_ru = ?", UUID.class, line[0]);
-            client.post(cart + "/items", Map.of("kind", "CATALOG", "productId", product,
-                    "quantity", Map.of("value", "10", "unit", line[1]), "allowOverbuy", true,
-                    "cartVersion", cartVersion(client, cart))).andExpect(status().isCreated());
+        String[] basket = {"Молоко 3,2 % 1 л", "Сахар-песок 1 кг", "Масло оливковое 500 мл",
+                "Масло подсолнечное рафинированное 1 л", "Рис длиннозёрный"};
+        for (String name : basket) {
+            UUID product = jdbc.queryForObject("select id from product where is_demo and name_ru = ?", UUID.class, name);
+            String offers = body(client.get("/api/organizations/" + cafe + "/catalog/products/" + product + "/offers?branchId=" + branch)
+                    .andExpect(status().isOk()));
+            List<String> usable = JsonPath.read(offers, "$.items[?(@.price.amount != null && @.availability == 'CONFIRMED' "
+                    + "&& @.zoneCoverage == 'YES' && @.supplier.name in ['Фреш Маркет', 'ОптТорг Алматы', 'Универсам Опт'])].id");
+            assertThat(usable).as(name).isNotEmpty();
+            client.send(HttpMethod.PUT, "/api/organizations/" + cafe + "/cart/lines/" + usable.getFirst() + "?branchId=" + branch,
+                    Map.of("quantity", "2")).andExpect(status().isOk());
         }
 
-        String calculation = body(client.post(cart + "/calculations", Map.of("cartVersion", cartVersion(client, cart)))
-                .andExpect(status().isCreated()));
-        assertThat((String) JsonPath.read(calculation, "$.outcome")).as(calculation).isEqualTo("COMPLETE");
-        assertThat((Object) JsonPath.read(calculation, "$.variants[0].totals.total")).as(calculation).isNotNull();
-        assertThat((Boolean) JsonPath.read(calculation, "$.variants[0].preliminary")).as(calculation).isFalse();
-    }
-
-    private static long cartVersion(ApiClient client, String cart) throws Exception {
-        return ((Number) JsonPath.read(body(client.get(cart)), "$.version")).longValue();
+        String preview = body(client.post("/api/organizations/" + cafe + "/cart/checkout-preview?branchId=" + branch, null)
+                .andExpect(status().isOk()));
+        assertThat((Object) JsonPath.read(preview, "$.plans[0].totals.total")).as(preview).isNotNull();
+        assertThat((List<?>) JsonPath.read(preview, "$.blockedOfferIds")).isEmpty();
     }
 
     @Test

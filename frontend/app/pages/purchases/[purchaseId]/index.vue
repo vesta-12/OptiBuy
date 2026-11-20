@@ -3,13 +3,13 @@ import type { IconName } from '~/utils/icons'
 import type { SubOrder, SubOrderEvent, SubOrderEventType } from '~/utils/api-types-purchases'
 import { toApiError } from '~/utils/api-client'
 import { pluralForm } from '~/utils/catalog-view'
+import { formatDayMonth } from '~/utils/cart-view'
 import { formatDate, formatDateTime, formatQuantity } from '~/utils/format'
-import { toMoneyValue } from '~/utils/procurement-view'
-import { lastMarkAt, REQUEST_STATUS_ORDER, toPurchaseLine, toSupplierPart, toViewStatus, confirmedOf } from '~/utils/purchase-model'
+import { lastMarkAt, lineTitle, REQUEST_STATUS_ORDER, toPurchaseLine, toSupplierPart, toViewStatus, confirmedOf } from '~/utils/purchase-model'
 import { boughtQuantity, lineOverbuy } from '~/utils/purchase-view'
 
 /**
- * Закупка (C-10, C-11, C-12; F-REQ-07, F-HIS-02, F-HIS-03). One task: see where every supplier
+ * Закупка (C-10, C-11, C-12; F-REQ-07, F-HIS-02, F-HIS-03, F-HIS-05). One task: see where every supplier
  * request stands and open the one that needs attention. Each supplier has its OWN status, and the
  * status is the user's mark — one confirmed supplier never makes the whole purchase confirmed.
  * Totals are those of the moment of calculation; when a supplier changed terms they are outdated.
@@ -17,12 +17,15 @@ import { boughtQuantity, lineOverbuy } from '~/utils/purchase-view'
  */
 definePageMeta({ layout: 'cafe' })
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 useHead({ title: () => t('purchasePages.detail.title') })
 
 const route = useRoute()
 const session = useSession()
-const { repeat, revise, busy } = useRepeatPurchase()
+const { repeat, busy } = useRepeatPurchase()
+const purchasesApi = usePurchasesApi()
+const { toast } = useToast()
+const { handle } = useErrorHandling()
 
 const canEdit = computed(() => session.can('PURCHASES_EDIT'))
 const purchaseId = computed(() => String(route.params.purchaseId))
@@ -42,8 +45,8 @@ const parts = computed(() => purchase.value?.subOrders.map(toSupplierPart) ?? []
 
 const hasPrepared = computed(() => (counts.value?.PREPARED ?? 0) > 0)
 const steps = computed(() => [
-  { id: 'need', label: t('cart.steps.need') },
-  { id: 'compare', label: t('cart.steps.compare') },
+  { id: 'cart', label: t('cart.steps.cart') },
+  { id: 'checkout', label: t('cart.steps.checkout') },
   { id: 'requests', label: t('cart.steps.requests') },
   { id: 'marks', label: t('cart.steps.marks') },
 ])
@@ -64,15 +67,10 @@ const summaryItems = computed(() => {
   if (!current) {
     return []
   }
-  const snapshot = current.variantSnapshot
-  const variantName = [
-    snapshot.strategies.map(strategy => t(`cart.variant.strategy.${strategy}`)).join(', '),
-    snapshot.preliminary ? t('purchasePages.detail.summary.preliminary') : null,
-  ].filter(Boolean).join(' · ')
   return [
     { term: t('purchasePages.detail.summary.branch'), value: `${current.branch.name} · ${addressText()}`, hint: t('purchasePages.detail.summary.branchHint') },
     { term: t('purchasePages.detail.summary.date'), value: dateText(current.desiredDeliveryDate), hint: t('purchasePages.detail.summary.dateHint') },
-    { term: t('purchasePages.detail.summary.variant'), value: variantName },
+    { term: t('purchasePages.detail.summary.plan'), value: t(`purchasePages.detail.summary.plans.${current.plan}`) },
     { term: t('purchasePages.detail.summary.createdBy'), value: `${current.createdBy.displayName}, ${formatDateTime(current.createdAt)}` },
   ]
 })
@@ -86,10 +84,14 @@ const questionsText = (sub: SubOrder): string =>
 
 const lineRows = (sub: SubOrder) => sub.lines.map((line) => {
   const view = toPurchaseLine(line)
+  if (!view.legacy) {
+    // D-33: «Название · бренд — 3 × Бутылка 1,5 л».
+    return { id: line.id, name: lineTitle(view), packs: view.display ?? '', needed: null, overbuy: null }
+  }
   const overbuy = lineOverbuy(view)
   return {
     id: line.id,
-    name: line.name,
+    name: view.product,
     packs: t('purchase.option.packs', { packs: view.packs, pack: view.packLabel, quantity: formatQuantity(boughtQuantity(view), view.unit) }),
     needed: t('purchasePages.request.lines.needed', { quantity: formatQuantity(view.needed, view.unit) }),
     overbuy: overbuy ? t('purchase.overbuy.label', { quantity: formatQuantity(overbuy.quantity, overbuy.unit) }) : null,
@@ -120,9 +122,36 @@ const doRepeat = async (): Promise<void> => {
     await repeat(purchase.value.id)
   }
 }
-const doRevise = async (): Promise<void> => {
-  if (purchase.value) {
-    await revise(purchase.value.id)
+
+/* ---------------------------------------------------------------- saved carts (D-33) */
+
+const saveOpen = ref(false)
+const saveMode = computed(() => (purchase.value?.saved ? 'rename' : 'save'))
+const initialTitle = computed(() =>
+  purchase.value?.saved?.title ?? t('purchasePages.saved.defaultTitle', { date: formatDayMonth(purchase.value?.createdAt ?? new Date().toISOString(), locale.value) }))
+
+const saveTitle = async (title: string): Promise<void> => {
+  if (!purchase.value) {
+    return
+  }
+  try {
+    purchase.value = await purchasesApi.save(purchase.value.id, title)
+    toast({ title: saveMode.value === 'rename' ? t('purchasePages.saved.renamed') : t('purchasePages.saved.savedDone'), tone: 'success' })
+  }
+  catch (raised) {
+    handle(raised)
+  }
+}
+const removeSaved = async (): Promise<void> => {
+  if (!purchase.value) {
+    return
+  }
+  try {
+    purchase.value = await purchasesApi.unsave(purchase.value.id)
+    toast({ title: t('purchasePages.saved.removed'), tone: 'success' })
+  }
+  catch (raised) {
+    handle(raised)
   }
 }
 </script>
@@ -139,8 +168,10 @@ const doRevise = async (): Promise<void> => {
         v-if="purchase && canEdit"
         #actions
       >
-        <div class="flex flex-wrap items-center gap-2 max-md:hidden">
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- on a phone «Повторить» lives in the sticky mobile bar; save / rename stay reachable here -->
           <OButton
+            class="max-md:hidden"
             variant="secondary"
             icon-left="repeat"
             :disabled="busy"
@@ -149,13 +180,33 @@ const doRevise = async (): Promise<void> => {
             {{ t('purchasePages.repeat.button') }}
           </OButton>
           <OButton
-            v-if="recalc"
-            icon-left="refresh"
-            :disabled="busy"
-            @click="doRevise"
+            v-if="!purchase.saved"
+            variant="secondary"
+            icon-left="bookmark"
+            @click="saveOpen = true"
           >
-            {{ t('purchasePages.revise.button') }}
+            {{ t('purchasePages.saved.save') }}
           </OButton>
+          <template v-else>
+            <OBadge
+              tone="info"
+              icon="bookmark"
+            >
+              {{ t('purchasePages.saved.badgeNamed', { title: purchase.saved.title }) }}
+            </OBadge>
+            <OButton
+              variant="ghost"
+              @click="saveOpen = true"
+            >
+              {{ t('purchasePages.saved.rename') }}
+            </OButton>
+            <OButton
+              variant="ghost"
+              @click="removeSaved"
+            >
+              {{ t('purchasePages.saved.remove') }}
+            </OButton>
+          </template>
         </div>
       </template>
 
@@ -252,19 +303,6 @@ const doRevise = async (): Promise<void> => {
         :title="t('purchasePages.detail.recalc.title')"
       >
         {{ t('purchasePages.detail.recalc.text') }}
-        <template
-          v-if="canEdit"
-          #actions
-        >
-          <OButton
-            size="sm"
-            icon-left="refresh"
-            :disabled="busy"
-            @click="doRevise"
-          >
-            {{ t('purchasePages.revise.button') }}
-          </OButton>
-        </template>
       </OAlert>
 
       <div class="grid grid-cols-[minmax(0,1fr)] gap-6 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] @3xl:items-start">
@@ -363,7 +401,9 @@ const doRevise = async (): Promise<void> => {
                           {{ row.name }}
                         </p>
                         <p class="text-xs text-muted">
-                          {{ row.packs }} · {{ row.needed }}
+                          {{ row.packs }}<template v-if="row.needed">
+                            · {{ row.needed }}
+                          </template>
                         </p>
                         <p
                           v-if="row.overbuy"
@@ -505,6 +545,7 @@ const doRevise = async (): Promise<void> => {
           <OBasketSummary
             :parts="parts"
             :purchase-status="recalc ? 'recalculation_required' : 'calculated'"
+            :snapshot="purchase.plan !== 'LEGACY'"
             :title="t('purchasePages.detail.totals')"
           />
           <OCard
@@ -522,30 +563,21 @@ const doRevise = async (): Promise<void> => {
               :items="summaryItems"
               :unknown-text="t('purchasePages.detail.summary.unknown')"
             />
-            <p
-              v-if="purchase.variantSnapshot.preliminary"
-              class="text-xs leading-relaxed text-muted"
-            >
-              {{ t('purchasePages.detail.summary.preliminaryNote') }}
-            </p>
             <OPrivacyNote variant="request" />
           </OCard>
         </aside>
       </div>
     </div>
 
+    <OSaveCartDialog
+      v-model:open="saveOpen"
+      :mode="saveMode"
+      :initial-title="initialTitle"
+      :submit="saveTitle"
+    />
+
     <OMobileAction v-if="purchase && canEdit && purchase.subOrders.length > 0">
       <OButton
-        v-if="recalc"
-        block
-        icon-left="refresh"
-        :disabled="busy"
-        @click="doRevise"
-      >
-        {{ t('purchasePages.revise.button') }}
-      </OButton>
-      <OButton
-        v-else
         block
         variant="secondary"
         icon-left="repeat"

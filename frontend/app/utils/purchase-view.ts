@@ -11,6 +11,7 @@
  * text contains only one supplier's lines.
  */
 import { formatDate, formatMoney, formatQuantity, isKnownAmount, unitLabel, type MoneyValue, type QuantityUnit } from './format'
+import type { SaleUnit } from './api-types-procurement'
 import type { DeliveryStatus, PurchaseStatus, RequestStatus, ResultCompleteness } from './status'
 
 const DEFAULT_CURRENCY = 'KZT'
@@ -45,6 +46,14 @@ export type PurchaseLine = {
   packPrice: MoneyValue | null
   /** Quantity the user needs, in `unit`. */
   needed: number
+  /** D-33 lines: the brand of the product. */
+  brand?: string | null
+  /** D-33 lines: ready text «3 × Бутылка 1,5 л» (the quantity is in sale units, there is no overbuy). */
+  display?: string
+  /** A line of a purchase made before D-33. */
+  legacy?: boolean
+  /** D-33 lines: how the line is sold (PACK or WEIGHT with step and minimum). */
+  saleUnit?: SaleUnit
 }
 
 /** The part of a variant (or basket) that belongs to one supplier. */

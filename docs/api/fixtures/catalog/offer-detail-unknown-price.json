@@ -61,6 +61,11 @@
       "url": null
     },
     "isDemo": false,
-    "title": "Молоко 3,2 %, канистра 5 л"
+    "title": "Молоко 3,2 %, канистра 5 л",
+    "saleUnit": {
+      "kind": "PACK",
+      "label": "5 л"
+    },
+    "saleUnitPrice": null
   }
 }

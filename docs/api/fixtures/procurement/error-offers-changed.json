@@ -1,18 +1,14 @@
 {
-  "endpoint": "POST …/carts/{cartId}/checkout",
+  "endpoint": "POST …/cart/checkout?branchId=",
   "status": 409,
   "type": "Problem",
-  "description": "При оформлении изменились предложения.",
+  "description": "Отпечаток предпросмотра не совпал: нужен новый предпросмотр.",
   "body": {
     "title": "Conflict",
     "status": 409,
-    "detail": "Цены или условия поставщиков изменились. Выполните пересчёт.",
-    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/carts/0192f0a0-7c3e-7a10-8b11-000000000401/checkout",
+    "detail": "Цены, наличие или условия доставки изменились после предпросмотра. Проверьте корзину ещё раз.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/cart/checkout",
     "code": "OFFERS_CHANGED",
-    "changedOfferIds": [
-      "0192f0a0-7c3e-7a10-8b11-000000000321",
-      "0192f0a0-7c3e-7a10-8b11-000000000323"
-    ],
-    "requestId": "d3b07384-d9a0-4c9e-a6b1-00000000000f"
+    "requestId": "d3b07384-d9a0-4c9e-a6b1-000000000908"
   }
 }

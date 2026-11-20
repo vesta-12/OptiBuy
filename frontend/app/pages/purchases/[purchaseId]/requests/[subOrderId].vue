@@ -13,8 +13,10 @@ import {
   contactLinks,
   currentTerms,
   isEmptyTerms,
+  isLegacyLine,
   markKey,
   toMinimumView,
+  lineTitle,
   toPurchaseLine,
   toSupplierPart,
   toTermsView,
@@ -24,6 +26,7 @@ import {
   type DeliveryKind,
   type MinimumKind,
 } from '~/utils/purchase-model'
+import { formatQuantityNumber, isValidQuantity, isWeightUnit, quantityRule } from '~/utils/quantity'
 import { lineOverbuy, summarizeParts, type DeliveryCost, type PurchaseLine } from '~/utils/purchase-view'
 
 /**
@@ -44,7 +47,6 @@ const route = useRoute()
 const session = useSession()
 const { toast } = useToast()
 const { handle } = useErrorHandling()
-const { revise } = useRepeatPurchase()
 const { copy } = useClipboard({ legacy: true })
 
 const canEdit = computed(() => session.can('PURCHASES_EDIT'))
@@ -328,6 +330,8 @@ const toFormValues = (values: Record<string, unknown>) => ({
     lineId: line.id,
     price: typeof values[priceKey(index)] === 'number' ? values[priceKey(index)] as number : null,
     packs: typeof values[packsKey(index)] === 'number' ? values[packsKey(index)] as number : null,
+    // D-33 lines send `quantity` / `unitPrice`; legacy ones keep `packs` / `price`
+    sale: !isLegacyLine(line),
     availability: String(values[availabilityKey(index)] ?? 'same') as AvailabilityChoice,
   })),
   deliveryKind: String(values.deliveryKind ?? 'same') as DeliveryKind,
@@ -340,11 +344,24 @@ const toFormValues = (values: Record<string, unknown>) => ({
 // The fields depend on the number of lines of THIS request, so the schema is built from the loaded request.
 const positive = (message: string) => z.number().nullable().refine(value => value === null || value > 0, message)
 
+// D-33 lines: the quantity follows the sale unit (whole packs, or the step and minimum of a weighed offer).
+const quantityShape = (index: number) => {
+  const unit = rows.value[index]?.line.saleUnit
+  if (!unit) {
+    return positive(t('purchasePages.request.terms.form.errors.packs'))
+  }
+  const rule = quantityRule(unit)
+  const message = unit.kind === 'PACK'
+    ? t('purchasePages.request.terms.form.errors.packs')
+    : t('purchasePages.request.terms.form.errors.quantity', { step: formatQuantityNumber(rule.step), min: formatQuantityNumber(rule.min), unit: unit.label })
+  return z.number().nullable().refine(value => value === null || isValidQuantity(value, unit), message)
+}
+
 const termsSchema = computed(() => {
   const shape: Record<string, z.ZodType> = {}
   for (let index = 0; index < lineCount.value; index += 1) {
     shape[priceKey(index)] = positive(t('purchasePages.request.terms.form.errors.price'))
-    shape[packsKey(index)] = positive(t('purchasePages.request.terms.form.errors.packs'))
+    shape[packsKey(index)] = quantityShape(index)
     shape[availabilityKey(index)] = z.string()
   }
   return z.object({
@@ -453,13 +470,26 @@ const termsChanges = (event: SubOrderEvent): TermsChangeRow[] => {
       after: deliveryText(next.delivery),
     })
   }
+  const isSaleLine = (lineId: string): boolean => {
+    const line = lines.find(item => item.id === lineId)
+    return !!line && !isLegacyLine(line)
+  }
   next.prices?.forEach((price) => {
     const before = previous?.prices?.find(item => item.lineId === price.lineId)
     changes.push({
       id: `price-${price.lineId}`,
-      label: t('purchasePages.request.timeline.price', { product: price.product }),
+      label: t(isSaleLine(price.lineId) ? 'purchasePages.request.timeline.unitPrice' : 'purchasePages.request.timeline.price', { product: price.product }),
       before: before ? priceText(before.packPrice) : null,
       after: priceText(price.packPrice),
+    })
+  })
+  next.quantities?.forEach((item) => {
+    const before = previous?.quantities?.find(entry => entry.lineId === item.lineId)
+    changes.push({
+      id: `quantity-${item.lineId}`,
+      label: t('purchasePages.request.timeline.quantity', { product: item.product }),
+      before: before ? formatQuantityNumber(before.quantity) : null,
+      after: formatQuantityNumber(item.quantity),
     })
   })
   next.packs?.forEach((item) => {
@@ -501,12 +531,6 @@ const termsChanges = (event: SubOrderEvent): TermsChangeRow[] => {
 
 /* ---------------------------------------------------------------- misc */
 
-const doRevise = async (): Promise<void> => {
-  if (purchase.value) {
-    await revise(purchase.value.id)
-  }
-}
-
 const goToMarks = () => {
   const section = document.getElementById('request-marks')
   section?.scrollIntoView({ block: 'start' })
@@ -525,8 +549,8 @@ const mobileAction = computed(() => {
 })
 
 const steps = computed(() => [
-  { id: 'need', label: t('cart.steps.need') },
-  { id: 'compare', label: t('cart.steps.compare') },
+  { id: 'cart', label: t('cart.steps.cart') },
+  { id: 'checkout', label: t('cart.steps.checkout') },
   { id: 'requests', label: t('cart.steps.requests') },
   { id: 'marks', label: t('cart.steps.marks') },
 ])
@@ -645,18 +669,6 @@ const steps = computed(() => [
         :title="t('purchasePages.request.recalc.title')"
       >
         {{ t('purchasePages.request.recalc.text') }}
-        <template
-          v-if="canEdit"
-          #actions
-        >
-          <OButton
-            size="sm"
-            icon-left="refresh"
-            @click="doRevise"
-          >
-            {{ t('purchasePages.revise.button') }}
-          </OButton>
-        </template>
       </OAlert>
 
       <div class="grid grid-cols-[minmax(0,1fr)] gap-6 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] @3xl:items-start">
@@ -686,9 +698,18 @@ const steps = computed(() => [
                 class="flex flex-col gap-1.5 rounded-field bg-canvas p-3"
               >
                 <p class="font-medium wrap-break-word text-ink">
-                  {{ row.line.product }}
+                  {{ lineTitle(row.line) }}
                 </p>
-                <p class="text-xs text-muted">
+                <p
+                  v-if="row.now.display"
+                  class="text-xs text-muted"
+                >
+                  {{ row.now.display }}
+                </p>
+                <p
+                  v-else
+                  class="text-xs text-muted"
+                >
                   {{ t('purchase.option.packs', { packs: row.line.packs, pack: row.line.packLabel, quantity: formatQuantity(boughtQuantity(row.line), row.line.unit) }) }}
                   · {{ t('purchasePages.request.lines.needed', { quantity: formatQuantity(row.line.needed, row.line.unit) }) }}
                 </p>
@@ -707,7 +728,7 @@ const steps = computed(() => [
                   <span class="flex flex-wrap items-baseline gap-x-2">
                     <OPrice
                       :value="row.now.packPrice"
-                      basis="pack"
+                      :basis="row.line.legacy ? 'pack' : 'total'"
                       size="sm"
                     />
                     <span
@@ -1161,10 +1182,23 @@ const steps = computed(() => [
               :min="0"
               inputmode="decimal"
               suffix="₸"
-              :label="t('purchasePages.request.terms.form.price', { product: row.line.product, pack: row.line.packLabel })"
+              :label="row.line.legacy
+                ? t('purchasePages.request.terms.form.price', { product: row.line.product, pack: row.line.packLabel })
+                : t('purchasePages.request.terms.form.unitPrice', { product: row.line.product, unit: row.line.saleUnit?.label ?? row.line.packLabel })"
               :hint="t('purchasePages.request.terms.form.priceHint', { price: priceText(row.now.packPrice) })"
             />
             <OFormInput
+              v-if="row.line.saleUnit && isWeightUnit(row.line.saleUnit)"
+              :name="packsKey(index)"
+              type="number"
+              :min="quantityRule(row.line.saleUnit).min"
+              :step="quantityRule(row.line.saleUnit).step"
+              inputmode="decimal"
+              :label="t('purchasePages.request.terms.form.quantity', { unit: row.line.saleUnit.label })"
+              :hint="t('purchasePages.request.terms.form.quantityHint', { quantity: formatQuantityNumber(row.now.packs), step: formatQuantityNumber(quantityRule(row.line.saleUnit).step), min: formatQuantityNumber(quantityRule(row.line.saleUnit).min), unit: row.line.saleUnit.label })"
+            />
+            <OFormInput
+              v-else
               :name="packsKey(index)"
               type="number"
               :min="1"

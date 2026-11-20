@@ -70,6 +70,14 @@
       "url": null
     },
     "isDemo": false,
-    "title": "Молоко 3,2 %, ящик 12 × 0,5 л"
+    "title": "Молоко 3,2 %, ящик 12 × 0,5 л",
+    "saleUnit": {
+      "kind": "PACK",
+      "label": "12 × 0,5 л"
+    },
+    "saleUnitPrice": {
+      "amount": "6600.00",
+      "currency": "KZT"
+    }
   }
 }

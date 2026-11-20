@@ -1,27 +1,24 @@
 <script setup lang="ts">
-import { cartStatusMeta, formatApiMoney } from '~/utils/procurement-view'
+import { formatApiMoney } from '~/utils/cart-view'
 import { useDemoMySuppliers } from '~/mocks/discovery'
 import { useDemoSession } from '~/mocks/session'
 import { useDemoViewState } from '~/mocks/state'
-import { pluralForm } from '~/utils/catalog-view'
 import type { PurchaseSummary } from '~/utils/api-types-purchases'
 
 import { formatDate } from '~/utils/format'
 
 /**
- * Cafe home (F-HIS-04; C-01, C-04, C-12). One job: continue the saved draft, start a new purchase
- * or repeat a previous one. A returning user sees the draft ABOVE the brand banner. Repeating a
- * purchase copies only the need — never old prices, availability or confirmations (C-04).
+ * Cafe home (F-HIS-04; C-01, C-04, C-12). One job: open the cart, start a new purchase or repeat a previous one. A returning user sees the cart
+ * ABOVE the brand banner. Repeating a purchase puts its lines into the cart at current prices — never old
+ * prices, availability or confirmations (C-04, D-33).
  * `?state=empty` is the first visit, `?state=loading|error` preview the other states.
  */
 definePageMeta({ layout: 'cafe' })
 
 const { t } = useI18n()
 const route = useRoute()
-const { toast } = useToast()
 const { can, currentBranch, organization } = useDemoSession()
-const carts = useCarts()
-const branchStore = useBranches()
+const cart = useCart()
 const { handle } = useErrorHandling()
 const { mine: mySuppliers } = useDemoMySuppliers()
 const viewState = useDemoViewState()
@@ -34,15 +31,14 @@ useTour('cafe-home', { ready: () => viewState.value !== 'loading' && viewState.v
 
 const canEdit = computed(() => can('PURCHASES_EDIT'))
 const isFirstVisit = computed(() => viewState.value === 'empty')
-// The need the user continues: the open one changed last, from the real API (F-PRC-01, F-HIS-04).
-const draft = carts.latest
-const hasDraft = computed(() => !isFirstVisit.value && draft.value !== null)
-const cartPath = computed(() => (draft.value ? `/carts/${draft.value.id}` : '/catalog'))
-const draftTitle = computed(() => draft.value?.title ?? t('home.draft.untitled'))
+// The cart of the current branch, from the real API (F-CRT-01).
+const cartLines = cart.linesCount
+const hasCart = computed(() => !isFirstVisit.value && cartLines.value > 0)
+const cartTotal = computed(() => formatApiMoney(cart.cart.value?.totals.total ?? null))
 
 onMounted(() => {
   void loadRecentPurchases()
-  carts.load(true).catch(error => handle(error, { title: t('home.draft.loadFailed') }))
+  cart.load(true).catch(error => handle(error, { title: t('home.cart.loadFailed') }))
 })
 
 const branchLabel = computed(() => {
@@ -97,21 +93,6 @@ const onboarding = computed(() => [
     allowed: true,
   },
 ].filter(step => demoEnabled || !('demoOnly' in step)))
-
-const startNewPurchase = async () => {
-  try {
-    const created = await carts.create({ branchId: branchStore.current.value?.id ?? null })
-    toast({
-      title: t('home.draft.toast.title'),
-      description: t('home.draft.toast.description'),
-      tone: 'info',
-    })
-    await navigateTo(`/carts/${created.id}`)
-  }
-  catch (error) {
-    handle(error, { title: t('home.draft.createFailed') })
-  }
-}
 
 const retry = () => navigateTo({ path: route.path, query: {} })
 </script>
@@ -197,11 +178,11 @@ const retry = () => navigateTo({ path: route.path, query: {} })
       </OAlert>
 
       <template v-else>
-        <!-- current draft (returning user) -->
+        <!-- the cart (returning user) -->
         <OCard
-          v-if="hasDraft"
+          v-if="hasCart"
           as="section"
-          aria-labelledby="home-draft-title"
+          aria-labelledby="home-cart-title"
         >
           <div class="flex flex-wrap items-center gap-x-5 gap-y-4">
             <OIcon
@@ -210,42 +191,25 @@ const retry = () => navigateTo({ path: route.path, query: {} })
               :size="24"
             />
             <div class="min-w-0 flex-1 basis-56">
-              <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <h2
-                  id="home-draft-title"
-                  class="text-base font-semibold wrap-break-word text-ink"
-                >
-                  {{ draftTitle }}
-                </h2>
-                <OBadge
-                  :tone="cartStatusMeta[draft!.status].tone"
-                  :icon="cartStatusMeta[draft!.status].icon"
-                >
-                  {{ $t(`cart.status.${draft!.status}`) }}
-                </OBadge>
-              </div>
+              <h2
+                id="home-cart-title"
+                class="text-base font-semibold wrap-break-word text-ink"
+              >
+                {{ $t('home.cart.title') }}
+              </h2>
               <p class="mt-1 text-sm text-muted">
-                {{ $t(`home.draft.items.${pluralForm(draft!.itemsCount)}`, { count: draft!.itemsCount }) }}
-                · {{ $t('home.draft.updatedAt', { date: formatDate(draft!.updatedAt) }) }}
+                {{ $t('home.cart.summary', { lines: cartLines, deliveries: cart.cart.value?.totals.deliveriesCount ?? 0 }) }}
+                <template v-if="cartTotal">
+                  · {{ cartTotal }}
+                </template>
               </p>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <OButton
-                :to="cartPath"
-                icon-right="arrow"
-                :aria-label="$t('home.draft.continueFor', { name: draftTitle })"
-              >
-                {{ $t('home.draft.continue') }}
-              </OButton>
-              <OButton
-                v-if="canEdit"
-                variant="ghost"
-                icon-left="plus"
-                @click="startNewPurchase"
-              >
-                {{ $t('home.draft.new') }}
-              </OButton>
-            </div>
+            <OButton
+              to="/cart"
+              icon-right="arrow"
+            >
+              {{ $t('home.cart.open') }}
+            </OButton>
           </div>
         </OCard>
 
@@ -556,12 +520,12 @@ const retry = () => navigateTo({ path: route.path, query: {} })
 
     <OMobileAction v-if="viewState === 'ready' || viewState === 'empty'">
       <OButton
-        v-if="hasDraft"
+        v-if="hasCart"
         block
-        :to="cartPath"
+        to="/cart"
         icon-right="arrow"
       >
-        {{ $t('home.draft.continue') }}
+        {{ $t('home.cart.open') }}
       </OButton>
       <OButton
         v-else

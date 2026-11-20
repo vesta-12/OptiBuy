@@ -1,27 +1,34 @@
 /**
- * «Повторить закупку» (C-04, F-HIS-03) and «Пересчитать с новыми условиями» (F-REQ-06): both create a NEW
- * draft of the need on the server. Old prices, availability, confirmations and the delivery date are not
- * carried over; the user lands on the new draft.
+ * «Повторить» (C-04, F-HIS-03, D-33): the lines of a purchase go into the ACTIVE cart of the branch at
+ * CURRENT prices; old prices, confirmations and the date are not carried over. The toast says what the
+ * server did: how many lines were added and which were skipped (unavailable offers, lines made before D-33).
  */
 export const useRepeatPurchase = () => {
   const api = usePurchasesApi()
-  const carts = useCarts()
+  const cart = useCart()
   const router = useRouter()
   const { t } = useI18n()
   const { toast } = useToast()
   const { handle } = useErrorHandling()
   const busy = ref(false)
 
-  const run = async (call: () => ReturnType<typeof api.repeat>, done: string, doneHint: string): Promise<void> => {
+  const repeat = async (purchaseId: string, branchId?: string | null): Promise<void> => {
     if (busy.value) {
       return
     }
     busy.value = true
     try {
-      const cart = await call()
-      carts.reset()
-      toast({ title: t(done), description: t(doneHint), tone: 'success' })
-      await router.push(`/carts/${cart.id}`)
+      const result = await api.repeat(purchaseId, branchId)
+      cart.replace(result.cart)
+      const skipped = result.skipped.length
+      toast({
+        title: t('purchasePages.repeat.done', { count: result.added }),
+        description: skipped > 0
+          ? t('purchasePages.repeat.skipped', { count: skipped, names: result.skipped.map(item => item.name).join(', ') })
+          : t('purchasePages.repeat.doneHint'),
+        tone: skipped > 0 ? 'warn' : 'success',
+      })
+      await router.push('/cart')
     }
     catch (error) {
       handle(error)
@@ -31,11 +38,5 @@ export const useRepeatPurchase = () => {
     }
   }
 
-  const repeat = (purchaseId: string, branchId?: string | null): Promise<void> =>
-    run(() => api.repeat(purchaseId, branchId), 'purchasePages.repeat.done', 'purchasePages.repeat.doneHint')
-
-  const revise = (purchaseId: string): Promise<void> =>
-    run(() => api.revise(purchaseId), 'purchasePages.revise.done', 'purchasePages.revise.doneHint')
-
-  return { repeat, revise, busy }
+  return { repeat, busy }
 }

@@ -37,6 +37,13 @@ describe('OProductCard', () => {
     expect(content).not.toContain('Наличие')
   })
 
+  it('shows the brand as its own line above the name on the catalog card (D-33)', async () => {
+    const wrapper = await mountSuspended(OProductCard, { props: { product, offer, summary: true } })
+    const brand = wrapper.get('[data-testid="product-brand"]')
+    expect(brand.text()).toBe('Бренд «Пример»')
+    expect(wrapper.text().indexOf('Бренд «Пример»')).toBeLessThan(wrapper.text().indexOf('Молоко 3,2% (демо)'))
+  })
+
   it('labels price per unit and price per pack separately', async () => {
     const content = text(await mountCard())
     expect(content).toMatch(/600 ₸ ?за л/)

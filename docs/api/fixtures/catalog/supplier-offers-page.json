@@ -72,7 +72,15 @@
           "label": "Прайс поставщика от 01.11.2026",
           "url": null
         },
-        "isDemo": false
+        "isDemo": false,
+        "saleUnit": {
+          "kind": "PACK",
+          "label": "6 × 1 л"
+        },
+        "saleUnitPrice": {
+          "amount": "7200.00",
+          "currency": "KZT"
+        }
       },
       {
         "id": "0192f0a0-7c3e-7a10-8b11-000000000334",
@@ -141,7 +149,15 @@
           "url": null
         },
         "isDemo": false,
-        "title": "Молоко 3,2 %, ящик 12 × 0,5 л"
+        "title": "Молоко 3,2 %, ящик 12 × 0,5 л",
+        "saleUnit": {
+          "kind": "PACK",
+          "label": "12 × 0,5 л"
+        },
+        "saleUnitPrice": {
+          "amount": "6600.00",
+          "currency": "KZT"
+        }
       }
     ],
     "page": 0,

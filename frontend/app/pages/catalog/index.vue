@@ -6,7 +6,7 @@ import { pluralForm } from '~/utils/catalog-view'
 import type { SelectOption } from '~/utils/forms'
 
 /**
- * Catalog (F-CAT-01, F-PRC-02; C-02, C-03) on the real API. One job: say WHAT and HOW MUCH is needed.
+ * Catalog (F-CAT-01; C-02, C-03) on the real API. One job: find a concrete branded product; the sellers and the cart are on its page (D-33).
  * Filters live in the URL (`?q`, `?category`, `?brand`, `?attr.<key>`, `?offers=1`, `?sort`, `?page`) so shared
  * links and the header search work. The branch the user works with gives the zone coverage on cards.
  * Price is shown only as «от …» from KNOWN prices; an unreviewed product says so on its card.
@@ -18,14 +18,10 @@ const PAGE_SIZE = 12
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const { can } = useSession()
 const scope = useCatalogScope()
 const categories = useCategories()
-const need = useAddToNeed()
 
 useHead({ title: () => t('catalogPages.catalog.meta.title') })
-
-const canEdit = computed(() => can('PURCHASES_EDIT'))
 
 /* ------------------------------------------------------------ filters (the URL is the source of truth) */
 
@@ -155,10 +151,6 @@ useTour('catalog', { ready: () => state.value === 'ready' })
 const priceFromOf = (product: ProductSummary) => {
   const from = product.offers.priceFrom
   return from ? { money: from.amount, basis: priceBasis(from.per), unit: unitText(from.per) } : null
-}
-
-const openAdd = (product: ProductSummary): void => {
-  need.open({ id: product.id, name: product.name, baseUnit: product.baseUnit })
 }
 </script>
 
@@ -463,23 +455,12 @@ const openAdd = (product: ProductSummary): void => {
 
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <OButton
-                      v-if="canEdit"
-                      size="sm"
-                      icon-left="plus"
-                      :aria-label="$t('catalog.product.addFor', { name: product.name })"
-                      @click="openAdd(product)"
-                    >
-                      {{ $t('catalogPages.catalog.add') }}
-                    </OButton>
-                    <OButton
                       :to="`/catalog/${product.id}`"
-                      variant="ghost"
                       size="sm"
                       icon-right="arrow"
-                      class="ms-auto"
-                      :aria-label="$t('catalogPages.catalog.detailsFor', { name: product.name })"
+                      :aria-label="$t('catalogPages.catalog.chooseFor', { name: product.name })"
                     >
-                      {{ $t('catalogPages.catalog.details') }}
+                      {{ $t('catalogPages.catalog.choose') }}
                     </OButton>
                   </div>
                 </div>
@@ -506,12 +487,5 @@ const openAdd = (product: ProductSummary): void => {
         <span>{{ $t('catalogPages.catalog.note') }}</span>
       </p>
     </div>
-
-    <ONeedQuantityDialog
-      :target="need.target.value"
-      :saving="need.saving.value"
-      @submit="need.add($event)"
-      @close="need.close()"
-    />
   </div>
 </template>

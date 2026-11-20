@@ -106,6 +106,9 @@ type SupplierOffer = Omit<Offer, 'supplier' | 'zoneCoverage' | 'visibility' | 'i
   matchReview: 'AUTO' | 'PENDING_REVIEW' | 'CONFIRMED'   // сопоставление проверяет команда данных / оператор
   productReviewStatus: ProductReviewStatus | null        // D-32: UNREVIEWED — товар на модерации, кафе предложение не видят
   missingDocuments: string[]               // типы документов, обязательные для категории (D-08)
+  soldByWeight: boolean                    // D-33: «на развес»
+  weightStep: Decimal | null               // D-33: null, если не на развес
+  weightMin: Decimal | null
   version: number
 }
 type OfferInput = {
@@ -116,7 +119,11 @@ type OfferInput = {
   price: Price                             // amount: null допустим — «цена по запросу», в расчёте неизвестна
   priceValidUntil?: LocalDate | null       // срок актуальности (D-09)
   availability: Availability
+  soldByWeight?: boolean                   // D-33: «на развес»; тогда price.per — KG или L. По умолчанию false
+  weightStep?: Decimal | null              // D-33: шаг количества для развеса (> 0, по умолчанию 0.1)
+  weightMin?: Decimal | null               // D-33: минимум для развеса (≥ шага, по умолчанию = шагу)
 }
+// SupplierOffer дополнительно содержит saleUnit и saleUnitPrice (04-procurement, «Единица продажи»), а также soldByWeight, weightStep, weightMin.
 ```
 | Метод и путь | Тело → ответ | Право | Статус | Функция |
 |---|---|---|---|---|

@@ -44,6 +44,14 @@
     "matchReview": "AUTO",
     "productReviewStatus": "VERIFIED",
     "missingDocuments": [],
-    "version": 0
+    "version": 0,
+    "soldByWeight": false,
+    "weightStep": null,
+    "weightMin": null,
+    "saleUnit": {
+      "kind": "PACK",
+      "label": "6 кг"
+    },
+    "saleUnitPrice": null
   }
 }

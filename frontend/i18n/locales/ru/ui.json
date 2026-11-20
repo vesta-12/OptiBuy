@@ -19,5 +19,12 @@
     "form": {
       "invalidSubmit": "Проверьте отмеченные поля"
     }
+  },
+  "quantityStepper": {
+    "group": "Количество: {name}",
+    "remove": "Убрать из корзины: {name}",
+    "decrease": "Уменьшить количество: {name}",
+    "increase": "Увеличить количество: {name}",
+    "value": "Количество: {name}"
   }
 }

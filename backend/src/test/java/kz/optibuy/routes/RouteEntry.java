@@ -41,6 +41,9 @@ public record RouteEntry(HttpMethod method, String template, RouteAccess access,
      */
     static final String SHARED_LIST = "items";
 
+    /** D-33: marker of a POST that reads only (the checkout preview): the checks treat it like a read, CSRF aside. */
+    static final String READ_ONLY_POST = "readOnlyPost";
+
     static final Set<String> ORGANIZATION_VARIABLES = Set.of("organizationId", "orgId", "cafeOrgId", "supplierOrgId");
 
     public static RouteEntry publicRoute(HttpMethod method, String template, int success, Function<RouteWorld, RouteRequest> request) {
@@ -94,6 +97,14 @@ public record RouteEntry(HttpMethod method, String template, RouteAccess access,
         return sharedObject(SHARED_LIST);
     }
 
+    /**
+     * D-33: a {@code POST} that changes nothing (the checkout preview). It needs the read permission, and the checks expect
+     * it to leave the data as it was. Never use it for a route that writes.
+     */
+    public RouteEntry readOnlyPost() {
+        return sharedObject(READ_ONLY_POST);
+    }
+
     /** M-04: the route needs an {@code Idempotency-Key}; the checks send a new one with every request. */
     public RouteEntry idempotent() {
         return new RouteEntry(method, template, access, permission, success, request, filterRoute, branchScoped, notVersioned, sharedObjects, versionField, true);
@@ -104,7 +115,8 @@ public record RouteEntry(HttpMethod method, String template, RouteAccess access,
     }
 
     public boolean changesState() {
-        return !(method == HttpMethod.GET || method == HttpMethod.HEAD || method == HttpMethod.OPTIONS);
+        return !(method == HttpMethod.GET || method == HttpMethod.HEAD || method == HttpMethod.OPTIONS)
+                && !sharedObjects.contains(READ_ONLY_POST);
     }
 
     boolean requiresVersion() {

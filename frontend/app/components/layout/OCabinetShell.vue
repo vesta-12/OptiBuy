@@ -5,8 +5,8 @@ import { cabinetNav } from '~/utils/navigation'
 
 /**
  * App shell of one cabinet (cafe, supplier, OptiBuy staff) for the layouts.
- * The account, organization and branches are real (`GET /api/auth/me`, branches API); the draft
- * and the pages' content are still demo data until their own tasks land. The role switcher in the
+ * The account, organization, branches and the cart are real (`GET /api/auth/me`, branches and cart API); the
+ * pages' content are still demo data until their own tasks land. The role switcher in the
  * account menu exists only on the test stand (dev pages on) so reviewers can open every cabinet.
  */
 const props = defineProps<{
@@ -20,13 +20,13 @@ const session = useDemoSession()
 const realSession = useSession()
 const branchStore = useBranches()
 const { handle } = useErrorHandling()
-const carts = useCarts()
+const cart = useCart()
 const mobileActions = useState('o-mobile-action-count', () => 0)
 const tourControl = useTourControl()
 
 // Screens that still run on demo data are listed on the test stand only (D-27).
 const demoScreens = session.demoEnabled
-const nav = computed(() => cabinetNav(props.kind, t, session.can, demoScreens))
+const nav = computed(() => cabinetNav(props.kind, t, session.can, demoScreens, { '/cart': cart.linesCount.value }))
 const secondaryLabel = computed(() => (props.kind === 'STAFF' ? t('shell.nav.serviceGroup') : t('shell.nav.organizationGroup')))
 
 const branchId = computed({
@@ -120,12 +120,10 @@ const signOut = async () => {
   await navigateTo('/auth/login', { replace: true })
 }
 
-const draftLabel = computed(() => t('shell.draft.button', { count: carts.latest.value?.itemsCount ?? 0 }))
-
-// The chip shows the real open need (changed last); a cafe without one has no chip.
+// The nav badge counts the lines of the cart of the current branch.
 onMounted(() => {
   if (props.kind === 'CAFE') {
-    carts.load().catch(() => undefined)
+    cart.load().catch(() => undefined)
   }
 })
 </script>
@@ -162,14 +160,6 @@ onMounted(() => {
         />
       </form>
       <div class="ms-auto flex shrink-0 items-center gap-2">
-        <OButton
-          v-if="props.kind === 'CAFE' && session.can('PURCHASES_READ') && carts.latest.value"
-          :to="`/carts/${carts.latest.value.id}`"
-          variant="pear"
-          icon-left="clipboard"
-        >
-          {{ draftLabel }}
-        </OButton>
         <OThemeToggle />
         <OAccountMenu
           :name="session.me.value.displayName"

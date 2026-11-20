@@ -18,60 +18,6 @@ export type PackSpec = {
   unit: QuantityUnit
 }
 
-/** The quantity the cafe needs. `value: null` is an empty field, never 0. */
-export type NeedQuantity = {
-  value: number | null
-  unit: QuantityUnit
-}
-
-export type PackPlan
-  /** Units match: whole packs, the volume really bought and the surplus. */
-  = | { status: 'ok', unit: QuantityUnit, packVolume: number, packs: number, purchased: number, overbuy: number }
-  /** Need and pack are in different units (л vs кг). We never convert on our own (§8.4). */
-    | { status: 'units_differ' }
-  /** No usable need yet (empty, zero or negative). */
-    | { status: 'no_need' }
-  /** The pack itself is unusable (zero or negative volume). */
-    | { status: 'invalid_pack' }
-
-// Decimal inputs like 1.1 / 0.1 give 11.000000000000002 in binary floats; without
-// rounding, ceil() would buy a whole extra pack.
-const DECIMALS = 1e9
-const roundDecimals = (value: number): number => Math.round(value * DECIMALS) / DECIMALS
-
-const isPositiveNumber = (value: number | null | undefined): value is number =>
-  typeof value === 'number' && Number.isFinite(value) && value > 0
-
-export const packVolume = (pack: PackSpec): number => roundDecimals(pack.count * pack.size)
-
-/**
- * Packs to buy = ceil(need / pack volume) when the units match (T-06: 20 л with 12 × 1 л →
- * 2 packs, 24 л bought, 4 л surplus). Pure; the backend remains the source of truth for the
- * calculation, this only explains it on the screen.
- */
-export const planPacks = (need: NeedQuantity, pack: PackSpec): PackPlan => {
-  const volume = packVolume(pack)
-  if (!isPositiveNumber(volume)) {
-    return { status: 'invalid_pack' }
-  }
-  if (!isPositiveNumber(need.value)) {
-    return { status: 'no_need' }
-  }
-  if (need.unit !== pack.unit) {
-    return { status: 'units_differ' }
-  }
-  const packs = Math.ceil(roundDecimals(need.value / volume))
-  const purchased = roundDecimals(packs * volume)
-  return {
-    status: 'ok',
-    unit: pack.unit,
-    packVolume: volume,
-    packs,
-    purchased,
-    overbuy: roundDecimals(purchased - need.value),
-  }
-}
-
 /** «12 × 1 л», or «1 кг» for a single item. */
 export const formatPack = (pack: PackSpec): string =>
   pack.count > 1 ? `${pack.count} × ${formatQuantity(pack.size, pack.unit)}` : formatQuantity(pack.size, pack.unit)

@@ -36,12 +36,16 @@ public record UpdateOfferRequest(
         Price price,
         JsonNode priceValidUntil,
         Availability availability,
+        Boolean soldByWeight,
+        JsonNode weightStep,
+        JsonNode weightMin,
         @NotNull @PositiveOrZero Long version) {
 
     OfferChanges toService() {
         return new OfferChanges(title, optionalText("sku", sku), optionalText("brand", brand), id("categoryId", categoryId),
                 id("productId", productId), CreateOfferRequest.attributes(attributes), pack, price,
-                date("priceValidUntil", priceValidUntil), availability);
+                date("priceValidUntil", priceValidUntil), availability, soldByWeight,
+                decimal("weightStep", weightStep), decimal("weightMin", weightMin));
     }
 
     private static Optional<String> optionalText(String field, JsonNode node) {
@@ -55,6 +59,16 @@ public record UpdateOfferRequest(
             throw new FieldValidationException(field, "VALIDATION.invalid");
         }
         return Optional.of(node.asString());
+    }
+
+    private static Optional<java.math.BigDecimal> decimal(String field, JsonNode node) {
+        if (node == null) {
+            return null;
+        }
+        if (node.isNull()) {
+            return Optional.empty();
+        }
+        return Optional.of(kz.optibuy.catalog.service.SupplierOffers.decimal(field, optionalText(field, node).orElseThrow()));
     }
 
     private static Optional<UUID> id(String field, JsonNode node) {

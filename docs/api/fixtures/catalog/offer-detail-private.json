@@ -70,6 +70,14 @@
       "url": null
     },
     "isDemo": false,
-    "title": "Молоко 3,2 % (договорная цена кафе)"
+    "title": "Молоко 3,2 % (договорная цена кафе)",
+    "saleUnit": {
+      "kind": "PACK",
+      "label": "6 × 1 л"
+    },
+    "saleUnitPrice": {
+      "amount": "6900.00",
+      "currency": "KZT"
+    }
   }
 }

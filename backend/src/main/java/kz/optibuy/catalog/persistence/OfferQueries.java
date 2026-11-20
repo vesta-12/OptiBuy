@@ -80,7 +80,7 @@ public class OfferQueries {
             MeasureUnit productBaseUnit, String title, String brand, String imageUrl, String attributesJson, String matchStatus,
             String matchDifferencesJson, PackSpec pack, Price price, String priceStatus, Instant priceUpdatedAt,
             LocalDate priceValidUntil, String availability, Instant availabilityUpdatedAt, String visibility,
-            DataSource source, boolean demo) {
+            DataSource source, boolean demo, boolean soldByWeight, BigDecimal weightStep, BigDecimal weightMin) {
 
         /** The category that decides the names of the characteristics. */
         public UUID effectiveCategoryId() {
@@ -117,6 +117,30 @@ public class OfferQueries {
         params.addValue("productIds", productIds);
         return jdbc.query(SELECT + " where o.product_id in (:productIds) and " + VISIBLE
                 + " and (o.match_status is null or o.match_status = 'EXACT') order by o.id", params, OfferQueries::row);
+    }
+
+    /** D-33: the visible offers among these ids, whatever their match status (a cart holds exactly what the café chose). */
+    public List<OfferRow> byIds(Scope scope, Collection<UUID> offerIds) {
+        if (scope.publishedSuppliers().isEmpty() || offerIds.isEmpty()) {
+            return List.of();
+        }
+        MapSqlParameterSource params = params(scope);
+        params.addValue("offerIds", offerIds);
+        return jdbc.query(SELECT + " where o.id in (:offerIds) and " + VISIBLE + " order by o.id", params, OfferQueries::row);
+    }
+
+    /** What a cart still shows of an offer that is not visible any more: id, supplier, product, title, brand. No visibility rule. */
+    public record Stub(UUID id, UUID supplierId, UUID productId, String title, String brand) {
+    }
+
+    public List<Stub> stubs(Collection<UUID> offerIds) {
+        if (offerIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query("select id, supplier_id, product_id, title, brand from offer where id in (:ids)",
+                new MapSqlParameterSource().addValue("ids", offerIds), (rs, n) -> new Stub(rs.getObject("id", UUID.class),
+                        rs.getObject("supplier_id", UUID.class), rs.getObject("product_id", UUID.class), rs.getString("title"),
+                        blankToNull(rs.getString("brand"))));
     }
 
     public Optional<OfferRow> find(Scope scope, UUID offerId) {
@@ -188,7 +212,8 @@ public class OfferQueries {
                 rs.getString("match_status"), rs.getString("match_differences"), pack, price(rs),
                 rs.getString("price_status"), instant(rs, "price_updated_at"),
                 rs.getObject("price_valid_until", LocalDate.class), rs.getString("availability"),
-                instant(rs, "availability_updated_at"), rs.getString("visibility"), source(rs), rs.getBoolean("is_demo"));
+                instant(rs, "availability_updated_at"), rs.getString("visibility"), source(rs), rs.getBoolean("is_demo"),
+                rs.getBoolean("sold_by_weight"), rs.getBigDecimal("weight_step"), rs.getBigDecimal("weight_min"));
     }
 
     private static Price price(ResultSet rs) throws SQLException {

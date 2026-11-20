@@ -131,6 +131,15 @@ public class Offer {
     @Column(name = "price_per", nullable = false, length = 32)
     private PriceBasis pricePer;
 
+    @Column(name = "sold_by_weight", nullable = false)
+    private boolean soldByWeight;
+
+    @Column(name = "weight_step", precision = 12, scale = 3)
+    private BigDecimal weightStep;
+
+    @Column(name = "weight_min", precision = 12, scale = 3)
+    private BigDecimal weightMin;
+
     @Column(name = "price_status", nullable = false, length = 32)
     private String priceStatus;
 
@@ -291,6 +300,31 @@ public class Offer {
 
     public boolean isDemo() {
         return demo;
+    }
+
+    public boolean isSoldByWeight() {
+        return soldByWeight;
+    }
+
+    public BigDecimal getWeightStep() {
+        return weightStep;
+    }
+
+    public BigDecimal getWeightMin() {
+        return weightMin;
+    }
+
+    /** D-33: sold by weight (the price is per KG or L; the caller has checked it) or by whole packs (step and minimum cleared). */
+    public void sellBy(boolean byWeight, BigDecimal step, BigDecimal min, Instant now) {
+        BigDecimal newStep = byWeight ? step : null;
+        BigDecimal newMin = byWeight ? min : null;
+        if (soldByWeight == byWeight && java.util.Objects.equals(weightStep, newStep) && java.util.Objects.equals(weightMin, newMin)) {
+            return;
+        }
+        soldByWeight = byWeight;
+        weightStep = newStep;
+        weightMin = newMin;
+        stampPrice(now);
     }
 
     public UUID getPriceImportId() {

@@ -108,6 +108,19 @@ const schema = z.object({
 
 /** D-34: `409 PRODUCT_ALREADY_EXISTS` — the same product (name + brand) is already in the catalog. */
 const existing = ref<SupplierProductPick | null>(null)
+const existingBox = useTemplateRef<HTMLElement>('existingBox')
+
+/** The notice sits below the form, often out of view in the sheet: bring it into view and focus its action. */
+const revealExisting = async () => {
+  await nextTick()
+  const box = existingBox.value
+  if (!box) {
+    return
+  }
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  box.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' })
+  box.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+}
 
 const pickOfDuplicate = async (productId: string, value: CreateValues): Promise<SupplierProductPick> => {
   try {
@@ -153,6 +166,7 @@ const form = useForm({
       const duplicateId = apiError.code === 'PRODUCT_ALREADY_EXISTS' ? apiError.problem?.productId : undefined
       if (duplicateId) {
         existing.value = await pickOfDuplicate(duplicateId, value)
+        await revealExisting()
         return
       }
       handle(apiError, { form, mapField: field => (field === 'imageFileId' ? 'image' : field === 'name.ru' ? 'name' : field) })
@@ -370,29 +384,34 @@ const backToSearch = () => {
           />
         </OFormField>
       </OForm>
-      <OAlert
+      <div
         v-if="existing"
-        tone="info"
-        :title="$t('supplierCabinet.productPicker.exists.title')"
-        data-testid="product-exists"
+        ref="existingBox"
       >
-        <div class="flex min-w-0 flex-col gap-3">
-          <p>{{ $t('supplierCabinet.productPicker.exists.body') }}</p>
-          <OProductPickRow
-            :product="existing"
-            :category-name="categoryName(existing.categoryId)"
-          />
-        </div>
-        <template #actions>
-          <OButton
-            size="sm"
-            icon-right="arrow"
-            @click="emit('select', existing)"
-          >
-            {{ $t('supplierCabinet.productPicker.exists.action') }}
-          </OButton>
-        </template>
-      </OAlert>
+        <OAlert
+          v-if="existing"
+          tone="info"
+          :title="$t('supplierCabinet.productPicker.exists.title')"
+          data-testid="product-exists"
+        >
+          <div class="flex min-w-0 flex-col gap-3">
+            <p>{{ $t('supplierCabinet.productPicker.exists.body') }}</p>
+            <OProductPickRow
+              :product="existing"
+              :category-name="categoryName(existing.categoryId)"
+            />
+          </div>
+          <template #actions>
+            <OButton
+              size="sm"
+              icon-right="arrow"
+              @click="emit('select', existing)"
+            >
+              {{ $t('supplierCabinet.productPicker.exists.action') }}
+            </OButton>
+          </template>
+        </OAlert>
+      </div>
       <div class="flex flex-wrap justify-end gap-2">
         <OButton
           variant="ghost"

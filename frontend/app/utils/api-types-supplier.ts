@@ -80,7 +80,8 @@ export type SupplierOffer = Omit<Offer, 'supplier' | 'zoneCoverage' | 'visibilit
 
 export type OfferInput = {
   title: string
-  brand: string | null
+  /** D-34: only for an offer without a catalog product (`productId` null); with `productId` the server answers 400. */
+  brand?: string | null
   categoryId: Uuid | null
   productId?: Uuid | null
   pack: OfferPackSpec
@@ -97,6 +98,8 @@ export type OfferInput = {
 export type SupplierProductPick = {
   id: Uuid
   name: string
+  /** D-34; the contract `ProductPick` carries name and brand, the name with the brand is built when it is absent. */
+  displayName?: string
   brand: string | null
   categoryId: Uuid
   baseUnit: MeasureUnit
@@ -108,7 +111,10 @@ export type SupplierProductPick = {
 export type SupplierProductInput = {
   name: LocalizedText
   categoryId: Uuid
+  /** D-34: required unless `unbranded`. */
   brand?: string | null
+  /** D-34: a product without a brand (fresh vegetables, fruit, greens, meat by weight); then `brand` is null. */
+  unbranded?: boolean
   baseUnit: MeasureUnit
   imageFileId: Uuid
 }

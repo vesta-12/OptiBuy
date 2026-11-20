@@ -56,7 +56,7 @@ class CartApiTests extends CartTestSupport {
                 .andExpect(jsonPath("$.lines[0].saleUnit.label").value("1 л"))
                 .andExpect(jsonPath("$.lines[0].unitPrice.amount").value("500.00"))
                 .andExpect(jsonPath("$.lines[0].lineTotal.amount").value("1000.00"))
-                .andExpect(jsonPath("$.lines[0].product.brand").value(nullValue()))
+                .andExpect(jsonPath("$.lines[0].product.brand").value("Простор"))
                 .andExpect(jsonPath("$.lines[0].problem").value(nullValue()))
                 .andExpect(jsonPath("$.lines[0].supplier.id").value(supplier.toString()));
 

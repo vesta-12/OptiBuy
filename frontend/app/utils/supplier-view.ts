@@ -143,7 +143,8 @@ export const blankOfferForm = (): OfferFormValues => ({
 
 export const offerToFormValues = (offer: SupplierOffer): OfferFormValues => ({
   title: offer.title,
-  brand: offer.brand ?? '',
+  // D-34: with a catalog product the brand is the product's and is not edited on the offer.
+  brand: offer.productId ? '' : offer.brand ?? '',
   categoryId: offer.categoryId ?? NONE,
   packKind: offer.pack.kind,
   innerCount: offer.pack.innerCount,
@@ -177,9 +178,10 @@ export const WEIGHT_BASES: PriceBasis[] = ['KG', 'L']
  * (the form refuses to submit without it). For an unknown price the basis carries no money, so the
  * contract's required `per` defaults to `PACK` — the amount stays `null`, never 0.
  */
-export const offerFormToInput = (values: OfferFormValues): OfferInput => ({
+export const offerFormToInput = (values: OfferFormValues, hasProduct = false): OfferInput => ({
   title: values.title.trim(),
-  brand: values.brand.trim() || null,
+  // D-34: `brand` goes only with an offer that has no catalog product; with `productId` the server answers 400.
+  ...(hasProduct ? {} : { brand: values.brand.trim() || null }),
   categoryId: values.categoryId === NONE ? null : values.categoryId,
   pack: {
     kind: values.packKind as PackKind,
@@ -204,7 +206,7 @@ export const isOfferOnModeration = (offer: Pick<SupplierOffer, 'productReviewSta
  * title, category and brand when the supplier did not change them (D-32). `sku` is never sent.
  */
 export const newOfferInput = (values: OfferFormValues, productId: string): OfferInput => ({
-  ...offerFormToInput(values),
+  ...offerFormToInput(values, true),
   productId,
 })
 

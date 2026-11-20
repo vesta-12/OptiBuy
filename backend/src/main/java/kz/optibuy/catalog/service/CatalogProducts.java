@@ -21,6 +21,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import kz.optibuy.catalog.ProductNames;
 import kz.optibuy.catalog.persistence.Offer;
 import kz.optibuy.catalog.persistence.OfferRepository;
 import kz.optibuy.catalog.persistence.Product;
@@ -70,13 +71,13 @@ public class CatalogProducts {
     private static final Map<String, String> SORTABLE = Map.of("relevance", "relevance", "name", "name");
 
     /** A product of the list, as in the contract ({@code ProductSummary}). Texts are in the language of the request. */
-    public record ProductSummary(UUID id, String name, UUID categoryId, String categoryName, String brand,
+    public record ProductSummary(UUID id, String name, String displayName, UUID categoryId, String categoryName, String brand,
             List<AttributeValue> attributes, MeasureUnit baseUnit, String imageUrl, ReviewStatus reviewStatus,
             boolean isDemo, Offers offers) {
     }
 
     /** The card of a product ({@code ProductDetail}): the summary and what the category says about its characteristics. */
-    public record ProductDetail(UUID id, String name, UUID categoryId, String categoryName, String brand,
+    public record ProductDetail(UUID id, String name, String displayName, UUID categoryId, String categoryName, String brand,
             List<AttributeValue> attributes, MeasureUnit baseUnit, String imageUrl, ReviewStatus reviewStatus,
             boolean isDemo, Offers offers, String description, List<AttributeDefinition> attributeDefs) {
     }
@@ -312,13 +313,13 @@ public class CatalogProducts {
         }
 
         ProductSummary summary() {
-            return new ProductSummary(product.getId(), name(), product.getCategoryId(), categoryName(), product.getBrand(),
+            return new ProductSummary(product.getId(), name(), displayName(), product.getCategoryId(), categoryName(), product.getBrand(),
                     attributes(), product.getBaseUnit(), product.getImageUrl(), product.getReviewStatus(),
                     product.isDemo(), offers);
         }
 
         ProductDetail detail() {
-            return new ProductDetail(product.getId(), name(), product.getCategoryId(), categoryName(), product.getBrand(),
+            return new ProductDetail(product.getId(), name(), displayName(), product.getCategoryId(), categoryName(), product.getBrand(),
                     attributes(), product.getBaseUnit(), product.getImageUrl(), product.getReviewStatus(),
                     product.isDemo(), offers, localized(product.getDescriptionRu(), product.getDescriptionKk()),
                     definitions());
@@ -326,6 +327,10 @@ public class CatalogProducts {
 
         private String name() {
             return localized(product.getNameRu(), product.getNameKk());
+        }
+
+        private String displayName() {
+            return ProductNames.display(name(), product.getBrand());
         }
 
         private String localized(String ru, String kk) {

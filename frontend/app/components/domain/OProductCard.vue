@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { formatPack, pluralForm, type OfferSummary, type ProductView } from '~/utils/catalog-view'
 import { isKnownAmount } from '~/utils/format'
+import { productDisplayName } from '~/utils/product-name'
 import { cn, tv } from '~/utils/variants'
 
 /**
@@ -57,6 +58,9 @@ const emit = defineEmits<{ add: [] }>()
 const slots = computed(() => card({ layout: props.layout }))
 const headingId = useId()
 
+// D-34: the brand is part of the product, so the title is the name with the brand; there is no separate brand line.
+const title = computed(() => productDisplayName(props.product.name, props.product.brand))
+
 const isCustom = computed(() => props.product.custom === true)
 const offersCount = computed(() => props.offer?.offersCount ?? 0)
 const hasOffers = computed(() => !isCustom.value && offersCount.value > 0)
@@ -101,19 +105,12 @@ const availability = computed(() => props.offer?.availability ?? 'unknown')
         >
           {{ props.product.category }}
         </p>
-        <p
-          v-if="props.product.brand"
-          data-testid="product-brand"
-          class="text-sm leading-tight font-semibold text-action"
-        >
-          {{ props.product.brand }}
-        </p>
         <component
           :is="props.headingTag"
           :id="headingId"
           class="text-base leading-snug font-semibold text-ink"
         >
-          {{ props.product.name }}
+          {{ title }}
         </component>
         <ul
           v-if="props.product.characteristics?.length"
@@ -229,7 +226,7 @@ const availability = computed(() => props.offer?.availability ?? 'unknown')
         <OButton
           size="sm"
           icon-left="plus"
-          :aria-label="$t('catalog.product.addFor', { name: props.product.name })"
+          :aria-label="$t('catalog.product.addFor', { name: title })"
           @click="emit('add')"
         >
           {{ $t('catalog.product.add') }}

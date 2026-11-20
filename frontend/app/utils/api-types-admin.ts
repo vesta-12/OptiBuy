@@ -14,6 +14,8 @@ export type AdminProduct = {
   name: LocalizedText
   categoryId: Uuid
   brand: string | null
+  /** D-34: the name of the product with the brand, when the server sends it. */
+  displayName?: string
   baseUnit: MeasureUnit
   imageUrl: string | null
   isDemo: boolean

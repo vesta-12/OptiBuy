@@ -36,8 +36,10 @@ import kz.optibuy.catalog.imports.RowEvaluator;
 import kz.optibuy.catalog.imports.RowEvaluator.Verdict;
 import kz.optibuy.catalog.imports.RowIssue;
 import kz.optibuy.catalog.imports.TableReader;
+import kz.optibuy.catalog.ProductNames;
 import kz.optibuy.catalog.persistence.Offer;
 import kz.optibuy.catalog.persistence.Offer.Availability;
+import kz.optibuy.catalog.persistence.OfferProducts;
 import kz.optibuy.catalog.persistence.OfferRepository;
 import kz.optibuy.catalog.persistence.PriceImport;
 import kz.optibuy.catalog.persistence.PriceImportFiles;
@@ -442,13 +444,21 @@ public class PriceImports {
         PackSpec pack = SupplierOffers.checkedPack(parsed.pack());
         Price price = SupplierOffers.checkedPrice(parsed.price(), pack);
         String sku = SupplierOffers.blankToNull(parsed.sku(), "sku", SupplierOffers.MAX_SKU);
-        String brand = SupplierOffers.blankToNull(parsed.brand(), "brand", SupplierOffers.MAX_BRAND);
+        String brand = SupplierOffers.cleanBrand(parsed.brand());
         offerRules.requireSelectable(parsed.categoryId());
         UUID productId = row.getMatch().productId();
         if (productId != null) {
             offerRules.requireBindable(productId, supplier.id());
         }
         Offer offer = row.getExistingOfferId() == null ? null : live.get(row.getExistingOfferId());
+        // D-34: an offer on a product has the brand of the product, whatever the price list says
+        UUID boundProduct = productId != null ? productId : offer == null ? null : offer.getProductId();
+        if (boundProduct != null) {
+            Optional<OfferProducts.Bound> bound = offerRules.boundProduct(boundProduct);
+            if (bound.isPresent()) {
+                brand = bound.get().brand();
+            }
+        }
         if (offer == null) {
             offer = Offer.draft(supplier.id(), title, pack, price, parsed.availability(), now);
             offer.describe(title, sku, brand, parsed.categoryId(), parsed.attributes(), now);
@@ -551,6 +561,12 @@ public class PriceImports {
         String name = CellParsers.normalizeName(parsed.title());
         List<Hit> same = matches.sameName(name, supplierId, demo).stream()
                 .filter(hit -> parsed.categoryId() == null || parsed.categoryId().equals(hit.categoryId())).toList();
+        if (same.size() > 1 && parsed.brand() != null && !parsed.brand().isBlank()) {
+            // D-34: the same name of several brands is several products; the brand of the row picks one
+            String brandKey = ProductNames.key(parsed.brand());
+            List<Hit> ofBrand = same.stream().filter(hit -> ProductNames.key(hit.brand()).equals(brandKey)).toList();
+            same = ofBrand.isEmpty() ? same : ofBrand;
+        }
         if (same.size() == 1) {
             Hit hit = same.getFirst();
             return new Matched(withCategoryOf(parsed, hit), MatchInfo.exact(hit.id(), hit.name()));

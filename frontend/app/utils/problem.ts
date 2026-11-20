@@ -17,6 +17,8 @@ export type Problem = {
   /** Equals the `X-Request-Id` header; quote it to support (D-24). */
   requestId?: string
   errors?: ProblemFieldError[]
+  /** D-34, `409 PRODUCT_ALREADY_EXISTS`: the product that already has this name and brand. */
+  productId?: string
 }
 
 export const isProblem = (value: unknown): value is Problem =>

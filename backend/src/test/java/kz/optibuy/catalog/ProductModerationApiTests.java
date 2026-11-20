@@ -203,6 +203,28 @@ class ProductModerationApiTests extends CatalogApiTestSupport {
         assertThat(jdbc.queryForObject("select product_id from offer where id = ?", UUID.class, bystanderOffer)).isEqualTo(bystander);
     }
 
+    @Test
+    void productsOfDifferentBrandsAreNotMerged() throws Exception {
+        UUID source = unreviewed("Сметана " + token);
+        UUID target = insertProduct(category, "Сметана " + token + " проверенная", "L");
+        jdbc.update("update product set brand = 'Ферма Алатау' where id = ?", target);
+        UUID offer = insertLitre(supplier, source, "800.00");
+
+        // none against some, and some against others
+        merge(source, target, 0).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("BRAND_MISMATCH"));
+        jdbc.update("update product set brand = 'Простоквашино' where id = ?", source);
+        merge(source, target, 0).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("BRAND_MISMATCH"));
+        // the order of the checks: a stale version comes first, and nothing is written when the merge is refused
+        merge(source, target, 7).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONCURRENT_MODIFICATION"));
+        assertThat(jdbc.queryForObject("select archived from product where id = ?", Boolean.class, source)).isFalse();
+        assertThat(jdbc.queryForObject("select product_id from offer where id = ?", UUID.class, offer)).isEqualTo(source);
+
+        // the same brand, spelled another way, is the same brand; the offers take the brand of the target
+        jdbc.update("update product set brand = '«ФЕРМА алатау»' where id = ?", source);
+        merge(source, target, 0).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select brand from offer where id = ?", String.class, offer)).isEqualTo("Ферма Алатау");
+    }
+
     // ------------------------------------------------------------------------------------------------ the queue
 
     @Test
@@ -245,7 +267,7 @@ class ProductModerationApiTests extends CatalogApiTestSupport {
         String image = JsonPath.read(body(supplierOwner.client().send(HttpMethod.POST, "/api/organizations/" + org + "/files",
                 new FilePart("file", "p.png", "image/png", RouteWorld.PNG, Map.of("purpose", "PRODUCT_IMAGE")))), "$.id");
         supplierOwner.client().post("/api/organizations/" + org + "/supplier/products",
-                Map.of("categoryId", category, "name", Map.of("ru", "Свой товар " + token), "baseUnit", "KG", "imageFileId", image))
+                Map.of("categoryId", category, "name", Map.of("ru", "Свой товар " + token), "unbranded", true, "baseUnit", "KG", "imageFileId", image))
                 .andExpect(status().isCreated());
 
         list("q=" + token + "&reviewStatus=UNREVIEWED").andExpect(jsonPath("$.items", hasSize(1)))

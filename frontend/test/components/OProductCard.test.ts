@@ -6,7 +6,7 @@ import type { OfferSummary, ProductView } from '~/utils/catalog-view'
 const product: ProductView = {
   id: 'milk',
   name: 'Молоко 3,2% (демо)',
-  brand: 'Бренд «Пример»',
+  brand: 'Пример',
   category: 'Молочные',
   characteristics: ['3,2%', 'Пастеризованное'],
 }
@@ -37,11 +37,15 @@ describe('OProductCard', () => {
     expect(content).not.toContain('Наличие')
   })
 
-  it('shows the brand as its own line above the name on the catalog card (D-33)', async () => {
+  it('shows the brand in the title as «Название «Бренд»» and not as a second line (D-34)', async () => {
     const wrapper = await mountSuspended(OProductCard, { props: { product, offer, summary: true } })
-    const brand = wrapper.get('[data-testid="product-brand"]')
-    expect(brand.text()).toBe('Бренд «Пример»')
-    expect(wrapper.text().indexOf('Бренд «Пример»')).toBeLessThan(wrapper.text().indexOf('Молоко 3,2% (демо)'))
+    expect(wrapper.get('h3').text()).toBe('Молоко 3,2% (демо) «Пример»')
+    expect(wrapper.find('[data-testid="product-brand"]').exists()).toBe(false)
+  })
+
+  it('does not repeat a brand the name already has', async () => {
+    const wrapper = await mountSuspended(OProductCard, { props: { product: { ...product, name: 'Молоко «Пример» 1 л' }, offer, summary: true } })
+    expect(wrapper.get('h3').text()).toBe('Молоко «Пример» 1 л')
   })
 
   it('labels price per unit and price per pack separately', async () => {
@@ -83,7 +87,7 @@ describe('OProductCard', () => {
     const content = text(await mountCard())
     expect(content).toContain('3,2%')
     expect(content).toContain('Пастеризованное')
-    expect(content).toContain('Бренд «Пример»')
+    expect(content).toContain('«Пример»')
     expect(content).toContain('Молочные')
   })
 
@@ -99,7 +103,7 @@ describe('OProductCard', () => {
     const wrapper = await mountCard()
     const add = wrapper.get('button')
     expect(add.text()).toBe('Добавить в закупку')
-    expect(add.attributes('aria-label')).toBe('Добавить в закупку: Молоко 3,2% (демо)')
+    expect(add.attributes('aria-label')).toBe('Добавить в закупку: Молоко 3,2% (демо) «Пример»')
     await add.trigger('click')
     expect(wrapper.emitted('add')).toHaveLength(1)
   })

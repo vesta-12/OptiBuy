@@ -55,11 +55,11 @@ class SupplierProductController {
     }
 
     /** {@code SupplierProductInput}. A missing field is answered by the service, after the access of the user is checked. */
-    record CreateProductRequest(UUID categoryId, @NotNull LocalizedText name, String brand,
+    record CreateProductRequest(UUID categoryId, @NotNull LocalizedText name, String brand, Boolean unbranded,
             @Valid List<AttributeRequest> attributes, MeasureUnit baseUnit, LocalizedText description, UUID imageFileId) {
 
         ProductInput toService() {
-            return new ProductInput(categoryId, name, brand, CreateOfferRequest.attributes(attributes), baseUnit, description,
+            return new ProductInput(categoryId, name, brand, unbranded, CreateOfferRequest.attributes(attributes), baseUnit, description,
                     imageFileId);
         }
     }

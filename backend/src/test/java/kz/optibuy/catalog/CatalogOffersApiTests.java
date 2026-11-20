@@ -114,8 +114,9 @@ class CatalogOffersApiTests extends CatalogApiTestSupport {
                   "filterable":true,"matchRelevant":true}]""");
         UUID product = insertProduct(withDefs, "Молоко " + token(), "L");
         UUID offer = insertLitre(supplier, product, "1000.00");
+        jdbc.update("update product set brand = 'Алатау' where id = ?", product);   // D-34: the offer shows the brand of its product
         jdbc.update("""
-                update offer set brand = 'Алатау', attributes = '[{"key":"fat_percent","value":"3.20"}]',
+                update offer set attributes = '[{"key":"fat_percent","value":"3.20"}]',
                   match_status = 'NEEDS_CONFIRMATION',
                   match_differences = '[{"key":"fat_percent","name":"Жирность","expected":"3.2","actual":"2.5"}]',
                   availability = 'CONFIRMED', availability_updated_at = now(), price_updated_at = now(), source_label = 'Прайс',

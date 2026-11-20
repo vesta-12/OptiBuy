@@ -273,7 +273,8 @@ class IdempotencyHttpTests extends IdempotencyTestSupport {
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST")));
 
         if (!key.isBlank()) {
-            assertThat(response).doesNotContain(key.strip());
+            // the generated requestId is random hex and may contain a short key such as "abc" by chance
+            assertThat(response.replaceAll("\"requestId\":\"[^\"]*\"", "")).doesNotContain(key.strip());
         }
         assertThat(noteCount()).isZero();
         assertThat(keyRows(owner.id())).isZero();

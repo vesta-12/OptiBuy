@@ -20,8 +20,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class OfferProducts {
 
-    /** {@code createdBySupplierId} is {@code null} for a product of the common catalog. */
-    public record Bound(UUID id, boolean reviewed, UUID createdBySupplierId) {
+    /** {@code createdBySupplierId} is {@code null} for a product of the common catalog; {@code brand} is the brand of the product (D-34). */
+    public record Bound(UUID id, boolean reviewed, UUID createdBySupplierId, String brand) {
     }
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -32,10 +32,10 @@ public class OfferProducts {
 
     /** Empty for a product that does not exist or is archived. */
     public Optional<Bound> find(UUID productId) {
-        List<Bound> found = jdbc.query("select id, review_status, created_by_supplier_id from product "
+        List<Bound> found = jdbc.query("select id, review_status, created_by_supplier_id, brand from product "
                 + "where id = :id and not archived", new MapSqlParameterSource("id", productId),
                 (row, number) -> new Bound(row.getObject("id", UUID.class), "VERIFIED".equals(row.getString("review_status")),
-                        row.getObject("created_by_supplier_id", UUID.class)));
+                        row.getObject("created_by_supplier_id", UUID.class), row.getString("brand")));
         return found.stream().findFirst();
     }
 

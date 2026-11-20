@@ -27,6 +27,10 @@ type Mounted = Awaited<ReturnType<typeof mountPicker>>
 const typeQuery = async (wrapper: Mounted, text: string) => {
   await wrapper.get('input[type="search"]').setValue(text)
 }
+const brandInput = (wrapper: Mounted) => {
+  const label = wrapper.findAll('#product-create-form label').find(item => item.text().startsWith('Бренд'))
+  return wrapper.get(`#${label!.attributes('for')}`)
+}
 const settle = async (ms = 80) => {
   await new Promise(resolve => setTimeout(resolve, ms))
   await flushPromises()
@@ -69,14 +73,15 @@ describe('OProductPicker: search', () => {
     expect(api.search).toHaveBeenCalledWith({ q: 'смет' })
   })
 
-  it('shows photo rows with name, brand, category and a moderation badge for an unreviewed product', async () => {
+  it('shows photo rows with display name, category and a moderation badge for an unreviewed product', async () => {
     const wrapper = await mountPicker()
     await typeQuery(wrapper, 'смет')
     await settle()
     const rows = wrapper.findAll('ul[aria-label="Найденные товары"] > li')
     expect(rows).toHaveLength(2)
-    expect(rows[0]!.text()).toContain('Сметана 20 %')
-    expect(rows[0]!.text()).toContain('Простоквашино · Молочные продукты')
+    // D-34: the brand is part of the shown name
+    expect(rows[0]!.text()).toContain('Сметана 20 % «Простоквашино»')
+    expect(rows[0]!.text()).toContain('Молочные продукты')
     expect(rows[0]!.find('img').attributes('src')).toBe('/api/files/f1/content')
     expect(rows[0]!.text()).not.toContain('На модерации')
     expect(rows[1]!.text()).toContain('На модерации')
@@ -143,6 +148,22 @@ describe('OProductPicker: new product', () => {
     expect(text).toContain('Введите название товара')
     expect(text).toContain('Выберите категорию')
     expect(text).toContain('Загрузите фото товара')
+    // D-34: the brand is required unless «Без бренда» is ticked
+    expect(text).toContain('Укажите бренд или отметьте «Без бренда»')
+  })
+
+  it('marks the brand as required and «Без бренда» disables and clears it', async () => {
+    const wrapper = await mountPicker()
+    await openCreate(wrapper)
+    const brand = brandInput(wrapper)
+    expect((brand.element as HTMLInputElement).disabled).toBe(false)
+    expect(wrapper.findAll('form label').some(label => label.text().includes('Бренд') && label.text().includes('*'))).toBe(true)
+    await brand.setValue('Ферма')
+    await wrapper.get('[role="checkbox"]').trigger('click')
+    await settle(10)
+    expect((brand.element as HTMLInputElement).disabled).toBe(true)
+    expect((brand.element as HTMLInputElement).value).toBe('')
+    expect(wrapper.text()).toContain('мяса на развес')
   })
 
   it('uploads the photo, creates the product with its file id and moves on with the new product', async () => {
@@ -163,6 +184,7 @@ describe('OProductPicker: new product', () => {
     const trigger = wrapper.get('form [role="combobox"]')
     await trigger.trigger('keydown', { key: 'Enter' })
     await flushPromises()
+    await wrapper.get('[role="checkbox"]').trigger('click')
     const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(item => item.textContent?.includes('Овощи'))
     expect(option).toBeTruthy()
     option!.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse' }))
@@ -176,11 +198,48 @@ describe('OProductPicker: new product', () => {
     expect(api.create.mock.calls[0]![0]).toEqual({
       name: { ru: 'Микрозелень, смесь', kk: null },
       categoryId: CATEGORY,
-      brand: null,
+      unbranded: true,
       baseUnit: 'KG',
       imageFileId: 'file-1',
     })
     const picked = wrapper.emitted('select')![0]![0] as SupplierProductPick
     expect(picked).toMatchObject({ id: '0192f0a0-7c3e-7a10-8b11-0000000003a1', reviewStatus: 'UNREVIEWED' })
+  })
+  it('on 409 PRODUCT_ALREADY_EXISTS shows the existing product and moves on with it (D-34)', async () => {
+    const api = makeApi()
+    api.create.mockRejectedValueOnce(Object.assign(new Error('conflict'), {
+      status: 409,
+      data: { status: 409, code: 'PRODUCT_ALREADY_EXISTS', title: 'Conflict', productId: 'p1' },
+    }))
+    const wrapper = await mountPicker(api)
+    await typeQuery(wrapper, 'Сметана 20 %')
+    await settle()
+    await openCreate(wrapper)
+
+    const file = new File(['x'], 'photo.png', { type: 'image/png' })
+    const input = wrapper.get('input[type="file"]')
+    Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+    await input.trigger('change')
+    await settle(10)
+    await wrapper.get('form [role="combobox"]').trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(item => item.textContent?.includes('Молочные'))
+    option!.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse' }))
+    option!.click()
+    await settle(10)
+    await brandInput(wrapper).setValue('Простоквашино')
+    await wrapper.get('form').trigger('submit')
+    await settle(20)
+
+    expect(api.create.mock.calls[0]![0]).toMatchObject({ brand: 'Простоквашино' })
+    expect(api.create.mock.calls[0]![0]).not.toHaveProperty('unbranded')
+    const notice = wrapper.get('[data-testid="product-exists"]')
+    expect(notice.text()).toContain('Такой товар уже есть в каталоге')
+    expect(notice.text()).toContain('Сметана 20 % «Простоквашино»')
+    // not a generic error toast
+    expect(wrapper.emitted('select')).toBeUndefined()
+
+    await button(wrapper, 'Добавить предложение к нему').trigger('click')
+    expect(wrapper.emitted('select')![0]).toEqual([verified])
   })
 })

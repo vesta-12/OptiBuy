@@ -66,6 +66,7 @@ export type Offer = {
   supplier: SupplierRef
   productId: Uuid | null
   title: string
+  /** D-34: with a matched product — the brand of the product (the supplier does not set it). */
   brand: string | null
   /** Image of the catalog product; null without a product or a picture. */
   imageUrl: string | null
@@ -93,6 +94,8 @@ export type ProductReviewStatus = 'VERIFIED' | 'UNREVIEWED'
 export type ProductSummary = {
   id: Uuid
   name: string
+  /** D-34: name + « «Brand»» (the name alone without a brand or when it already has it); shown wherever the product is. */
+  displayName: string
   categoryId: Uuid
   categoryName: string
   brand: string | null

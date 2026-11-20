@@ -30,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import kz.optibuy.catalog.persistence.Offer;
 import kz.optibuy.catalog.persistence.Offer.Availability;
+import kz.optibuy.catalog.ProductNames;
 import kz.optibuy.catalog.persistence.OfferProducts;
 import kz.optibuy.catalog.persistence.OfferRepository;
 import kz.optibuy.catalog.persistence.OfferSpecifications;
@@ -202,13 +203,12 @@ public class SupplierOffers {
         if (input.categoryId() != null) {
             requireSelectable(input.categoryId());
         }
-        if (input.productId() != null) {
-            requireBindable(input.productId(), own.id());
-        }
+        OfferProducts.Bound product = input.productId() == null ? null : requireBindable(input.productId(), own.id());
 
         Offer offer = Offer.draft(own.id(), title, pack, price, input.availability(), now);
         // D-32: the article is made here from the title, the brand and the pack; what the client sent as "sku" is ignored
-        String brand = blankToNull(input.brand(), "brand", MAX_BRAND);
+        // D-34: an offer on a product has the brand of the product; its supplier does not name one
+        String brand = product != null ? offerBrandOfProduct(product, input.brand()) : cleanBrand(input.brand());
         String sku = SkuGenerator.generate(title, brand, pack, candidate -> offers.existsBySupplierIdAndSku(own.id(), candidate));
         offer.describe(title, sku, brand, input.categoryId(), attributes, now);
         if (input.productId() != null) {
@@ -243,8 +243,7 @@ public class SupplierOffers {
         String title = changes.title() == null ? offer.getTitle() : checkedTitle(changes.title());
         // D-32: the article is made once, at creation; a "sku" in the request is ignored
         String sku = offer.getSku();
-        String brand = changes.brand() == null ? offer.getBrand()
-                : changes.brand().map(v -> blankToNull(v, "brand", MAX_BRAND)).orElse(null);
+        String brand = offer.getBrand();
         UUID categoryId = offer.getCategoryId();
         if (changes.categoryId() != null) {
             categoryId = changes.categoryId().orElse(null);
@@ -261,14 +260,29 @@ public class SupplierOffers {
             // a new pack must still fit the basis of the price that stays
             checkedPrice(offer.price() != null ? offer.price() : Price.unknown(offer.getPricePer()), pack);
         }
+        OfferProducts.Bound product = null;
+        UUID productId = offer.getProductId();
         if (changes.productId() != null) {
-            UUID productId = changes.productId().orElse(null);
+            productId = changes.productId().orElse(null);
             if (productId != null && !productId.equals(offer.getProductId())) {
-                requireBindable(productId, own.id());
+                product = requireBindable(productId, own.id());
             }
             if (!java.util.Objects.equals(productId, offer.getProductId())) {
                 offer.matchTo(productId, now);
             }
+        }
+        if (productId != null) {
+            // D-34: the brand is the product's; a product that cannot be read any more (archived) leaves the stored one
+            if (product == null) {
+                product = products.find(productId).orElse(null);
+            }
+            if (product != null) {
+                brand = offerBrandOfProduct(product, changes.brand() == null ? null : changes.brand().orElse(null));
+            } else {
+                brand = offer.getBrand();
+            }
+        } else if (changes.brand() != null) {
+            brand = cleanBrand(changes.brand().orElse(null));
         }
 
         offer.describe(title, sku, brand, categoryId, attributes, now);
@@ -526,12 +540,38 @@ public class SupplierOffers {
      * A product that is not archived. One that no operator has checked can be bound only by the supplier that
      * created it (U-05): for another supplier it is {@code 409 PRODUCT_NOT_REVIEWED}.
      */
-    void requireBindable(UUID productId, UUID supplierId) {
+    OfferProducts.Bound requireBindable(UUID productId, UUID supplierId) {
         OfferProducts.Bound product = products.find(productId)
                 .orElseThrow(() -> new FieldValidationException("productId", "VALIDATION.productNotAvailable"));
         if (!product.reviewed() && !supplierId.equals(product.createdBySupplierId())) {
             throw ApiException.conflict(PRODUCT_NOT_REVIEWED, "The product is not reviewed and belongs to another supplier");
         }
+        return product;
+    }
+
+    /**
+     * D-34: the brand of an offer bound to a product is the brand of the product. A brand in the request is a mistake of the
+     * client ({@code 400} on {@code brand}), not something to correct silently.
+     */
+    static String offerBrandOfProduct(OfferProducts.Bound product, String requested) {
+        if (requested != null && !requested.isBlank()) {
+            throw new FieldValidationException("brand", "VALIDATION.brandOfProduct");
+        }
+        return product.brand();
+    }
+
+    /** The brand of an offer without a product: cleaned like the brand of a product, at most {@value #MAX_BRAND} long. */
+    static String cleanBrand(String value) {
+        String brand = ProductNames.cleanBrand(value);
+        if (brand != null && brand.length() > MAX_BRAND) {
+            throw new FieldValidationException("brand", "VALIDATION.tooLong");
+        }
+        return brand;
+    }
+
+    /** The product an offer is bound to, empty when it does not exist or is archived; for the price list import. */
+    Optional<OfferProducts.Bound> boundProduct(UUID productId) {
+        return products.find(productId);
     }
 
     private Offer requireOwn(UUID offerId, OwnSupplier own) {

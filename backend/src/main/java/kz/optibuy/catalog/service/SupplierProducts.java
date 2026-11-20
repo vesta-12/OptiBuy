@@ -15,6 +15,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import kz.optibuy.catalog.ProductNames;
 import kz.optibuy.catalog.persistence.Product.ReviewStatus;
 import kz.optibuy.catalog.persistence.Product.StoredAttribute;
 import kz.optibuy.catalog.persistence.SupplierProductStore;
@@ -49,14 +50,18 @@ public class SupplierProducts {
     static final int MAX_NAME = 300;
     static final int MAX_BRAND = 200;
     static final int MAX_DESCRIPTION = 4000;
+    static final String PRODUCT_ALREADY_EXISTS = "PRODUCT_ALREADY_EXISTS";
 
     /** The product of the search: the name is in the language of the request. */
-    public record ProductPick(UUID id, String name, String brand, UUID categoryId, MeasureUnit baseUnit, String imageUrl,
+    public record ProductPick(UUID id, String name, String displayName, String brand, UUID categoryId, MeasureUnit baseUnit, String imageUrl,
             ReviewStatus reviewStatus) {
     }
 
-    /** {@code SupplierProductInput}; {@code attributes} and the descriptions may be {@code null}. */
-    public record ProductInput(UUID categoryId, LocalizedText name, String brand, List<AttributeInput> attributes,
+    /**
+     * {@code SupplierProductInput}; {@code attributes} and the descriptions may be {@code null}. D-34: {@code brand} is
+     * required unless {@code unbranded} is {@code true}, and the two are never sent together.
+     */
+    public record ProductInput(UUID categoryId, LocalizedText name, String brand, Boolean unbranded, List<AttributeInput> attributes,
             MeasureUnit baseUnit, LocalizedText description, UUID imageFileId) {
     }
 
@@ -119,7 +124,7 @@ public class SupplierProducts {
         }
         String nameRu = checkedText("name.ru", input.name().ru(), MAX_NAME, true);
         String nameKk = checkedText("name.kk", input.name().kk(), MAX_NAME, false);
-        String brand = checkedText("brand", input.brand(), MAX_BRAND, false);
+        String brand = checkedBrand(input.brand(), Boolean.TRUE.equals(input.unbranded()));
         if (input.baseUnit() == null) {
             throw new FieldValidationException("baseUnit", "VALIDATION.required");
         }
@@ -131,6 +136,11 @@ public class SupplierProducts {
         }
         String imageUrl = images.requireOwnReadyImage(organizationId, input.imageFileId(), "imageFileId");
 
+        // D-34: the same name and the same brand in the category is the same product; the supplier adds an offer to it
+        store.findDuplicate(own.id(), category.id(), ProductNames.key(nameRu), ProductNames.key(brand)).ifPresent(existing -> {
+            throw ApiException.conflict(PRODUCT_ALREADY_EXISTS, "The product already exists").withProperty("productId", existing);
+        });
+
         Instant now = clock.instant();
         UUID id = UUID.randomUUID();
         store.insert(new NewProduct(id, category.id(), nameRu, nameKk, brand, input.baseUnit(), descriptionRu, descriptionKk,
@@ -138,7 +148,7 @@ public class SupplierProducts {
 
         LocalizedText name = new LocalizedText(nameRu, nameKk);
         LocalizedText description = descriptionRu == null ? null : new LocalizedText(descriptionRu, descriptionKk);
-        return new ProductDetail(id, name.in(language), category.id(), category.name(language), brand,
+        return new ProductDetail(id, name.in(language), ProductNames.display(name.in(language), brand), category.id(), category.name(language), brand,
                 attributeLabels.of(attributes, category, language), input.baseUnit(), imageUrl, ReviewStatus.UNREVIEWED, false,
                 new Offers(0, null, null, false), description == null ? null : description.in(language),
                 CatalogProducts.definitions(category, language));
@@ -147,8 +157,29 @@ public class SupplierProducts {
     private static ProductPick toPick(Pick pick, Locale language) {
         String name = pick.nameKk() != null && !pick.nameKk().isBlank() ? new LocalizedText(pick.nameRu(), pick.nameKk()).in(language)
                 : pick.nameRu();
-        return new ProductPick(pick.id(), name, pick.brand(), pick.categoryId(), pick.baseUnit(), pick.imageUrl(),
+        return new ProductPick(pick.id(), name, ProductNames.display(name, pick.brand()), pick.brand(), pick.categoryId(), pick.baseUnit(), pick.imageUrl(),
                 ReviewStatus.valueOf(pick.reviewStatus()));
+    }
+
+    /**
+     * D-34: the brand is part of the product. It is cleaned (spaces collapsed, quotes around it removed); it is required unless
+     * the product is marked unbranded, and "unbranded" with a brand is a contradiction.
+     */
+    private static String checkedBrand(String value, boolean unbranded) {
+        String brand = ProductNames.cleanBrand(value);
+        if (unbranded) {
+            if (brand != null) {
+                throw new FieldValidationException("brand", "VALIDATION.brandWithUnbranded");
+            }
+            return null;
+        }
+        if (brand == null) {
+            throw new FieldValidationException("brand", "VALIDATION.required");
+        }
+        if (brand.length() > MAX_BRAND) {
+            throw new FieldValidationException("brand", "VALIDATION.tooLong");
+        }
+        return brand;
     }
 
     /** A text that is stripped, not blank when required, and at most {@code max} long; a blank optional text is nothing. */

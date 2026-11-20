@@ -2,6 +2,7 @@
 import { priceBasis, unitText, type OfferSort } from '~/utils/catalog-api'
 import type { Offer } from '~/utils/api-types-catalog'
 import type { SelectOption } from '~/utils/forms'
+import { displayNameOf } from '~/utils/product-name'
 
 /**
  * Product page (F-CAT-02, F-CAT-03, F-CRT-02; C-02, C-03, C-08) on the real API: product detail,
@@ -36,7 +37,7 @@ const notFound = computed(() => product.error.value?.status === 404)
 
 useTour('product', { ready: () => Boolean(detail.value) && !offers.pending.value && offerItems.value.length > 0 })
 
-useHead({ title: () => detail.value?.name ?? t('catalogPages.product.meta.title') })
+useHead({ title: () => (detail.value ? displayNameOf(detail.value) : t('catalogPages.product.meta.title')) })
 
 const sortOptions = computed<SelectOption[]>(() => [
   { value: 'unitPrice', label: t('catalogPages.product.sort.unitPrice') },
@@ -81,8 +82,8 @@ const offersError = computed(() => offers.error.value)
 
     <template v-else>
       <OPageHeader
-        :title="detail?.name ?? $t('common.loading')"
-        :eyebrow="detail ? [detail.brand, detail.categoryName].filter(Boolean).join(' · ') : undefined"
+        :title="detail ? displayNameOf(detail) : $t('common.loading')"
+        :eyebrow="detail?.categoryName"
         :back="{ to: '/catalog', label: $t('catalogPages.product.back') }"
       />
 

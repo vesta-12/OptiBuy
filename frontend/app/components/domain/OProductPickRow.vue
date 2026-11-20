@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { SupplierProductPick } from '~/utils/api-types-supplier'
+import { brandIsInName, displayNameOf } from '~/utils/product-name'
 
 /**
- * Compact row of a catalog product (D-32): photo, name, brand · category and the «На модерации» badge for a product
+ * Compact row of a catalog product (D-32): photo, display name (name + «brand», D-34), category and the «На модерации» badge for a product
  * the operator has not reviewed yet. Display only: the parent wraps it in a button when it is a choice.
  */
 const props = defineProps<{
@@ -14,7 +15,9 @@ const failed = ref(false)
 watch(() => props.product.imageUrl, () => {
   failed.value = false
 })
-const details = computed(() => [props.product.brand, props.categoryName].filter(Boolean).join(' · '))
+// D-34: the brand is part of the displayed name, so it is not repeated in the details line.
+const title = computed(() => displayNameOf(props.product))
+const details = computed(() => [brandIsInName(title.value, props.product.brand) ? null : props.product.brand, props.categoryName].filter(Boolean).join(' · '))
 </script>
 
 <template>
@@ -35,7 +38,7 @@ const details = computed(() => [props.product.brand, props.categoryName].filter(
       />
     </span>
     <span class="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
-      <span class="text-sm font-semibold wrap-break-word text-ink">{{ props.product.name }}</span>
+      <span class="text-sm font-semibold wrap-break-word text-ink">{{ title }}</span>
       <span
         v-if="details"
         class="text-xs wrap-break-word text-muted"

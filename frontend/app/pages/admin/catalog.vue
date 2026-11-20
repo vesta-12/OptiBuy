@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm, useSelector } from '@tanstack/vue-form'
 import { z } from 'zod'
+import { adminProductName } from '~/utils/product-name'
 import {
   adminPackKinds,
   adminUnits,
@@ -280,7 +281,7 @@ const mergeTargetOptions = computed<SelectOption[]>(() => {
   return activeProducts.value
     .filter(item => item.id !== source?.id)
     .sort((a, b) => Number(b.categoryId === source?.categoryId) - Number(a.categoryId === source?.categoryId))
-    .map(item => ({ value: item.id, label: `${item.name.ru}${item.brand ? ` · ${item.brand}` : ''}` }))
+    .map(item => ({ value: item.id, label: adminProductName(item) }))
 })
 
 const mergeDifferences = computed(() => {
@@ -1503,7 +1504,7 @@ const dimensionLabel = (dimension: string) => t(`admin.catalog.dimensions.${dime
       v-model:open="mergeOpen"
       size="lg"
       :title="t('admin.catalog.merge.title')"
-      :description="mergeSource ? t('admin.catalog.merge.description', { name: mergeSource.name.ru }) : undefined"
+      :description="mergeSource ? t('admin.catalog.merge.description', { name: adminProductName(mergeSource) }) : undefined"
     >
       <div
         v-if="mergeSource"
@@ -1535,7 +1536,7 @@ const dimensionLabel = (dimension: string) => t(`admin.catalog.dimensions.${dime
                   :size="16"
                   class="mt-0.5 text-action"
                 />
-                <span>{{ t('admin.catalog.merge.moves', { count: mergeSource.offersCount, source: mergeSource.name.ru, target: mergeTarget.name.ru }) }}</span>
+                <span>{{ t('admin.catalog.merge.moves', { count: mergeSource.offersCount, source: adminProductName(mergeSource), target: adminProductName(mergeTarget) }) }}</span>
               </li>
               <li class="flex items-start gap-2">
                 <OIcon
@@ -1543,7 +1544,7 @@ const dimensionLabel = (dimension: string) => t(`admin.catalog.dimensions.${dime
                   :size="16"
                   class="mt-0.5 text-action"
                 />
-                <span>{{ t('admin.catalog.merge.hides', { source: mergeSource.name.ru }) }}</span>
+                <span>{{ t('admin.catalog.merge.hides', { source: adminProductName(mergeSource) }) }}</span>
               </li>
             </ul>
           </section>

@@ -1,0 +1,15 @@
+{
+  "endpoint": "POST …/supplier/products",
+  "status": 409,
+  "type": "Problem",
+  "description": "D-34: товар с тем же названием и брендом в этой категории уже есть; productId — существующий товар, к нему поставщик добавляет предложение.",
+  "body": {
+    "title": "Conflict",
+    "status": 409,
+    "detail": "Такой товар этого бренда уже есть в каталоге. Добавьте предложение к нему.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000002/supplier/products",
+    "code": "PRODUCT_ALREADY_EXISTS",
+    "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000056"
+  }
+}

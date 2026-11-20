@@ -51,7 +51,7 @@ public class OfferQueries {
 
     private static final String SELECT = """
             select o.*, p.base_unit as product_base_unit, p.category_id as product_category_id,
-                   p.image_url as product_image_url
+                   p.image_url as product_image_url, p.brand as product_brand
             from offer o left join product p on p.id = o.product_id""";
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -137,7 +137,8 @@ public class OfferQueries {
         if (offerIds.isEmpty()) {
             return List.of();
         }
-        return jdbc.query("select id, supplier_id, product_id, title, brand from offer where id in (:ids)",
+        return jdbc.query("select o.id, o.supplier_id, o.product_id, o.title, case when o.product_id is not null then p.brand else o.brand end as brand"
+                + " from offer o left join product p on p.id = o.product_id where o.id in (:ids)",
                 new MapSqlParameterSource().addValue("ids", offerIds), (rs, n) -> new Stub(rs.getObject("id", UUID.class),
                         rs.getObject("supplier_id", UUID.class), rs.getObject("product_id", UUID.class), rs.getString("title"),
                         blankToNull(rs.getString("brand"))));
@@ -207,7 +208,8 @@ public class OfferQueries {
         return new OfferRow(rs.getObject("id", UUID.class), rs.getObject("supplier_id", UUID.class),
                 rs.getObject("product_id", UUID.class), rs.getObject("category_id", UUID.class),
                 rs.getObject("product_category_id", UUID.class), baseUnit == null ? null : MeasureUnit.valueOf(baseUnit),
-                rs.getString("title"), blankToNull(rs.getString("brand")), blankToNull(rs.getString("product_image_url")),
+                rs.getString("title"), blankToNull(rs.getString(rs.getObject("product_id") != null ? "product_brand" : "brand")),
+                blankToNull(rs.getString("product_image_url")),
                 rs.getString("attributes"),
                 rs.getString("match_status"), rs.getString("match_differences"), pack, price(rs),
                 rs.getString("price_status"), instant(rs, "price_updated_at"),

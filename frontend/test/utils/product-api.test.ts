@@ -52,7 +52,7 @@ describe('supplier product api (D-32)', () => {
   it('shows a created product like a search result', () => {
     const pick = pickFromDetail(productCreate.body as unknown as ProductDetail)
     expect(pick).toMatchObject({ name: 'Микрозелень, смесь', reviewStatus: 'UNREVIEWED', baseUnit: 'KG', imageUrl: '/api/files/0192f0a0-7c3e-7a10-8b11-00000000706/content' })
-    expect(Object.keys(pick).sort()).toEqual(['baseUnit', 'brand', 'categoryId', 'id', 'imageUrl', 'name', 'reviewStatus'])
+    expect(Object.keys(pick).sort()).toEqual(['baseUnit', 'brand', 'categoryId', 'displayName', 'id', 'imageUrl', 'name', 'reviewStatus'])
   })
 })
 

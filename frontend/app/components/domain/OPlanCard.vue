@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Cart, CheckoutPlan } from '~/utils/api-types-procurement'
 import { deliveryView, formatApiMoney, minimumView, planDifference, planReplacements, toMoneyValue } from '~/utils/cart-view'
+import { productDisplayName } from '~/utils/product-name'
 
 /**
  * A checkout plan (D-33): «Как в корзине» or «Меньше доставок». Shows the number of deliveries, goods,
@@ -136,7 +137,7 @@ const unknownDeliveries = computed(() => props.plan.parts.filter(part => deliver
           :key="index"
           class="flex flex-wrap items-baseline gap-x-1.5"
         >
-          <span class="font-semibold text-ink">{{ row.name }}<template v-if="row.brand"> · {{ row.brand }}</template>:</span>
+          <span class="font-semibold text-ink">{{ productDisplayName(row.name, row.brand) }}:</span>
           <span class="text-muted">{{ row.from ?? $t('checkout.plan.otherSupplier') }}</span>
           <OIcon
             name="arrow"

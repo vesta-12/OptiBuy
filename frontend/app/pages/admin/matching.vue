@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@tanstack/vue-form'
 import { z } from 'zod'
+import { adminProductName } from '~/utils/product-name'
 import {
   canBeExact,
   compareOfferWithProduct,
@@ -73,8 +74,8 @@ const candidates = computed(() => (selected.value?.candidateIds ?? [])
 
 const candidateOptions = computed(() => candidates.value.map(item => ({
   value: item.id,
-  label: item.name.ru,
-  description: [categoryById(item.categoryId)?.name.ru, item.brand].filter(Boolean).join(' · '),
+  label: adminProductName(item),
+  description: categoryById(item.categoryId)?.name.ru,
 })))
 
 const activeCandidate = computed(() => candidates.value.find(item => item.id === candidateId.value) ?? null)
@@ -656,8 +657,8 @@ const pickProduct = (productId: string) => {
               class="flex w-full min-w-0 flex-col gap-0.5 rounded-field border border-line bg-surface px-3 py-2 text-left transition-colors duration-short hover:bg-canvas"
               @click="pickProduct(item.id)"
             >
-              <span class="text-sm font-medium wrap-break-word text-ink">{{ item.name.ru }}</span>
-              <span class="text-xs text-muted">{{ [categoryById(item.categoryId)?.name.ru, item.brand].filter(Boolean).join(' · ') }}</span>
+              <span class="text-sm font-medium wrap-break-word text-ink">{{ adminProductName(item) }}</span>
+              <span class="text-xs text-muted">{{ categoryById(item.categoryId)?.name.ru }}</span>
             </button>
           </li>
         </ul>

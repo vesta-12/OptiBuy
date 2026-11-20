@@ -46,11 +46,14 @@ const props = withDefaults(defineProps<{
   summary?: boolean
   /** Heading level inside lists/sections; the card title is a real heading for screen readers. */
   headingTag?: 'h2' | 'h3' | 'h4'
+  /** The product page: the whole card opens it (the title is the link, stretched over the card). */
+  to?: string
 }>(), {
   offer: null,
   layout: 'grid',
   summary: false,
   headingTag: 'h3',
+  to: undefined,
 })
 
 const emit = defineEmits<{ add: [] }>()
@@ -76,7 +79,7 @@ const availability = computed(() => props.offer?.availability ?? 'unknown')
 <template>
   <OCard
     as="article"
-    :class="slots.root()"
+    :class="cn(slots.root(), props.to && 'relative transition-colors duration-short hover:border-line-strong has-[a[data-card-link]:focus-visible]:outline-2 has-[a[data-card-link]:focus-visible]:outline-offset-2 has-[a[data-card-link]:focus-visible]:outline-focus')"
     :aria-labelledby="headingId"
   >
     <div :class="slots.body()">
@@ -110,7 +113,17 @@ const availability = computed(() => props.offer?.availability ?? 'unknown')
           :id="headingId"
           class="text-base leading-snug font-semibold text-ink"
         >
-          {{ title }}
+          <NuxtLink
+            v-if="props.to"
+            :to="props.to"
+            data-card-link
+            class="outline-none after:absolute after:inset-0 after:rounded-[inherit] after:content-['']"
+          >
+            {{ title }}
+          </NuxtLink>
+          <template v-else>
+            {{ title }}
+          </template>
         </component>
         <ul
           v-if="props.product.characteristics?.length"
@@ -222,16 +235,18 @@ const availability = computed(() => props.offer?.availability ?? 'unknown')
       v-if="$slots.actions || !isCustom"
       #footer
     >
-      <slot name="actions">
-        <OButton
-          size="sm"
-          icon-left="plus"
-          :aria-label="$t('catalog.product.addFor', { name: title })"
-          @click="emit('add')"
-        >
-          {{ $t('catalog.product.add') }}
-        </OButton>
-      </slot>
+      <div class="flex w-full [&_a]:relative [&_a]:z-10 [&_button]:relative [&_button]:z-10">
+        <slot name="actions">
+          <OButton
+            size="sm"
+            icon-left="plus"
+            :aria-label="$t('catalog.product.addFor', { name: title })"
+            @click="emit('add')"
+          >
+            {{ $t('catalog.product.add') }}
+          </OButton>
+        </slot>
+      </div>
     </template>
   </OCard>
 </template>

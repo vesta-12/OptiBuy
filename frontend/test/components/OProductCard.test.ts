@@ -29,6 +29,20 @@ const mountCard = (props: { product?: Partial<ProductView>, offer?: OfferSummary
 const text = (wrapper: Awaited<ReturnType<typeof mountSuspended>>) => wrapper.text().replace(/\s+/g, ' ')
 
 describe('OProductCard', () => {
+  it('with `to` the whole card opens the product: the title is a link stretched over the card, buttons stay above it', async () => {
+    const wrapper = await mountSuspended(OProductCard, { props: { product, offer, summary: true, to: '/catalog/milk' } })
+    const link = wrapper.get('a[data-card-link]')
+    expect(link.attributes('href')).toBe('/catalog/milk')
+    expect(link.classes()).toContain('after:inset-0')
+    expect(wrapper.get('h3').text()).toContain('Молоко')
+    expect(wrapper.find('article').classes()).toContain('relative')
+  })
+
+  it('without `to` there is no card link', async () => {
+    const wrapper = await mountSuspended(OProductCard, { props: { product, offer, summary: true } })
+    expect(wrapper.find('a[data-card-link]').exists()).toBe(false)
+  })
+
   it('summary shows only the offers count: no price and no availability on a catalog card', async () => {
     const wrapper = await mountSuspended(OProductCard, { props: { product, offer, summary: true } })
     const content = text(wrapper)

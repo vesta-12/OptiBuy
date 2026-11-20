@@ -393,6 +393,7 @@ const priceFromOf = (product: ProductSummary) => {
               :offer="toOfferSummary(product)"
               summary
               heading-tag="h3"
+              :to="`/catalog/${product.id}`"
             >
               <template #actions>
                 <div class="flex w-full flex-col gap-3">

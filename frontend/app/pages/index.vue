@@ -371,7 +371,7 @@ const retry = () => navigateTo({ path: route.path, query: {} })
                 class="flex h-full min-w-0 flex-col items-start gap-3 rounded-component border border-line bg-surface p-4 text-ink no-underline shadow-soft transition-[box-shadow,translate] duration-short hover:-translate-y-0.5 hover:shadow-lift active:translate-y-0"
               >
                 <OIcon
-                  name="grid"
+                  :name="categoryIcon(category.slug)"
                   tone="mint"
                   :size="22"
                 />

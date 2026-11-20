@@ -87,3 +87,29 @@ describe('OQuantityInput', () => {
     expect(wrapper.get(`#${input.attributes('aria-describedby')}`).text()).toBe('Укажите количество больше нуля')
   })
 })
+
+describe('OQuantityInput layout', () => {
+  it('centres value and unit as one group between two equal step buttons', async () => {
+    const wrapper = await mountSuspended(OQuantityInput, { props: { modelValue: 20, unit: 'pcs' } })
+    const input = wrapper.get('input')
+    expect(input.classes()).toContain('text-center')
+    expect(input.classes()).not.toContain('text-right')
+    expect(input.classes()).toContain('tabular-nums')
+    expect(input.attributes('style')).toContain('ch')
+
+    const buttons = wrapper.findAll('button')
+    expect(buttons).toHaveLength(2)
+    expect(buttons[0]!.classes()).toEqual(buttons[1]!.classes())
+    expect(buttons[0]!.classes()).toContain('size-8.5')
+    expect(input.element.parentElement?.classList.contains('justify-center')).toBe(true)
+  })
+
+  it('keeps the step buttons accessible and disabled at the bounds', async () => {
+    const wrapper = await mountSuspended(OQuantityInput, { props: { modelValue: 1, unit: 'kg', min: 1, max: 1 } })
+    const [decrease, increase] = wrapper.findAll('button')
+    expect(decrease!.attributes('aria-label')).toBeTruthy()
+    expect(increase!.attributes('aria-label')).toBeTruthy()
+    expect(decrease!.attributes('disabled')).toBeDefined()
+    expect(increase!.attributes('disabled')).toBeDefined()
+  })
+})

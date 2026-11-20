@@ -252,6 +252,7 @@ const priceFromOf = (product: ProductSummary) => {
             class="shrink-0"
           >
             <OChip
+              :icon="categoryIcon(item.slug)"
               :pressed="categoryId === item.id"
               @update:pressed="selectCategory($event ? item.id : null)"
             >

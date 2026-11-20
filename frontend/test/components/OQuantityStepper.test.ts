@@ -79,3 +79,26 @@ describe('OQuantityStepper', () => {
     expect(wrapper.findAll('button').every(button => button.attributes('disabled') !== undefined)).toBe(true)
   })
 })
+
+describe('OQuantityStepper layout', () => {
+  it('centres value and unit as one group between two equal buttons', async () => {
+    const wrapper = await mount(2, cheese)
+    const input = wrapper.get('input')
+    expect(input.classes()).toContain('text-center')
+    expect(input.classes()).not.toContain('text-right')
+    expect(input.classes()).toContain('tabular-nums')
+    expect(input.attributes('style')).toContain('ch')
+    expect(input.element.parentElement?.classList.contains('justify-center')).toBe(true)
+    const [minus, plus] = wrapper.findAll('button')
+    const size = (classes: string[]) => classes.filter(name => name.startsWith('size-'))
+    expect(size(minus!.classes())).toEqual(size(plus!.classes()))
+  })
+
+  it('keeps the same button size when − turns into the trash button', async () => {
+    const wrapper = await mount(1, pack)
+    const minus = wrapper.findAll('button')[0]!
+    const plus = wrapper.findAll('button')[1]!
+    expect(minus.classes()).toContain('size-9')
+    expect(plus.classes()).toContain('size-9')
+  })
+})

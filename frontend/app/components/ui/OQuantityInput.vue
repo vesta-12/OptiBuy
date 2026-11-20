@@ -62,9 +62,13 @@ const onUpdate = (value: number | null | undefined) => {
 
 const surface = (invalid: boolean) => cn(
   fieldSurface({ invalid: invalid || props.invalid, disabled: props.disabled }),
-  'max-w-xs gap-1 p-1',
+  'max-w-xs justify-between gap-1 p-1',
   invalid || props.invalid ? '' : 'border-transparent bg-mint',
 )
+// Number and unit are one centered group; the input is sized to its text in `ch` (tabular digits)
+// so the group stays centered between two equal, fixed-size buttons whatever the number's width.
+const valueWidth = (text: string | undefined) =>
+  `${Math.max((text || props.placeholder || '').length, 1) + 0.5}ch`
 const stepButton = 'inline-flex size-8.5 shrink-0 items-center justify-center rounded-full bg-surface text-action transition-colors duration-short hover:not-disabled:bg-tint disabled:cursor-not-allowed disabled:opacity-40'
 </script>
 
@@ -105,7 +109,7 @@ const stepButton = 'inline-flex size-8.5 shrink-0 items-center justify-center ro
           :size="16"
         />
       </NumberFieldDecrement>
-      <div class="flex min-w-0 flex-1 items-baseline justify-center gap-1">
+      <div class="flex min-w-0 flex-1 items-baseline justify-center gap-1 text-center">
         <NumberFieldInput
           v-bind="splitFieldAttrs($attrs).control"
           :placeholder="props.placeholder"
@@ -113,10 +117,11 @@ const stepButton = 'inline-flex size-8.5 shrink-0 items-center justify-center ro
           :aria-valuetext="textValue ? `${textValue} ${unitLabel(props.unit)}` : undefined"
           :aria-invalid="shell.invalid || props.invalid ? 'true' : undefined"
           :aria-describedby="joinIds(shell.describedBy, props.describedBy)"
-          class="w-20 min-w-0 bg-transparent py-1 text-right text-sm font-semibold text-ink tabular-nums outline-hidden placeholder:font-normal placeholder:text-muted"
+          :style="{ width: valueWidth(textValue) }"
+          class="min-w-[2ch] max-w-full bg-transparent py-1 text-center text-sm font-semibold text-ink tabular-nums outline-hidden placeholder:font-normal placeholder:text-muted"
           @blur="emit('blur', $event)"
         />
-        <span class="text-sm text-muted">{{ unitLabel(props.unit) }}</span>
+        <span class="shrink-0 text-sm text-muted">{{ unitLabel(props.unit) }}</span>
       </div>
       <NumberFieldIncrement
         :aria-label="$t('forms.quantity.increase')"

@@ -137,6 +137,7 @@ const state = computed<'loading' | 'error' | 'empty' | 'ready'>(() => {
             class="shrink-0"
           >
             <OChip
+              :icon="categoryIcon(item.slug)"
               :pressed="categoryId === item.id"
               @update:pressed="update({ category: $event ? item.id : null })"
             >

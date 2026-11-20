@@ -67,6 +67,9 @@ const onKeydown = (event: KeyboardEvent): void => {
 }
 
 const unitText = computed(() => (props.saleUnit.kind === 'WEIGHT' ? props.saleUnit.label : null))
+// Value + unit are one centered group; the input is sized to its text in `ch` (tabular digits) and the
+// group has a fixed minimum width, so the capsule and both buttons do not move as the number changes.
+const valueWidth = computed(() => `${Math.max(shown.value.length, 1) + 0.5}ch`)
 const buttonSize = computed(() => (props.size === 'sm' ? 'size-8' : 'size-9'))
 </script>
 
@@ -74,7 +77,7 @@ const buttonSize = computed(() => (props.size === 'sm' ? 'size-8' : 'size-9'))
   <div
     role="group"
     :aria-label="t('quantityStepper.group', { name: props.label })"
-    class="inline-flex items-center gap-1 rounded-control bg-mint p-1"
+    class="inline-flex items-center justify-between gap-1 rounded-control bg-mint p-1"
     :class="props.disabled ? 'opacity-50' : ''"
   >
     <button
@@ -90,7 +93,7 @@ const buttonSize = computed(() => (props.size === 'sm' ? 'size-8' : 'size-9'))
         :size="16"
       />
     </button>
-    <span class="flex min-w-0 items-baseline justify-center gap-1">
+    <span class="flex min-w-16 flex-1 items-baseline justify-center gap-1 text-center">
       <input
         type="text"
         inputmode="decimal"
@@ -99,8 +102,8 @@ const buttonSize = computed(() => (props.size === 'sm' ? 'size-8' : 'size-9'))
         :disabled="props.disabled"
         :aria-label="t('quantityStepper.value', { name: props.label })"
         :aria-valuetext="unitText ? `${formatQuantityNumber(props.modelValue)} ${unitText}` : undefined"
-        class="w-12 min-w-0 bg-transparent py-1 text-center text-sm font-semibold text-ink tabular-nums outline-hidden focus-visible:rounded-control focus-visible:ring-2 focus-visible:ring-action"
-        :class="unitText ? 'w-14 text-right' : ''"
+        :style="{ width: valueWidth }"
+        class="min-w-[2ch] max-w-full bg-transparent py-1 text-center text-sm font-semibold text-ink tabular-nums outline-hidden focus-visible:rounded-control focus-visible:ring-2 focus-visible:ring-action"
         @focus="draft = shown"
         @input="draft = ($event.target as HTMLInputElement).value"
         @blur="finishTyping"
@@ -108,7 +111,7 @@ const buttonSize = computed(() => (props.size === 'sm' ? 'size-8' : 'size-9'))
       >
       <span
         v-if="unitText"
-        class="text-sm text-muted"
+        class="shrink-0 text-sm text-muted"
       >{{ unitText }}</span>
     </span>
     <button

@@ -1174,7 +1174,7 @@ const steps = computed(() => [
             class="flex flex-col gap-3 rounded-field bg-canvas p-3"
           >
             <p class="text-sm font-semibold wrap-break-word text-ink">
-              {{ row.line.product }} · {{ row.line.packLabel }}
+              {{ lineTitle(row.line) }} · {{ row.line.packLabel }}
             </p>
             <OFormInput
               :name="priceKey(index)"
@@ -1183,8 +1183,8 @@ const steps = computed(() => [
               inputmode="decimal"
               suffix="₸"
               :label="row.line.legacy
-                ? t('purchasePages.request.terms.form.price', { product: row.line.product, pack: row.line.packLabel })
-                : t('purchasePages.request.terms.form.unitPrice', { product: row.line.product, unit: row.line.saleUnit?.label ?? row.line.packLabel })"
+                ? t('purchasePages.request.terms.form.price', { product: lineTitle(row.line), pack: row.line.packLabel })
+                : t('purchasePages.request.terms.form.unitPrice', { product: lineTitle(row.line), unit: row.line.saleUnit?.label ?? row.line.packLabel })"
               :hint="t('purchasePages.request.terms.form.priceHint', { price: priceText(row.now.packPrice) })"
             />
             <OFormInput

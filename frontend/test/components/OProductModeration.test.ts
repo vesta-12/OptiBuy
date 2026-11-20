@@ -10,7 +10,7 @@ import merged from '../../../docs/api/fixtures/admin/product-merge.json'
 const items = queue.body.items as unknown as AdminProduct[]
 const page = (list: AdminProduct[]): Page<AdminProduct> => ({ items: list, page: 0, size: 20, totalElements: list.length, totalPages: 1 })
 
-const verifiedTarget = { ...items[0]!, id: 'target-1', name: { ru: 'Брынза', kk: null }, reviewStatus: 'VERIFIED' as const, offersCount: 3 }
+const verifiedTarget = { ...items[0]!, id: 'target-1', name: { ru: 'Брынза', kk: null }, brand: items[0]!.brand, displayName: undefined, reviewStatus: 'VERIFIED' as const, offersCount: 3 }
 
 const makeApi = () => ({
   list: vi.fn(async (query: { reviewStatus?: string, q?: string }) => (query.reviewStatus === 'VERIFIED' ? page([verifiedTarget]) : page(items))),
@@ -53,8 +53,9 @@ describe('OProductModeration', () => {
     expect(api.list).toHaveBeenCalledWith({ reviewStatus: 'UNREVIEWED', sort: 'createdAt', page: 0, size: 20 })
     const cards = wrapper.findAll('article')
     expect(cards).toHaveLength(items.length)
-    expect(cards[0]!.text()).toContain('Брынза фасованная')
-    expect(cards[0]!.text()).toContain('Алма Молоко · Молочные продукты')
+    // D-34: the brand is part of the shown name
+    expect(cards[0]!.text()).toContain('Брынза фасованная «Алма Молоко»')
+    expect(cards[0]!.text()).toContain('Молочные продукты')
     expect(cards[0]!.text()).toContain('Создал поставщик')
     expect(cards[0]!.text()).toContain('Предложений: 1')
   })
@@ -108,7 +109,7 @@ describe('OProductModeration', () => {
     const option = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="dialog"] ul button')).find(item => item.textContent?.includes('Брынза'))!
     option.click()
     await settle(10)
-    expect(document.querySelector('[role="dialog"]')!.textContent).toContain('перейдут к товару «Брынза»')
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain('перейдут к товару «Брынза «Алма Молоко»»')
 
     dialogButton('Привязать').click()
     await settle()
@@ -135,5 +136,45 @@ describe('OProductModeration', () => {
     await settle()
     expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Товар уже изменили')
     expect(api.list.mock.calls.filter(([query]) => query.reviewStatus === 'UNREVIEWED')).toHaveLength(2)
+  })
+  const pickTarget = async (api: ReturnType<typeof makeApi>) => {
+    const wrapper = await mountQueue(api)
+    await settle()
+    await wrapper.findAll('article')[0]!.findAll('button').find(item => item.text().includes('Привязать к существующему'))!.trigger('click')
+    await settle(30)
+    const search = document.querySelector<HTMLInputElement>('[role="dialog"] input[type="search"]')!
+    search.value = 'брын'
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    Array.from(document.querySelectorAll<HTMLButtonElement>('[role="dialog"] ul button')).find(item => item.textContent?.includes('Брынза'))!.click()
+    await settle(10)
+    return wrapper
+  }
+
+  it('shows both brands side by side and warns when they differ, but lets the server decide (D-34)', async () => {
+    const api = makeApi()
+    api.list.mockImplementation(async (query: { reviewStatus?: string }) => (query.reviewStatus === 'VERIFIED' ? page([{ ...verifiedTarget, brand: 'Простоквашино' }]) : page(items)))
+    await pickTarget(api)
+    const brands = document.querySelector('[data-testid="merge-brands"]')!.textContent!
+    expect(brands).toContain('Алма Молоко')
+    expect(brands).toContain('Простоквашино')
+    expect(document.querySelector('[data-testid="merge-brand-warning"]')!.textContent).toContain('Бренды разные — это разные товары')
+    expect(dialogButton('Привязать').disabled).toBe(false)
+  })
+
+  it('does not warn when the brands are the same', async () => {
+    await pickTarget(makeApi())
+    expect(document.querySelector('[data-testid="merge-brands"]')).not.toBeNull()
+    expect(document.querySelector('[data-testid="merge-brand-warning"]')).toBeNull()
+  })
+
+  it('explains 409 BRAND_MISMATCH in words and keeps the queue as it is', async () => {
+    const api = makeApi()
+    api.merge.mockRejectedValueOnce(Object.assign(new Error('conflict'), { status: 409, data: { status: 409, code: 'BRAND_MISMATCH', title: 'Conflict' } }))
+    await pickTarget(api)
+    dialogButton('Привязать').click()
+    await settle()
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Бренды разные — это разные товары. Отметьте товар как отдельный.')
+    expect(api.list.mock.calls.filter(([query]) => query.reviewStatus === 'UNREVIEWED')).toHaveLength(1)
   })
 })

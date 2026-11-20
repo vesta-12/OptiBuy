@@ -2,6 +2,7 @@
 import type { CartGroup, CartLine } from '~/utils/api-types-procurement'
 import { deliveryView, minimumView, toMoneyValue } from '~/utils/cart-view'
 import { formatMoney } from '~/utils/format'
+import { productDisplayName } from '~/utils/product-name'
 import { isWeightUnit } from '~/utils/quantity'
 
 /**
@@ -27,6 +28,9 @@ const shortfallText = computed(() => {
   const shortfall = minimum.value.kind === 'short' ? minimum.value.shortfall : null
   return shortfall ? formatMoney(toMoneyValue(shortfall)) : null
 })
+
+// D-34: the brand is part of the shown name.
+const lineName = (line: CartLine): string => productDisplayName(line.product.name, line.product.brand)
 
 const priceUnitText = (line: CartLine): string =>
   isWeightUnit(line.saleUnit) ? t('money.perUnit', { unit: line.saleUnit.label }) : line.saleUnit.label
@@ -97,22 +101,16 @@ const onQuantity = (line: CartLine, quantity: number): void => {
           />
         </div>
         <div class="flex min-w-0 flex-col gap-0.5">
-          <p
-            v-if="line.product.brand"
-            class="text-xs font-semibold text-action"
-          >
-            {{ line.product.brand }}
-          </p>
           <p class="text-sm leading-snug font-semibold text-ink">
             <NuxtLink
               v-if="line.product.id"
               :to="`/catalog/${line.product.id}`"
               class="text-ink no-underline hover:underline"
             >
-              {{ line.product.name }}
+              {{ lineName(line) }}
             </NuxtLink>
             <template v-else>
-              {{ line.product.name }}
+              {{ lineName(line) }}
             </template>
           </p>
           <p class="flex flex-wrap items-baseline gap-x-1.5 text-xs text-muted">
@@ -128,7 +126,7 @@ const onQuantity = (line: CartLine, quantity: number): void => {
           <OQuantityStepper
             :model-value="props.quantityOf(line.offerId)"
             :sale-unit="line.saleUnit"
-            :label="line.product.name"
+            :label="lineName(line)"
             :disabled="props.readonly"
             @update:model-value="onQuantity(line, $event)"
           />
@@ -144,7 +142,7 @@ const onQuantity = (line: CartLine, quantity: number): void => {
             v-if="!props.readonly"
             type="button"
             class="inline-flex items-center gap-1 rounded-control px-2 py-1 text-xs font-semibold text-muted transition-colors duration-short hover:bg-tint hover:text-error focus-visible:ring-2 focus-visible:ring-action focus-visible:outline-hidden"
-            :aria-label="$t('cart.line.removeFor', { name: line.product.name })"
+            :aria-label="$t('cart.line.removeFor', { name: lineName(line) })"
             @click="emit('remove', line.offerId)"
           >
             <OIcon

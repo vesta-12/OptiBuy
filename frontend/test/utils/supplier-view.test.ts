@@ -74,6 +74,18 @@ describe('offer form → request', () => {
     expect(input).toMatchObject({ brand: null, categoryId: null, priceValidUntil: null })
   })
 
+  it('sends the brand only for an offer without a catalog product (D-34)', () => {
+    expect(offerFormToInput(filledOffer({ brand: ' Ферма ' }))).toMatchObject({ brand: 'Ферма' })
+    expect(offerFormToInput(filledOffer({ brand: 'Ферма' }), true)).not.toHaveProperty('brand')
+    expect(newOfferInput(filledOffer({ brand: 'Ферма' }), 'prd-1')).not.toHaveProperty('brand')
+  })
+
+  it('does not put the brand of the product into the edit form of a matched offer', () => {
+    const offer = (offersList.body.items as unknown as SupplierOffer[])[0]!
+    expect(offerToFormValues({ ...offer, productId: 'prd-1', brand: 'Ферма' }).brand).toBe('')
+    expect(offerToFormValues({ ...offer, productId: null, brand: 'Ферма' }).brand).toBe('Ферма')
+  })
+
   it('never sends a sku: the server generates it (D-32)', () => {
     expect(offerFormToInput(filledOffer())).not.toHaveProperty('sku')
     expect(offerToFormValues((offersList.body.items as unknown as SupplierOffer[])[0]!)).not.toHaveProperty('sku')

@@ -80,21 +80,26 @@ type VerificationRequest = {
 type SupplierProductInput = {
   categoryId: Uuid
   name: LocalizedText                      // ru обязателен, kk — по возможности
-  brand?: string | null
+  brand?: string | null                    // D-34: обязателен, если не unbranded; часть идентичности товара
+  unbranded?: boolean                      // D-34: товар без бренда (свежие овощи, фрукты, зелень, мясо на развес); тогда brand = null
   attributes?: { key: string; value: string }[]   // по AttributeDef категории
   baseUnit: MeasureUnit
   description?: LocalizedText | null
   imageFileId: Uuid                        // D-32: обязательно; файл назначения PRODUCT_IMAGE этой организации, см. [07](07-files.md)
 }
 /** D-32: найденный товар каталога для выбора при добавлении предложения. */
-type ProductPick = { id: Uuid; name: string; brand: string | null; categoryId: Uuid; baseUnit: MeasureUnit; imageUrl: string | null; reviewStatus: ProductReviewStatus }
+type ProductPick = { id: Uuid; name: string; displayName: string; brand: string | null; categoryId: Uuid; baseUnit: MeasureUnit; imageUrl: string | null; reviewStatus: ProductReviewStatus }
 ```
 | Метод и путь | Тело → ответ | Право | Статус | Функция |
 |---|---|---|---|---|
 | `GET …/supplier/products/search` | `q` (от 2 символов), `categoryId`, `size` (≤ 20) → `ProductPick[]`; проверенные товары и непроверенные товары этого поставщика, архивные — нет | `SUPPLIER_DATA_READ` | изменение (D-32) | F-SUP-04 |
 | `POST …/supplier/products` | `SupplierProductInput` → `201 ProductDetail` (`reviewStatus: 'UNREVIEWED'`, `offers.count = 0`; кафе его не видят до проверки оператором, D-32) | `CATALOG_MANAGE` | план | F-SUP-04, F-OPS-01 |
 
-Ошибки: `400 VALIDATION_FAILED` (нет `categoryId`, `name.ru` или `baseUnit`, неизвестный ключ характеристики, единица не подходит категории); `404 NOT_FOUND` — категории нет. Проверка дублей на создании не блокирует: сходство находит оператор при проверке (предложение).
+Ошибки: `400 VALIDATION_FAILED` (нет `categoryId`, `name.ru` или `baseUnit`, неизвестный ключ характеристики, единица не подходит категории; **D-34:** нет `brand` и не `unbranded: true`, или `brand` вместе с `unbranded: true`); `404 NOT_FOUND` — категории нет.
+
+**Бренд — часть товара (D-34).** Товары одного вида разных брендов — разные товары («Сметана 20 % 400 г» «Ферма Алатау» и «Сметана 20 % 400 г» «Простоквашино»).
+- Если в той же категории уже есть живой (не архивный) товар с тем же названием и брендом (сравнение без регистра, лишних пробелов и кавычек; оба без бренда тоже совпадают) — `409 PRODUCT_ALREADY_EXISTS` с полем `productId`: поставщик добавляет предложение к нему. Непроверенный чужой товар в этот поиск не входит (его поставщик всё равно не может использовать) — такие дубли находит оператор при проверке.
+- `ProductPick` и поиск возвращают бренд; клиент показывает его в названии (`displayName`, см. [03](03-catalog.md)).
 
 ## Предложения
 ```ts
@@ -112,7 +117,9 @@ type SupplierOffer = Omit<Offer, 'supplier' | 'zoneCoverage' | 'visibility' | 'i
   version: number
 }
 type OfferInput = {
-  title: string; brand?: string | null; categoryId?: Uuid | null   // D-32: sku не передаётся, его генерирует сервер
+  title: string; categoryId?: Uuid | null   // D-32: sku не передаётся, его генерирует сервер
+  brand?: string | null                    // D-34: только для предложения без товара каталога (productId = null, например строка импорта);
+                                           // у предложения с productId бренд — бренд товара, поле brand в запросе → 400 VALIDATION_FAILED
   productId?: Uuid | null                  // предложенное поставщиком сопоставление; статус совпадения выставляет система
   attributes?: { key: string; value: string }[]
   pack: PackSpec

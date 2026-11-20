@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Offer } from '~/utils/api-types-catalog'
 import { moneyValue, viewAvailability } from '~/utils/catalog-api'
+import { productDisplayName } from '~/utils/product-name'
 import { isWeightUnit, quantityRule, weightRuleText } from '~/utils/quantity'
 
 /**
@@ -62,9 +63,7 @@ const addLabel = computed(() => t('catalogPages.seller.add'))
           </NuxtLink>
         </h3>
         <p class="truncate text-xs text-muted">
-          {{ props.offer.title }}<template v-if="props.offer.brand">
-            · {{ props.offer.brand }}
-          </template>
+          {{ productDisplayName(props.offer.title, props.offer.brand) }}
         </p>
         <div class="flex flex-wrap items-center gap-1.5">
           <ODataStatus

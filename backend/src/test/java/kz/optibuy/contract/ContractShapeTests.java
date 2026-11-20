@@ -706,12 +706,21 @@ class ContractShapeTests extends IntegrationTestSupport {
                 fixture("supplier/product-create", HttpMethod.POST, SUPPLIER_PRODUCTS, t -> {
                     SupplierSeed seed = t.seedSupplier();
                     return seed.owner().client().post(seed.url("products"), Map.of("categoryId", t.insertOfferCategory(),
-                            "name", Map.of("ru", "Микрозелень, смесь"), "baseUnit", "KG", "imageFileId", t.uploadImage(seed.owner(), seed.org())));
+                            "name", Map.of("ru", "Микрозелень, смесь"), "unbranded", true, "baseUnit", "KG",
+                            "imageFileId", t.uploadImage(seed.owner(), seed.org())));
+                }),
+                fixture("supplier/product-create-already-exists", HttpMethod.POST, SUPPLIER_PRODUCTS, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    UUID category = t.insertOfferCategory();
+                    t.insertVerifiedProduct(category, "Микрозелень, смесь");
+                    return seed.owner().client().post(seed.url("products"), Map.of("categoryId", category,
+                            "name", Map.of("ru", "Микрозелень, смесь"), "unbranded", true, "baseUnit", "KG",
+                            "imageFileId", t.uploadImage(seed.owner(), seed.org())));
                 }),
                 fixture("supplier/product-create-invalid", HttpMethod.POST, SUPPLIER_PRODUCTS, t -> {
                     SupplierSeed seed = t.seedSupplier();
                     return seed.owner().client().post(seed.url("products"), Map.of("categoryId", t.insertOfferCategory(),
-                            "name", Map.of("ru", ""), "baseUnit", "KG", "imageFileId", t.uploadImage(seed.owner(), seed.org())));
+                            "name", Map.of("ru", ""), "unbranded", true, "baseUnit", "KG", "imageFileId", t.uploadImage(seed.owner(), seed.org())));
                 }),
                 // D-32 files: product pictures
                 fixture("files/upload-product-image", HttpMethod.POST, FILES, t -> {
@@ -759,6 +768,12 @@ class ContractShapeTests extends IntegrationTestSupport {
                     ModerationSeed seed = t.seedModeration();
                     seed.operator().client().post(ADMIN_PRODUCTS + "/" + seed.source() + "/merge",
                             Map.of("intoProductId", seed.target(), "version", 0));
+                    return seed.operator().client().post(ADMIN_PRODUCTS + "/" + seed.source() + "/merge",
+                            Map.of("intoProductId", seed.target(), "version", 0));
+                }),
+                fixture("admin/error-brand-mismatch-merge", HttpMethod.POST, ADMIN_PRODUCTS + "/{id}/merge", t -> {
+                    ModerationSeed seed = t.seedModeration();
+                    t.jdbc.update("update product set brand = 'Простоквашино' where id = ?", seed.target());
                     return seed.operator().client().post(ADMIN_PRODUCTS + "/" + seed.source() + "/merge",
                             Map.of("intoProductId", seed.target(), "version", 0));
                 }),
@@ -980,7 +995,7 @@ class ContractShapeTests extends IntegrationTestSupport {
         UUID category = insertOfferCategory();
         String token = "shapemod" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
         UUID source = UUID.fromString(com.jayway.jsonpath.JsonPath.read(body(seed.owner().client().post(seed.url("products"),
-                Map.of("categoryId", category, "name", Map.of("ru", "Молоко " + token), "baseUnit", "L",
+                Map.of("categoryId", category, "name", Map.of("ru", "Молоко " + token), "unbranded", true, "baseUnit", "L",
                         "imageFileId", uploadImage(seed.owner(), seed.org())))), "$.id"));
         Map<String, Object> offer = new java.util.LinkedHashMap<>(offerBody(category, "Молоко " + token, true));
         offer.put("productId", source);

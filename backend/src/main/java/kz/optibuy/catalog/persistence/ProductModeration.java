@@ -109,14 +109,16 @@ public class ProductModeration {
 
     /**
      * Moves every offer of {@code from} (archived ones too: they are history) to {@code to}. The match of an offer is kept:
-     * it was the same thing to its supplier, and the operator has just said that the two products are one.
+     * it was the same thing to its supplier, and the operator has just said that the two products are one. The brand of the
+     * offers becomes the brand of the target (D-34); the products have the same brand by key, the spelling may differ.
      *
      * @return how many offers moved
      */
-    public int moveOffers(UUID from, UUID to, Instant now) {
+    public int moveOffers(UUID from, UUID to, String brand, Instant now) {
         return jdbc.update("""
-                update offer set product_id = :to, updated_at = :now, version = version + 1
-                where product_id = :from""", new MapSqlParameterSource("from", from).addValue("to", to).addValue("now", utc(now)));
+                update offer set product_id = :to, brand = :brand, updated_at = :now, version = version + 1
+                where product_id = :from""", new MapSqlParameterSource("from", from).addValue("to", to).addValue("brand", brand)
+                .addValue("now", utc(now)));
     }
 
     /** The product is archived and points at the one it was merged into; the version moves. */

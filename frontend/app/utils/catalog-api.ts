@@ -19,6 +19,7 @@ import type {
 import type { OfferSummary, ProductView } from './catalog-view'
 import type { MoneyValue, QuantityUnit } from './format'
 import type { AvailabilityStatus, MatchStatus as ViewMatchStatus, PriceStatus as ViewPriceStatus } from './status'
+import { displayNameOf } from './product-name'
 
 /* ------------------------------------------------------------------ query strings */
 
@@ -190,7 +191,8 @@ export const quantityStep = (unit: MeasureUnit): number =>
 
 export const toProductView = (product: ProductSummary): ProductView => ({
   id: product.id,
-  name: product.name,
+  // D-34: the brand is part of the name; the card shows `displayName`.
+  name: displayNameOf(product),
   brand: product.brand ?? undefined,
   category: product.categoryName,
   imageUrl: product.imageUrl ?? undefined,

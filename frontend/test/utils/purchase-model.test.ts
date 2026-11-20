@@ -232,9 +232,9 @@ describe('purchase lines: D-33 shape and legacy shape', () => {
     legacy: true,
   } as unknown as SubOrder['lines'][number]
 
-  it('renders a new line as «Название · бренд — 3 × Стакан 400 г» without overbuy', () => {
+  it('renders a new line as «Название «Бренд» — 3 × Стакан 400 г» without overbuy', () => {
     const view = toPurchaseLine(sale)
-    expect(lineTitle(view)).toBe('Сметана 20 % 400 г · Ферма Алатау')
+    expect(lineTitle(view)).toBe('Сметана 20 % 400 г «Ферма Алатау»')
     expect(view.display).toBe('3 × Стакан 400 г')
     expect(view.legacy).toBeUndefined()
     expect(view.packs).toBe(3)

@@ -30,7 +30,7 @@ type Offer = {
   supplier: SupplierRef
   productId: Uuid | null                   // null — предложение ещё не сопоставлено с товаром каталога
   title: string                            // как называет поставщик
-  brand: string | null
+  brand: string | null                     // D-34: у сопоставленного предложения — бренд товара (поставщик его не задаёт)
   imageUrl: string | null                 // изображение товара каталога; null — предложение не сопоставлено с товаром или у товара нет изображения
   attributes: AttributeValue[]
   match: { status: MatchStatus; differences: MatchDifference[] } | null   // относительно товара каталога
@@ -56,10 +56,15 @@ type Offer = {
  */
 type ProductReviewStatus = 'VERIFIED' | 'UNREVIEWED'
 
-/** D-33: бренд товара (`brand`) обязательно показывается в карточке каталога и в заголовке страницы товара. */
+/**
+ * D-33/D-34: бренд — часть товара; товары разных брендов — разные товары. Бренд обязательно виден в названии:
+ * `displayName` = название + « «Бренд»», например «Сметана 20 % 400 г «Ферма Алатау»». Если название уже содержит бренд
+ * (без учёта регистра) или бренда нет — `displayName` = `name`. Клиент показывает `displayName` везде, где виден товар.
+ */
 type ProductSummary = {
   id: Uuid
   name: string
+  displayName: string                      // D-34
   categoryId: Uuid
   categoryName: string
   brand: string | null

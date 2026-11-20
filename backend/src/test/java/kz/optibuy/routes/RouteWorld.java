@@ -539,7 +539,7 @@ public final class RouteWorld {
     /** D-32: a valid {@code SupplierProductInput}; the name holds the token of the world, so its list can be told from another's. */
     public Map<String, Object> productBody() {
         return Map.of("categoryId", offerCategory(), "name", Map.of("ru", "Route product " + importToken + " " + UUID.randomUUID()),
-                "baseUnit", "KG", "imageFileId", productImage());
+                "unbranded", true, "baseUnit", "KG", "imageFileId", productImage());
     }
 
     /**

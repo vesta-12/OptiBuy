@@ -64,9 +64,16 @@ describe('catalog adapters on contract fixtures', () => {
 
   it('maps a product to the card view-model with attribute chips', () => {
     const view = toProductView(page.items[0]!)
-    expect(view.name).toBe('Молоко 3,2 %')
+    // D-34: the card title is the server `displayName` (name + «brand»)
+    expect(view.name).toBe('Молоко 3,2 % «Алатау»')
     expect(view.characteristics).toEqual(['3,2 %'])
-    expect(view.brand).toBeUndefined()
+    expect(view.brand).toBe('Алатау')
+  })
+
+  it('shows a product without a brand under its plain name, and builds the display name when the response has none', () => {
+    expect(toProductView(page.items[1]!).name).toBe('Помидоры')
+    const { displayName: _omitted, ...bare } = page.items[0]!
+    expect(toProductView(bare as ProductSummary).name).toBe('Молоко 3,2 % «Алатау»')
   })
 
   it('carries priceFrom as a known unit price and never invents one', () => {

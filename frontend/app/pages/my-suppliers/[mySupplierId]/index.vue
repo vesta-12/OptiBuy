@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm, useSelector } from '@tanstack/vue-form'
 import { z } from 'zod'
+import { productDisplayName } from '~/utils/product-name'
 import { supplierById } from '~/mocks/catalog'
 import {
   branchName,
@@ -927,9 +928,7 @@ const availabilityOptions = computed(() => (['confirmed', 'unknown', 'absent'] a
                       <div class="grid grid-cols-[minmax(0,1fr)] gap-3 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.4fr)_auto] @3xl:items-center">
                         <div class="min-w-0">
                           <h3 class="font-semibold wrap-break-word text-ink">
-                            {{ offer.title }}<template v-if="offer.brand">
-                              · {{ offer.brand }}
-                            </template>
+                            {{ productDisplayName(offer.title, offer.brand) }}
                           </h3>
                           <p class="mt-0.5 text-xs text-muted">
                             {{ t('mySuppliers.offers.pack', { pack: formatPack(offer.pack) }) }}

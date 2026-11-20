@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -68,6 +69,25 @@ public class SupplierProductStore {
                 order by case when p.search_text ilike :pattern escape '!' then 0 else 1 end,
                          word_similarity(:q, p.search_text) desc, p.name_ru asc, p.id asc
                 limit :limit""", params, SupplierProductStore::pick);
+    }
+
+    /** {@code ProductNames.key} in SQL: lower case, ё as е, no quotes, spaces collapsed, a missing value is empty. */
+    private static String key(String column) {
+        return "btrim(regexp_replace(translate(lower(coalesce(" + column + ", '')), 'ё«»\"''“”„‘’`', 'е'), '\\s+', ' ', 'g'))";
+    }
+
+    /**
+     * D-34: a live product of the category with the same name and the same brand ({@code nameKey} and {@code brandKey} are
+     * {@code ProductNames.key}), among those this supplier may use: verified ones and its own. The verified one comes first.
+     */
+    public Optional<UUID> findDuplicate(UUID supplierId, UUID categoryId, String nameKey, String brandKey) {
+        return jdbc.query("select p.id from product p where not p.archived and p.category_id = :categoryId"
+                + " and (p.review_status = 'VERIFIED' or p.created_by_supplier_id = :supplierId)"
+                + " and " + key("p.name_ru") + " = :name and " + key("p.brand") + " = :brand"
+                + " order by (p.review_status = 'VERIFIED') desc, p.created_at asc, p.id asc limit 1",
+                new MapSqlParameterSource("supplierId", supplierId).addValue("categoryId", categoryId)
+                        .addValue("name", nameKey).addValue("brand", brandKey),
+                (rs, number) -> rs.getObject("id", UUID.class)).stream().findFirst();
     }
 
     /** {@code UNREVIEWED}, made by this supplier: nobody else sees it until an operator decides. */

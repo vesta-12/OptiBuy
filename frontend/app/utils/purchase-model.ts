@@ -14,6 +14,7 @@ import { toMoneyValue } from './cart-view'
 import { quantityToApi, quantityWithUnit } from './quantity'
 import type { DeliveryCost, PurchaseLine, SupplierPart } from './purchase-view'
 import type { RequestStatus as ViewStatus } from './status'
+import { productDisplayName } from './product-name'
 
 // ---------------------------------------------------------------------------------------------
 // Statuses and the transitions table (docs/api/04-procurement.md → «Допустимые переходы»)
@@ -174,8 +175,8 @@ const toSaleLine = (line: SubOrderLineV2): PurchaseLine => {
 /** Both shapes (D-33 and the legacy one) end in the same view-model; legacy lines keep their pack wording. */
 export const toPurchaseLine = (line: SubOrderLine): PurchaseLine => (isLegacyLine(line) ? toLegacyLine(line) : toSaleLine(line))
 
-/** «Название · бренд» for a line. */
-export const lineTitle = (line: Pick<PurchaseLine, 'product' | 'brand'>): string => (line.brand ? `${line.product} · ${line.brand}` : line.product)
+/** D-34: «Название «Бренд»» for a line. */
+export const lineTitle = (line: Pick<PurchaseLine, 'product' | 'brand'>): string => productDisplayName(line.product, line.brand)
 
 export const toSupplierPart = (sub: SubOrder): SupplierPart => ({
   supplierId: sub.supplier.id,

@@ -2,6 +2,7 @@
 import type { PurchaseSummary } from '~/utils/api-types-purchases'
 import { canCheckout, hasUnavailable, toMoneyValue, unavailableLines } from '~/utils/cart-view'
 import { formatMoney } from '~/utils/format'
+import { productDisplayName } from '~/utils/product-name'
 
 /**
  * Корзина (D-33, F-CRT-01…03): the offers the cafe put in, grouped by supplier — one group is one
@@ -217,14 +218,14 @@ const unsave = async (purchase: PurchaseSummary): Promise<void> => {
                   class="flex flex-wrap items-center justify-between gap-2 text-sm"
                 >
                   <span class="min-w-0">
-                    <span class="font-semibold text-ink">{{ line.product.name }}</span>
+                    <span class="font-semibold text-ink">{{ productDisplayName(line.product.name, line.product.brand) }}</span>
                     <span class="text-muted"> · {{ line.supplier.name }}</span>
                   </span>
                   <OButton
                     size="sm"
                     variant="secondary"
                     icon-left="trash"
-                    :aria-label="$t('cart.line.removeFor', { name: line.product.name })"
+                    :aria-label="$t('cart.line.removeFor', { name: productDisplayName(line.product.name, line.product.brand) })"
                     @click="removeLine(line.offerId)"
                   >
                     {{ $t('cart.line.remove') }}

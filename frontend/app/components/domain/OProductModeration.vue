@@ -2,6 +2,7 @@
 import type { AdminProduct } from '~/utils/api-types-admin'
 import type { Page } from '~/utils/api-types-supplier'
 import { formatDate } from '~/utils/format'
+import { adminProductName } from '~/utils/product-name'
 import type { AdminProductApi } from '~/utils/product-api'
 
 /**
@@ -69,7 +70,8 @@ const reload = async (): Promise<void> => {
 
 const categoryOf = (product: AdminProduct): string => props.categoryName?.(product.categoryId) ?? ''
 const originLabel = (product: AdminProduct): string => t(product.origin.kind === 'SUPPLIER' ? 'admin.moderation.origin.SUPPLIER' : 'admin.moderation.origin.OPERATOR')
-const subtitle = (product: AdminProduct): string => [product.brand, categoryOf(product)].filter(Boolean).join(' · ')
+// D-34: the brand is part of the name shown as the title, so the subtitle keeps only the category.
+const subtitle = (product: AdminProduct): string => categoryOf(product)
 
 /* ------------------------------------------------------------------ verify */
 
@@ -81,7 +83,7 @@ const verify = async (product: AdminProduct) => {
   verifying.value = product.id
   try {
     await props.api.verify(product.id)
-    toast({ title: t('admin.moderation.verify.toast', { name: product.name.ru }), tone: 'success' })
+    toast({ title: t('admin.moderation.verify.toast', { name: adminProductName(product) }), tone: 'success' })
     await reload()
   }
   catch (error) {
@@ -103,7 +105,7 @@ const openMerge = (product: AdminProduct) => {
 }
 const onMerged = async (result: { source: AdminProduct, target: AdminProduct, movedOffers: number }) => {
   toast({
-    title: t('admin.moderation.merge.toast', { from: result.source.name.ru, to: result.target.name.ru, count: result.movedOffers }),
+    title: t('admin.moderation.merge.toast', { from: adminProductName(result.source), to: adminProductName(result.target), count: result.movedOffers }),
     tone: 'success',
   })
   await reload()
@@ -180,7 +182,7 @@ const onMerged = async (result: { source: AdminProduct, target: AdminProduct, mo
                 <img
                   v-if="product.imageUrl"
                   :src="product.imageUrl"
-                  :alt="$t('admin.moderation.photoAlt', { name: product.name.ru })"
+                  :alt="$t('admin.moderation.photoAlt', { name: adminProductName(product) })"
                   loading="lazy"
                   class="size-full object-cover"
                 >
@@ -192,7 +194,7 @@ const onMerged = async (result: { source: AdminProduct, target: AdminProduct, mo
               </span>
               <div class="flex min-w-0 flex-1 flex-col gap-1">
                 <h3 class="text-sm font-semibold wrap-break-word text-ink">
-                  {{ product.name.ru }}
+                  {{ adminProductName(product) }}
                 </h3>
                 <p
                   v-if="subtitle(product)"
@@ -225,7 +227,7 @@ const onMerged = async (result: { source: AdminProduct, target: AdminProduct, mo
                 icon-left="check"
                 :loading="verifying === product.id"
                 :disabled="verifying !== null && verifying !== product.id"
-                :aria-label="$t('admin.moderation.verify.for', { name: product.name.ru })"
+                :aria-label="$t('admin.moderation.verify.for', { name: adminProductName(product) })"
                 @click="verify(product)"
               >
                 {{ $t('admin.moderation.verify.action') }}
@@ -234,7 +236,7 @@ const onMerged = async (result: { source: AdminProduct, target: AdminProduct, mo
                 size="sm"
                 variant="secondary"
                 icon-left="compare"
-                :aria-label="$t('admin.moderation.merge.for', { name: product.name.ru })"
+                :aria-label="$t('admin.moderation.merge.for', { name: adminProductName(product) })"
                 @click="openMerge(product)"
               >
                 {{ $t('admin.moderation.merge.action') }}

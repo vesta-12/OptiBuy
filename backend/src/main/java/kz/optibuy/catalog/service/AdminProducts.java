@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import kz.optibuy.catalog.ProductNames;
 import kz.optibuy.catalog.persistence.ProductModeration;
 import kz.optibuy.catalog.persistence.ProductModeration.Filter;
 import kz.optibuy.catalog.persistence.ProductModeration.Found;
@@ -48,6 +49,7 @@ public class AdminProducts {
 
     /** The code of a choice that points at an archived entity ({@code docs/api/08-admin.md}); {@code entity} says which. */
     static final String ARCHIVED_REFERENCE = "ARCHIVED_REFERENCE";
+    static final String BRAND_MISMATCH = "BRAND_MISMATCH";
 
     static final int MAX_QUERY = 200;
 
@@ -184,9 +186,13 @@ public class AdminProducts {
             throw archivedReference("PRODUCT");
         }
         VersionCheck.require(version, source.version());
+        // D-34: another brand is another product; the operator verifies it instead
+        if (!ProductNames.key(source.brand()).equals(ProductNames.key(target.brand()))) {
+            throw ApiException.conflict(BRAND_MISMATCH, "The products have different brands");
+        }
 
         Instant now = clock.instant();
-        int moved = products.moveOffers(sourceId, intoProductId, now);
+        int moved = products.moveOffers(sourceId, intoProductId, target.brand(), now);
         products.archiveMerged(sourceId, intoProductId, userId, now);
         return new ProductMergeResult(view(sourceId), view(intoProductId), moved);
     }

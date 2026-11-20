@@ -104,7 +104,7 @@ abstract class CartTestSupport extends IntegrationTestSupport {
     protected UUID product(String name) {
         UUID id = UUID.randomUUID();
         jdbc.update("insert into product (id, category_id, name_ru, brand, base_unit, review_status, created_at, updated_at, version) "
-                + "values (?, ?, ?, 'Алатау', 'L', 'VERIFIED', now(), now(), 0)", id, category, name + " " + id);
+                + "values (?, ?, ?, 'Простор', 'L', 'VERIFIED', now(), now(), 0)", id, category, name + " " + id);
         return id;
     }
 

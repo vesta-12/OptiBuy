@@ -30,6 +30,7 @@ import {
   supplierPackTotal,
   type OfferFormValues,
 } from '~/utils/supplier-view'
+import { productDisplayName } from '~/utils/product-name'
 
 /**
  * Предложения поставщика (S-03, D-08, D-09, F-SUP-04, F-SUP-05) на настоящем API. Список с поиском,
@@ -322,8 +323,8 @@ const form = useForm({
   validators: { onBlur: schema, onSubmit: schema },
   canSubmitWhenInvalid: true,
   onSubmit: async ({ value }) => {
-    const input = offerFormToInput(value)
     const existing = editingOffer.value
+    const input = offerFormToInput(value, Boolean(existing?.productId))
     if (!existing && !chosenProduct.value) {
       return
     }
@@ -401,7 +402,7 @@ const chooseProduct = (product: SupplierProductPick) => {
   form.reset({
     ...blank,
     title: product.name,
-    brand: product.brand ?? '',
+    brand: '',
     categoryId: product.categoryId,
     contentUnit: (MEASURE_UNITS as string[]).includes(product.baseUnit) ? product.baseUnit : blank.contentUnit,
   })
@@ -443,7 +444,8 @@ const availabilityOptions = computed(() => (['CONFIRMED', 'UNKNOWN', 'ABSENT'] a
 
 const priceDate = (offer: SupplierOffer) => (offer.priceUpdatedAt ? t('supplierCabinet.offers.priceUpdated', { date: formatDate(offer.priceUpdatedAt) }) : t('supplierCabinet.offers.priceUpdatedUnknown'))
 const validDate = (offer: SupplierOffer) => (offer.priceValidUntil ? t('supplierCabinet.offers.validUntil', { date: formatConstraintDate(offer.priceValidUntil) }) : t('supplierCabinet.offers.validUntilUnknown'))
-const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplierCabinet.offers.sku', { sku: offer.sku }) : null, categoryName(offer.categoryId)].filter(Boolean).join(' · ')
+const offerName = (offer: Pick<SupplierOffer, 'title' | 'brand'>) => productDisplayName(offer.title, offer.brand)
+const subtitle = (offer: SupplierOffer) => [offer.sku ? t('supplierCabinet.offers.sku', { sku: offer.sku }) : null, categoryName(offer.categoryId)].filter(Boolean).join(' · ')
 </script>
 
 <template>
@@ -744,7 +746,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
                 <OCheckbox
                   v-if="canEdit"
                   :model-value="selected.includes(row.id)"
-                  :label="row.offer.title"
+                  :label="offerName(row.offer)"
                   :description="subtitle(row.offer)"
                   @update:model-value="toggleOne(row.id, $event)"
                 />
@@ -753,7 +755,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
                   class="min-w-48"
                 >
                   <p class="font-medium">
-                    {{ row.offer.title }}
+                    {{ offerName(row.offer) }}
                   </p>
                   <p class="text-xs text-muted">
                     {{ subtitle(row.offer) }}
@@ -843,7 +845,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
                   variant="ghost"
                   size="sm"
                   icon="settings"
-                  :label="$t('supplierCabinet.offers.editFor', { title: row.offer.title })"
+                  :label="$t('supplierCabinet.offers.editFor', { title: offerName(row.offer) })"
                   @click="openEditor(row.offer)"
                 />
               </template>
@@ -864,7 +866,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
                   <OCheckbox
                     v-if="canEdit"
                     :model-value="selected.includes(row.id)"
-                    :label="row.offer.title"
+                    :label="offerName(row.offer)"
                     :description="subtitle(row.offer)"
                     @update:model-value="toggleOne(row.id, $event)"
                   />
@@ -873,7 +875,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
                     class="min-w-0"
                   >
                     <h3 class="text-sm font-semibold wrap-break-word text-ink">
-                      {{ row.offer.title }}
+                      {{ offerName(row.offer) }}
                     </h3>
                     <p class="text-xs text-muted">
                       {{ subtitle(row.offer) }}
@@ -977,7 +979,7 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
                     variant="secondary"
                     size="sm"
                     icon-left="settings"
-                    :aria-label="$t('supplierCabinet.offers.editFor', { title: row.offer.title })"
+                    :aria-label="$t('supplierCabinet.offers.editFor', { title: offerName(row.offer) })"
                     @click="openEditor(row.offer)"
                   >
                     {{ $t('supplierCabinet.offers.edit') }}
@@ -1056,10 +1058,12 @@ const subtitle = (offer: SupplierOffer) => [offer.brand, offer.sku ? t('supplier
           :hint="$t('supplierCabinet.offers.form.skuHint')"
           :placeholder="$t('supplierCabinet.offers.form.skuNone')"
         />
+        <!-- D-34: with a catalog product the brand is the product's (shown above); the field is only for an offer without one -->
         <OFormInput
+          v-if="!chosenProduct && !editingOffer?.productId"
           name="brand"
-          :readonly="productFixed"
           :label="$t('supplierCabinet.offers.form.brand')"
+          :hint="$t('supplierCabinet.offers.form.brandHint')"
         />
         <OFormSelect
           name="categoryId"

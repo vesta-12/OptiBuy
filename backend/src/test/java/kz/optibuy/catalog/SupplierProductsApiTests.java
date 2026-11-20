@@ -218,6 +218,146 @@ class SupplierProductsApiTests extends IntegrationTestSupport {
         assertThat(count("name_ru like '%" + token + "%'")).isZero();
     }
 
+    // ------------------------------------------------------------------------------------------------ the brand (D-34)
+
+    @Test
+    void theBrandIsRequiredUnlessTheProductIsMarkedUnbranded() throws Exception {
+        String image = uploadImage(owner, org);
+        Map<String, Object> noBrand = product("Без бренда " + token, image);
+        noBrand.remove("brand");
+        create(owner, noBrand).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.errors[0].field").value("brand"));
+        noBrand.put("brand", " «  » ");
+        create(owner, noBrand).andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("brand"));
+
+        Map<String, Object> both = product("Оба " + token, image);
+        both.put("unbranded", true);
+        create(owner, both).andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("brand"));
+        Map<String, Object> tooLong = product("Длинный " + token, image);
+        tooLong.put("brand", "б".repeat(201));
+        create(owner, tooLong).andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("brand"));
+        assertThat(count("name_ru like '%" + token + "%'")).isZero();
+
+        Map<String, Object> unbranded = product("Огурцы " + token, image);
+        unbranded.remove("brand");
+        unbranded.put("unbranded", true);
+        create(owner, unbranded).andExpect(status().isCreated()).andExpect(jsonPath("$.brand").value(nullValue()))
+                .andExpect(jsonPath("$.displayName").value("Огурцы " + token));
+        Map<String, Object> falseFlag = product("Кабачки " + token, image);
+        falseFlag.put("unbranded", false);
+        create(owner, falseFlag).andExpect(status().isCreated());
+    }
+
+    @Test
+    void theBrandIsCleanedAndShownInTheDisplayName() throws Exception {
+        String image = uploadImage(owner, org);
+        Map<String, Object> body = product("Сметана 20 % " + token, image);
+        body.put("brand", "  «Ферма   Алатау»  ");
+        ResultActions created = create(owner, body).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.brand").value("Ферма Алатау"))
+                .andExpect(jsonPath("$.displayName").value("Сметана 20 % " + token + " «Ферма Алатау»"));
+        String id = JsonPath.read(body(created), "$.id");
+        assertThat(jdbc.queryForObject("select brand from product where id = ?::uuid", String.class, id)).isEqualTo("Ферма Алатау");
+        search("q=" + token).andExpect(jsonPath("$[0].brand").value("Ферма Алатау"))
+                .andExpect(jsonPath("$[0].displayName").value("Сметана 20 % " + token + " «Ферма Алатау»"));
+    }
+
+    @Test
+    void theSameNameAndBrandInTheCategoryIsAnExistingProduct() throws Exception {
+        String image = uploadImage(owner, org);
+        Map<String, Object> first = product("Сметана " + token, image);
+        first.put("brand", "Ферма Алатау");
+        String firstId = JsonPath.read(body(create(owner, first).andExpect(status().isCreated())), "$.id");
+
+        // the same product, spelled with other case, spaces and quotes
+        Map<String, Object> again = product("  сметана   " + token.toUpperCase(java.util.Locale.ROOT), image);
+        again.put("brand", "«ФЕРМА  алатау»");
+        create(owner, again).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PRODUCT_ALREADY_EXISTS"))
+                .andExpect(jsonPath("$.productId").value(firstId));
+
+        // another brand is another product; so is the same brand in another category
+        Map<String, Object> otherBrand = product("Сметана " + token, image);
+        otherBrand.put("brand", "Простоквашино");
+        create(owner, otherBrand).andExpect(status().isCreated());
+        Map<String, Object> otherCategory = product("Сметана " + token, image);
+        otherCategory.put("brand", "Ферма Алатау");
+        otherCategory.put("categoryId", insertCategory(null, "c-" + UUID.randomUUID(), "Другая " + UUID.randomUUID(), null, 0, "[]", false));
+        create(owner, otherCategory).andExpect(status().isCreated());
+
+        // two products without a brand are the same product; an unbranded one and a branded one are not
+        Map<String, Object> plain = product("Укроп " + token, image);
+        plain.remove("brand");
+        plain.put("unbranded", true);
+        create(owner, plain).andExpect(status().isCreated());
+        create(owner, plain).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PRODUCT_ALREADY_EXISTS"));
+        Map<String, Object> branded = product("Укроп " + token, image);
+        create(owner, branded).andExpect(status().isCreated());
+    }
+
+    @Test
+    void anArchivedProductAndAnotherSuppliersUnreviewedOneAreNotDuplicates() throws Exception {
+        UUID other = insertSupplier();
+        UUID verified = insertProduct("Кефир " + token + " проверенный", "VERIFIED", null, false, category);
+        jdbc.update("update product set brand = 'Алма' where id = ?", verified);
+        UUID foreign = insertProduct("Кефир " + token + " чужой", "UNREVIEWED", other, false, category);
+        jdbc.update("update product set brand = 'Алма' where id = ?", foreign);
+        UUID archived = insertProduct("Кефир " + token + " архивный", "VERIFIED", null, true, category);
+        jdbc.update("update product set brand = 'Алма' where id = ?", archived);
+        String image = uploadImage(owner, org);
+
+        Map<String, Object> body = product("Кефир " + token + " чужой", image);
+        body.put("brand", "Алма");
+        create(owner, body).andExpect(status().isCreated());
+        body.put("name", Map.of("ru", "Кефир " + token + " архивный"));
+        create(owner, body).andExpect(status().isCreated());
+        body.put("name", Map.of("ru", "Кефир " + token + " проверенный"));
+        create(owner, body).andExpect(status().isConflict()).andExpect(jsonPath("$.productId").value(verified.toString()));
+
+        // the own unreviewed product counts
+        Map<String, Object> mine = product("Ряженка " + token, image);
+        create(owner, mine).andExpect(status().isCreated());
+        create(owner, mine).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PRODUCT_ALREADY_EXISTS"));
+    }
+
+    @Test
+    void anOfferOnAProductTakesTheBrandOfTheProduct() throws Exception {
+        UUID product = insertProduct("Творог " + token, "VERIFIED", null, false, category);
+        jdbc.update("update product set brand = 'Ферма Алатау' where id = ?", product);
+
+        // a brand in the request of an offer on a product is a mistake of the client
+        Map<String, Object> withBrand = offer("Творог", 1, "1", "KG");
+        withBrand.put("productId", product);
+        withBrand.put("brand", "Другой");
+        owner.client().post(offersUrl(), withBrand).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED")).andExpect(jsonPath("$.errors[0].field").value("brand"));
+
+        Map<String, Object> input = offer("Творог", 1, "1", "KG");
+        input.put("productId", product);
+        String offerId = JsonPath.read(body(owner.client().post(offersUrl(), input).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.brand").value("Ферма Алатау"))), "$.id");
+        assertThat(jdbc.queryForObject("select brand from offer where id = ?::uuid", String.class, offerId)).isEqualTo("Ферма Алатау");
+        assertThat(jdbc.queryForObject("select sku from offer where id = ?::uuid", String.class, offerId)).contains("FERMA-ALATAU");
+        owner.client().get(offersUrl() + "/" + offerId).andExpect(jsonPath("$.brand").value("Ферма Алатау"));
+
+        // a PATCH cannot name another brand while the offer is on the product
+        owner.client().patch(offersUrl() + "/" + offerId, Map.of("brand", "Другой", "version", 0)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("brand"));
+        owner.client().patch(offersUrl() + "/" + offerId, Map.of("title", "Творог 5 %", "version", 0)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.brand").value("Ферма Алатау"));
+
+        // an offer without a product keeps its own brand, and takes the brand of a product it is matched to
+        Map<String, Object> free = offer("Свой творог", 1, "1", "KG");
+        free.put("brand", "«Мой  бренд»");
+        String freeId = JsonPath.read(body(owner.client().post(offersUrl(), free).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.brand").value("Мой бренд"))), "$.id");
+        Map<String, Object> match = new LinkedHashMap<>();
+        match.put("productId", product);
+        match.put("version", 0);
+        owner.client().patch(offersUrl() + "/" + freeId, match).andExpect(status().isOk())
+                .andExpect(jsonPath("$.brand").value("Ферма Алатау"));
+        assertThat(jdbc.queryForObject("select brand from offer where id = ?::uuid", String.class, freeId)).isEqualTo("Ферма Алатау");
+    }
+
     // ------------------------------------------------------------------------------------------------ the article of an offer
 
     @Test
@@ -308,6 +448,7 @@ class SupplierProductsApiTests extends IntegrationTestSupport {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("categoryId", category);
         body.put("name", Map.of("ru", name));
+        body.put("brand", "Бренд " + token);
         body.put("baseUnit", "KG");
         body.put("imageFileId", imageFileId);
         return body;

@@ -3,6 +3,7 @@ import { useDebounceFn } from '@vueuse/core'
 import { toApiError } from '~/utils/api-client'
 import type { AdminProduct, ProductMergeResult } from '~/utils/api-types-admin'
 import { SEARCH_MIN_CHARS, type AdminProductApi } from '~/utils/product-api'
+import { adminProductName, sameBrand } from '~/utils/product-name'
 
 /**
  * «Привязать к существующему» (D-32, F-OPS-04): the operator looks for a VERIFIED product, picks it and merges the
@@ -125,7 +126,12 @@ const merge = async () => {
   }
 }
 
-const details = (product: AdminProduct): string => [product.brand, props.categoryName(product.categoryId)].filter(Boolean).join(' · ')
+// D-34: the brand is part of the name; the details line keeps the category.
+const details = (product: AdminProduct): string => props.categoryName(product.categoryId) ?? ''
+
+/** Different brands are different products: the operator is warned, the server still decides (`BRAND_MISMATCH`). */
+const brandsDiffer = computed(() => Boolean(props.source && selected.value) && !sameBrand(props.source?.brand, selected.value?.brand))
+const brandText = (brand: string | null | undefined): string => brand?.trim() || t('admin.moderation.merge.noBrand')
 </script>
 
 <template>
@@ -133,7 +139,7 @@ const details = (product: AdminProduct): string => [product.brand, props.categor
     v-model:open="open"
     size="lg"
     :title="$t('admin.moderation.merge.title')"
-    :description="props.source ? $t('admin.moderation.merge.description', { name: props.source.name.ru }) : undefined"
+    :description="props.source ? $t('admin.moderation.merge.description', { name: adminProductName(props.source) }) : undefined"
   >
     <div class="flex min-w-0 flex-col gap-4">
       <OInput
@@ -226,7 +232,7 @@ const details = (product: AdminProduct): string => [product.brand, props.categor
                   />
                 </span>
                 <span class="flex min-w-0 flex-1 flex-col">
-                  <span class="text-sm font-semibold wrap-break-word text-ink">{{ product.name.ru }}</span>
+                  <span class="text-sm font-semibold wrap-break-word text-ink">{{ adminProductName(product) }}</span>
                   <span
                     v-if="details(product)"
                     class="text-xs wrap-break-word text-muted"
@@ -248,7 +254,36 @@ const details = (product: AdminProduct): string => [product.brand, props.categor
         v-if="selected"
         tone="info"
       >
-        {{ $t('admin.moderation.merge.effect', { from: props.source?.name.ru ?? '', to: selected.name.ru, count: props.source?.offersCount ?? 0 }) }}
+        {{ $t('admin.moderation.merge.effect', { from: props.source ? adminProductName(props.source) : '', to: adminProductName(selected), count: props.source?.offersCount ?? 0 }) }}
+      </OAlert>
+      <dl
+        v-if="selected && props.source"
+        data-testid="merge-brands"
+        class="grid grid-cols-1 gap-2 rounded-field border border-line bg-canvas p-3 text-sm sm:grid-cols-2"
+      >
+        <div class="min-w-0">
+          <dt class="text-xs text-muted">
+            {{ $t('admin.moderation.merge.brandFrom') }}
+          </dt>
+          <dd class="font-semibold wrap-break-word text-ink">
+            {{ brandText(props.source.brand) }}
+          </dd>
+        </div>
+        <div class="min-w-0">
+          <dt class="text-xs text-muted">
+            {{ $t('admin.moderation.merge.brandTo') }}
+          </dt>
+          <dd class="font-semibold wrap-break-word text-ink">
+            {{ brandText(selected.brand) }}
+          </dd>
+        </div>
+      </dl>
+      <OAlert
+        v-if="brandsDiffer"
+        tone="warn"
+        data-testid="merge-brand-warning"
+      >
+        {{ $t('admin.moderation.merge.brandMismatch') }}
       </OAlert>
       <OAlert
         v-if="errorText"

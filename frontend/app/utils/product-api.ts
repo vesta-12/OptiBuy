@@ -66,6 +66,7 @@ export type SupplierProductApi = ReturnType<typeof createSupplierProductApi>
 export const pickFromDetail = (product: ProductDetail): SupplierProductPick => ({
   id: product.id,
   name: product.name,
+  displayName: product.displayName,
   brand: product.brand,
   categoryId: product.categoryId,
   baseUnit: product.baseUnit,

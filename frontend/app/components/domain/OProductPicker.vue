@@ -90,38 +90,102 @@ watch(trimmed, (text) => {
 
 /* ------------------------------------------------------------------ new product */
 
-type CreateValues = { name: string, categoryId: string | null, brand: string, baseUnit: string, image: FileRef | null }
+type CreateValues = { name: string, categoryId: string | null, brand: string, unbranded: boolean, baseUnit: string, image: FileRef | null }
 
 const schema = z.object({
   name: z.string().trim().min(1, t('supplierCabinet.productPicker.errors.name')).max(120, t('supplierCabinet.productPicker.errors.nameMax')),
   categoryId: z.string(t('supplierCabinet.productPicker.errors.category')).min(1, t('supplierCabinet.productPicker.errors.category')),
   brand: z.string().max(60, t('supplierCabinet.productPicker.errors.brandMax')),
+  unbranded: z.boolean(),
   baseUnit: z.string().min(1),
   image: z.custom<FileRef | null>().refine(value => value !== null && value !== undefined, t('supplierCabinet.productPicker.errors.image')),
-})
+}).refine(
+  // D-34: the brand is part of the product: required unless the supplier says there is none.
+  // `when` keeps the check running while other fields are still invalid, so the supplier sees every error at once.
+  value => value.unbranded || value.brand.trim() !== '',
+  { path: ['brand'], error: t('supplierCabinet.productPicker.errors.brand'), when: () => true },
+)
+
+/** D-34: `409 PRODUCT_ALREADY_EXISTS` — the same product (name + brand) is already in the catalog. */
+const existing = ref<SupplierProductPick | null>(null)
+const existingBox = useTemplateRef<HTMLElement>('existingBox')
+
+/** The notice sits below the form, often out of view in the sheet: bring it into view and focus its action. */
+const revealExisting = async () => {
+  await nextTick()
+  const box = existingBox.value
+  if (!box) {
+    return
+  }
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  box.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' })
+  box.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+}
+
+const pickOfDuplicate = async (productId: string, value: CreateValues): Promise<SupplierProductPick> => {
+  try {
+    const found = await props.api.search({ q: value.name.trim() })
+    const match = found.find(item => item.id === productId)
+    if (match) {
+      return match
+    }
+  }
+  catch {
+    // The notice still works without the photo: the id is what matters for the offer.
+  }
+  return {
+    id: productId,
+    name: value.name.trim(),
+    brand: value.unbranded ? null : value.brand.trim(),
+    categoryId: value.categoryId as string,
+    baseUnit: value.baseUnit as never,
+    imageUrl: null,
+    reviewStatus: 'UNREVIEWED',
+  }
+}
 
 const uploading = ref(false)
 const form = useForm({
-  defaultValues: { name: '', categoryId: null, brand: '', baseUnit: 'KG', image: null } as CreateValues,
+  defaultValues: { name: '', categoryId: null, brand: '', unbranded: false, baseUnit: 'KG', image: null } as CreateValues,
   validators: { onBlur: schema, onSubmit: schema },
   canSubmitWhenInvalid: true,
   onSubmit: async ({ value }) => {
+    existing.value = null
     try {
       const created = await props.api.create({
         name: { ru: value.name.trim(), kk: null },
         categoryId: value.categoryId as string,
-        brand: value.brand.trim() || null,
+        ...(value.unbranded ? { unbranded: true } : { brand: value.brand.trim() }),
         baseUnit: value.baseUnit as never,
         imageFileId: (value.image as FileRef).id,
       })
       emit('select', pickFromDetail(created))
     }
     catch (error) {
-      handle(toApiError(error), { form, mapField: field => (field === 'imageFileId' ? 'image' : field === 'name.ru' ? 'name' : field) })
+      const apiError = toApiError(error)
+      const duplicateId = apiError.code === 'PRODUCT_ALREADY_EXISTS' ? apiError.problem?.productId : undefined
+      if (duplicateId) {
+        existing.value = await pickOfDuplicate(duplicateId, value)
+        await revealExisting()
+        return
+      }
+      handle(apiError, { form, mapField: field => (field === 'imageFileId' ? 'image' : field === 'name.ru' ? 'name' : field) })
     }
   },
 })
 const submitting = useSelector(form.store, state => state.isSubmitting)
+const unbranded = useSelector(form.store, state => state.values.unbranded === true)
+
+// Switching «Без бренда» on clears the brand; a changed name, brand or category is a different product again.
+watch(unbranded, (on) => {
+  if (on) {
+    form.setFieldValue('brand', '')
+  }
+})
+const identity = useSelector(form.store, state => `${state.values.name}|${state.values.categoryId}|${state.values.brand}|${state.values.unbranded}`)
+watch(identity, () => {
+  existing.value = null
+})
 
 const categoryOptions = computed<SelectOption[]>(() => props.categories.map(category => ({ value: category.id, label: category.name })))
 const unitOptions = computed<SelectOption[]>(() => PRODUCT_BASE_UNITS.map(unit => ({ value: unit, label: t(`supplierCabinet.units.${unit}`) })))
@@ -130,7 +194,8 @@ const uploadImage = (file: File) => props.api.uploadProductImage(file)
 
 const startCreate = () => {
   // What was typed into the search is most likely the name of the product that was not found.
-  form.reset({ name: trimmed.value, categoryId: null, brand: '', baseUnit: 'KG', image: null })
+  form.reset({ name: trimmed.value, categoryId: null, brand: '', unbranded: false, baseUnit: 'KG', image: null })
+  existing.value = null
   mode.value = 'create'
 }
 const backToSearch = () => {
@@ -282,7 +347,16 @@ const backToSearch = () => {
         />
         <OFormInput
           name="brand"
+          :required="!unbranded"
+          :disabled="unbranded"
+          autocomplete="off"
           :label="$t('supplierCabinet.productPicker.brand')"
+          :hint="$t('supplierCabinet.productPicker.brandHint')"
+        />
+        <OFormCheckbox
+          name="unbranded"
+          :label="$t('supplierCabinet.productPicker.unbranded')"
+          :description="$t('supplierCabinet.productPicker.unbrandedHint')"
         />
         <OFormSelect
           name="baseUnit"
@@ -310,6 +384,34 @@ const backToSearch = () => {
           />
         </OFormField>
       </OForm>
+      <div
+        v-if="existing"
+        ref="existingBox"
+      >
+        <OAlert
+          v-if="existing"
+          tone="info"
+          :title="$t('supplierCabinet.productPicker.exists.title')"
+          data-testid="product-exists"
+        >
+          <div class="flex min-w-0 flex-col gap-3">
+            <p>{{ $t('supplierCabinet.productPicker.exists.body') }}</p>
+            <OProductPickRow
+              :product="existing"
+              :category-name="categoryName(existing.categoryId)"
+            />
+          </div>
+          <template #actions>
+            <OButton
+              size="sm"
+              icon-right="arrow"
+              @click="emit('select', existing)"
+            >
+              {{ $t('supplierCabinet.productPicker.exists.action') }}
+            </OButton>
+          </template>
+        </OAlert>
+      </div>
       <div class="flex flex-wrap justify-end gap-2">
         <OButton
           variant="ghost"

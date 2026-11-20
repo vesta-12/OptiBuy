@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Offer } from '~/utils/api-types-catalog'
 import { formatDate } from '~/utils/format'
+import { productDisplayName } from '~/utils/product-name'
 import { moneyValue, packText, priceBasis, unitText, viewAvailability, viewMatch, viewPriceStatus } from '~/utils/catalog-api'
 
 /**
@@ -34,6 +35,8 @@ watch(() => props.offer.imageUrl, () => {
   imageFailed.value = false
 })
 
+// D-34: the brand of the matched product is part of the shown name.
+const offerTitle = computed(() => productDisplayName(props.offer.title, props.offer.brand))
 const price = computed(() => props.offer.price)
 const priceAmount = computed(() => moneyValue(price.value.amount))
 const basis = computed(() => priceBasis(price.value.per))
@@ -82,7 +85,7 @@ const sourceText = computed(() => {
             <component
               :is="props.headingTag"
               :id="headingId"
-              :title="props.by === 'supplier' ? props.offer.supplier.name : props.offer.title"
+              :title="props.by === 'supplier' ? props.offer.supplier.name : offerTitle"
               class="line-clamp-2 min-w-0 text-base leading-snug font-semibold text-ink md:text-lg"
             >
               <NuxtLink
@@ -93,7 +96,7 @@ const sourceText = computed(() => {
                 {{ props.offer.supplier.name }}
               </NuxtLink>
               <template v-else>
-                {{ props.offer.title }}
+                {{ offerTitle }}
               </template>
             </component>
             <div class="flex shrink-0 flex-col items-end text-right whitespace-nowrap">
@@ -121,7 +124,7 @@ const sourceText = computed(() => {
               />
               <span class="min-w-0 truncate">
                 <template v-if="props.by === 'supplier'">
-                  {{ props.offer.title }}
+                  {{ offerTitle }}
                 </template>
                 <NuxtLink
                   v-else
@@ -130,9 +133,6 @@ const sourceText = computed(() => {
                 >
                   {{ props.offer.supplier.name }}
                 </NuxtLink>
-                <template v-if="props.offer.brand">
-                  В· {{ props.offer.brand }}
-                </template>
               </span>
             </p>
             <div
@@ -182,7 +182,7 @@ const sourceText = computed(() => {
           <component
             :is="props.headingTag"
             :id="headingId"
-            :title="props.by === 'supplier' ? props.offer.supplier.name : props.offer.title"
+            :title="props.by === 'supplier' ? props.offer.supplier.name : offerTitle"
             class="line-clamp-2 min-w-0 text-base leading-snug font-semibold text-ink"
           >
             <NuxtLink
@@ -193,7 +193,7 @@ const sourceText = computed(() => {
               {{ props.offer.supplier.name }}
             </NuxtLink>
             <template v-else>
-              {{ props.offer.title }}
+              {{ offerTitle }}
             </template>
           </component>
           <div class="flex min-w-0 flex-col gap-1">
@@ -205,7 +205,7 @@ const sourceText = computed(() => {
               />
               <span class="min-w-0 truncate">
                 <template v-if="props.by === 'supplier'">
-                  {{ props.offer.title }}
+                  {{ offerTitle }}
                 </template>
                 <NuxtLink
                   v-else
@@ -214,9 +214,6 @@ const sourceText = computed(() => {
                 >
                   {{ props.offer.supplier.name }}
                 </NuxtLink>
-                <template v-if="props.offer.brand">
-                  · {{ props.offer.brand }}
-                </template>
               </span>
             </p>
             <div

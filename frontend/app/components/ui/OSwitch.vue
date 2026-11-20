@@ -33,8 +33,9 @@ const descriptionId = computed(() => `${controlId.value}-description`)
 </script>
 
 <template>
-  <div class="flex items-center justify-between gap-4">
-    <div class="min-w-0">
+  <div class="flex items-start justify-between gap-4">
+    <!-- pt-0.5 centres the first label line on the 23px switch; a long description grows downwards, the switch stays at the top -->
+    <div class="min-w-0 pt-0.5">
       <label
         :for="controlId"
         :class="['text-sm leading-5 text-ink', props.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer']"

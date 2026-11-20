@@ -3,6 +3,12 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import OSwitch from '~/components/ui/OSwitch.vue'
 
 describe('OSwitch', () => {
+  it('keeps the switch at the top of the row when a description makes it taller', async () => {
+    const wrapper = await mountSuspended(OSwitch, { props: { label: 'Только с подтверждённым профилем', description: 'Подтверждено право управления профилем.' } })
+    expect(wrapper.get('div').classes()).toContain('items-start')
+    expect(wrapper.get('div').classes()).not.toContain('items-center')
+  })
+
   it('is OFF by default (consent is never pre-given)', async () => {
     const wrapper = await mountSuspended(OSwitch, { props: { label: 'Разрешить аналоги' } })
     const control = wrapper.get('[role="switch"]')

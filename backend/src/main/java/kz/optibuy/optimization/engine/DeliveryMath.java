@@ -2,10 +2,10 @@ package kz.optibuy.optimization.engine;
 
 import kz.optibuy.optimization.DeliveryRule;
 import kz.optibuy.optimization.MinimumOrderRule;
-import kz.optibuy.optimization.PlannerResult.DeliveryCost;
-import kz.optibuy.optimization.PlannerResult.DeliveryKind;
-import kz.optibuy.optimization.PlannerResult.MinimumOrderCheck;
-import kz.optibuy.optimization.PlannerResult.UnknownDeliveryReason;
+import kz.optibuy.optimization.OptimizerResult.DeliveryCost;
+import kz.optibuy.optimization.OptimizerResult.DeliveryKind;
+import kz.optibuy.optimization.OptimizerResult.MinimumOrderCheck;
+import kz.optibuy.optimization.OptimizerResult.UnknownDeliveryReason;
 import kz.optibuy.shared.measure.Tri;
 import kz.optibuy.shared.money.Money;
 

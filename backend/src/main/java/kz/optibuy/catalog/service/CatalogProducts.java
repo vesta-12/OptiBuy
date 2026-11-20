@@ -22,6 +22,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import kz.optibuy.catalog.ProductNames;
+import kz.optibuy.catalog.SimilarProductLookup;
+import kz.optibuy.catalog.SimilarProductLookup.SimilarProduct;
 import kz.optibuy.catalog.persistence.Offer;
 import kz.optibuy.catalog.persistence.OfferRepository;
 import kz.optibuy.catalog.persistence.Product;
@@ -47,7 +49,6 @@ import kz.optibuy.shared.measure.MeasureUnit;
 import kz.optibuy.shared.measure.Price;
 import kz.optibuy.shared.measure.Tri;
 import kz.optibuy.shared.money.Money;
-import kz.optibuy.supplier.SupplierDirectory;
 
 /**
  * The product list and the product card of a café (F-CAT-01, F-CAT-02; C-02, C-03).
@@ -102,9 +103,7 @@ public class CatalogProducts {
 
     /**
      * What the user asked for. {@code attributes} maps a key to the values that are alternatives of each other.
-     * {@code onlyMySuppliers}: "my suppliers" belong to {@code relationships}, which the MVP week does not build
-     * (D-27), so the set is empty and so is the answer. TEMPORARY: when {@code relationships} arrives, the answer
-     * is the products that have an offer of a supplier on the café's list.
+     * {@code onlyMySuppliers} (D-35): only products that have an offer of a supplier on the café's "my suppliers" list.
      */
     public record ProductQuery(String text, UUID categoryId, List<String> brands, Map<String, List<String>> attributes,
             UUID branchId, boolean onlyWithOffers, boolean onlyMySuppliers) {
@@ -112,26 +111,29 @@ public class CatalogProducts {
 
     private final OrganizationAccess access;
     private final CafeBranches cafes;
-    private final SupplierDirectory suppliers;
     private final DeliveryCoverage delivery;
     private final CategoryDirectory categories;
     private final ProductSearch search;
     private final ProductRepository products;
     private final OfferRepository offers;
     private final AttributeLabels attributeLabels;
+    private final SupplierScope scope;
+    private final SimilarProductLookup similar;
 
-    CatalogProducts(OrganizationAccess access, CafeBranches cafes, SupplierDirectory suppliers,
+    CatalogProducts(OrganizationAccess access, CafeBranches cafes,
             DeliveryCoverage delivery, CategoryDirectory categories, ProductSearch search, ProductRepository products,
-            OfferRepository offers, AttributeLabels attributeLabels) {
+            OfferRepository offers, AttributeLabels attributeLabels, SupplierScope scope,
+            SimilarProductLookup similar) {
         this.access = access;
         this.cafes = cafes;
-        this.suppliers = suppliers;
         this.delivery = delivery;
         this.categories = categories;
         this.search = search;
         this.products = products;
         this.offers = offers;
         this.attributeLabels = attributeLabels;
+        this.scope = scope;
+        this.similar = similar;
     }
 
     /**
@@ -147,13 +149,12 @@ public class CatalogProducts {
 
         String text = normalized(query.text());
         Pageable page = PageRequests.restrictSort(pageable, SORTABLE, Sort.by(text == null ? "name" : "relevance"));
-        if (query.onlyMySuppliers()) {
-            return new PageImpl<>(List.of(), page, 0);
-        }
-        Set<UUID> published = suppliers.publishedIds();
+        // D-35: the suppliers this café may see: published, not blocked by it, and with "only mine" only its own
+        Set<UUID> published = scope.visible(organizationId, query.onlyMySuppliers());
         Order order = order(page.getSort(), text != null);
         Found found = search.find(new ProductFilter(organizationId, published, null, text, query.categoryId(),
-                nonBlank(query.brands()), checkedAttributes(query.attributes()), query.onlyWithOffers(), order,
+                nonBlank(query.brands()), checkedAttributes(query.attributes()),
+                query.onlyWithOffers() || query.onlyMySuppliers(), order,
                 ApiLanguages.KK.getLanguage().equals(language.getLanguage())), page);
 
         List<ProductSummary> items = cards(found.ids(), organizationId, published, branch, language).stream()
@@ -168,7 +169,7 @@ public class CatalogProducts {
         cafes.requireCafe(organizationId);
         BranchRef branch = branchId == null ? null : cafes.requireBranch(organizationId, branchId);
 
-        Set<UUID> published = suppliers.publishedIds();
+        Set<UUID> published = scope.visible(organizationId, false);
         // the same search as the list, narrowed to one id: one place decides what a café may see
         Found found = search.find(new ProductFilter(organizationId, published, productId, null, null, List.of(),
                 Map.of(), false, Order.NAME_ASC, false), Pageable.ofSize(1));
@@ -176,6 +177,37 @@ public class CatalogProducts {
             throw ApiException.notFound("Product not found").withMessage("NOT_FOUND.product");
         }
         return cards(found.ids(), organizationId, published, branch, language).getFirst().detail();
+    }
+
+    static final int DEFAULT_SIMILAR = 8;
+    static final int MAX_SIMILAR = 12;
+
+    /**
+     * D-35: the products similar to this one, most similar first (same category and base unit, a similar name, the same value
+     * of the characteristics that matter), only those with an offer this café may see. The suppliers the café blocked do not
+     * count. {@code size} is at most {@value #MAX_SIMILAR} (more is cut), {@value #DEFAULT_SIMILAR} when {@code null}.
+     *
+     * @throws ApiException 404 for a product that is missing or hidden from cafés; 400 for a {@code size} below 1
+     */
+    @Transactional(readOnly = true)
+    public List<ProductSummary> similar(UUID organizationId, UUID userId, UUID productId, UUID branchId, Integer size,
+            Locale language) {
+        access.require(organizationId, userId, CATALOG_READ);
+        cafes.requireCafe(organizationId);
+        BranchRef branch = branchId == null ? null : cafes.requireBranch(organizationId, branchId);
+        if (size != null && size < 1) {
+            throw new FieldValidationException("size", "VALIDATION.invalid");
+        }
+        int limit = size == null ? DEFAULT_SIMILAR : Math.min(size, MAX_SIMILAR);
+        Set<UUID> visible = scope.visible(organizationId, false);
+        Found found = search.find(new ProductFilter(organizationId, visible, productId, null, null, List.of(), Map.of(), false,
+                Order.NAME_ASC, false), Pageable.ofSize(1));
+        if (found.ids().isEmpty()) {
+            throw ApiException.notFound("Product not found").withMessage("NOT_FOUND.product");
+        }
+        List<UUID> ids = similar.similarProducts(organizationId, productId, limit, false).stream().map(SimilarProduct::productId)
+                .toList();
+        return cards(ids, organizationId, visible, branch, language).stream().map(Card::summary).toList();
     }
 
     private static Order order(Sort sort, boolean hasText) {

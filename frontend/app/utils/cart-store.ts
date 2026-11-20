@@ -120,6 +120,35 @@ export const createCartStore = (deps: CartStoreDeps) => {
     return ok
   }
 
+  /**
+   * «Только этот товар» (D-35): the flag is shown at once and sent with the current quantity; a failure
+   * puts the previous value back and reports the error.
+   */
+  const setLocked = (branchId: string, offerId: string, locked: boolean): Promise<void> => {
+    const before = cart.get()
+    const current = before?.lines.find(item => item.offerId === offerId)
+    if (!before || !current || current.locked === locked) {
+      return Promise.resolve()
+    }
+    const patch = (value: boolean): void => {
+      const now = cart.get()
+      if (now) {
+        cart.set({ ...now, lines: now.lines.map(item => (item.offerId === offerId ? { ...item, locked: value } : item)) })
+      }
+    }
+    patch(locked)
+    return enqueue(async () => {
+      try {
+        const quantity = pending.get()[offerId] ?? Number(current.quantity)
+        cart.set(await api.setLine(branchId, offerId, quantityToApi(quantity), locked))
+      }
+      catch (error) {
+        patch(current.locked)
+        onError(error, offerId)
+      }
+    })
+  }
+
   /** Waits until every queued request has been answered (checkout must see the final cart). */
   const settle = async (): Promise<void> => {
     await tail
@@ -136,5 +165,5 @@ export const createCartStore = (deps: CartStoreDeps) => {
     await settle()
   }
 
-  return { quantityOf, setQuantity, remove, load, clear, settle, flush }
+  return { quantityOf, setQuantity, setLocked, remove, load, clear, settle, flush }
 }

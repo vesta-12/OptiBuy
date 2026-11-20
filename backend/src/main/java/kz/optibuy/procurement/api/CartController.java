@@ -61,7 +61,7 @@ class CartController {
     CartView putLine(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID organizationId,
             @PathVariable UUID offerId, @RequestParam(name = "branchId") UUID branchId,
             @Valid @RequestBody CartLineRequest body, Locale language) {
-        return carts.putLine(organizationId, user.id(), branchId, offerId, body.value(), language);
+        return carts.putLine(organizationId, user.id(), branchId, offerId, body.value(), body.locked(), language);
     }
 
     @DeleteMapping("/lines/{offerId}")
@@ -79,8 +79,10 @@ class CartController {
     /** The plans the user can choose from. Changes nothing, hence the read permission. */
     @PostMapping("/checkout-preview")
     CheckoutPreview preview(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID organizationId,
-            @RequestParam(name = "branchId") UUID branchId, Locale language) {
-        return checkouts.preview(organizationId, user.id(), branchId, language);
+            @RequestParam(name = "branchId") UUID branchId, @RequestBody(required = false) CheckoutOptionsRequest options,
+            Locale language) {
+        return checkouts.preview(organizationId, user.id(), branchId,
+                (options == null ? new CheckoutOptionsRequest(false, false, null) : options).toOptions(), language);
     }
 
     /** Needs an {@code Idempotency-Key}: the same key and body give the same purchase, made once. */
@@ -91,8 +93,8 @@ class CartController {
         return idempotency.execute(IdempotentRequest.from(http, user.id(), "procurement.cart-checkout"),
                 () -> access.require(organizationId, user.id(), Permission.PURCHASES_EDIT),
                 () -> {
-                    PurchaseView purchase = checkouts.checkout(organizationId, user.id(), branchId, body.plan(), body.fingerprint(),
-                            body.desiredDeliveryDate(), language);
+                    PurchaseView purchase = checkouts.checkout(organizationId, user.id(), branchId, body.plan(),
+                            body.optionsOrDefault().toOptions(), body.fingerprint(), body.desiredDeliveryDate(), language);
                     return ResponseEntity.created(URI.create("/api/organizations/" + organizationId + "/purchases/" + purchase.id()))
                             .body(purchase);
                 });

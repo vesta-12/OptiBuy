@@ -67,6 +67,13 @@ abstract class CatalogApiTestSupport extends IntegrationTestSupport {
         return id;
     }
 
+    /** D-35: the café marks a supplier ({@code MINE} or {@code BLOCKED}) straight in the table. */
+    protected void mark(UUID organization, UUID supplier, String mark, UUID userId) {
+        jdbc.update("insert into supplier_mark (organization_id, supplier_id, mark, marked_by_user_id, marked_at) "
+                + "values (?, ?, ?, ?, now()) on conflict (organization_id, supplier_id) do update set mark = excluded.mark",
+                organization, supplier, mark, userId);
+    }
+
     protected UUID insertProduct(UUID categoryId, String nameRu, String baseUnit) {
         return insertProduct(categoryId, nameRu, baseUnit, "VERIFIED", null);
     }

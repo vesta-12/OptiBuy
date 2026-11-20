@@ -24,7 +24,8 @@ public class CartStore {
     public record CartRow(UUID id, UUID organizationId, UUID branchId, Instant updatedAt) {
     }
 
-    public record LineRow(UUID id, UUID cartId, UUID offerId, BigDecimal quantity, int position, Instant addedAt, Instant updatedAt) {
+    public record LineRow(UUID id, UUID cartId, UUID offerId, BigDecimal quantity, int position, boolean locked, Instant addedAt,
+            Instant updatedAt) {
     }
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -71,21 +72,22 @@ public class CartStore {
     }
 
     public List<LineRow> lines(UUID cartId) {
-        return jdbc.query("select id, cart_id, offer_id, quantity, position, added_at, updated_at from cart_line "
+        return jdbc.query("select id, cart_id, offer_id, quantity, position, locked, added_at, updated_at from cart_line "
                 + "where cart_id = :cart order by position, id", new MapSqlParameterSource("cart", cartId),
                 (rs, n) -> new LineRow(rs.getObject("id", UUID.class), rs.getObject("cart_id", UUID.class),
-                        rs.getObject("offer_id", UUID.class), rs.getBigDecimal("quantity"), rs.getInt("position"),
+                        rs.getObject("offer_id", UUID.class), rs.getBigDecimal("quantity"), rs.getInt("position"), rs.getBoolean("locked"),
                         rs.getObject("added_at", OffsetDateTime.class).toInstant(),
                         rs.getObject("updated_at", OffsetDateTime.class).toInstant()));
     }
 
     /** Adds the offer or sets its quantity; the last write wins. */
-    public void putLine(UUID cartId, UUID offerId, BigDecimal quantity, Instant now) {
-        jdbc.update("insert into cart_line (id, cart_id, offer_id, quantity, position, added_at, updated_at) "
+    public void putLine(UUID cartId, UUID offerId, BigDecimal quantity, Boolean locked, Instant now) {
+        jdbc.update("insert into cart_line (id, cart_id, offer_id, quantity, position, locked, added_at, updated_at) "
                 + "values (:id, :cart, :offer, :quantity, (select coalesce(max(position), 0) + 1 from cart_line where cart_id = :cart), "
-                + ":at, :at) on conflict (cart_id, offer_id) do update set quantity = excluded.quantity, updated_at = excluded.updated_at",
+                + "coalesce(cast(:locked as boolean), false), :at, :at) on conflict (cart_id, offer_id) do update set quantity = excluded.quantity, "
+                + "locked = coalesce(cast(:locked as boolean), cart_line.locked), updated_at = excluded.updated_at",
                 new MapSqlParameterSource().addValue("id", UUID.randomUUID()).addValue("cart", cartId)
-                        .addValue("offer", offerId).addValue("quantity", quantity).addValue("at", utc(now)));
+                        .addValue("offer", offerId).addValue("quantity", quantity).addValue("locked", locked).addValue("at", utc(now)));
         touch(cartId, now);
     }
 

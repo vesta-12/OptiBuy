@@ -1,0 +1,7 @@
+{
+  "endpoint": "GET …/catalog/products/{productId}/similar",
+  "status": 200,
+  "type": "ProductSummary[]",
+  "description": "Похожих товаров нет (или у них нет предложений, видимых кафе): пустой массив.",
+  "body": []
+}

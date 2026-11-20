@@ -4,7 +4,8 @@ import type { CheckoutRequest } from '../../app/utils/api-types-procurement'
 import { createCheckoutAttempt, createProcurementApi } from '../../app/utils/procurement-api'
 
 const ORG = 'org-1'
-const BODY: CheckoutRequest = { plan: 'AS_IS', fingerprint: 'fp-1', desiredDeliveryDate: '2026-11-21' }
+const OPTIONS = { allowAlternatives: true, allowOverbuy: false, desiredDeliveryDate: '2026-11-21' }
+const BODY: CheckoutRequest = { plan: 'AS_IS', options: OPTIONS, fingerprint: 'fp-1', desiredDeliveryDate: '2026-11-21' }
 
 type Call = [string, { method?: string, query?: unknown, body?: unknown, idempotencyKey?: string }?]
 
@@ -31,13 +32,24 @@ describe('procurement api: the branch cart (D-33)', () => {
     expect(calls[2]).toEqual([`/api/organizations/${ORG}/cart`, { method: 'DELETE', query: { branchId: 'b1' } }])
   })
 
-  it('builds the preview without a body and checks out with an Idempotency-Key', async () => {
+  it('sends the lock flag with the quantity only when it is given (D-35)', async () => {
+    const { request, api } = setup()
+    await api.setLine('b1', 'o1', '2')
+    await api.setLine('b1', 'o1', '2', true)
+    await api.setLine('b1', 'o1', '2', false)
+    const bodies = (request.mock.calls as unknown as Call[]).map(call => call[1]?.body)
+    expect(bodies).toEqual([{ quantity: '2' }, { quantity: '2', locked: true }, { quantity: '2', locked: false }])
+  })
+
+  it('builds the preview with the conditions (none = no body) and checks out with an Idempotency-Key', async () => {
     const { request, api } = setup()
     await api.checkoutPreview('b1')
+    await api.checkoutPreview('b1', OPTIONS)
     await api.checkout('b1', BODY, 'key-1')
     const calls = request.mock.calls as unknown as Call[]
     expect(calls[0]).toEqual([`/api/organizations/${ORG}/cart/checkout-preview`, { method: 'POST', query: { branchId: 'b1' } }])
-    expect(calls[1]).toEqual([`/api/organizations/${ORG}/cart/checkout`, { method: 'POST', query: { branchId: 'b1' }, body: BODY, idempotencyKey: 'key-1' }])
+    expect(calls[1]).toEqual([`/api/organizations/${ORG}/cart/checkout-preview`, { method: 'POST', query: { branchId: 'b1' }, body: OPTIONS }])
+    expect(calls[2]).toEqual([`/api/organizations/${ORG}/cart/checkout`, { method: 'POST', query: { branchId: 'b1' }, body: BODY, idempotencyKey: 'key-1' }])
   })
 })
 
@@ -76,7 +88,7 @@ describe('checkout attempt: one Idempotency-Key per attempt', () => {
     const checkout = vi.fn().mockRejectedValue(error(0, 'NETWORK_ERROR'))
     const attempt = createCheckoutAttempt(keys())
     await attempt.submit({ checkout }, 'b1', BODY).catch(() => undefined)
-    await attempt.submit({ checkout }, 'b1', { ...BODY, plan: 'FEWER_DELIVERIES' }).catch(() => undefined)
+    await attempt.submit({ checkout }, 'b1', { ...BODY, plan: 'CHEAPEST' }).catch(() => undefined)
     expect(checkout.mock.calls.map(call => call[2])).toEqual(['key-1', 'key-2'])
   })
 })

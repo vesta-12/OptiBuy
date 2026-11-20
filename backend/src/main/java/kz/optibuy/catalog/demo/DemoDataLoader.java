@@ -213,6 +213,7 @@ public class DemoDataLoader implements ApplicationRunner {
     public int load() {
         renameLegacyLabels();
         UUID operator = ensureBase();
+        topUpProducts();
         topUpZoneCoverage();
         applyImages(imageBaseUrl);
         int imported = 0;
@@ -236,7 +237,7 @@ public class DemoDataLoader implements ApplicationRunner {
     }
 
     /** An offer added after the price lists: supplier (by name), article, product (by name), pack, price per pack. */
-    private record ExtraOffer(String supplier, String sku, String product, String packKind, int inner, String content, String unit,
+    private record ExtraOffer(String supplier, String sku, String product, String brand, String packKind, int inner, String content, String unit,
             String label, int price) {
     }
 
@@ -246,8 +247,14 @@ public class DemoDataLoader implements ApplicationRunner {
      * not touched, so this does nothing on a base that has them.
      */
     private static final List<ExtraOffer> EXTRA_OFFERS = List.of(
-            new ExtraOffer("Универсам Опт", "UO-101", "Масло оливковое 500 мл", "BOX", 12, "500", "ML", "короб 12 x 500 мл", 36000),
-            new ExtraOffer("ОптТорг Алматы", "OT-101", "Масло оливковое 500 мл", "BOX", 20, "500", "ML", "короб 20 x 500 мл", 58000));
+            new ExtraOffer("Универсам Опт", "UO-101", "Масло оливковое 500 мл", null, "BOX", 12, "500", "ML", "короб 12 x 500 мл", 36000),
+            new ExtraOffer("ОптТорг Алматы", "OT-101", "Масло оливковое 500 мл", null, "BOX", 20, "500", "ML", "короб 20 x 500 мл", 58000),
+            // D-35: the same milk in two pack sizes (12 and 6 litres a box) at two suppliers, to show the choice of a pack and an extra volume
+            new ExtraOffer("ОптТорг Алматы", "OT-102", "Молоко 3,2 % 1 л", "Ферма Алатау", "BOX", 6, "1", "L", "короб 6 x 1 л", 5200),
+            // D-35: sour cream of a second brand (similar products, "alternatives" of the optimizer), different packs and prices
+            new ExtraOffer("Универсам Опт", "UO-102", "Сметана 20 % 350 г", "Зелёный луг", "BOX", 10, "350", "G", "короб 10 x 350 г", 8200),
+            new ExtraOffer("ОптТорг Алматы", "OT-103", "Сметана 20 % 350 г", "Зелёный луг", "BOX", 12, "350", "G", "короб 12 x 350 г", 9300),
+            new ExtraOffer("Фреш Маркет", "FM-101", "Сметана 20 % 350 г", "Зелёный луг", "BOX", 20, "350", "G", "ящик 20 x 350 г", 15800));
 
     private void topUpOffers() {
         transaction.executeWithoutResult(status -> {
@@ -265,14 +272,42 @@ public class DemoDataLoader implements ApplicationRunner {
                             true, :now, :now, 0
                         from supplier s, product p
                         where s.is_demo and s.name = :supplier and p.is_demo and not p.archived and p.name_ru = :product
+                            and p.brand is not distinct from cast(:brand as varchar)
                             and not exists (select 1 from offer where supplier_id = s.id and sku = :sku)""",
                         new MapSqlParameterSource("id", UUID.randomUUID()).addValue("sku", offer.sku()).addValue("packKind", offer.packKind())
                                 .addValue("inner", offer.inner()).addValue("content", offer.content()).addValue("unit", offer.unit())
                                 .addValue("label", offer.label()).addValue("price", offer.price()).addValue("now", now)
                                 .addValue("sourceLabel", SOURCE_LABEL).addValue("supplier", offer.supplier())
-                                .addValue("product", offer.product()));
+                                .addValue("product", offer.product()).addValue("brand", offer.brand()));
                 if (inserted > 0) {
                     log.info("Demo data: {} now offers {}", offer.supplier(), offer.product());
+                }
+            }
+        });
+    }
+
+    /**
+     * D-35: the products of {@code products.csv} that a base made earlier lacks (a second brand of sour cream, for the
+     * similar products), by name and brand. A fresh base has them all already, so this does nothing there.
+     */
+    private void topUpProducts() {
+        transaction.executeWithoutResult(status -> {
+            Timestamp now = Timestamp.from(Instant.now());
+            for (String line : resource("products.csv").lines().skip(1).filter(row -> !row.isBlank()).toList()) {
+                String[] cells = line.split(";", -1);
+                int inserted = jdbc.update("""
+                        insert into product (id, category_id, name_ru, name_kk, brand, base_unit, attributes, review_status, is_demo,
+                            archived, created_at, updated_at, version)
+                        select :id, c.id, :ru, :kk, :brand, :unit, cast(:attributes as jsonb), 'VERIFIED', true, false, :now, :now, 0
+                        from category c
+                        where c.slug = :category
+                            and not exists (select 1 from product where is_demo and name_ru = :ru
+                                and brand is not distinct from cast(:brand as varchar))""",
+                        new MapSqlParameterSource("id", UUID.randomUUID()).addValue("category", cells[0])
+                                .addValue("ru", cells[1]).addValue("kk", blankToNull(cells[2])).addValue("brand", blankToNull(cells[3]))
+                                .addValue("unit", cells[4]).addValue("attributes", attributesJson(cells[5])).addValue("now", now));
+                if (inserted > 0) {
+                    log.info("Demo data: product {} added", cells[1]);
                 }
             }
         });

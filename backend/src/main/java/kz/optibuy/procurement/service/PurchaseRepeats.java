@@ -109,7 +109,7 @@ public class PurchaseRepeats {
             if (cart.isEmpty()) {
                 cart = Optional.of(cartStore.activeOrCreate(organizationId, branch.id(), userId, clock.instant()));
             }
-            cartStore.putLine(cart.get().id(), offer.offerId(), QuantityRules.check(offer.saleUnit(), quantity), clock.instant());
+            cartStore.putLine(cart.get().id(), offer.offerId(), QuantityRules.check(offer.saleUnit(), quantity), null, clock.instant());
             added++;
         }
         CartView view = carts.build(organizationId, branch, cartStore.findActive(organizationId, branch.id()), language);

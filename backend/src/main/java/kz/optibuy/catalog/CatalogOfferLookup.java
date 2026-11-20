@@ -1,5 +1,6 @@
 package kz.optibuy.catalog;
 
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,7 @@ import kz.optibuy.catalog.service.CatalogOffers;
 import kz.optibuy.catalog.service.CatalogOffers.OfferView;
 import kz.optibuy.identity.BranchRef;
 import kz.optibuy.identity.CafeBranches;
+import kz.optibuy.shared.measure.Quantity;
 import kz.optibuy.shared.measure.Tri;
 
 /**
@@ -23,7 +25,9 @@ import kz.optibuy.shared.measure.Tri;
  * <p>
  * It uses the very code that builds what a café reads in the catalog, so there is one rule of what is visible: a
  * published offer of a published supplier, public or from the private price list of this café. Another café's private
- * offer and an unpublished supplier's offer are never returned. Only offers of the product itself are given
+ * offer and an unpublished supplier's offer are never returned. D-35: the cafe's black list is NOT applied here, so a cart
+ * line keeps its offer; the caller takes the blocked suppliers from {@code relationships.SupplierMarksLookup#blocked} and
+ * decides what a blocked supplier means in its calculation. Only offers of the product itself are given
  * (analogs are deferred), and only those with an exact match or no match status.
  */
 @Service
@@ -76,9 +80,20 @@ public class CatalogOfferLookup {
         return stubs;
     }
 
+    /** What one sale unit holds in the base unit of its measure; null when the pack is unknown or does not convert. */
+    private static Quantity contentPerUnit(OfferView view) {
+        try {
+            Quantity content = view.saleUnit().kind() == SaleUnit.Kind.WEIGHT
+                    ? new Quantity(BigDecimal.ONE, view.saleUnit().unit()) : view.pack().total();
+            return content.to(content.unit().base());
+        } catch (RuntimeException unknown) {
+            return null;
+        }
+    }
+
     private static CartOffer data(OfferView view) {
         return new CartOffer(view.id(), view.supplier().id(), view.productId(), view.title(), view.brand(), view.imageUrl(),
                 view.saleUnit(), view.saleUnitKey(), view.saleUnitPrice(), view.availability(), view.priceStatus(),
-                view.zoneCoverage() == null ? Tri.UNKNOWN : view.zoneCoverage());
+                view.zoneCoverage() == null ? Tri.UNKNOWN : view.zoneCoverage(), contentPerUnit(view));
     }
 }

@@ -19,7 +19,8 @@
         "offersCount": 3,
         "zoneCoverage": null,
         "updatedAt": null,
-        "isDemo": true
+        "isDemo": true,
+        "mine": false
       }
     ],
     "page": 0,

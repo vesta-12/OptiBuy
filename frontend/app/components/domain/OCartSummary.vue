@@ -8,7 +8,7 @@ import { toMoneyValue } from '~/utils/cart-view'
  * часть» — an unknown delivery or price is never added as 0. Actions go to the `action` slot.
  */
 const props = withDefaults(defineProps<{
-  totals: PlanTotals
+  totals: Pick<PlanTotals, 'goodsKnown' | 'deliveryKnown' | 'total'>
   linesCount?: number
   deliveriesCount: number
   /** Suppliers whose delivery cost is not clarified. */

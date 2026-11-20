@@ -90,9 +90,7 @@ public class CatalogOffers {
     }
 
     /**
-     * {@code onlyMySuppliers}: "my suppliers" belong to {@code relationships}, which the MVP week does not build
-     * (D-27), so the set is empty and so is the answer. TEMPORARY: when {@code relationships} arrives, the answer is
-     * the offers of the suppliers on the café's list.
+     * {@code onlyMySuppliers} (D-35): only the offers of the suppliers on the café's "my suppliers" list.
      */
     public record ProductOffersQuery(UUID branchId, boolean includeUnsuitable, boolean onlyMySuppliers) {
     }
@@ -106,9 +104,11 @@ public class CatalogOffers {
     private final AttributeLabels attributeLabels;
     private final SaleUnits saleUnits;
     private final JsonMapper json;
+    private final SupplierScope scope;
 
     CatalogOffers(CatalogDoor door, SupplierDirectory suppliers, DeliveryCoverage delivery, CategoryDirectory categories,
-            ProductSearch products, OfferQueries offers, AttributeLabels attributeLabels, SaleUnits saleUnits, JsonMapper json) {
+            ProductSearch products, OfferQueries offers, AttributeLabels attributeLabels, SaleUnits saleUnits, JsonMapper json,
+            SupplierScope scope) {
         this.door = door;
         this.suppliers = suppliers;
         this.delivery = delivery;
@@ -118,6 +118,7 @@ public class CatalogOffers {
         this.attributeLabels = attributeLabels;
         this.saleUnits = saleUnits;
         this.json = json;
+        this.scope = scope;
     }
 
     /**
@@ -131,18 +132,16 @@ public class CatalogOffers {
     public Page<OfferView> ofProduct(UUID organizationId, UUID userId, UUID productId, ProductOffersQuery query,
             Pageable pageable, Locale language) {
         BranchRef branch = door.enter(organizationId, userId, query.branchId());
-        Set<UUID> published = suppliers.publishedIds();
+        // D-35: without the café's blocked suppliers; with "only mine", only its own
+        Set<UUID> published = scope.visible(organizationId, query.onlyMySuppliers());
         // the same search as the product card: one place decides which products a café may see
         if (products.find(new ProductFilter(organizationId, published, productId, null, null, List.of(), Map.of(), false,
                 Order.NAME_ASC, false), Pageable.ofSize(1)).ids().isEmpty()) {
             throw ApiException.notFound("Product not found").withMessage("NOT_FOUND.product");
         }
         Pageable page = PageRequests.restrictSort(pageable, SORTABLE, Sort.by("unitPrice"));
-        if (query.onlyMySuppliers()) {
-            return new PageImpl<>(List.of(), page, 0);
-        }
         List<OfferRow> rows = offers.ofProduct(new Scope(organizationId, published), productId, query.includeUnsuitable());
-        List<OfferView> views = new ArrayList<>(views(rows, branch, language));
+        List<OfferView> views = new ArrayList<>(views(organizationId, rows, branch, language));
         views.sort(order(page.getSort()));
         return slice(views, page);
     }
@@ -155,7 +154,7 @@ public class CatalogOffers {
     @Transactional(readOnly = true)
     public List<OfferView> visibleFor(UUID organizationId, Set<UUID> productIds, BranchRef branch, Locale language) {
         List<OfferRow> rows = offers.ofProductsForCalculation(new Scope(organizationId, suppliers.publishedIds()), productIds);
-        return views(rows, branch, language);
+        return views(organizationId, rows, branch, language);
     }
 
     /**
@@ -165,16 +164,16 @@ public class CatalogOffers {
     @Transactional(readOnly = true)
     public List<OfferView> visibleByIds(UUID organizationId, Set<UUID> offerIds, BranchRef branch, Locale language) {
         List<OfferRow> rows = offers.byIds(new Scope(organizationId, suppliers.publishedIds()), offerIds);
-        return views(rows, branch, language);
+        return views(organizationId, rows, branch, language);
     }
 
     /** @throws ApiException 404 for an offer that is missing or that this café may not see, with the same answer */
     @Transactional(readOnly = true)
     public OfferView get(UUID organizationId, UUID userId, UUID offerId, UUID branchId, Locale language) {
         BranchRef branch = door.enter(organizationId, userId, branchId);
-        OfferRow row = offers.find(new Scope(organizationId, suppliers.publishedIds()), offerId)
+        OfferRow row = offers.find(new Scope(organizationId, scope.visible(organizationId, false)), offerId)
                 .orElseThrow(() -> ApiException.notFound("Offer not found").withMessage("NOT_FOUND.offer"));
-        return views(List.of(row), branch, language).getFirst();
+        return views(organizationId, List.of(row), branch, language).getFirst();
     }
 
     /**
@@ -191,13 +190,17 @@ public class CatalogOffers {
             throw ApiException.notFound("Supplier not found").withMessage("NOT_FOUND.supplier");
         }
         Pageable page = Pageable.ofSize(pageable.getPageSize()).withPage(pageable.getPageNumber());
+        if (scope.blocked(organizationId).contains(supplierId)) {
+            // D-35: the profile of a blocked supplier opens, its offers are hidden
+            return new PageImpl<>(List.of(), page, 0);
+        }
         Found found = offers.ofSupplier(new Scope(organizationId, published), supplierId, normalized(text), categoryId, page);
-        return new PageImpl<>(views(found.rows(), branch, language), page, found.total());
+        return new PageImpl<>(views(organizationId, found.rows(), branch, language), page, found.total());
     }
 
     // ------------------------------------------------------------------------------------------ building the answer
 
-    private List<OfferView> views(List<OfferRow> rows, BranchRef branch, Locale language) {
+    private List<OfferView> views(UUID organizationId, List<OfferRow> rows, BranchRef branch, Locale language) {
         if (rows.isEmpty()) {
             return List.of();
         }
@@ -213,9 +216,10 @@ public class CatalogOffers {
         Map<UUID, CategoryRef> categoryById = categories.findAll(categoryIds);
         Map<UUID, Tri> coverage = branch == null ? null : delivery.coverage(supplierIds, branch.deliveryZoneId());
         LocalDate today = LocalDate.now(ALMATY);
+        Set<UUID> mine = scope.mine(organizationId);
         List<OfferView> views = new ArrayList<>();
         for (OfferRow row : rows) {
-            views.add(view(row, SupplierRef.of(cards.get(row.supplierId())), categoryById.get(row.effectiveCategoryId()),
+            views.add(view(row, SupplierRef.of(cards.get(row.supplierId()), mine.contains(row.supplierId())), categoryById.get(row.effectiveCategoryId()),
                     coverage == null ? null : coverage.getOrDefault(row.supplierId(), Tri.UNKNOWN), today, language));
         }
         return views;

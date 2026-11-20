@@ -1,0 +1,67 @@
+{
+  "endpoint": "GET …/catalog/products/{productId}/similar",
+  "status": 200,
+  "type": "ProductSummary[]",
+  "description": "Похожие товары «Сметаны 20 % 400 г» другого бренда: той же категории и единицы, с предложениями, видимыми кафе; сам товар и поставщики из чёрного списка не учитываются. Порядок — по сходству, затем по названию.",
+  "body": [
+    {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000341",
+      "name": "Сметана 20 % 350 г",
+      "displayName": "Сметана 20 % 350 г «Простор»",
+      "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000311",
+      "categoryName": "Молочные продукты",
+      "brand": "Простор",
+      "attributes": [
+        {
+          "key": "fat_percent",
+          "name": "Жирность",
+          "value": "20",
+          "display": "20 %"
+        }
+      ],
+      "baseUnit": "KG",
+      "imageUrl": null,
+      "reviewStatus": "VERIFIED",
+      "isDemo": false,
+      "offers": {
+        "count": 3,
+        "inZoneCount": 2,
+        "priceFrom": {
+          "amount": {
+            "amount": "2343.00",
+            "currency": "KZT"
+          },
+          "per": "KG",
+          "offerId": "0192f0a0-7c3e-7a10-8b11-000000000441"
+        },
+        "hasPrivate": false
+      }
+    },
+    {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000342",
+      "name": "Сметана 20 %",
+      "displayName": "Сметана 20 % «Зелёный луг»",
+      "categoryId": "0192f0a0-7c3e-7a10-8b11-000000000311",
+      "categoryName": "Молочные продукты",
+      "brand": "Зелёный луг",
+      "attributes": [
+        {
+          "key": "fat_percent",
+          "name": "Жирность",
+          "value": "20",
+          "display": "20 %"
+        }
+      ],
+      "baseUnit": "KG",
+      "imageUrl": null,
+      "reviewStatus": "VERIFIED",
+      "isDemo": false,
+      "offers": {
+        "count": 1,
+        "inZoneCount": 0,
+        "priceFrom": null,
+        "hasPrivate": false
+      }
+    }
+  ]
+}

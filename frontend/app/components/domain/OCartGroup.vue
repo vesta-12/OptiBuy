@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { CartGroup, CartLine } from '~/utils/api-types-procurement'
+import { quantityText } from '~/utils/catalog-api'
 import { deliveryView, minimumView, toMoneyValue } from '~/utils/cart-view'
 import { formatMoney } from '~/utils/format'
 import { productDisplayName } from '~/utils/product-name'
@@ -10,6 +11,8 @@ import { isWeightUnit } from '~/utils/quantity'
  * a quantity stepper; the footer states goods, delivery and minimum order. Unknown delivery reads
  * «уточняется», never 0 or «бесплатно»; a minimum order that is not met says how much is missing,
  * an unknown one says so. The quantity shown is the one the user just set (pending), the sums are the server's.
+ * D-35: a line shows its need in the base unit («Потребность: 24 л») when the server knows it, and the switch
+ * «Только этот товар» — the optimizer then never replaces this line with an alternative product.
  */
 const props = withDefaults(defineProps<{
   group: CartGroup
@@ -17,7 +20,11 @@ const props = withDefaults(defineProps<{
   readonly?: boolean
 }>(), { readonly: false })
 
-const emit = defineEmits<{ 'update:quantity': [offerId: string, quantity: number], 'remove': [offerId: string] }>()
+const emit = defineEmits<{
+  'update:quantity': [offerId: string, quantity: number]
+  'update:locked': [offerId: string, locked: boolean]
+  'remove': [offerId: string]
+}>()
 
 const { t } = useI18n()
 const headingId = useId()
@@ -121,6 +128,29 @@ const onQuantity = (line: CartLine, quantity: number): void => {
             />
             <span v-if="line.unitPrice">{{ priceUnitText(line) }}</span>
           </p>
+          <p
+            v-if="line.need"
+            class="text-xs text-muted"
+          >
+            {{ $t('cart.line.need', { need: quantityText(line.need) }) }}
+          </p>
+          <OCheckbox
+            v-if="!props.readonly"
+            :model-value="line.locked"
+            :label="$t('cart.line.locked')"
+            :description="$t('cart.line.lockedHint')"
+            class="mt-1 text-xs"
+            @update:model-value="emit('update:locked', line.offerId, $event === true)"
+          />
+          <OBadge
+            v-else-if="line.locked"
+            tone="info"
+            icon="lock"
+            size="sm"
+            class="mt-1 self-start"
+          >
+            {{ $t('cart.line.locked') }}
+          </OBadge>
         </div>
         <div class="col-span-2 flex items-center gap-2 md:col-span-1">
           <OQuantityStepper

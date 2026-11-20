@@ -20,6 +20,7 @@ const route = useRoute()
 const router = useRouter()
 const scope = useCatalogScope()
 const categories = useCategories()
+const marks = useSupplierMarks()
 
 useHead({ title: () => t('catalogPages.catalog.meta.title') })
 
@@ -31,6 +32,8 @@ const q = computed(() => text(route.query.q) ?? '')
 const categoryId = computed(() => text(route.query.category))
 const brand = computed(() => text(route.query.brand))
 const onlyWithOffers = computed(() => route.query.offers === '1')
+// D-35: only the products that the cafe's own suppliers (the «Мои поставщики» marks) offer.
+const onlyMine = computed(() => route.query.mine === '1')
 const sort = computed<ProductFilters['sort']>(() => (route.query.sort === 'name' ? 'name,asc' : 'relevance'))
 const page = computed(() => Math.max(0, Number.parseInt(text(route.query.page) ?? '0', 10) || 0))
 const attrs = computed<Record<string, string>>(() => {
@@ -50,6 +53,7 @@ const filters = (): ProductFilters => ({
   brands: brand.value ? [brand.value] : [],
   attrs: attrs.value,
   onlyWithOffers: onlyWithOffers.value,
+  onlyMySuppliers: onlyMine.value,
   sort: sort.value,
   page: page.value,
   size: PAGE_SIZE,
@@ -125,7 +129,10 @@ const sortOptions = computed<SelectOption[]>(() => [
 ])
 
 const hasFilters = computed(() =>
-  Boolean(q.value || categoryId.value || brand.value || onlyWithOffers.value || Object.keys(attrs.value).length > 0))
+  Boolean(q.value || categoryId.value || brand.value || onlyWithOffers.value || onlyMine.value || Object.keys(attrs.value).length > 0))
+
+/** «Только мои поставщики» is on and the cafe has none yet: say how to add one instead of «ничего не найдено». */
+const noMineYet = computed(() => onlyMine.value && marks.hasNoMine.value)
 
 const reset = (): void => {
   searchText.value = ''
@@ -198,6 +205,14 @@ const priceFromOf = (product: ProductSummary) => {
             :label="$t('catalogPages.catalog.filters.onlyWithOffers')"
             class="gap-3"
             @update:model-value="update({ offers: $event ? '1' : null })"
+          />
+          <OSwitch
+            v-if="marks.canRead.value"
+            :model-value="onlyMine"
+            :label="$t('supplierMarks.onlyMine')"
+            :description="$t('supplierMarks.onlyMineHint')"
+            class="max-w-md gap-3"
+            @update:model-value="update({ mine: $event ? '1' : null })"
           />
           <OSelect
             v-if="brandDef || (!categoryId && brandOptions.length > 0)"
@@ -353,13 +368,20 @@ const priceFromOf = (product: ProductSummary) => {
       >
         <OEmptyState
           :kind="hasFilters ? 'nothing-found' : 'no-data'"
-          :title="hasFilters ? $t('catalogPages.catalog.notFound.title') : $t('catalogPages.catalog.empty.title')"
-          :description="hasFilters ? $t('catalogPages.catalog.notFound.description') : $t('catalogPages.catalog.empty.description')"
+          :title="noMineYet ? $t('supplierMarks.empty.title') : hasFilters ? $t('catalogPages.catalog.notFound.title') : $t('catalogPages.catalog.empty.title')"
+          :description="noMineYet ? $t('supplierMarks.empty.description') : hasFilters ? $t('catalogPages.catalog.notFound.description') : $t('catalogPages.catalog.empty.description')"
         >
           <template
             v-if="hasFilters"
             #actions
           >
+            <OButton
+              v-if="noMineYet"
+              to="/suppliers"
+              icon-left="store"
+            >
+              {{ $t('supplierMarks.empty.cta') }}
+            </OButton>
             <OButton
               variant="secondary"
               icon-left="refresh"

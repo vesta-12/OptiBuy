@@ -60,6 +60,14 @@ class CatalogProductController {
         return catalog.get(organizationId, user.id(), productId, branchId, language);
     }
 
+    /** D-35: "similar products", {@code size} at most 12 (8 by default); a plain list, not a page. */
+    @GetMapping("/{productId}/similar")
+    List<ProductSummary> similar(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID organizationId,
+            @PathVariable UUID productId, @RequestParam(name = "branchId", required = false) UUID branchId,
+            @RequestParam(name = "size", required = false) Integer size, Locale language) {
+        return catalog.similar(organizationId, user.id(), productId, branchId, size, language);
+    }
+
     private static Map<String, List<String>> attributes(MultiValueMap<String, String> parameters) {
         Map<String, List<String>> attributes = new LinkedHashMap<>();
         parameters.forEach((name, values) -> {

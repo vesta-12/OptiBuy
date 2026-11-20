@@ -9,13 +9,14 @@
  * permission-aware queries that already apply the privacy rule (a private café price list is visible to
  * that café only).
  * <p>
- * <b>Extension point for later</b> ({@code B1-17}, {@code B2-06}): {@code SupplierRelationLookup} lives in
- * this package and tells whether a supplier is on a café's list. {@code relationships} implements it, so
- * {@code catalog} never depends on {@code relationships}. The adapter must use a narrow read service of
- * this module, not the facade that calls the lookup: that would be a cycle between beans.
+ * <b>Relationships (D-35):</b> {@code catalog} depends on {@code relationships} (never the reverse): the marks of a café,
+ * "my suppliers" and the black list, come from {@code relationships.SupplierMarksLookup}. They decide which suppliers' offers a
+ * café sees ({@code service.SupplierScope}) and what {@code onlyMySuppliers} means. The old extension point
+ * {@code SupplierRelationLookup} is dropped. {@code SimilarProductLookup} and {@code ProductSimilarity} (base package) give the
+ * similar products of a product, for the product card and for the alternatives of the optimizer.
  * <p>
  * <b>May depend on:</b> {@code identity}, {@code supplier}, {@code delivery}, {@code reference},
- * {@code files}, {@code shared}.
+ * {@code files}, {@code staff}, {@code relationships}, {@code shared}.
  * <p>
  * Implemented so far (M-02): the product list and the product card of a café ({@code api}, {@code service},
  * {@code persistence}); M-03 (café side): the offers of a product, one offer, the supplier list and profile, the offers
@@ -25,7 +26,7 @@
  * {@code demo} only, the demo base ({@code demo.DemoDataLoader}). Offers, suppliers and the rest: see
  * {@code docs/architecture/backend.md}.
  */
-@ApplicationModule(displayName = "Catalog", allowedDependencies = {"identity", "supplier", "delivery", "reference", "files", "staff", "shared"})
+@ApplicationModule(displayName = "Catalog", allowedDependencies = {"identity", "supplier", "delivery", "reference", "files", "staff", "relationships", "shared"})
 package kz.optibuy.catalog;
 
 import org.springframework.modulith.ApplicationModule;

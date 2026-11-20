@@ -59,14 +59,14 @@ class CheckoutApiTests extends CartTestSupport {
         put(bottle(b, product("Мука"), "700"), "1").andExpect(status().isOk());
 
         preview().andExpect(status().isOk())
-                .andExpect(jsonPath("$.plans", hasSize(1)))
+                .andExpect(jsonPath("$.plans", hasSize(4)))
                 .andExpect(jsonPath("$.plans[0].kind").value("AS_IS"))
                 .andExpect(jsonPath("$.plans[0].parts", hasSize(2)))
                 .andExpect(jsonPath("$.plans[0].deliveriesCount").value(2))
                 .andExpect(jsonPath("$.plans[0].replacements").value(0))
                 .andExpect(jsonPath("$.plans[0].differenceFromAsIs").value(nullValue()))
                 .andExpect(jsonPath("$.plans[0].totals.total.amount").value("4200.00"))
-                .andExpect(jsonPath("$.plans[0].parts[0].lines[0].fromOfferId").value(nullValue()))
+                .andExpect(jsonPath("$.plans[0].parts[0].lines[0].change").value(nullValue()))
                 .andExpect(jsonPath("$.fingerprint").isNotEmpty())
                 .andExpect(jsonPath("$.blockedOfferIds", empty()));
     }
@@ -77,17 +77,21 @@ class CheckoutApiTests extends CartTestSupport {
         fillCart();
 
         preview().andExpect(status().isOk())
-                .andExpect(jsonPath("$.plans", hasSize(2)))
+                .andExpect(jsonPath("$.plans", hasSize(4)))
                 .andExpect(jsonPath("$.plans[0].kind").value("AS_IS"))
                 .andExpect(jsonPath("$.plans[0].totals.total.amount").value("5900.00"))
-                .andExpect(jsonPath("$.plans[1].kind").value("FEWER_DELIVERIES"))
-                .andExpect(jsonPath("$.plans[1].deliveriesCount").value(1))
-                .andExpect(jsonPath("$.plans[1].replacements").value(1))
-                .andExpect(jsonPath("$.plans[1].parts", hasSize(1)))
-                .andExpect(jsonPath("$.plans[1].parts[0].supplier.id").value(mill.toString()))
-                .andExpect(jsonPath("$.plans[1].parts[0].lines[?(@.offerId=='" + milkAtMill + "')].fromOfferId").value(milkAtDairy.toString()))
-                .andExpect(jsonPath("$.plans[1].totals.total.amount").value("4480.00"))
-                .andExpect(jsonPath("$.plans[1].differenceFromAsIs.amount").value("-1420.00"));
+                .andExpect(jsonPath("$.plans[1].kind").value("CHEAPEST"))
+                .andExpect(jsonPath("$.plans[2].totals.total.amount").value("4480.00"))
+                .andExpect(jsonPath("$.recommended").value("CHEAPEST"))
+                .andExpect(jsonPath("$.plans[2].kind").value("FEWER_DELIVERIES"))
+                .andExpect(jsonPath("$.plans[2].deliveriesCount").value(1))
+                .andExpect(jsonPath("$.plans[2].replacements").value(1))
+                .andExpect(jsonPath("$.plans[2].parts", hasSize(1)))
+                .andExpect(jsonPath("$.plans[2].parts[0].supplier.id").value(mill.toString()))
+                .andExpect(jsonPath("$.plans[2].parts[0].lines[?(@.offerId=='" + milkAtMill + "')].cartOfferId").value(milkAtDairy.toString()))
+                .andExpect(jsonPath("$.plans[2].parts[0].lines[?(@.offerId=='" + milkAtMill + "')].change").value("SUPPLIER"))
+                .andExpect(jsonPath("$.plans[2].totals.total.amount").value("4480.00"))
+                .andExpect(jsonPath("$.plans[2].differenceFromAsIs.amount").value("-1420.00"));
     }
 
     @Test
@@ -96,7 +100,9 @@ class CheckoutApiTests extends CartTestSupport {
         jdbc.update("update offer set pack_inner_count = 6 where id = ?", milkAtMill);
         fillCart();
 
-        preview().andExpect(status().isOk()).andExpect(jsonPath("$.plans", hasSize(1)));
+        preview().andExpect(status().isOk()).andExpect(jsonPath("$.plans", hasSize(4)))
+                .andExpect(jsonPath("$.plans[2].deliveriesCount").value(2))
+                .andExpect(jsonPath("$.plans[2].replacements").value(0));
     }
 
     @Test
@@ -257,7 +263,7 @@ class CheckoutApiTests extends CartTestSupport {
         put(bottle(a, product("Молоко"), "500"), "2").andExpect(status().isOk());
         put(bottle(b, product("Мука"), "700"), "1").andExpect(status().isOk());
 
-        checkout("FEWER_DELIVERIES", fingerprint(), FAR, UUID.randomUUID().toString()).andExpect(status().isConflict())
+        checkout("MY_SUPPLIERS", fingerprint(), FAR, UUID.randomUUID().toString()).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("PLAN_NOT_AVAILABLE"));
         checkout("NONSENSE", fingerprint(), FAR, UUID.randomUUID().toString()).andExpect(status().isBadRequest());
     }

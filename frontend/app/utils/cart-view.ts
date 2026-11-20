@@ -1,9 +1,9 @@
 /**
  * Pure helpers of the cart and checkout screens (D-33): how delivery, minimum order and totals are
- * worded (unknown is never 0 / free / met), the difference of the plans, the list of replacements
- * of «Меньше доставок», and the dates of the checkout form.
+ * worded (unknown is never 0 / free / met), the difference of the plans (the rest of the checkout is in
+ * `checkout-view.ts`), and the dates of the checkout form.
  */
-import type { Cart, CheckoutPlan, CheckoutPreview, Money, MinimumOrderState, PlanLine, ProcDeliveryCost, SupplierRef } from './api-types-procurement'
+import type { Cart, CheckoutPlan, CheckoutPreview, Money, MinimumOrderState, ProcDeliveryCost, SupplierRef } from './api-types-procurement'
 import { formatMoney, type MoneyValue } from './format'
 
 export const toMoneyValue = (money: Money | null | undefined): MoneyValue | null =>
@@ -84,32 +84,6 @@ export const planDifference = (plan: CheckoutPlan): PlanDifference | null => {
     direction: minor === 0 ? 'same' : minor > 0 ? 'higher' : 'lower',
     amount: { amount: (Math.abs(minor) / 100).toFixed(2), currency: diff.currency },
   }
-}
-
-export type Replacement = {
-  name: string
-  brand: string | null
-  from: string | null
-  to: string
-  unitPrice: Money | null
-}
-
-/**
- * «Товар: Поставщик А → Поставщик Б, цена»: the lines the plan moved to another supplier. The old supplier
- * is found by `fromOfferId` among the cart lines.
- */
-export const planReplacements = (plan: CheckoutPlan, cart: Cart | null): Replacement[] => {
-  const rows: Replacement[] = []
-  plan.parts.forEach((part) => {
-    part.lines.forEach((line: PlanLine) => {
-      if (!line.fromOfferId) {
-        return
-      }
-      const original = cart?.lines.find(item => item.offerId === line.fromOfferId)
-      rows.push({ name: line.name, brand: line.brand, from: original?.supplier.name ?? null, to: part.supplier.name, unitPrice: line.unitPrice })
-    })
-  })
-  return rows
 }
 
 export const asIsPlan = (preview: CheckoutPreview | null): CheckoutPlan | null => preview?.plans.find(plan => plan.kind === 'AS_IS') ?? null

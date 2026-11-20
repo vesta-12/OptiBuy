@@ -95,6 +95,8 @@ export const useCart = () => {
   const quantityOf = (offerId: string): number => store.quantityOf(offerId)
   const setQuantity = (offerId: string, quantity: number): Promise<void> =>
     branchId.value ? store.setQuantity(branchId.value, offerId, quantity) : Promise.resolve()
+  const setLocked = (offerId: string, locked: boolean): Promise<void> =>
+    branchId.value ? store.setLocked(branchId.value, offerId, locked) : Promise.resolve()
   const remove = (offerId: string): Promise<void> => (branchId.value ? store.remove(branchId.value, offerId) : Promise.resolve())
   const clear = (): Promise<boolean> => (branchId.value ? store.clear(branchId.value) : Promise.resolve(false))
   const flush = (): Promise<void> => (branchId.value ? store.flush(branchId.value) : Promise.resolve())
@@ -110,5 +112,5 @@ export const useCart = () => {
     loadedFor.value = next.branch.id
   }
 
-  return { cart, pending, loading, failed, canRead, canEdit, branchId, linesCount, load, quantityOf, setQuantity, remove, clear, flush, reset, replace, settle: store.settle }
+  return { cart, pending, loading, failed, canRead, canEdit, branchId, linesCount, load, quantityOf, setQuantity, setLocked, remove, clear, flush, reset, replace, settle: store.settle }
 }

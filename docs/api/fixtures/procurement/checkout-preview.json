@@ -2,11 +2,17 @@
   "endpoint": "POST …/cart/checkout-preview?branchId=",
   "status": 200,
   "type": "CheckoutPreview",
-  "description": "Предпросмотр оформления: план «Как в корзине» и «Меньше доставок» (молоко переносится к поставщику, у которого уже есть заказ; та же бутылка 1 л). fingerprint передаётся в оформление.",
+  "description": "Предпросмотр оформления (D-35): четыре плана. «Как в корзине»; «Дешевле всего» — молоко у второго поставщика; «Меньше доставок» — альтернативный бренд молока, помидоры с излишком из-за минимума развеса, доставка «по договорённости» (итог не подтверждён, нужно уточнение); «Мои поставщики» — недопустим (кафе никого не отметило, причины в unmet). fingerprint и options передаются в оформление.",
   "body": {
+    "options": {
+      "allowAlternatives": true,
+      "allowOverbuy": true,
+      "desiredDeliveryDate": "2026-11-25"
+    },
     "plans": [
       {
         "kind": "AS_IS",
+        "feasible": true,
         "parts": [
           {
             "supplier": {
@@ -17,10 +23,12 @@
               "isMySupplier": false,
               "isPrivateRecord": false
             },
+            "mine": false,
             "lines": [
               {
                 "offerId": "0192f0a0-7c3e-7a10-8b11-000000000711",
-                "fromOfferId": null,
+                "cartOfferId": "0192f0a0-7c3e-7a10-8b11-000000000711",
+                "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
                 "name": "Молоко 3,2 % 1 л",
                 "brand": "Алатау",
                 "saleUnit": {
@@ -28,6 +36,15 @@
                   "label": "1 л"
                 },
                 "quantity": "12",
+                "need": {
+                  "value": "12",
+                  "unit": "L"
+                },
+                "purchased": {
+                  "value": "12",
+                  "unit": "L"
+                },
+                "overbuy": null,
                 "unitPrice": {
                   "amount": "520.00",
                   "currency": "KZT"
@@ -35,7 +52,8 @@
                 "lineTotal": {
                   "amount": "6240.00",
                   "currency": "KZT"
-                }
+                },
+                "change": null
               }
             ],
             "goodsTotal": {
@@ -64,7 +82,10 @@
             "total": {
               "amount": "7740.00",
               "currency": "KZT"
-            }
+            },
+            "why": [
+              "AS_IN_CART"
+            ]
           },
           {
             "supplier": {
@@ -75,10 +96,12 @@
               "isMySupplier": false,
               "isPrivateRecord": false
             },
+            "mine": false,
             "lines": [
               {
                 "offerId": "0192f0a0-7c3e-7a10-8b11-000000000713",
-                "fromOfferId": null,
+                "cartOfferId": "0192f0a0-7c3e-7a10-8b11-000000000713",
+                "productId": "0192f0a0-7c3e-7a10-8b11-000000000303",
                 "name": "Помидоры",
                 "brand": null,
                 "saleUnit": {
@@ -89,6 +112,15 @@
                   "label": "кг"
                 },
                 "quantity": "2.5",
+                "need": {
+                  "value": "2.5",
+                  "unit": "KG"
+                },
+                "purchased": {
+                  "value": "2.5",
+                  "unit": "KG"
+                },
+                "overbuy": null,
                 "unitPrice": {
                   "amount": "1250.00",
                   "currency": "KZT"
@@ -96,7 +128,8 @@
                 "lineTotal": {
                   "amount": "3125.00",
                   "currency": "KZT"
-                }
+                },
+                "change": null
               }
             ],
             "goodsTotal": {
@@ -116,7 +149,10 @@
             "total": {
               "amount": "3125.00",
               "currency": "KZT"
-            }
+            },
+            "why": [
+              "AS_IN_CART"
+            ]
           }
         ],
         "deliveriesCount": 2,
@@ -132,13 +168,19 @@
           "total": {
             "amount": "10865.00",
             "currency": "KZT"
-          }
+          },
+          "overbuyLines": 0
         },
+        "confirmed": true,
         "differenceFromAsIs": null,
-        "replacements": 0
+        "replacements": 0,
+        "clarifications": [],
+        "excluded": [],
+        "unmet": []
       },
       {
-        "kind": "FEWER_DELIVERIES",
+        "kind": "CHEAPEST",
+        "feasible": true,
         "parts": [
           {
             "supplier": {
@@ -149,10 +191,12 @@
               "isMySupplier": false,
               "isPrivateRecord": false
             },
+            "mine": false,
             "lines": [
               {
                 "offerId": "0192f0a0-7c3e-7a10-8b11-000000000714",
-                "fromOfferId": "0192f0a0-7c3e-7a10-8b11-000000000711",
+                "cartOfferId": "0192f0a0-7c3e-7a10-8b11-000000000711",
+                "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
                 "name": "Молоко 3,2 % 1 л",
                 "brand": "Алатау",
                 "saleUnit": {
@@ -160,6 +204,15 @@
                   "label": "1 л"
                 },
                 "quantity": "12",
+                "need": {
+                  "value": "12",
+                  "unit": "L"
+                },
+                "purchased": {
+                  "value": "12",
+                  "unit": "L"
+                },
+                "overbuy": null,
                 "unitPrice": {
                   "amount": "540.00",
                   "currency": "KZT"
@@ -167,11 +220,13 @@
                 "lineTotal": {
                   "amount": "6480.00",
                   "currency": "KZT"
-                }
+                },
+                "change": "SUPPLIER"
               },
               {
                 "offerId": "0192f0a0-7c3e-7a10-8b11-000000000713",
-                "fromOfferId": null,
+                "cartOfferId": "0192f0a0-7c3e-7a10-8b11-000000000713",
+                "productId": "0192f0a0-7c3e-7a10-8b11-000000000303",
                 "name": "Помидоры",
                 "brand": null,
                 "saleUnit": {
@@ -182,6 +237,15 @@
                   "label": "кг"
                 },
                 "quantity": "2.5",
+                "need": {
+                  "value": "2.5",
+                  "unit": "KG"
+                },
+                "purchased": {
+                  "value": "2.5",
+                  "unit": "KG"
+                },
+                "overbuy": null,
                 "unitPrice": {
                   "amount": "1250.00",
                   "currency": "KZT"
@@ -189,7 +253,8 @@
                 "lineTotal": {
                   "amount": "3125.00",
                   "currency": "KZT"
-                }
+                },
+                "change": null
               }
             ],
             "goodsTotal": {
@@ -209,7 +274,10 @@
             "total": {
               "amount": "9605.00",
               "currency": "KZT"
-            }
+            },
+            "why": [
+              "SAVES_DELIVERY"
+            ]
           }
         ],
         "deliveriesCount": 1,
@@ -225,16 +293,259 @@
           "total": {
             "amount": "9605.00",
             "currency": "KZT"
-          }
+          },
+          "overbuyLines": 0
         },
+        "confirmed": true,
         "differenceFromAsIs": {
           "amount": "-1260.00",
           "currency": "KZT"
         },
-        "replacements": 1
+        "replacements": 1,
+        "clarifications": [
+          {
+            "kind": "AVAILABILITY_UNKNOWN",
+            "supplier": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000212",
+              "name": "ИП «Свежие овощи»",
+              "verificationStatus": "VERIFIED",
+              "managed": true,
+              "isMySupplier": false,
+              "isPrivateRecord": false
+            },
+            "offerId": "0192f0a0-7c3e-7a10-8b11-000000000714"
+          }
+        ],
+        "excluded": [
+          {
+            "supplier": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000211",
+              "name": "ТОО «Алатау Молоко»",
+              "verificationStatus": "VERIFIED",
+              "managed": true,
+              "isMySupplier": false,
+              "isPrivateRecord": false
+            },
+            "reason": "MINIMUM_NOT_MET"
+          }
+        ],
+        "unmet": []
+      },
+      {
+        "kind": "FEWER_DELIVERIES",
+        "feasible": true,
+        "parts": [
+          {
+            "supplier": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000212",
+              "name": "ИП «Свежие овощи»",
+              "verificationStatus": "VERIFIED",
+              "managed": true,
+              "isMySupplier": false,
+              "isPrivateRecord": false
+            },
+            "mine": false,
+            "lines": [
+              {
+                "offerId": "0192f0a0-7c3e-7a10-8b11-000000000715",
+                "cartOfferId": "0192f0a0-7c3e-7a10-8b11-000000000711",
+                "productId": "0192f0a0-7c3e-7a10-8b11-000000000304",
+                "name": "Молоко 3,2 % 1 л",
+                "brand": "Простор",
+                "saleUnit": {
+                  "kind": "PACK",
+                  "label": "1 л"
+                },
+                "quantity": "12",
+                "need": {
+                  "value": "12",
+                  "unit": "L"
+                },
+                "purchased": {
+                  "value": "12",
+                  "unit": "L"
+                },
+                "overbuy": null,
+                "unitPrice": {
+                  "amount": "500.00",
+                  "currency": "KZT"
+                },
+                "lineTotal": {
+                  "amount": "6000.00",
+                  "currency": "KZT"
+                },
+                "change": "ALTERNATIVE"
+              },
+              {
+                "offerId": "0192f0a0-7c3e-7a10-8b11-000000000713",
+                "cartOfferId": "0192f0a0-7c3e-7a10-8b11-000000000713",
+                "productId": "0192f0a0-7c3e-7a10-8b11-000000000303",
+                "name": "Помидоры",
+                "brand": null,
+                "saleUnit": {
+                  "kind": "WEIGHT",
+                  "unit": "KG",
+                  "step": "0.5",
+                  "min": "1",
+                  "label": "кг"
+                },
+                "quantity": "3",
+                "need": {
+                  "value": "2.5",
+                  "unit": "KG"
+                },
+                "purchased": {
+                  "value": "3",
+                  "unit": "KG"
+                },
+                "overbuy": {
+                  "value": "0.5",
+                  "unit": "KG"
+                },
+                "unitPrice": {
+                  "amount": "1250.00",
+                  "currency": "KZT"
+                },
+                "lineTotal": {
+                  "amount": "3750.00",
+                  "currency": "KZT"
+                },
+                "change": null
+              }
+            ],
+            "goodsTotal": {
+              "amount": "9750.00",
+              "currency": "KZT"
+            },
+            "delivery": {
+              "kind": "UNKNOWN",
+              "reason": "BY_AGREEMENT"
+            },
+            "minimumOrder": {
+              "rule": {
+                "kind": "NONE"
+              },
+              "met": "YES",
+              "shortfall": null
+            },
+            "total": null,
+            "why": [
+              "ONLY_OPTION"
+            ]
+          }
+        ],
+        "deliveriesCount": 1,
+        "totals": {
+          "goodsKnown": {
+            "amount": "9750.00",
+            "currency": "KZT"
+          },
+          "deliveryKnown": {
+            "amount": "0.00",
+            "currency": "KZT"
+          },
+          "total": null,
+          "overbuyLines": 1
+        },
+        "confirmed": false,
+        "differenceFromAsIs": null,
+        "replacements": 1,
+        "clarifications": [
+          {
+            "kind": "DELIVERY_UNKNOWN",
+            "supplier": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000212",
+              "name": "ИП «Свежие овощи»",
+              "verificationStatus": "VERIFIED",
+              "managed": true,
+              "isMySupplier": false,
+              "isPrivateRecord": false
+            },
+            "offerId": null
+          }
+        ],
+        "excluded": [
+          {
+            "supplier": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000211",
+              "name": "ТОО «Алатау Молоко»",
+              "verificationStatus": "VERIFIED",
+              "managed": true,
+              "isMySupplier": false,
+              "isPrivateRecord": false
+            },
+            "reason": "ALTERNATIVES_NOT_ALLOWED"
+          }
+        ],
+        "unmet": []
+      },
+      {
+        "kind": "MY_SUPPLIERS",
+        "feasible": false,
+        "parts": [],
+        "deliveriesCount": 0,
+        "totals": {
+          "goodsKnown": {
+            "amount": "0.00",
+            "currency": "KZT"
+          },
+          "deliveryKnown": {
+            "amount": "0.00",
+            "currency": "KZT"
+          },
+          "total": null,
+          "overbuyLines": 0
+        },
+        "confirmed": false,
+        "differenceFromAsIs": null,
+        "replacements": 0,
+        "clarifications": [],
+        "excluded": [
+          {
+            "supplier": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000211",
+              "name": "ТОО «Алатау Молоко»",
+              "verificationStatus": "VERIFIED",
+              "managed": true,
+              "isMySupplier": false,
+              "isPrivateRecord": false
+            },
+            "reason": "NOT_MY_SUPPLIER"
+          },
+          {
+            "supplier": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000212",
+              "name": "ИП «Свежие овощи»",
+              "verificationStatus": "VERIFIED",
+              "managed": true,
+              "isMySupplier": false,
+              "isPrivateRecord": false
+            },
+            "reason": "NOT_MY_SUPPLIER"
+          }
+        ],
+        "unmet": [
+          {
+            "cartOfferId": "0192f0a0-7c3e-7a10-8b11-000000000711",
+            "name": "Молоко 3,2 % 1 л",
+            "reasons": [
+              "NOT_MY_SUPPLIER"
+            ]
+          },
+          {
+            "cartOfferId": "0192f0a0-7c3e-7a10-8b11-000000000713",
+            "name": "Помидоры",
+            "reasons": [
+              "NOT_MY_SUPPLIER"
+            ]
+          }
+        ]
       }
     ],
+    "recommended": "CHEAPEST",
     "fingerprint": "c0ffee5b3a9d41f2a8c6d7e18f20a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4",
+    "calculatedAt": "2026-11-20T09:30:00Z",
+    "cartUpdatedAt": "2026-11-19T09:05:00Z",
     "blockedOfferIds": []
   }
 }

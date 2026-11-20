@@ -13,6 +13,8 @@ const line = (offerId: string, quantity: string): CartLine => ({
   availability: 'CONFIRMED',
   priceStatus: 'CONFIRMED_BY_SUPPLIER',
   problem: null,
+  locked: false,
+  need: { value: '1', unit: 'L' },
   addedAt: '2026-11-19T10:00:00Z',
 })
 
@@ -31,7 +33,7 @@ const setup = (initial: Cart | null = cartWith()) => {
   const tasks: (() => void)[] = []
   const api = {
     getCart: vi.fn(async () => cartWith(line('o1', '1'))),
-    setLine: vi.fn(async (_branch: string, offerId: string, quantity: string) => cartWith(line(offerId, quantity))),
+    setLine: vi.fn(async (_branch: string, offerId: string, quantity: string, locked?: boolean) => cartWith({ ...line(offerId, quantity), locked: locked ?? false })),
     removeLine: vi.fn(async () => cartWith()),
     clearCart: vi.fn(async () => cartWith()),
   }
@@ -141,5 +143,32 @@ describe('cart store: optimistic quantity', () => {
     await store.load('b1')
     expect(api.getCart).toHaveBeenCalledWith('b1')
     expect(state().cart?.lines).toHaveLength(1)
+  })
+})
+
+describe('cart store: «Только этот товар» (D-35)', () => {
+  it('shows the flag at once and sends it with the current quantity', async () => {
+    const { store, api, state } = setup(cartWith(line('o1', '3')))
+    const done = store.setLocked('b1', 'o1', true)
+    expect(state().cart?.lines[0]?.locked).toBe(true)
+    await done
+    expect(api.setLine).toHaveBeenCalledWith('b1', 'o1', '3', true)
+    expect(state().cart?.lines[0]?.locked).toBe(true)
+  })
+
+  it('puts the previous value back and reports the error when the call fails', async () => {
+    const { store, api, onError, state } = setup(cartWith(line('o1', '3')))
+    const failure = new Error('boom')
+    api.setLine.mockRejectedValueOnce(failure)
+    await store.setLocked('b1', 'o1', true)
+    expect(state().cart?.lines[0]?.locked).toBe(false)
+    expect(onError).toHaveBeenCalledWith(failure, 'o1')
+  })
+
+  it('does nothing when the flag already has this value or the line is gone', async () => {
+    const { store, api } = setup(cartWith(line('o1', '3')))
+    await store.setLocked('b1', 'o1', false)
+    await store.setLocked('b1', 'missing', true)
+    expect(api.setLine).not.toHaveBeenCalled()
   })
 })

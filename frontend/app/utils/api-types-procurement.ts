@@ -61,6 +61,10 @@ export type CartLine = {
   availability: 'CONFIRMED' | 'UNKNOWN' | 'ABSENT'
   priceStatus: string
   problem: CartLineProblem | null
+  /** D-35 «Только этот товар»: the optimizer never replaces the line with an alternative. */
+  locked: boolean
+  /** D-35: the line's need in the product's base unit (quantity × content); `null` when the content is not set. */
+  need: Quantity | null
   addedAt: string
 }
 
@@ -96,48 +100,90 @@ export type Cart = {
 
 // ---------------------------------------------------------------- checkout
 
-export type PlanKind = 'AS_IS' | 'FEWER_DELIVERIES'
+/** D-35: the four plans the optimizer calculates; the server always returns all of them (a plan may be infeasible). */
+export type PlanKind = 'AS_IS' | 'CHEAPEST' | 'FEWER_DELIVERIES' | 'MY_SUPPLIERS'
+
+/** Conditions of the calculation, set on the checkout screen. */
+export type CheckoutOptions = {
+  allowAlternatives: boolean
+  allowOverbuy: boolean
+  /** `YYYY-MM-DD`; a supplier that cannot deliver by the date is not admitted. */
+  desiredDeliveryDate: string | null
+}
+
+export type PlanChange = 'SUPPLIER' | 'PACK' | 'ALTERNATIVE'
 
 export type PlanLine = {
   offerId: Uuid
-  /** The cart line this offer replaced (FEWER_DELIVERIES only). */
-  fromOfferId: Uuid | null
+  /** The cart line whose need this line covers. */
+  cartOfferId: Uuid
+  productId: Uuid | null
   name: string
   brand: string | null
   saleUnit: SaleUnit
   quantity: string
+  need: Quantity | null
+  purchased: Quantity | null
+  /** purchased − need when positive, otherwise `null`. */
+  overbuy: Quantity | null
   unitPrice: Money | null
   lineTotal: Money | null
+  change: PlanChange | null
 }
+
+export type WhyCode = 'CHEAPEST_FOR_LINES' | 'ONLY_OPTION' | 'SAVES_DELIVERY' | 'AS_IN_CART' | 'MY_SUPPLIER'
 
 export type PlanPart = {
   supplier: SupplierRef
+  mine: boolean
   lines: PlanLine[]
   goodsTotal: Money | null
   delivery: ProcDeliveryCost
   minimumOrder: MinimumOrderState
   total: Money | null
+  why: WhyCode[]
 }
 
-export type PlanTotals = { goodsKnown: Money, deliveryKnown: Money, total: Money | null }
+export type ExclusionReason
+  = | 'MINIMUM_NOT_MET' | 'NO_DELIVERY_TO_ZONE' | 'TOO_LATE_FOR_DATE' | 'PRICE_UNKNOWN' | 'ABSENT'
+    | 'BLOCKED' | 'NOT_MY_SUPPLIER' | 'OVERBUY_NOT_ALLOWED' | 'ALTERNATIVES_NOT_ALLOWED' | 'LOCKED_LINE'
+
+export type ClarificationKind = 'DELIVERY_UNKNOWN' | 'MINIMUM_UNKNOWN' | 'ZONE_UNKNOWN' | 'AVAILABILITY_UNKNOWN' | 'PRICE_ON_REQUEST'
+
+export type Clarification = { kind: ClarificationKind, supplier: SupplierRef, offerId: Uuid | null }
+
+export type PlanTotals = { goodsKnown: Money, deliveryKnown: Money, total: Money | null, overbuyLines: number }
 
 export type CheckoutPlan = {
   kind: PlanKind
+  /** `false`: no admissible combination; `parts` is empty and `unmet` says why. */
+  feasible: boolean
   parts: PlanPart[]
   deliveriesCount: number
   totals: PlanTotals
+  /** The total is fully known and does not depend on clarifications; otherwise it is not presented as confirmed. */
+  confirmed: boolean
   /** Total minus the AS_IS total; `null` when either is unknown or for AS_IS. */
   differenceFromAsIs: Money | null
   replacements: number
+  clarifications: Clarification[]
+  excluded: { supplier: SupplierRef, reason: ExclusionReason }[]
+  unmet: { cartOfferId: Uuid, name: string, reasons: ExclusionReason[] }[]
 }
 
 export type CheckoutPreview = {
+  /** The options the plans were calculated with. */
+  options: CheckoutOptions
   plans: CheckoutPlan[]
+  recommended: PlanKind | null
   fingerprint: string
+  calculatedAt: string
+  /** Compared with `Cart.updatedAt`: a newer cart means the calculation is stale. */
+  cartUpdatedAt: string
   blockedOfferIds: Uuid[]
 }
 
-export type CheckoutRequest = { plan: PlanKind, fingerprint: string, desiredDeliveryDate: string }
+export type CheckoutRequest = { plan: PlanKind, options: CheckoutOptions, fingerprint: string, desiredDeliveryDate: string }
 
 /** `201 Purchase`: the purchase screens own the full type; checkout needs the id only. */
 export type PurchaseRef = { id: Uuid, cartId?: Uuid | null }

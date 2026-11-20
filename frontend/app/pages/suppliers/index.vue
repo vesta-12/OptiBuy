@@ -2,6 +2,7 @@
 import { useDebounceFn } from '@vueuse/core'
 import { mergeQuery } from '~/utils/catalog-api'
 import { pluralForm } from '~/utils/catalog-view'
+import type { SupplierMark } from '~/utils/api-types-relationships'
 import { formatDate } from '~/utils/format'
 
 /**
@@ -19,6 +20,7 @@ const route = useRoute()
 const router = useRouter()
 const scope = useCatalogScope()
 const categories = useCategories()
+const marks = useSupplierMarks()
 
 useHead({ title: () => t('catalogPages.suppliers.meta.title') })
 
@@ -59,6 +61,17 @@ const reset = (): void => {
   searchText.value = ''
   void router.push({ query: {} })
 }
+
+/** A change of a mark: «только мои» must drop a supplier that is no longer mine, and a hidden one leaves the list. */
+const setMark = async (supplierId: string, mark: SupplierMark | null): Promise<void> => {
+  const done = mark ? await marks.mark(supplierId, mark) : await marks.clear(supplierId)
+  if (done && (onlyMine.value || mark === 'BLOCKED')) {
+    void suppliers.refresh()
+  }
+}
+
+/** «Только мои поставщики» is on and the cafe has none yet: the empty list is explained, not shown as «ничего не найдено». */
+const noMineYet = computed(() => onlyMine.value && marks.hasNoMine.value)
 
 const items = computed(() => suppliers.data.value?.items ?? [])
 const total = computed(() => suppliers.data.value?.totalElements ?? 0)
@@ -221,8 +234,8 @@ const state = computed<'loading' | 'error' | 'empty' | 'ready'>(() => {
       >
         <OEmptyState
           :kind="hasFilters ? 'nothing-found' : 'no-data'"
-          :title="hasFilters ? $t('catalogPages.suppliers.notFound.title') : $t('catalogPages.suppliers.empty.title')"
-          :description="hasFilters ? $t('catalogPages.suppliers.notFound.description') : $t('catalogPages.suppliers.empty.description')"
+          :title="noMineYet ? $t('supplierMarks.empty.title') : hasFilters ? $t('catalogPages.suppliers.notFound.title') : $t('catalogPages.suppliers.empty.title')"
+          :description="noMineYet ? $t('supplierMarks.empty.description') : hasFilters ? $t('catalogPages.suppliers.notFound.description') : $t('catalogPages.suppliers.empty.description')"
         >
           <template
             v-if="hasFilters"
@@ -284,7 +297,7 @@ const state = computed<'loading' | 'error' | 'empty' | 'ready'>(() => {
 
               <div class="flex flex-wrap gap-1.5">
                 <OBadge
-                  v-if="item.supplier.isMySupplier"
+                  v-if="marks.markFor(item.supplier.id, item.mine) === 'MINE'"
                   tone="info"
                   icon="bookmark"
                 >
@@ -339,15 +352,25 @@ const state = computed<'loading' | 'error' | 'empty' | 'ready'>(() => {
               </dl>
 
               <template #footer>
-                <OButton
-                  :to="`/suppliers/${item.supplier.id}`"
-                  variant="secondary"
-                  size="sm"
-                  icon-right="arrow"
-                  :aria-label="$t('catalog.supplier.detailsFor', { name: item.supplier.name })"
-                >
-                  {{ $t('catalog.supplier.details') }}
-                </OButton>
+                <div class="flex flex-wrap items-center gap-2">
+                  <OButton
+                    :to="`/suppliers/${item.supplier.id}`"
+                    variant="secondary"
+                    size="sm"
+                    icon-right="arrow"
+                    :aria-label="$t('catalog.supplier.detailsFor', { name: item.supplier.name })"
+                  >
+                    {{ $t('catalog.supplier.details') }}
+                  </OButton>
+                  <OSupplierMarkActions
+                    v-if="marks.canEdit.value && marks.marks.value"
+                    :name="item.supplier.name"
+                    :mark="marks.markFor(item.supplier.id, item.mine)"
+                    :busy="marks.isBusy(item.supplier.id)"
+                    @mark="setMark(item.supplier.id, $event)"
+                    @clear="setMark(item.supplier.id, null)"
+                  />
+                </div>
               </template>
             </OCard>
           </li>

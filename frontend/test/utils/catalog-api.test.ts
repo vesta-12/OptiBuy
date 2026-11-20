@@ -10,6 +10,7 @@ import {
   packText,
   priceBasis,
   productsQuery,
+  similarQuery,
   suppliersQuery,
   toOfferSummary,
   toProductView,
@@ -128,5 +129,19 @@ describe('contact links', () => {
     expect(contactLink({ kind: 'TELEGRAM', value: '@alatau_milk' })).toBe('https://t.me/alatau_milk')
     expect(contactLink({ kind: 'WEBSITE', value: 'javascript:alert(1)' })).toBeNull()
     expect(contactLink({ kind: 'PHONE', value: '' })).toBeNull()
+  })
+})
+
+describe('similar products query (D-35)', () => {
+  it('passes the branch and caps the size at 12', () => {
+    expect(similarQuery({ branchId: 'b1', size: 8 })).toBe('?branchId=b1&size=8')
+    expect(similarQuery({ size: 50 })).toBe('?size=12')
+    expect(similarQuery({})).toBe('')
+  })
+
+  it('passes only my suppliers where the contract has the filter', () => {
+    expect(productsQuery({ onlyMySuppliers: true })).toBe('?onlyMySuppliers=true')
+    expect(offersQuery({ onlyMySuppliers: true })).toBe('?onlyMySuppliers=true')
+    expect(suppliersQuery({ onlyMySuppliers: false })).toBe('')
   })
 })

@@ -23,6 +23,11 @@
     },
     "desiredDeliveryDate": "2026-11-22",
     "plan": "AS_IS",
+    "options": {
+      "allowAlternatives": false,
+      "allowOverbuy": false,
+      "desiredDeliveryDate": null
+    },
     "totals": {
       "goodsKnown": {
         "amount": "12245.00",
@@ -76,7 +81,17 @@
             "lineTotal": {
               "amount": "6240.00",
               "currency": "KZT"
-            }
+            },
+            "need": {
+              "value": "12",
+              "unit": "L"
+            },
+            "purchased": {
+              "value": "12",
+              "unit": "L"
+            },
+            "overbuy": null,
+            "change": null
           },
           {
             "id": "0192f0a0-7c3e-7a10-8b11-000000000462",
@@ -96,7 +111,17 @@
             "lineTotal": {
               "amount": "2880.00",
               "currency": "KZT"
-            }
+            },
+            "need": {
+              "value": "6",
+              "unit": "L"
+            },
+            "purchased": {
+              "value": "6",
+              "unit": "L"
+            },
+            "overbuy": null,
+            "change": null
           }
         ],
         "goodsTotal": {
@@ -187,7 +212,17 @@
             "lineTotal": {
               "amount": "3125.00",
               "currency": "KZT"
-            }
+            },
+            "need": {
+              "value": "2.5",
+              "unit": "KG"
+            },
+            "purchased": {
+              "value": "2.5",
+              "unit": "KG"
+            },
+            "overbuy": null,
+            "change": null
           }
         ],
         "goodsTotal": {

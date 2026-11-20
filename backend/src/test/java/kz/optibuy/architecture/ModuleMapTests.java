@@ -34,8 +34,8 @@ class ModuleMapTests {
         map.put("files", Set.of("identity", "shared"));
         map.put("supplier", Set.of("identity", "reference", "files", "staff", "shared"));
         map.put("delivery", Set.of("identity", "supplier", "reference", "shared"));
-        map.put("catalog", Set.of("identity", "supplier", "delivery", "reference", "files", "staff", "shared"));
-        map.put("relationships", Set.of("identity", "supplier", "catalog", "delivery", "reference", "shared"));
+        map.put("catalog", Set.of("identity", "supplier", "delivery", "reference", "files", "staff", "relationships", "shared"));
+        map.put("relationships", Set.of("identity", "supplier", "delivery", "reference", "shared"));
         map.put("optimization", Set.of("shared"));
         map.put("procurement", Set.of("identity", "supplier", "catalog", "delivery", "relationships", "reference",
                 "optimization", "shared"));
@@ -81,7 +81,6 @@ class ModuleMapTests {
     /** Implementing a contract of the lower module is allowed; the lower module can never reach back. */
     @ParameterizedTest(name = "{0}: owned by {1}, implemented by {2}")
     @CsvSource({
-        "SupplierRelationLookup, catalog, relationships",
         "PurchaseFacts, relationships, procurement",
         "FileAccessPolicy, files, supplier",
         "FileAccessPolicy, files, catalog",

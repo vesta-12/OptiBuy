@@ -40,7 +40,17 @@
         "lineTotal": {
           "amount": "5800.00",
           "currency": "KZT"
-        }
+        },
+        "need": {
+          "value": "10",
+          "unit": "KG"
+        },
+        "purchased": {
+          "value": "10",
+          "unit": "KG"
+        },
+        "overbuy": null,
+        "change": null
       }
     ],
     "goodsTotal": {

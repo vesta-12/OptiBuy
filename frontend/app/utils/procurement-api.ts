@@ -6,6 +6,7 @@
 import { isApiError, newIdempotencyKey, type RequestOptions } from './api-client'
 import type {
   Cart,
+  CheckoutOptions,
   CheckoutPreview,
   CheckoutRequest,
   Page,
@@ -21,15 +22,25 @@ export const createProcurementApi = (request: Requester, organizationId: () => s
 
   return {
     getCart: (branchId: string): Promise<Cart> => request<Cart>(cartUrl(), { query: { branchId } }),
-    /** Adds the offer or sets its quantity; `0` removes the line. The answer is the whole cart. */
-    setLine: (branchId: string, offerId: string, quantity: string): Promise<Cart> =>
-      request<Cart>(`${cartUrl()}/lines/${offerId}`, { method: 'PUT', query: { branchId }, body: { quantity } }),
+    /**
+     * Adds the offer or sets its quantity; `0` removes the line. `locked` («Только этот товар», D-35) is sent
+     * only when given — the server keeps the current value otherwise. The answer is the whole cart.
+     */
+    setLine: (branchId: string, offerId: string, quantity: string, locked?: boolean): Promise<Cart> =>
+      request<Cart>(`${cartUrl()}/lines/${offerId}`, {
+        method: 'PUT',
+        query: { branchId },
+        body: locked === undefined ? { quantity } : { quantity, locked },
+      }),
     removeLine: (branchId: string, offerId: string): Promise<Cart> =>
       request<Cart>(`${cartUrl()}/lines/${offerId}`, { method: 'DELETE', query: { branchId } }),
     clearCart: (branchId: string): Promise<Cart> => request<Cart>(cartUrl(), { method: 'DELETE', query: { branchId } }),
 
-    checkoutPreview: (branchId: string): Promise<CheckoutPreview> =>
-      request<CheckoutPreview>(`${cartUrl()}/checkout-preview`, { method: 'POST', query: { branchId } }),
+    /** The calculation runs on the server (D-35) with the given conditions; no body = all conditions off. */
+    checkoutPreview: (branchId: string, options?: CheckoutOptions): Promise<CheckoutPreview> =>
+      request<CheckoutPreview>(`${cartUrl()}/checkout-preview`, options
+        ? { method: 'POST', query: { branchId }, body: options }
+        : { method: 'POST', query: { branchId } }),
     checkout: (branchId: string, body: CheckoutRequest, idempotencyKey: string): Promise<PurchaseRef> =>
       request<PurchaseRef>(`${cartUrl()}/checkout`, { method: 'POST', query: { branchId }, body, idempotencyKey }),
 

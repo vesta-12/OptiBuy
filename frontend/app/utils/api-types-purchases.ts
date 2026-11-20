@@ -7,8 +7,11 @@ import type { Address, Uuid } from './api-types'
 import type { Availability, Contact } from './api-types-catalog'
 import type {
   MeasureUnit,
+  CheckoutOptions,
   MinimumOrderRule,
   Money,
+  PlanChange,
+  PlanKind,
   ProcDeliveryCost,
   Quantity,
   SaleUnit,
@@ -58,6 +61,11 @@ export type SubOrderLineV2 = {
   quantity: string
   unitPrice: Money | null
   lineTotal: Money | null
+  /** D-35 snapshot: absent in purchases made before D-35. */
+  need?: Quantity | null
+  purchased?: Quantity | null
+  overbuy?: Quantity | null
+  change?: PlanChange | null
   legacy?: false
 }
 
@@ -97,7 +105,7 @@ export type SubOrder = {
   version: number
 }
 
-export type PurchasePlan = 'AS_IS' | 'FEWER_DELIVERIES' | 'LEGACY'
+export type PurchasePlan = PlanKind | 'LEGACY'
 
 export type SavedInfo = { title: string, savedAt: string, savedBy: UserRef }
 
@@ -107,6 +115,8 @@ export type Purchase = {
   branch: { id: Uuid, name: string, address: Address }
   desiredDeliveryDate: string | null
   plan: PurchasePlan
+  /** D-35: the conditions the plan was calculated with; `null` for purchases made before D-35. */
+  options: CheckoutOptions | null
   totals: { goodsKnown: Money, deliveryKnown: Money, total: Money | null }
   saved: SavedInfo | null
   subOrders: SubOrder[]

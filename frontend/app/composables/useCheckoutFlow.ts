@@ -3,7 +3,7 @@
  * to a supplier. One `Idempotency-Key` per attempt: a repeated click after a network failure re-sends the
  * same key and body and gets the stored answer, never a second purchase.
  */
-import type { CheckoutPreview, CheckoutRequest, PurchaseRef } from '~/utils/api-types-procurement'
+import type { CheckoutOptions, CheckoutPreview, CheckoutRequest, PurchaseRef } from '~/utils/api-types-procurement'
 import { createCheckoutAttempt } from '~/utils/procurement-api'
 
 export const useCheckoutFlow = () => {
@@ -11,7 +11,7 @@ export const useCheckoutFlow = () => {
   const attempt = createCheckoutAttempt()
   const submitting = ref(false)
 
-  const preview = (branchId: string): Promise<CheckoutPreview> => api.checkoutPreview(branchId)
+  const preview = (branchId: string, options?: CheckoutOptions): Promise<CheckoutPreview> => api.checkoutPreview(branchId, options)
 
   const submit = async (branchId: string, body: CheckoutRequest): Promise<PurchaseRef> => {
     submitting.value = true

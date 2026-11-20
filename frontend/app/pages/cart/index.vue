@@ -53,6 +53,9 @@ const tabs = computed(() => [
 const setQuantity = (offerId: string, quantity: number): void => {
   void cart.setQuantity(offerId, quantity)
 }
+const setLocked = (offerId: string, locked: boolean): void => {
+  void cart.setLocked(offerId, locked)
+}
 const removeLine = (offerId: string): void => {
   void cart.remove(offerId)
 }
@@ -245,6 +248,7 @@ const unsave = async (purchase: PurchaseSummary): Promise<void> => {
               :quantity-of="cart.quantityOf"
               :readonly="!cart.canEdit.value"
               @update:quantity="setQuantity"
+              @update:locked="setLocked"
               @remove="removeLine"
             />
           </div>

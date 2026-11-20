@@ -16,6 +16,9 @@ const { t } = useI18n()
 const route = useRoute()
 const supplierId = computed(() => String(route.params.supplierId))
 const { profile, offers, documents } = useSupplierProfile(() => supplierId.value)
+const marks = useSupplierMarks()
+const mark = computed(() => marks.markFor(supplierId.value))
+const canMark = computed(() => marks.canEdit.value && marks.marks.value !== null)
 
 const detail = computed(() => profile.data.value)
 const notFound = computed(() => profile.error.value?.status === 404)
@@ -109,7 +112,30 @@ const sourceText = (source: { kind: string, label: string | null }): string => {
         :title="detail?.supplier.name ?? $t('common.loading')"
         :eyebrow="$t('catalogPages.supplier.eyebrow')"
         :back="{ to: '/suppliers', label: $t('catalogPages.supplier.back') }"
-      />
+      >
+        <template
+          v-if="detail && canMark"
+          #actions
+        >
+          <OSupplierMarkActions
+            :name="detail.supplier.name"
+            :mark="mark"
+            :busy="marks.isBusy(supplierId)"
+            size="md"
+            @mark="marks.mark(supplierId, $event)"
+            @clear="marks.clear(supplierId)"
+          />
+        </template>
+      </OPageHeader>
+
+      <OAlert
+        v-if="mark === 'BLOCKED' && detail"
+        tone="warn"
+        :title="$t('supplierMarks.blockedNotice.title')"
+        class="mb-6"
+      >
+        {{ $t('supplierMarks.blockedNotice.text') }}
+      </OAlert>
 
       <OAlert
         v-if="profile.error.value"
@@ -166,7 +192,7 @@ const sourceText = (source: { kind: string, label: string | null }): string => {
           </h2>
           <div class="flex flex-wrap gap-1.5">
             <OBadge
-              v-if="detail.supplier.isMySupplier"
+              v-if="mark === 'MINE' || (!marks.marks.value && detail.supplier.isMySupplier)"
               tone="info"
               icon="bookmark"
             >

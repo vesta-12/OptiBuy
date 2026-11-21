@@ -64,6 +64,35 @@
 			<groupId>com.google.ortools</groupId>
 			<artifactId>ortools-java</artifactId>
 			<version>${ortools.version}</version>
+			<!-- D-35: natives only for the platform that builds; Linux x86-64 always (Docker, CI, Render), the rest by OS profile below -->
+			<exclusions>
+				<exclusion>
+					<groupId>com.google.ortools</groupId>
+					<artifactId>ortools-linux-x86-64</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>com.google.ortools</groupId>
+					<artifactId>ortools-linux-aarch64</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>com.google.ortools</groupId>
+					<artifactId>ortools-darwin-x86-64</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>com.google.ortools</groupId>
+					<artifactId>ortools-darwin-aarch64</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>com.google.ortools</groupId>
+					<artifactId>ortools-win32-x86-64</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+		<dependency>
+			<groupId>com.google.ortools</groupId>
+			<artifactId>ortools-linux-x86-64</artifactId>
+			<version>${ortools.version}</version>
+			<scope>runtime</scope>
 		</dependency>
 		<!-- M-04: price list import from .xlsx (cached cell values only, no formulas are evaluated). -->
 		<dependency>
@@ -168,4 +197,74 @@
 		</plugins>
 	</build>
 
+	<!-- OR-Tools natives of the developer's machine; switched on by the OS, nothing to pass on the command line -->
+	<profiles>
+		<profile>
+			<id>ortools-windows</id>
+			<activation>
+				<os>
+					<family>windows</family>
+				</os>
+			</activation>
+			<dependencies>
+				<dependency>
+					<groupId>com.google.ortools</groupId>
+					<artifactId>ortools-win32-x86-64</artifactId>
+					<version>${ortools.version}</version>
+					<scope>runtime</scope>
+				</dependency>
+			</dependencies>
+		</profile>
+		<profile>
+			<id>ortools-mac-x64</id>
+			<activation>
+				<os>
+					<family>mac</family>
+					<arch>x86_64</arch>
+				</os>
+			</activation>
+			<dependencies>
+				<dependency>
+					<groupId>com.google.ortools</groupId>
+					<artifactId>ortools-darwin-x86-64</artifactId>
+					<version>${ortools.version}</version>
+					<scope>runtime</scope>
+				</dependency>
+			</dependencies>
+		</profile>
+		<profile>
+			<id>ortools-mac-arm</id>
+			<activation>
+				<os>
+					<family>mac</family>
+					<arch>aarch64</arch>
+				</os>
+			</activation>
+			<dependencies>
+				<dependency>
+					<groupId>com.google.ortools</groupId>
+					<artifactId>ortools-darwin-aarch64</artifactId>
+					<version>${ortools.version}</version>
+					<scope>runtime</scope>
+				</dependency>
+			</dependencies>
+		</profile>
+		<profile>
+			<id>ortools-linux-arm</id>
+			<activation>
+				<os>
+					<name>Linux</name>
+					<arch>aarch64</arch>
+				</os>
+			</activation>
+			<dependencies>
+				<dependency>
+					<groupId>com.google.ortools</groupId>
+					<artifactId>ortools-linux-aarch64</artifactId>
+					<version>${ortools.version}</version>
+					<scope>runtime</scope>
+				</dependency>
+			</dependencies>
+		</profile>
+	</profiles>
 </project>

@@ -207,7 +207,7 @@ export type ContactDraft = { kind: ContactKind, value: string, label: string, pr
 
 export const demoSupplierProfile = {
   organizationName: 'Поставщик A',
-  requisites: { legalName: 'ТОО «Поставщик A» (демо)', bin: '000000000001', address: 'Алматы, ул. Примерная, 1 (демо)' },
+  requisites: { legalName: 'ТОО «Поставщик A»', bin: '000000000001', address: 'Алматы, ул. Примерная, 1' },
   descriptionRu: 'Молочные продукты, кофе и упаковка для кафе Алматы. Доставляем по районам города, заказы принимаем по WhatsApp.',
   descriptionKk: '',
   categoryIds: ['dairy', 'coffee', 'packaging'],
@@ -270,7 +270,7 @@ export const demoDocuments = (): SupplierDocument[] => [
     id: 'doc-1', title: 'Декларация о соответствии — молочная продукция', fileName: 'deklaraciya-moloko.pdf', fileType: 'pdf',
     type: 'CONFORMITY_DECLARATION', categoryIds: ['dairy'], offerIds: ['off-01', 'off-02', 'off-15'],
     issuedAt: '2026-03-10', validUntil: '2027-03-09', visibility: 'PUBLIC',
-    verification: { status: 'VERIFIED', registry: 'реестру деклараций (демо)', checkedAt: '2026-10-22T11:00:00Z', reason: null },
+    verification: { status: 'VERIFIED', registry: 'реестру деклараций', checkedAt: '2026-10-22T11:00:00Z', reason: null },
     archived: false, createdAt: '2026-10-19T12:00:00Z', version: 2,
   },
   {
@@ -296,7 +296,7 @@ export const demoDocuments = (): SupplierDocument[] => [
     id: 'doc-5', title: 'Паспорт безопасности — средство для посуды', fileName: 'pasport-clean.pdf', fileType: 'pdf',
     type: 'SAFETY_PASSPORT', categoryIds: ['cleaning'], offerIds: ['off-12'],
     issuedAt: '2026-01-15', validUntil: null, visibility: 'PUBLIC',
-    verification: { status: 'VERIFIED', registry: 'реестру паспортов безопасности (демо)', checkedAt: '2026-10-22T11:30:00Z', reason: null },
+    verification: { status: 'VERIFIED', registry: 'реестру паспортов безопасности', checkedAt: '2026-10-22T11:30:00Z', reason: null },
     archived: false, createdAt: '2026-10-19T12:30:00Z', version: 1,
   },
 ]

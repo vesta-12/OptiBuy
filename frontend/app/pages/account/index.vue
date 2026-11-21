@@ -571,9 +571,6 @@ const deleteAccount = async () => {
           :maxlength="6"
           required
         />
-        <p class="text-xs text-muted">
-          {{ t('account.phoneDialog.demoCode') }}
-        </p>
         <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <OButton
             variant="secondary"

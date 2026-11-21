@@ -161,15 +161,6 @@ const resendRequest = () => {
           >
             {{ resend.canResend.value ? t('auth.forgot.resendLink') : t('auth.common.resendIn', { seconds: resend.remaining.value }) }}
           </OButton>
-          <p class="text-center text-sm text-muted">
-            {{ t('auth.register.demoLink') }}
-            <NuxtLink
-              to="/auth/reset"
-              class="font-semibold text-action hover:underline"
-            >
-              {{ t('auth.register.demoLinkAction') }}
-            </NuxtLink>
-          </p>
         </template>
 
         <template v-else>

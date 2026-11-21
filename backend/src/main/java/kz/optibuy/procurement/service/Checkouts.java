@@ -23,11 +23,12 @@ import kz.optibuy.catalog.CartOffer;
 import kz.optibuy.identity.BranchAddress;
 import kz.optibuy.identity.BranchRef;
 import kz.optibuy.identity.CafeBranches;
-import kz.optibuy.optimization.PlannerResult;
-import kz.optibuy.optimization.PlannerResult.DeliveryKind;
-import kz.optibuy.optimization.PlannerResult.Part;
-import kz.optibuy.optimization.PlannerResult.Plan;
-import kz.optibuy.optimization.PlannerResult.PlanLine;
+import kz.optibuy.optimization.OptimizerInput;
+import kz.optibuy.optimization.OptimizerResult;
+import kz.optibuy.optimization.OptimizerResult.DeliveryKind;
+import kz.optibuy.optimization.OptimizerResult.Part;
+import kz.optibuy.optimization.OptimizerResult.Plan;
+import kz.optibuy.optimization.OptimizerResult.PlanLine;
 import kz.optibuy.procurement.persistence.CartStore;
 import kz.optibuy.procurement.persistence.CartStore.CartRow;
 import kz.optibuy.procurement.persistence.PurchaseStore;
@@ -35,7 +36,6 @@ import kz.optibuy.procurement.persistence.PurchaseStore.EventRow;
 import kz.optibuy.procurement.persistence.PurchaseStore.PurchaseRow;
 import kz.optibuy.procurement.persistence.PurchaseStore.SubOrderRow;
 import kz.optibuy.procurement.service.CartCalculator.Snapshot;
-import kz.optibuy.procurement.service.CheckoutPreview.PlanTotals;
 import kz.optibuy.procurement.service.RequestTexts.TextLine;
 import kz.optibuy.shared.api.ApiException;
 import kz.optibuy.shared.api.FieldValidationException;
@@ -91,12 +91,12 @@ public class Checkouts {
 
     /** @throws ApiException 404 for a branch that is not the café's; 409 {@code BRANCH_ARCHIVED}, {@code CART_EMPTY} */
     @Transactional(readOnly = true)
-    public CheckoutPreview preview(UUID organizationId, UUID userId, UUID branchId, Locale language) {
+    public CheckoutPreview preview(UUID organizationId, UUID userId, UUID branchId, OptimizerInput.Options options, Locale language) {
         BranchRef branch = carts.enter(organizationId, userId, branchId, PURCHASES_READ);
         Carts.requireActive(branch);
         CartRow cart = nonEmpty(organizationId, branchId);
-        Snapshot snapshot = calculator.snapshot(organizationId, branch, cartStore.lines(cart.id()), language);
-        return viewBuilder.preview(snapshot);
+        Snapshot snapshot = calculator.snapshot(organizationId, branch, cartStore.lines(cart.id()), language, options);
+        return viewBuilder.preview(snapshot, options, clock.instant(), cart.updatedAt());
     }
 
     /**
@@ -106,8 +106,8 @@ public class Checkouts {
      * @throws FieldValidationException 400 on {@code desiredDeliveryDate} (required, not before today in Almaty)
      */
     @Transactional
-    public PurchaseView checkout(UUID organizationId, UUID userId, UUID branchId, PlannerResult.Kind plan, String fingerprint,
-            LocalDate date, Locale language) {
+    public PurchaseView checkout(UUID organizationId, UUID userId, UUID branchId, OptimizerResult.Kind plan,
+            OptimizerInput.Options options, String fingerprint, LocalDate date, Locale language) {
         BranchRef branch = carts.enter(organizationId, userId, branchId, PURCHASES_EDIT);
         Carts.requireActive(branch);
         if (date == null) {
@@ -121,7 +121,7 @@ public class Checkouts {
             // another checkout of this cart committed while we waited for the lock: the branch cart is empty now
             throw ApiException.conflict(CART_EMPTY, "The cart is empty");
         }
-        Snapshot snapshot = calculator.snapshot(organizationId, branch, cartStore.lines(cart.id()), language);
+        Snapshot snapshot = calculator.snapshot(organizationId, branch, cartStore.lines(cart.id()), language, options);
         if (!snapshot.blockedOfferIds().isEmpty()) {
             throw ApiException.conflict(CART_HAS_UNAVAILABLE_LINES, "Some lines are not available any more")
                     .withProperty("offerIds", snapshot.blockedOfferIds());
@@ -129,8 +129,8 @@ public class Checkouts {
         if (!snapshot.fingerprint().equals(fingerprint)) {
             throw ApiException.conflict(OFFERS_CHANGED, "Prices, availability or delivery terms changed since the preview");
         }
-        Plan chosen = plan == PlannerResult.Kind.AS_IS ? snapshot.plans().asIs() : snapshot.plans().fewerDeliveries();
-        if (chosen == null) {
+        Plan chosen = snapshot.result().plan(plan);
+        if (chosen == null || !chosen.feasible()) {
             throw ApiException.conflict(PLAN_NOT_AVAILABLE, "This plan is not available for the cart");
         }
 
@@ -141,9 +141,9 @@ public class Checkouts {
         branchSnapshot.put("id", branch.id().toString());
         branchSnapshot.put("name", branch.name());
         branchSnapshot.set("address", addressNode(address));
-        PlanTotals totals = new PlanTotals(chosen.totals().goodsKnown(), chosen.totals().deliveryKnown(), chosen.totals().total());
+        StoredTotals totals = new StoredTotals(chosen.totals().goodsKnown(), chosen.totals().deliveryKnown(), chosen.totals().total());
         store.insertPurchase(new PurchaseRow(purchaseId, organizationId, cart.id(), null, null, branch.id(), branchSnapshot.toString(),
-                date, null, userId, now, plan.name(), json.valueToTree(totals).toString(), null, null, null));
+                date, null, userId, now, plan.name(), json.valueToTree(totals).toString(), null, null, null, optionsJson(options)));
 
         String cafeName = cafes.cafeName(organizationId);
         for (Part part : chosen.parts()) {
@@ -151,6 +151,18 @@ public class Checkouts {
         }
         cartStore.checkOut(cart.id(), clock.instant());
         return views.purchase(store.findPurchase(organizationId, purchaseId).orElseThrow());
+    }
+
+    /** What a purchase keeps of its totals (the overbuy count is not stored). */
+    private record StoredTotals(Money goodsKnown, Money deliveryKnown, Money total) {
+    }
+
+    private String optionsJson(OptimizerInput.Options options) {
+        ObjectNode node = json.createObjectNode();
+        node.put("allowAlternatives", options.allowAlternatives());
+        node.put("allowOverbuy", options.allowOverbuy());
+        node.put("desiredDeliveryDate", options.desiredDeliveryDate() == null ? null : options.desiredDeliveryDate().toString());
+        return node.toString();
     }
 
     private CartRow nonEmpty(UUID organizationId, UUID branchId) {
@@ -179,6 +191,10 @@ public class Checkouts {
             out.put("quantity", QuantityRules.text(line.quantity()));
             out.set("unitPrice", json.valueToTree(line.unitPrice()));
             out.set("lineTotal", json.valueToTree(line.lineTotal()));
+            out.set("need", json.valueToTree(line.need()));
+            out.set("purchased", json.valueToTree(line.purchased()));
+            out.set("overbuy", json.valueToTree(line.overbuy()));
+            out.put("change", line.change() == null ? null : line.change().name());
             lines.add(out);
             textLines.add(new TextLine(offer.title(), offer.brand(), offer.saleUnit(), line.quantity()));
             if (line.lineTotal() == null) {

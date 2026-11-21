@@ -242,7 +242,7 @@ class CatalogOffersApiTests extends CatalogApiTestSupport {
     }
 
     @Test
-    void onlyMySuppliersIsEmptyUntilRelationshipsExist() throws Exception {
+    void onlyMySuppliersIsEmptyForACafeThatMarkedNone() throws Exception {
         insertLitre(supplier, milk, "1000.00");
 
         list("?onlyMySuppliers=true").andExpect(status().isOk()).andExpect(jsonPath("$.items", hasSize(0)))

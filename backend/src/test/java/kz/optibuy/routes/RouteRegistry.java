@@ -34,6 +34,7 @@ public final class RouteRegistry {
     private static final String ADMIN_PRODUCTS = "/api/admin/products"; // D-32 moderation
     private static final String ADMIN_IMPORTS = "/api/admin/suppliers/{supplierId}/price-imports"; // M-04 import
     private static final String ADMIN_IMPORT = ADMIN_IMPORTS + "/{importId}"; // M-04 import
+    private static final String SUPPLIER_MARKS = ORGANIZATION + "/supplier-marks"; // D-35 my suppliers and black list
     private static final String CART = ORGANIZATION + "/cart"; // D-33 cart
     private static final String PURCHASES = ORGANIZATION + "/purchases"; // M-09 purchases
     private static final String PURCHASE = PURCHASES + "/{purchaseId}"; // M-09 purchases
@@ -98,6 +99,10 @@ public final class RouteRegistry {
             RouteEntry.organization(GET, CATALOG_PRODUCTS + "/{productId}", Permission.CATALOG_READ, 200,
                     w -> RouteRequest.of("/api/organizations/" + w.organization + "/catalog/products/" + w.catalogProduct()
                             + "?branchId=" + w.branch())).sharedObject("productId"),
+
+            RouteEntry.organization(GET, CATALOG_PRODUCTS + "/{productId}/similar", Permission.CATALOG_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/catalog/products/" + w.catalogProduct()
+                            + "/similar?branchId=" + w.branch())).sharedObject("productId"),
 
             // ------------------------------------------------------------ M-03 café catalog: offers and suppliers
             // Offers, suppliers and their lists belong to nobody (a shared catalog; the café's own private offers are in
@@ -243,6 +248,19 @@ public final class RouteRegistry {
             RouteEntry.staff(POST, ADMIN_PRODUCTS + "/{id}/merge", 200,
                     w -> RouteRequest.of(ADMIN_PRODUCTS + "/" + w.newUnreviewedProduct() + "/merge",
                             Map.of("intoProductId", w.catalogProduct(), "version", 0))),
+
+            // ------------------------------------------------------------ D-35 my suppliers and the black list of a café
+            // The marks belong to the café of the path: another café reads and changes only its own (SupplierMarksApiTests). The
+            // supplier in the path is a catalog object that belongs to no café, so a café reaches it by publication only.
+            RouteEntry.organization(GET, SUPPLIER_MARKS, Permission.PURCHASES_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/supplier-marks")),
+            RouteEntry.organization(PUT, SUPPLIER_MARKS + "/{supplierId}", Permission.PURCHASES_EDIT, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/supplier-marks/" + w.catalogSupplier(),
+                            Map.of("mark", "MINE")))
+                    .sharedObject("supplierId").withoutVersion("D-35: one mark per supplier, the last write wins"),
+            RouteEntry.organization(DELETE, SUPPLIER_MARKS + "/{supplierId}", Permission.PURCHASES_EDIT, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/supplier-marks/" + w.markedSupplier()))
+                    .sharedObject("supplierId"),
 
             // ------------------------------------------------------------ D-33 the cart of a branch and its checkout
             // The cart belongs to a branch of this café; the offer in the path is a catalog object that belongs to no café, so a

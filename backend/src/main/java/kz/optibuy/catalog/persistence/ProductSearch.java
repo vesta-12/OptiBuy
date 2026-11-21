@@ -11,6 +11,8 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import kz.optibuy.shared.measure.MeasureUnit;
+
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -67,6 +69,24 @@ public class ProductSearch {
         return new Found(ids, total == null ? 0 : total);
     }
 
+    /**
+     * D-35: the ids of the products that may be similar to one: visible to cafes, of the same category and base unit, not the
+     * product itself, with an offer from one of these suppliers (the caller has taken out those the cafe blocked). The caller
+     * compares the names.
+     */
+    public List<UUID> similarCandidates(UUID organizationId, Set<UUID> suppliers, UUID categoryId, MeasureUnit baseUnit,
+            UUID excludedProductId) {
+        if (suppliers.isEmpty()) {
+            return List.of();
+        }
+        MapSqlParameterSource params = new MapSqlParameterSource().addValue("categoryId", categoryId)
+                .addValue("baseUnit", baseUnit.name()).addValue("excluded", excludedProductId);
+        return jdbc.query("select p.id from product p where not p.archived and p.review_status = 'VERIFIED'"
+                + " and p.category_id = :categoryId and p.base_unit = :baseUnit and p.id <> :excluded and "
+                + visibleOfferExists(params, organizationId, suppliers) + " order by p.id", params,
+                (row, number) -> row.getObject("id", UUID.class));
+    }
+
     private String where(ProductFilter filter, MapSqlParameterSource params) {
         List<String> conditions = new ArrayList<>();
         conditions.add("not p.archived");
@@ -104,15 +124,16 @@ public class ProductSearch {
             conditions.add("(" + String.join(" or ", alternatives) + ")");
         }
         if (filter.onlyWithOffers()) {
-            conditions.add(filter.publishedSuppliers().isEmpty() ? "false" : visibleOfferExists(params, filter));
+            conditions.add(filter.publishedSuppliers().isEmpty() ? "false"
+                    : visibleOfferExists(params, filter.organizationId(), filter.publishedSuppliers()));
         }
         return String.join(" and ", conditions);
     }
 
     /** The same rule as {@code OfferRepository.findVisible}: published, from a published supplier, public or this café's own. */
-    private static String visibleOfferExists(MapSqlParameterSource params, ProductFilter filter) {
-        params.addValue("organizationId", filter.organizationId());
-        params.addValue("published", filter.publishedSuppliers());
+    private static String visibleOfferExists(MapSqlParameterSource params, UUID organizationId, Set<UUID> suppliers) {
+        params.addValue("organizationId", organizationId);
+        params.addValue("published", suppliers);
         return """
                 exists (select 1 from offer o where o.product_id = p.id and o.status = 'PUBLISHED'
                   and o.supplier_id in (:published)

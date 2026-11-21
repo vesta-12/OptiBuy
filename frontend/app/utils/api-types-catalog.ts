@@ -154,6 +154,8 @@ export type CatalogSupplierSummary = {
   zoneCoverage: Tri | null
   updatedAt: Instant | null
   isDemo: boolean
+  /** D-35: the supplier is in the cafe's «Мои поставщики». */
+  mine: boolean
 }
 
 export type SupplierDataFacts = {

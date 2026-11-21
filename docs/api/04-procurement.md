@@ -55,6 +55,8 @@ type CartLine = {
   availability: Availability
   priceStatus: PriceStatus
   problem: 'UNAVAILABLE' | null           // предложение снято, скрыто или ABSENT; оформить с такой строкой нельзя
+  locked: boolean                          // D-35: «Только этот товар» — оптимизатор не заменяет строку альтернативой (обязательный бренд)
+  need: { value: Decimal; unit: MeasureUnit } | null   // D-35: потребность строки в базовой единице (quantity × содержимое)
   addedAt: Instant
 }
 
@@ -80,7 +82,7 @@ type Cart = {
 | Метод и путь | Тело → ответ | Право | Функция |
 |---|---|---|---|
 | `GET …/cart?branchId=` | → `Cart` (пустая, если строк нет) | `PURCHASES_READ` | F-CRT-01 |
-| `PUT …/cart/lines/{offerId}?branchId=` | `{quantity}` → `Cart`; добавляет или задаёт количество | `PURCHASES_EDIT` | F-CRT-02, 03 |
+| `PUT …/cart/lines/{offerId}?branchId=` | `{quantity, locked?}` → `Cart`; добавляет или задаёт количество; `locked` (D-35) не передан — не меняется (у новой строки false) | `PURCHASES_EDIT` | F-CRT-02, 03 |
 | `DELETE …/cart/lines/{offerId}?branchId=` | → `Cart` | `PURCHASES_EDIT` | F-CRT-03 |
 | `DELETE …/cart?branchId=` | → `Cart` (пустая) | `PURCHASES_EDIT` | F-CRT-03 |
 
@@ -92,43 +94,89 @@ type Cart = {
 - Цены, наличие и доставка в ответе — **текущие** (корзина не снимок). Строка, предложение которой стало невидимым или `ABSENT`, остаётся с `problem: 'UNAVAILABLE'` и не входит в группы и итоги.
 
 ## Оформление
+D-35: оформление — это расчёт вариантов закупки математическим оптимизатором (OR-Tools CP-SAT, не LLM) по потребности из корзины.
+
+**Потребность** строки корзины = количество × содержимое единицы продажи в базовой единице товара: «2 × ящик 12 × 1 л» → 24 л; «2,5 кг» на развес → 2,5 кг. Оптимизатор может закрыть потребность любым подходящим предложением (другая фасовка, другой поставщик, при разрешении — альтернативный товар), целыми упаковками или развесом по шагу и минимуму поставщика. План «Как в корзине» берёт строки ровно как в корзине.
+
 ```ts
-type PlanLine = { offerId: Uuid; fromOfferId: Uuid | null; name: string; brand: string | null; saleUnit: SaleUnit;
-                  quantity: Decimal; unitPrice: Money | null; lineTotal: Money | null }
-//   fromOfferId — строка корзины, которую заменило это предложение (только в FEWER_DELIVERIES; иначе null)
-type PlanPart = { supplier: SupplierRef; lines: PlanLine[]; goodsTotal: Money | null; delivery: DeliveryCost;
-                  minimumOrder: { rule: MinimumOrder; met: Tri; shortfall: Money | null }; total: Money | null }
+/** Условия расчёта, задаются на экране оформления. Все по умолчанию false / null. */
+type CheckoutOptions = {
+  allowAlternatives: boolean               // искать альтернативы: похожий товар другого бренда (см. 03 «Похожие товары»), если так дешевле
+  allowOverbuy: boolean                    // разрешить лишний объём из-за фасовки (купить 24 л при потребности 20 л)
+  desiredDeliveryDate: LocalDate | null    // учитывается срок поставки поставщика (lead time) — поставщик, не успевающий к дате, не допускается
+}
+
+// Quantity — из README; в PlanLine/CartLine.need — в базовой единице товара
+
+type PlanLine = {
+  offerId: Uuid
+  cartOfferId: Uuid                        // строка корзины, чью потребность закрывает эта строка
+  productId: Uuid | null
+  name: string; brand: string | null
+  saleUnit: SaleUnit
+  quantity: Decimal                        // единиц продажи (как в корзине)
+  need: Quantity | null                    // потребность строки корзины; null — у предложения не задано содержимое
+  purchased: Quantity | null               // сколько получится
+  overbuy: Quantity | null                 // purchased − need, если > 0; иначе null
+  unitPrice: Money | null; lineTotal: Money | null
+  change: null | 'SUPPLIER' | 'PACK' | 'ALTERNATIVE'   // чем строка отличается от корзины: другой поставщик, другая фасовка, альтернативный товар
+}
+type PlanPart = { supplier: SupplierRef; mine: boolean; lines: PlanLine[]; goodsTotal: Money | null; delivery: DeliveryCost;
+                  minimumOrder: { rule: MinimumOrder; met: Tri; shortfall: Money | null }; total: Money | null
+                  why: ('CHEAPEST_FOR_LINES' | 'ONLY_OPTION' | 'SAVES_DELIVERY' | 'AS_IN_CART' | 'MY_SUPPLIER')[] }   // почему выбран поставщик
+
+type PlanKind = 'AS_IS' | 'CHEAPEST' | 'FEWER_DELIVERIES' | 'MY_SUPPLIERS'
+type ExclusionReason = 'MINIMUM_NOT_MET' | 'NO_DELIVERY_TO_ZONE' | 'TOO_LATE_FOR_DATE' | 'PRICE_UNKNOWN' | 'ABSENT'
+                     | 'BLOCKED' | 'NOT_MY_SUPPLIER' | 'OVERBUY_NOT_ALLOWED' | 'ALTERNATIVES_NOT_ALLOWED' | 'LOCKED_LINE'
+type Clarification = { kind: 'DELIVERY_UNKNOWN' | 'MINIMUM_UNKNOWN' | 'ZONE_UNKNOWN' | 'AVAILABILITY_UNKNOWN' | 'PRICE_ON_REQUEST';
+                       supplier: SupplierRef; offerId: Uuid | null }
+
 type CheckoutPlan = {
-  kind: 'AS_IS' | 'FEWER_DELIVERIES'
+  kind: PlanKind
+  feasible: boolean                        // false — допустимой комбинации нет; parts пуст, причины — в unmet
   parts: PlanPart[]
   deliveriesCount: number
-  totals: { goodsKnown: Money; deliveryKnown: Money; total: Money | null }
-  differenceFromAsIs: Money | null        // FEWER_DELIVERIES: итог минус итог AS_IS; null, если какой-то итог неизвестен или это AS_IS
-  replacements: number                    // сколько строк заменено (0 у AS_IS)
+  totals: { goodsKnown: Money; deliveryKnown: Money; total: Money | null; overbuyLines: number }
+  confirmed: boolean                       // total известен полностью и не зависит от уточнений; иначе итог не выдаётся за подтверждённый
+  differenceFromAsIs: Money | null         // итог минус итог AS_IS; null у AS_IS или если какой-то итог неизвестен
+  replacements: number                     // строк с change ≠ null
+  clarifications: Clarification[]          // что нужно уточнить у поставщика
+  excluded: { supplier: SupplierRef; reason: ExclusionReason }[]   // поставщики, которые могли бы участвовать, но не допущены
+  unmet: { cartOfferId: Uuid; name: string; reasons: ExclusionReason[] }[]   // строки, которые план не смог закрыть (feasible = false)
 }
 type CheckoutPreview = {
-  plans: CheckoutPlan[]                    // всегда AS_IS первым; FEWER_DELIVERIES — только если доставок меньше
-  fingerprint: string                      // отпечаток строк, цен, наличия и условий доставки; передаётся в checkout
+  options: CheckoutOptions                 // с которыми посчитано
+  plans: CheckoutPlan[]                    // порядок: AS_IS, CHEAPEST, FEWER_DELIVERIES, MY_SUPPLIERS; все четыре всегда есть (feasible может быть false)
+  recommended: PlanKind | null             // допустимый план с наименьшим подтверждённым итогом; null — такого нет
+  fingerprint: string                      // отпечаток строк, цен, наличия, условий доставки, отметок поставщиков и options
+  calculatedAt: Instant
+  cartUpdatedAt: Instant                   // клиент сравнивает с Cart.updatedAt: если корзина менялась — расчёт устарел
   blockedOfferIds: Uuid[]                  // строки с problem = UNAVAILABLE: их нужно убрать до оформления
 }
 ```
 
 | Метод и путь | Тело → ответ | Право | Функция |
 |---|---|---|---|
-| `POST …/cart/checkout-preview?branchId=` | → `CheckoutPreview`; пустая корзина — `409 CART_EMPTY` | `PURCHASES_READ` | F-CRT-04, F-OPT-10 |
-| `POST …/cart/checkout?branchId=` | заголовок `Idempotency-Key`; `{plan: 'AS_IS' \| 'FEWER_DELIVERIES', fingerprint, desiredDeliveryDate}` → `201 Purchase` | `PURCHASES_EDIT` | F-REQ-01, 02 |
+| `POST …/cart/checkout-preview?branchId=` | `CheckoutOptions` (тело можно не передавать — все false/null) → `CheckoutPreview`; пустая корзина — `409 CART_EMPTY` | `PURCHASES_READ` | F-CRT-04, F-OPT-10, D-35 |
+| `POST …/cart/checkout?branchId=` | заголовок `Idempotency-Key`; `{plan: PlanKind, options: CheckoutOptions, fingerprint, desiredDeliveryDate}` → `201 Purchase` | `PURCHASES_EDIT` | F-REQ-01, 02 |
 
-Правила оптимизации «Меньше доставок» (базовая, D-33):
-- Строку можно перенести только на **тот же товар** (`productId`) с **той же единицей продажи** (тот же вид упаковки, содержимое и число вложений; для развеса — та же единица измерения) у другого поставщика, видимого кафе, доставляющего в зону филиала (`zoneCoverage ≠ NO`), не `ABSENT`, с известной ценой.
-- Ищется набор поставщиков наименьшего размера, покрывающий все строки; при равенстве — меньший известный итог (товары + известная доставка), затем больше строк остаётся у исходных поставщиков. Количество строки не меняется. Строка без товара каталога не переносится.
-- Если доставок не меньше, чем в `AS_IS`, плана `FEWER_DELIVERIES` нет. Сервер не применяет замену сам: выбирает пользователь.
+Правила допустимости (D-35) — для CHEAPEST, FEWER_DELIVERIES, MY_SUPPLIERS:
+- Участвует только предложение, видимое кафе, не `ABSENT`, с известной ценой, от поставщика не из чёрного списка кафе, доставляющего в зону филиала (`zoneCoverage = NO` исключает; `UNKNOWN` допускается и попадает в `clarifications`), успевающего к `desiredDeliveryDate` (по `leadTimeDays`, если он задан).
+- Поставщик в плане обязан выполнить свой минимальный заказ (известный итог товаров ≥ минимума с учётом `includesDelivery`); неизвестный минимум допускается и попадает в `clarifications`. Невыполненный минимум — поставщик в плане не появляется (`excluded` с `MINIMUM_NOT_MET`).
+- Потребность каждой строки закрывается полностью. Без `allowOverbuy` купленное количество равно потребности (только точные комбинации фасовок); с `allowOverbuy` — не меньше потребности, лишнее показывается в `overbuy`.
+- Замена на другой товар — только при `allowAlternatives` и если строка не отмечена «Только этот товар» (`CartLine.locked`). Альтернатива — товар из «Похожих товаров» (03) той же категории и базовой единицы.
+- CHEAPEST: минимум известного итога (товары + известная доставка с учётом бесплатной доставки от суммы); при равенстве — меньше поставщиков, затем меньше замен. FEWER_DELIVERIES: минимум поставщиков; при равенстве — меньший известный итог. MY_SUPPLIERS: как CHEAPEST, но только поставщики из «Моих поставщиков» (05); нет ни одного — `feasible: false`, `unmet` с `NOT_MY_SUPPLIER`.
+- AS_IS: строки как в корзине, без проверки допустимости; невыполненный минимум показывается (`met = NO`), но не исключает. Это прежнее поведение D-33.
+- Если допустимой комбинации нет — `feasible: false`, в `unmet` по каждой незакрытой строке причины (например, единственный поставщик не выполняет минимум, не доставляет в зону или не успевает к дате).
+- Неизвестная доставка или неизвестный минимум: `total` = известная часть, `confirmed: false`; итог не выдаётся за подтверждённый (T-02). `recommended` выбирается только среди `confirmed` планов; если таких нет — среди допустимых по известному итогу с пометкой на клиенте «требует уточнения».
+- Сервер ничего не заменяет сам: план выбирает пользователь. Изменение корзины или условий делает расчёт устаревшим: клиент показывает «Расчёт устарел — пересчитать» и пересчитывает только по действию пользователя.
+- Расчёт детерминирован: одинаковые данные дают одинаковый план. Ограничение времени решателя — 2 с; если за это время оптимум не доказан, берётся лучший найденный план, а в ответе это не скрывается (`clarifications` не затрагивает, но план помечается в журнале сервера).
 
 Правила оформления:
-- Пустая корзина — `409 CART_EMPTY`; есть строки `UNAVAILABLE` — `409 CART_HAS_UNAVAILABLE_LINES` (поле `offerIds`); плана `FEWER_DELIVERIES` нет — `409 PLAN_NOT_AVAILABLE`.
+- Пустая корзина — `409 CART_EMPTY`; есть строки `UNAVAILABLE` — `409 CART_HAS_UNAVAILABLE_LINES` (поле `offerIds`); выбранный план недопустим — `409 PLAN_NOT_AVAILABLE`.
 - `desiredDeliveryDate` обязательна, не раньше сегодняшнего дня (Алматы) — иначе `400 VALIDATION_FAILED`.
-- Сервер заново строит выбранный план по текущим данным. Если отпечаток не совпал (изменились строки, цены, наличие или условия доставки) — `409 OFFERS_CHANGED`, нужен новый предпросмотр.
-- Одна транзакция: закупка, подзаказ на каждого поставщика плана со снимками строк и текстом запроса; корзина филиала очищается. Повтор с тем же `Idempotency-Key` возвращает ту же закупку (`201`).
-- Невыполненный минимальный заказ (`met = NO`) оформлению не мешает: фронтенд показывает, сколько не хватает, а решает пользователь.
+- Сервер заново строит выбранный план по текущим данным и тем же `options`. Если отпечаток не совпал — `409 OFFERS_CHANGED`, нужен новый предпросмотр.
+- Одна транзакция: закупка, подзаказ на каждого поставщика плана со снимками строк (включая `need`, `purchased`, `overbuy`, `change`) и текстом запроса; корзина филиала очищается. Повтор с тем же `Idempotency-Key` возвращает ту же закупку (`201`).
 - Неизвестные цена, доставка или минимальный заказ попадают в вопросы текста запроса (T-02). Текст запроса: «Название (бренд) — N × единица продажи» или «Название — 2,5 кг»; без цен других поставщиков (`C-10`).
 
 ## Закупка и запросы поставщикам
@@ -167,6 +215,7 @@ type SubOrderLine = {
   name: string; brand: string | null
   saleUnit: SaleUnit; quantity: Decimal
   unitPrice: Money | null; lineTotal: Money | null
+  need?: Quantity | null; purchased?: Quantity | null; overbuy?: Quantity | null; change?: null | 'SUPPLIER' | 'PACK' | 'ALTERNATIVE'   // D-35: снимок плана; нет у закупок до D-35
 }
 /** Строки закупок, оформленных до D-33, отдаются в прежнем виде с `legacy: true`:
  *  { id, itemId, name, pack, packs, purchasedQuantity, neededQuantity, overbuy, price, lineTotal, match, legacy: true } */
@@ -194,7 +243,8 @@ type Purchase = {
   cartId: Uuid
   branch: { id: Uuid; name: string; address: Address }   // снимок
   desiredDeliveryDate: LocalDate | null
-  plan: 'AS_IS' | 'FEWER_DELIVERIES' | 'LEGACY'          // LEGACY — оформлена до D-33 через расчёт вариантов
+  plan: PlanKind | 'LEGACY'                               // LEGACY — оформлена до D-33 через расчёт вариантов
+  options: CheckoutOptions | null                         // D-35: с какими условиями посчитан план; null у закупок до D-35
   totals: { goodsKnown: Money; deliveryKnown: Money; total: Money | null }
   saved: { title: string; savedAt: Instant; savedBy: UserRef } | null   // «Сохранённые корзины»
   subOrders: SubOrder[]

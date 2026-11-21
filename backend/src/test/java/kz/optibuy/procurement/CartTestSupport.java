@@ -68,6 +68,32 @@ abstract class CartTestSupport extends IntegrationTestSupport {
         return owner.client().post("/api/organizations/" + org + "/cart/checkout-preview?branchId=" + branch, null);
     }
 
+    protected ResultActions previewWith(boolean alternatives, boolean overbuy, String date) throws Exception {
+        return owner.client().post("/api/organizations/" + org + "/cart/checkout-preview?branchId=" + branch, options(alternatives, overbuy, date));
+    }
+
+    protected static Map<String, Object> options(boolean alternatives, boolean overbuy, String date) {
+        Map<String, Object> options = new LinkedHashMap<>();
+        options.put("allowAlternatives", alternatives);
+        options.put("allowOverbuy", overbuy);
+        options.put("desiredDeliveryDate", date);
+        return options;
+    }
+
+    protected ResultActions put(UUID offer, String quantity, boolean locked) throws Exception {
+        return owner.client().send(HttpMethod.PUT, lineUrl(org, branch, offer), Map.of("quantity", quantity, "locked", locked));
+    }
+
+    protected ResultActions checkoutWith(String plan, Map<String, Object> options, String fingerprint, String date) throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("plan", plan);
+        body.put("options", options);
+        body.put("fingerprint", fingerprint);
+        body.put("desiredDeliveryDate", date);
+        return owner.client().withHeader("Idempotency-Key", UUID.randomUUID().toString())
+                .post("/api/organizations/" + org + "/cart/checkout?branchId=" + branch, body);
+    }
+
     protected String fingerprint() throws Exception {
         return JsonPath.read(body(preview().andExpect(status().isOk())), "$.fingerprint");
     }

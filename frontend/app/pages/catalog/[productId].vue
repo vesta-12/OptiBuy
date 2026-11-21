@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { priceBasis, unitText, type OfferSort } from '~/utils/catalog-api'
+import { priceBasis, toOfferSummary, toProductView, unitText, type OfferSort } from '~/utils/catalog-api'
 import type { Offer } from '~/utils/api-types-catalog'
 import type { SelectOption } from '~/utils/forms'
 import { displayNameOf } from '~/utils/product-name'
@@ -15,17 +15,23 @@ const { t } = useI18n()
 const route = useRoute()
 const { can } = useSession()
 const cart = useCart()
+const marks = useSupplierMarks()
 
 const productId = computed(() => String(route.params.productId))
 const product = useCatalogProduct(() => productId.value)
 
 const sort = ref<OfferSort>('unitPrice')
 const includeUnsuitable = ref(false)
+const onlyMine = ref(false)
 const offers = useProductOffers(() => productId.value, () => ({
   sort: sort.value,
   includeUnsuitable: includeUnsuitable.value,
+  onlyMySuppliers: onlyMine.value,
   size: 50,
 }))
+const similar = useSimilarProducts(() => productId.value)
+const similarItems = computed(() => similar.data.value ?? [])
+const noMineYet = computed(() => onlyMine.value && marks.hasNoMine.value)
 
 const detail = computed(() => product.data.value)
 const offerItems = computed(() => offers.data.value?.items ?? [])
@@ -231,6 +237,12 @@ const offersError = computed(() => offers.error.value)
             </h2>
             <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
               <OSwitch
+                v-if="marks.canRead.value"
+                v-model="onlyMine"
+                :label="$t('supplierMarks.onlyMine')"
+                class="gap-3"
+              />
+              <OSwitch
                 v-model="includeUnsuitable"
                 :label="$t('catalogPages.product.offers.includeUnsuitable')"
                 class="gap-3"
@@ -273,9 +285,21 @@ const offersError = computed(() => offers.error.value)
             <OEmptyState
               kind="no-data"
               icon="package"
-              :title="$t('catalogPages.product.offers.empty.title')"
-              :description="$t('catalogPages.product.offers.empty.description')"
-            />
+              :title="noMineYet ? $t('supplierMarks.empty.title') : $t('catalogPages.product.offers.empty.title')"
+              :description="noMineYet ? $t('supplierMarks.empty.description') : $t('catalogPages.product.offers.empty.description')"
+            >
+              <template
+                v-if="noMineYet"
+                #actions
+              >
+                <OButton
+                  to="/suppliers"
+                  icon-left="store"
+                >
+                  {{ $t('supplierMarks.empty.cta') }}
+                </OButton>
+              </template>
+            </OEmptyState>
           </OCard>
           <template v-else>
             <OAlert tone="info">
@@ -298,6 +322,52 @@ const offersError = computed(() => offers.error.value)
               </li>
             </ul>
           </template>
+        </section>
+
+        <section
+          v-if="similarItems.length > 0"
+          aria-labelledby="product-similar-title"
+          class="flex flex-col gap-4"
+          data-testid="similar-products"
+        >
+          <div>
+            <h2
+              id="product-similar-title"
+              class="text-lg font-semibold text-ink"
+            >
+              {{ $t('catalogPages.product.similar.title') }}
+            </h2>
+            <p class="mt-1 text-sm text-muted">
+              {{ $t('catalogPages.product.similar.lead') }}
+            </p>
+          </div>
+          <!-- A phone scrolls the row sideways (snap), a wide screen shows a grid. -->
+          <ul class="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 @3xl:mx-0 @3xl:grid @3xl:snap-none @3xl:grid-cols-2 @3xl:overflow-visible @3xl:px-0 @6xl:grid-cols-4">
+            <li
+              v-for="item in similarItems"
+              :key="item.id"
+              class="w-64 shrink-0 snap-start @3xl:w-auto"
+            >
+              <OProductCard
+                :product="toProductView(item)"
+                :offer="toOfferSummary(item)"
+                summary
+                heading-tag="h3"
+                :to="`/catalog/${item.id}`"
+              >
+                <template #actions>
+                  <OButton
+                    :to="`/catalog/${item.id}`"
+                    size="sm"
+                    icon-right="arrow"
+                    :aria-label="$t('catalogPages.catalog.chooseFor', { name: item.displayName ?? item.name })"
+                  >
+                    {{ $t('catalogPages.catalog.choose') }}
+                  </OButton>
+                </template>
+              </OProductCard>
+            </li>
+          </ul>
         </section>
       </div>
     </template>

@@ -2,7 +2,7 @@
   "endpoint": "GET …/cart?branchId=",
   "status": 200,
   "type": "Cart",
-  "description": "Корзина филиала: строки (одна — на развес, одна недоступна), группы по поставщикам с доставкой и минимальным заказом, итоги. Цены текущие.",
+  "description": "Корзина филиала: строки (одна — на развес, одна недоступна), группы по поставщикам с доставкой и минимальным заказом, итоги. Цены текущие. Первая строка отмечена «Только этот товар» (locked), need — потребность в базовой единице (D-35).",
   "body": {
     "id": "0192f0a0-7c3e-7a10-8b11-000000000401",
     "branch": {
@@ -43,6 +43,11 @@
         "availability": "CONFIRMED",
         "priceStatus": "CONFIRMED_BY_SUPPLIER",
         "problem": null,
+        "locked": true,
+        "need": {
+          "value": "12",
+          "unit": "L"
+        },
         "addedAt": "2026-11-19T09:00:00Z"
       },
       {
@@ -77,6 +82,11 @@
         "availability": "CONFIRMED",
         "priceStatus": "CONFIRMED_BY_SUPPLIER",
         "problem": null,
+        "locked": false,
+        "need": {
+          "value": "6",
+          "unit": "L"
+        },
         "addedAt": "2026-11-19T09:00:00Z"
       },
       {
@@ -114,6 +124,11 @@
         "availability": "CONFIRMED",
         "priceStatus": "CONFIRMED_BY_SUPPLIER",
         "problem": null,
+        "locked": false,
+        "need": {
+          "value": "2.5",
+          "unit": "KG"
+        },
         "addedAt": "2026-11-19T09:00:00Z"
       },
       {
@@ -142,6 +157,8 @@
         "availability": "ABSENT",
         "priceStatus": "CONFIRMED_BY_SUPPLIER",
         "problem": "UNAVAILABLE",
+        "locked": false,
+        "need": null,
         "addedAt": "2026-11-19T09:00:00Z"
       }
     ],
@@ -188,6 +205,11 @@
             "availability": "CONFIRMED",
             "priceStatus": "CONFIRMED_BY_SUPPLIER",
             "problem": null,
+            "locked": false,
+            "need": {
+              "value": "12",
+              "unit": "L"
+            },
             "addedAt": "2026-11-19T09:00:00Z"
           },
           {
@@ -222,6 +244,11 @@
             "availability": "CONFIRMED",
             "priceStatus": "CONFIRMED_BY_SUPPLIER",
             "problem": null,
+            "locked": false,
+            "need": {
+              "value": "6",
+              "unit": "L"
+            },
             "addedAt": "2026-11-19T09:00:00Z"
           }
         ],
@@ -298,6 +325,11 @@
             "availability": "CONFIRMED",
             "priceStatus": "CONFIRMED_BY_SUPPLIER",
             "problem": null,
+            "locked": false,
+            "need": {
+              "value": "2.5",
+              "unit": "KG"
+            },
             "addedAt": "2026-11-19T09:00:00Z"
           }
         ],

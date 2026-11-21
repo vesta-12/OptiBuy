@@ -136,7 +136,7 @@ class CatalogProductsApiTests extends IntegrationTestSupport {
     }
 
     @Test
-    void onlyMySuppliersIsEmptyUntilRelationshipsExist() throws Exception {
+    void onlyMySuppliersIsEmptyForACafeThatMarkedNone() throws Exception {
         UUID product = insertProduct(category, "Товар " + token(), null, null, null, "L", "[]", "VERIFIED", null);
         insertLitre(publishedSupplier, product, "1000.00", "PUBLISHED", null);
 

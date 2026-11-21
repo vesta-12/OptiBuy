@@ -77,7 +77,7 @@ public class Carts {
      * @throws FieldValidationException 400 on {@code quantity}
      */
     @Transactional
-    public CartView putLine(UUID organizationId, UUID userId, UUID branchId, UUID offerId, BigDecimal quantity, Locale language) {
+    public CartView putLine(UUID organizationId, UUID userId, UUID branchId, UUID offerId, BigDecimal quantity, Boolean locked, Locale language) {
         BranchRef branch = enter(organizationId, userId, branchId, PURCHASES_EDIT);
         requireActive(branch);
         if (quantity.signum() == 0) {
@@ -90,7 +90,7 @@ public class Carts {
             throw ApiException.conflict(OFFER_UNAVAILABLE, "The offer is not available");
         }
         CartRow cart = store.activeOrCreate(organizationId, branchId, userId, clock.instant());
-        store.putLine(cart.id(), offerId, checked, clock.instant());
+        store.putLine(cart.id(), offerId, checked, locked, clock.instant());
         return build(organizationId, branch, store.findActive(organizationId, branchId), language);
     }
 

@@ -53,7 +53,7 @@ public class CatalogSuppliers {
 
     /** {@code SupplierSummary} of {@code docs/api/03-catalog.md}. {@code logoUrl} is always {@code null}: files are deferred. */
     public record SupplierSummary(SupplierRef supplier, List<CategoryName> categories, String logoUrl, int offersCount,
-            Tri zoneCoverage, Instant updatedAt, boolean isDemo) {
+            Tri zoneCoverage, Instant updatedAt, boolean isDemo, boolean mine) {
     }
 
     public record CategoryName(UUID id, String name) {
@@ -86,9 +86,8 @@ public class CatalogSuppliers {
     }
 
     /**
-     * {@code onlyMySuppliers}: "my suppliers" belong to {@code relationships}, which the MVP week does not build
-     * (D-27), so the set is empty and so is the answer. TEMPORARY: when {@code relationships} arrives, the answer is
-     * the suppliers on the café's list.
+     * {@code onlyMySuppliers} (D-35): only the suppliers on the café's "my suppliers" list. The suppliers the café blocked are
+     * not in the list at all.
      */
     public record SupplierQuery(String text, UUID categoryId, UUID branchId, boolean onlyMySuppliers, boolean verifiedOnly) {
     }
@@ -100,9 +99,11 @@ public class CatalogSuppliers {
     private final DeliveryZoneDirectory zones;
     private final CategoryDirectory categories;
     private final OfferQueries offers;
+    private final SupplierScope scope;
 
     CatalogSuppliers(CatalogDoor door, SupplierDirectory suppliers, DeliveryCoverage coverage,
-            DeliveryTermsDirectory terms, DeliveryZoneDirectory zones, CategoryDirectory categories, OfferQueries offers) {
+            DeliveryTermsDirectory terms, DeliveryZoneDirectory zones, CategoryDirectory categories, OfferQueries offers,
+            SupplierScope scope) {
         this.door = door;
         this.suppliers = suppliers;
         this.coverage = coverage;
@@ -110,6 +111,7 @@ public class CatalogSuppliers {
         this.zones = zones;
         this.categories = categories;
         this.offers = offers;
+        this.scope = scope;
     }
 
     /**
@@ -124,11 +126,12 @@ public class CatalogSuppliers {
             Locale language) {
         BranchRef branch = door.enter(organizationId, userId, query.branchId());
         Pageable page = PageRequests.restrictSort(pageable, SORTABLE, Sort.by("name"));
-        if (query.onlyMySuppliers()) {
-            return new PageImpl<>(List.of(), page, 0);
-        }
         String text = CatalogOffers.normalized(query.text());
+        Set<UUID> blocked = scope.blocked(organizationId);
+        Set<UUID> mine = scope.mine(organizationId);
         List<SupplierCard> matching = suppliers.published().stream()
+                .filter(card -> !blocked.contains(card.id()))
+                .filter(card -> !query.onlyMySuppliers() || mine.contains(card.id()))
                 .filter(card -> text == null || normalizedName(card).contains(text))
                 .filter(card -> query.categoryId() == null || card.categoryIds().contains(query.categoryId()))
                 .filter(card -> !query.verifiedOnly() || "VERIFIED".equals(card.verificationStatus()))
@@ -138,15 +141,15 @@ public class CatalogSuppliers {
 
         Set<UUID> ids = new HashSet<>();
         shown.forEach(card -> ids.add(card.id()));
-        Map<UUID, Integer> counts = offers.countBySupplier(new Scope(organizationId, suppliers.publishedIds()), ids);
+        Map<UUID, Integer> counts = offers.countBySupplier(new Scope(organizationId, scope.visible(organizationId, false)), ids);
         Map<UUID, Tri> zoneCoverage = branch == null ? null : coverage.coverage(ids, branch.deliveryZoneId());
         Map<UUID, CategoryRef> categoryById = categoriesOf(shown);
         List<SupplierSummary> items = new ArrayList<>();
         for (SupplierCard card : shown) {
-            items.add(new SupplierSummary(SupplierRef.of(card), categoryNames(card, categoryById, language), null,
+            items.add(new SupplierSummary(SupplierRef.of(card, mine.contains(card.id())), categoryNames(card, categoryById, language), null,
                     counts.getOrDefault(card.id(), 0),
                     zoneCoverage == null ? null : zoneCoverage.getOrDefault(card.id(), Tri.UNKNOWN), card.updatedAt(),
-                    card.isDemo()));
+                    card.isDemo(), mine.contains(card.id())));
         }
         return new PageImpl<>(items, page, matching.size());
     }
@@ -157,7 +160,7 @@ public class CatalogSuppliers {
         BranchRef branch = door.enter(organizationId, userId, branchId);
         SupplierCard card = published(supplierId);
         Map<UUID, CategoryRef> categoryById = categoriesOf(List.of(card));
-        return new SupplierProfileView(SupplierRef.of(card), card.legalName(), card.bin(),
+        return new SupplierProfileView(SupplierRef.of(card, scope.mine(organizationId).contains(supplierId)), card.legalName(), card.bin(),
                 card.description() == null ? null : card.description().in(language),
                 categoryNames(card, categoryById, language), null, card.contacts(), deliveryTerms(card, branch, language),
                 null, card.source(), card.updatedAt(), card.isDemo());

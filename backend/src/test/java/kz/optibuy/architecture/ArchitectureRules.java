@@ -31,7 +31,7 @@ final class ArchitectureRules {
 
     /**
      * Plain Java only ({@code A-3}). An allow list, because a list of forbidden things would miss
-     * whatever nobody thought of. A solver library joins it when {@code D-05} chooses one. It sees direct
+     * whatever nobody thought of. The solver library is Google OR-Tools ({@code D-35}). It sees direct
      * dependencies only: {@code Money} itself carries JPA and Jackson annotations.
      */
     static ArchRule enginePurity(String enginePackage, String solverPackage, String sharedPackage) {
@@ -41,6 +41,7 @@ final class ArchitectureRules {
                         "java.util..",
                         "java.math..",
                         "java.time..",
+                        "com.google.ortools..",
                         enginePackage + "..",
                         solverPackage,
                         sharedPackage + ".money..",

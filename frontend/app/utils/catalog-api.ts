@@ -96,6 +96,15 @@ export const productsQuery = (filters: ProductFilters): string => {
   return buildQuery(params)
 }
 
+/** `GET …/products/{id}/similar` (D-35): at most 12 products, 8 by default. */
+export const SIMILAR_MAX = 12
+
+export const similarQuery = (filters: { branchId?: string | null, size?: number }): string =>
+  buildQuery({
+    branchId: filters.branchId,
+    size: filters.size ? Math.min(SIMILAR_MAX, Math.max(1, Math.floor(filters.size))) : undefined,
+  })
+
 export type OfferSort = 'unitPrice' | 'supplierName' | 'priceUpdatedAt'
 
 export type OfferFilters = {

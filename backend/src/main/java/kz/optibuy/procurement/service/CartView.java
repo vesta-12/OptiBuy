@@ -7,7 +7,8 @@ import java.util.UUID;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import kz.optibuy.catalog.SaleUnit;
-import kz.optibuy.optimization.PlannerResult.DeliveryCost;
+import kz.optibuy.optimization.OptimizerResult.DeliveryCost;
+import kz.optibuy.shared.measure.Quantity;
 import kz.optibuy.shared.measure.Tri;
 import kz.optibuy.shared.money.Money;
 
@@ -31,7 +32,8 @@ public record CartView(UUID id, BranchView branch, List<LineView> lines, List<Gr
 
     /** {@code problem}: {@code UNAVAILABLE} when the offer is gone, hidden or ABSENT; such a line cannot be ordered. */
     public record LineView(UUID offerId, ProductView product, SupplierRefView supplier, SaleUnit saleUnit, Money unitPrice,
-            String quantity, Money lineTotal, String availability, String priceStatus, String problem, Instant addedAt) {
+            String quantity, Money lineTotal, String availability, String priceStatus, String problem, boolean locked,
+            Quantity need, Instant addedAt) {
     }
 
     /** {@code NONE}, {@code AMOUNT} with the amount and whether delivery counts, or {@code UNKNOWN}. */

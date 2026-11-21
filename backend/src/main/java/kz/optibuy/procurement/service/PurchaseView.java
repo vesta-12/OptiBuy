@@ -15,7 +15,7 @@ import tools.jackson.databind.JsonNode;
  * field names are the contract's. The snapshots are JSON written at checkout and sent as they were. {@code plan} is
  * {@code LEGACY} for a purchase made before D-33; its lines come back in their old shape with {@code legacy: true}.
  */
-public record PurchaseView(UUID id, UUID cartId, JsonNode branch, LocalDate desiredDeliveryDate, String plan, JsonNode totals,
+public record PurchaseView(UUID id, UUID cartId, JsonNode branch, LocalDate desiredDeliveryDate, String plan, JsonNode options, JsonNode totals,
         SavedView saved, List<SubOrderView> subOrders, Map<RequestStatus, Long> statusCounts, boolean needsRecalculation,
         UserView createdBy, Instant createdAt) {
 

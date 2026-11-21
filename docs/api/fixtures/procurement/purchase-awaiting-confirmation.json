@@ -60,7 +60,17 @@
             "lineTotal": {
               "amount": "14400.00",
               "currency": "KZT"
-            }
+            },
+            "need": {
+              "value": "20",
+              "unit": "L"
+            },
+            "purchased": {
+              "value": "20",
+              "unit": "L"
+            },
+            "overbuy": null,
+            "change": null
           }
         ],
         "goodsTotal": {
@@ -167,7 +177,17 @@
             "lineTotal": {
               "amount": "42000.00",
               "currency": "KZT"
-            }
+            },
+            "need": {
+              "value": "10",
+              "unit": "KG"
+            },
+            "purchased": {
+              "value": "10",
+              "unit": "KG"
+            },
+            "overbuy": null,
+            "change": null
           }
         ],
         "goodsTotal": {
@@ -251,6 +271,11 @@
       }
     },
     "plan": "AS_IS",
+    "options": {
+      "allowAlternatives": false,
+      "allowOverbuy": false,
+      "desiredDeliveryDate": null
+    },
     "saved": null
   }
 }

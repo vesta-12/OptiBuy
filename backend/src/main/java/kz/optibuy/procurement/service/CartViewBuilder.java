@@ -1,6 +1,7 @@
 package kz.optibuy.procurement.service;
 
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -13,11 +14,12 @@ import kz.optibuy.catalog.CartOffer;
 import kz.optibuy.catalog.SaleUnit;
 import kz.optibuy.identity.BranchRef;
 import kz.optibuy.optimization.MinimumOrderRule;
-import kz.optibuy.optimization.PlannerInput.SupplierRules;
-import kz.optibuy.optimization.PlannerResult;
-import kz.optibuy.optimization.PlannerResult.Part;
-import kz.optibuy.optimization.PlannerResult.Plan;
-import kz.optibuy.optimization.PlannerResult.PlanLine;
+import kz.optibuy.optimization.OptimizerInput.SupplierRules;
+import kz.optibuy.optimization.OptimizerInput;
+import kz.optibuy.optimization.OptimizerResult;
+import kz.optibuy.optimization.OptimizerResult.Part;
+import kz.optibuy.optimization.OptimizerResult.Plan;
+import kz.optibuy.optimization.OptimizerResult.PlanLine;
 import kz.optibuy.procurement.persistence.CartStore.CartRow;
 import kz.optibuy.procurement.service.CartCalculator.LineData;
 import kz.optibuy.procurement.service.CartCalculator.Snapshot;
@@ -44,13 +46,13 @@ class CartViewBuilder {
         List<LineView> lines = new ArrayList<>();
         for (LineData line : snapshot.lines()) {
             LineView view = line(line, snapshot);
-            byLine.put(line.row().id(), view);
+            byLine.put(line.row().offerId(), view);
             lines.add(view);
         }
-        Plan asIs = snapshot.plans().asIs();
+        Plan asIs = snapshot.asIs();
         List<GroupView> groups = new ArrayList<>();
         for (Part part : asIs.parts()) {
-            List<LineView> groupLines = part.lines().stream().map(planLine -> byLine.get(planLine.lineId())).toList();
+            List<LineView> groupLines = part.lines().stream().map(planLine -> byLine.get(planLine.cartOfferId())).toList();
             groups.add(new GroupView(supplier(part.supplierId(), snapshot), groupLines, part.goodsTotal(), part.delivery(),
                     minimumOrder(part, snapshot), part.total()));
         }
@@ -61,31 +63,44 @@ class CartViewBuilder {
                 lines, groups, totals, cart == null ? null : cart.updatedAt());
     }
 
-    CheckoutPreview preview(Snapshot snapshot) {
-        List<PlanView> plans = new ArrayList<>();
-        plans.add(plan(snapshot.plans().asIs(), snapshot));
-        if (snapshot.plans().fewerDeliveries() != null) {
-            plans.add(plan(snapshot.plans().fewerDeliveries(), snapshot));
-        }
-        return new CheckoutPreview(plans, snapshot.fingerprint(), snapshot.blockedOfferIds());
+    CheckoutPreview preview(Snapshot snapshot, OptimizerInput.Options options, Instant calculatedAt, Instant cartUpdatedAt) {
+        List<PlanView> plans = snapshot.result().plans().stream().map(plan -> plan(plan, snapshot)).toList();
+        OptimizerResult result = snapshot.result();
+        return new CheckoutPreview(CheckoutPreview.OptionsView.of(options), plans,
+                result.recommended() == null ? null : result.recommended().name(), snapshot.fingerprint(), calculatedAt,
+                cartUpdatedAt, snapshot.blockedOfferIds());
     }
 
     PlanView plan(Plan plan, Snapshot snapshot) {
         List<CheckoutPreview.PartView> parts = new ArrayList<>();
         for (Part part : plan.parts()) {
             List<PlanLineView> lines = part.lines().stream().map(line -> planLine(line, snapshot)).toList();
-            parts.add(new CheckoutPreview.PartView(supplier(part.supplierId(), snapshot), lines, part.goodsTotal(), part.delivery(),
-                    minimumOrder(part, snapshot), part.total()));
+            parts.add(new CheckoutPreview.PartView(supplier(part.supplierId(), snapshot), part.mine(), lines, part.goodsTotal(),
+                    part.delivery(), minimumOrder(part, snapshot), part.total(), part.why().stream().map(Enum::name).toList()));
         }
-        return new PlanView(plan.kind().name(), parts, plan.deliveriesCount(),
-                new PlanTotals(plan.totals().goodsKnown(), plan.totals().deliveryKnown(), plan.totals().total()),
-                plan.differenceFromAsIs(), plan.replacements());
+        List<CheckoutPreview.ClarificationView> clarifications = plan.clarifications().stream()
+                .map(c -> new CheckoutPreview.ClarificationView(c.kind().name(), supplier(c.supplierId(), snapshot), c.offerId())).toList();
+        List<CheckoutPreview.ExcludedView> excluded = plan.excluded().stream()
+                .map(e -> new CheckoutPreview.ExcludedView(supplier(e.supplierId(), snapshot), e.reason().name())).toList();
+        List<CheckoutPreview.UnmetView> unmet = plan.unmet().stream()
+                .map(u -> new CheckoutPreview.UnmetView(u.cartOfferId(), cartLineName(u.cartOfferId(), snapshot),
+                        u.reasons().stream().map(Enum::name).toList())).toList();
+        OptimizerResult.Totals totals = plan.totals();
+        return new PlanView(plan.kind().name(), plan.feasible(), parts, plan.deliveriesCount(),
+                new PlanTotals(totals.goodsKnown(), totals.deliveryKnown(), totals.total(), totals.overbuyLines()), plan.confirmed(),
+                plan.differenceFromAsIs(), plan.replacements(), clarifications, excluded, unmet);
+    }
+
+    private static String cartLineName(java.util.UUID offerId, Snapshot snapshot) {
+        return snapshot.lines().stream().filter(line -> line.row().offerId().equals(offerId)).findFirst()
+                .map(line -> line.offer() != null ? line.offer().title() : line.stub().title()).orElse("");
     }
 
     PlanLineView planLine(PlanLine line, Snapshot snapshot) {
         CartOffer offer = snapshot.offers().get(line.offerId());
-        return new PlanLineView(line.offerId(), line.fromOfferId(), offer.title(), offer.brand(), offer.saleUnit(),
-                QuantityRules.text(line.quantity()), line.unitPrice(), line.lineTotal());
+        return new PlanLineView(line.offerId(), line.cartOfferId(), offer.productId(), offer.title(), offer.brand(), offer.saleUnit(),
+                QuantityRules.text(line.quantity()), line.need(), line.purchased(), line.overbuy(), line.unitPrice(), line.lineTotal(),
+                line.change() == null ? null : line.change().name());
     }
 
     SupplierRefView supplier(UUID supplierId, Snapshot snapshot) {
@@ -115,7 +130,7 @@ class CartViewBuilder {
             // gone or hidden: only what the cart kept, no price, no unit
             SupplierRefView supplier = supplier(line.stub().supplierId(), snapshot);
             return new LineView(line.row().offerId(), new ProductView(line.stub().productId(), line.stub().title(), line.stub().brand(), null),
-                    supplier, SaleUnit.pack(""), null, quantity, null, "UNKNOWN", "UNKNOWN", "UNAVAILABLE", line.row().addedAt());
+                    supplier, SaleUnit.pack(""), null, quantity, null, "UNKNOWN", "UNKNOWN", "UNAVAILABLE", line.row().locked(), null, line.row().addedAt());
         }
         CartOffer offer = line.offer();
         Money total = offer.saleUnitPrice() == null ? null
@@ -123,6 +138,6 @@ class CartViewBuilder {
         return new LineView(offer.offerId(), new ProductView(offer.productId(), offer.title(), offer.brand(), offer.imageUrl()),
                 supplier(offer.supplierId(), snapshot), offer.saleUnit(), offer.saleUnitPrice(), quantity,
                 line.problem() ? null : total, offer.availability(), offer.priceStatus(), line.problem() ? "UNAVAILABLE" : null,
-                line.row().addedAt());
+                line.row().locked(), line.need(), line.row().addedAt());
     }
 }

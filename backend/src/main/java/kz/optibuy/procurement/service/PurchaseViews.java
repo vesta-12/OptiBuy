@@ -52,7 +52,7 @@ class PurchaseViews {
         Map<UUID, String> names = users.displayNames(userIds);
         List<SubOrderView> subOrders = rows.stream().map(row -> subOrder(row, events.getOrDefault(row.id(), List.of()), names)).toList();
         return new PurchaseView(purchase.id(), purchase.cartId(), json.readTree(purchase.branchSnapshot()),
-                purchase.desiredDeliveryDate(), purchase.plan(), totals(purchase), saved(purchase, names), subOrders, counts(rows),
+                purchase.desiredDeliveryDate(), purchase.plan(), node(purchase.options()), totals(purchase), saved(purchase, names), subOrders, counts(rows),
                 rows.stream().anyMatch(SubOrderRow::termsChanged), user(purchase.createdBy(), names), purchase.createdAt());
     }
 

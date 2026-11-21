@@ -260,7 +260,8 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
     @Test
     void everyPreparedProductGetsItsPictureAndEveryPictureIsAFileOfTheFrontend() throws IOException {
         Map<String, String> slugs = pictureSlugs();
-        assertThat(slugs).hasSize(50);
+        // 50 prepared at first; D-35 adds a second brand of sour cream
+        assertThat(slugs).hasSize(51);
         try {
             loader.applyImages("http://localhost:9000/product-images");
             for (Map.Entry<String, String> entry : slugs.entrySet()) {
@@ -269,7 +270,7 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
             }
             // the same base again changes nothing; another base (Render: a path of the frontend, trailing slash) moves them all
             assertThat(loader.applyImages("http://localhost:9000/product-images")).isZero();
-            assertThat(loader.applyImages("/product-images/")).isEqualTo(50);
+            assertThat(loader.applyImages("/product-images/")).isEqualTo(51);
             assertThat(imageUrl("Молоко 3,2 % 1 л")).isEqualTo("/product-images/milk.webp");
         } finally {
             jdbc.update("update product set image_url = null where is_demo");
@@ -289,7 +290,7 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
         String operatorUrl = "https://cdn.example.com/photos/milk.jpg";
         try {
             jdbc.update("update product set image_url = ? where is_demo and name_ru = ?", operatorUrl, "Молоко 3,2 % 1 л");
-            assertThat(loader.applyImages("/product-images")).isEqualTo(49);
+            assertThat(loader.applyImages("/product-images")).isEqualTo(50);
             assertThat(imageUrl("Молоко 3,2 % 1 л")).isEqualTo(operatorUrl);
             assertThat(imageUrl("Молоко 2,5 % 1 л")).isEqualTo("/product-images/milk.webp");
         } finally {

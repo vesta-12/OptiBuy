@@ -441,6 +441,13 @@ public final class RouteWorld {
         return offer;
     }
 
+    /** D-35: {@link #catalogSupplier()} is in "my suppliers" of the organization. Put again on every call. */
+    public UUID markedSupplier() {
+        UUID supplier = catalogSupplier();
+        require(owner.call(HttpMethod.PUT, "/api/organizations/" + organization + "/supplier-marks/" + supplier, Map.of("mark", "MINE"), Csrf.VALID), 200);
+        return supplier;
+    }
+
     /** D-33: the body of a checkout of the cart of {@link #branch()}: the plan as in the cart and the fingerprint of a fresh preview. */
     public Map<String, Object> checkoutBody() {
         cartLine();

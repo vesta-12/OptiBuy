@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { IconName } from '~/utils/icons'
-import type { SubOrder, SubOrderEvent, SubOrderEventType } from '~/utils/api-types-purchases'
+import type { SubOrder, SubOrderEvent, SubOrderEventType, SubOrderLineV2 } from '~/utils/api-types-purchases'
 import { toApiError } from '~/utils/api-client'
 import { pluralForm } from '~/utils/catalog-view'
+import { quantityText } from '~/utils/catalog-api'
 import { formatDayMonth } from '~/utils/cart-view'
 import { formatDate, formatDateTime, formatQuantity } from '~/utils/format'
 import { lastMarkAt, lineTitle, REQUEST_STATUS_ORDER, toPurchaseLine, toSupplierPart, toViewStatus, confirmedOf } from '~/utils/purchase-model'
@@ -85,8 +86,21 @@ const questionsText = (sub: SubOrder): string =>
 const lineRows = (sub: SubOrder) => sub.lines.map((line) => {
   const view = toPurchaseLine(line)
   if (!view.legacy) {
-    // D-33: «Название · бренд — 3 × Бутылка 1,5 л».
-    return { id: line.id, name: lineTitle(view), packs: view.display ?? '', needed: null, overbuy: null }
+    // D-33: «Название · бренд — 3 × Бутылка 1,5 л»; D-35 snapshots add the need, the overbuy and what the plan changed.
+    const sale = line as SubOrderLineV2
+    const overbuyText = sale.overbuy && sale.purchased
+      ? (sale.need
+          ? t('checkout.plan.overbuyLine', { purchased: quantityText(sale.purchased), need: quantityText(sale.need), extra: quantityText(sale.overbuy) })
+          : t('checkout.plan.overbuyLineNoNeed', { purchased: quantityText(sale.purchased), extra: quantityText(sale.overbuy) }))
+      : null
+    return {
+      id: line.id,
+      name: lineTitle(view),
+      packs: view.display ?? '',
+      needed: sale.need ? t('purchasePages.request.lines.needed', { quantity: quantityText(sale.need) }) : null,
+      overbuy: overbuyText,
+      change: sale.change ? t(`checkout.change.${sale.change}`) : null,
+    }
   }
   const overbuy = lineOverbuy(view)
   return {
@@ -95,6 +109,7 @@ const lineRows = (sub: SubOrder) => sub.lines.map((line) => {
     packs: t('purchase.option.packs', { packs: view.packs, pack: view.packLabel, quantity: formatQuantity(boughtQuantity(view), view.unit) }),
     needed: t('purchasePages.request.lines.needed', { quantity: formatQuantity(view.needed, view.unit) }),
     overbuy: overbuy ? t('purchase.overbuy.label', { quantity: formatQuantity(overbuy.quantity, overbuy.unit) }) : null,
+    change: null,
   }
 })
 
@@ -404,6 +419,17 @@ const removeSaved = async (): Promise<void> => {
                           {{ row.packs }}<template v-if="row.needed">
                             · {{ row.needed }}
                           </template>
+                        </p>
+                        <p
+                          v-if="row.change"
+                          class="mt-1"
+                        >
+                          <OBadge
+                            tone="info"
+                            size="sm"
+                          >
+                            {{ row.change }}
+                          </OBadge>
                         </p>
                         <p
                           v-if="row.overbuy"

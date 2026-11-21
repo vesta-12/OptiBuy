@@ -43,6 +43,11 @@
         "availability": "CONFIRMED",
         "priceStatus": "CONFIRMED_BY_SUPPLIER",
         "problem": null,
+        "locked": false,
+        "need": {
+          "value": "12",
+          "unit": "L"
+        },
         "addedAt": "2026-11-19T09:00:00Z"
       }
     ],
@@ -89,6 +94,11 @@
             "availability": "CONFIRMED",
             "priceStatus": "CONFIRMED_BY_SUPPLIER",
             "problem": null,
+            "locked": false,
+            "need": {
+              "value": "12",
+              "unit": "L"
+            },
             "addedAt": "2026-11-19T09:00:00Z"
           }
         ],

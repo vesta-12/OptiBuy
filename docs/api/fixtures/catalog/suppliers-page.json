@@ -24,7 +24,8 @@
         "offersCount": 14,
         "zoneCoverage": "YES",
         "updatedAt": "2026-11-01T08:30:00Z",
-        "isDemo": false
+        "isDemo": false,
+        "mine": true
       },
       {
         "supplier": {
@@ -45,7 +46,8 @@
         "offersCount": 0,
         "zoneCoverage": "UNKNOWN",
         "updatedAt": null,
-        "isDemo": false
+        "isDemo": false,
+        "mine": false
       }
     ],
     "page": 0,

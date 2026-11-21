@@ -17,6 +17,7 @@ import {
   buildQuery,
   offersQuery,
   productsQuery,
+  similarQuery,
   suppliersQuery,
   type OfferFilters,
   type ProductFilters,
@@ -38,6 +39,17 @@ export const useCatalogProduct = (productId: () => string) => {
   const scope = useCatalogScope()
   return useRemote(
     () => api<ProductDetail>(`${scope.base.value}/products/${productId()}${buildQuery({ branchId: scope.branchId.value })}`),
+    [productId, scope.branchId, scope.base],
+    { enabled: () => scope.ready.value && scope.base.value !== null },
+  )
+}
+
+/** «Похожие товары» (D-35): a plain array, empty when there is nothing similar. */
+export const useSimilarProducts = (productId: () => string, size = 8) => {
+  const api = useApi()
+  const scope = useCatalogScope()
+  return useRemote(
+    () => api<ProductSummary[]>(`${scope.base.value}/products/${productId()}/similar${similarQuery({ branchId: scope.branchId.value, size })}`),
     [productId, scope.branchId, scope.base],
     { enabled: () => scope.ready.value && scope.base.value !== null },
   )

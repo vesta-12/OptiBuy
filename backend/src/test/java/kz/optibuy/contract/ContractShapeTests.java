@@ -449,6 +449,29 @@ class ContractShapeTests extends IntegrationTestSupport {
                     CatalogSeed seed = t.seedCatalog();
                     return seed.owner().client().get(seed.productsUrl() + "?sort=price");
                 }),
+                // D-35 similar products and the marks of suppliers
+                fixture("catalog/products-similar", HttpMethod.GET, ORG + "/catalog/products/{productId}/similar", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    t.addSimilarProduct(seed);
+                    return seed.owner().client().get(seed.productsUrl() + "/" + seed.product() + "/similar?branchId=" + seed.branch());
+                }),
+                fixture("catalog/products-similar-empty", HttpMethod.GET, ORG + "/catalog/products/{productId}/similar", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().get(seed.productsUrl() + "/" + seed.product() + "/similar");
+                }),
+                fixture("relationships/supplier-marks-get", HttpMethod.GET, ORG + "/supplier-marks", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    seed.owner().client().send(HttpMethod.PUT, seed.marksUrl() + "/" + t.supplierOf(seed), Map.of("mark", "MINE"));
+                    return seed.owner().client().get(seed.marksUrl());
+                }),
+                fixture("relationships/supplier-marks-put", HttpMethod.PUT, ORG + "/supplier-marks/{supplierId}", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().send(HttpMethod.PUT, seed.marksUrl() + "/" + t.supplierOf(seed), Map.of("mark", "MINE"));
+                }),
+                fixture("relationships/supplier-marks-delete", HttpMethod.DELETE, ORG + "/supplier-marks/{supplierId}", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    return seed.owner().client().delete(seed.marksUrl() + "/" + t.supplierOf(seed));
+                }),
                 // M-03 café catalog: offers and suppliers
                 fixture("catalog/product-offers-page", HttpMethod.GET, ORG + "/catalog/products/{productId}/offers", t -> {
                     CatalogSeed seed = t.seedCatalog();
@@ -1067,6 +1090,10 @@ class ContractShapeTests extends IntegrationTestSupport {
             return purchasesUrl() + "/" + ids[0] + "/sub-orders/" + ids[1];
         }
 
+        String marksUrl() { // D-35 my suppliers and the black list
+            return "/api/organizations/" + org + "/supplier-marks";
+        }
+
         String catalogUrl() { // M-03 café catalog
             return "/api/organizations/" + org + "/catalog";
         }
@@ -1113,6 +1140,18 @@ class ContractShapeTests extends IntegrationTestSupport {
     }
 
     /** M-03 café catalog: the supplier of the seeded offers. */
+    /** D-35: a product of another brand with the same name and the same fat, offered by the seeded supplier: a "similar product". */
+    private void addSimilarProduct(CatalogSeed seed) {
+        UUID product = UUID.randomUUID();
+        jdbc.update("insert into product (id, category_id, name_ru, brand, base_unit, attributes, created_at, updated_at, version) "
+                + "values (?, ?, 'Молоко 3,2 %', 'Простор', 'L', cast('[{\"key\":\"fat_percent\",\"value\":\"3.2\"}]' as jsonb), "
+                + "now(), now(), 0)", product, seed.category());
+        jdbc.update("insert into offer (id, supplier_id, product_id, title, pack_kind, pack_inner_count, pack_content_value, "
+                + "pack_content_unit, price_amount, price_currency, price_per, price_status, status, visibility, source_kind, "
+                + "created_at, updated_at, version) values (?, ?, ?, 'Молоко', 'BOX', 1, 1, 'L', 900, 'KZT', 'PACK', 'FROM_SOURCE', "
+                + "'PUBLISHED', 'PUBLIC', 'SUPPLIER', now(), now(), 0)", UUID.randomUUID(), supplierOf(seed), product);
+    }
+
     private UUID supplierOf(CatalogSeed seed) {
         return jdbc.queryForObject("select supplier_id from offer where product_id = ? limit 1", UUID.class, seed.product());
     }

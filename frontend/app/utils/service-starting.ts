@@ -68,7 +68,8 @@ export const isServiceStarting = (error: unknown): boolean => {
   if (error.code === SERVICE_STARTING_CODE || error.code === 'NETWORK_ERROR') {
     return true
   }
-  return error.problem === null && [502, 503, 504].includes(error.status)
+  // a bare 429 is Render's edge; the backend's own 429 (login/register limits) carries a Problem
+  return error.problem === null && [429, 502, 503, 504].includes(error.status)
 }
 
 export type RetryOptions = {

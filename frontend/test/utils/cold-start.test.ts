@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { coldStartFetch, DEFAULT_API_COLD_START_WAIT_MS, NO_WAIT_HEADER, serviceStarting, wantsNoWait } from '../../server/utils/cold-start'
+import { coldStartFetch, createWakeGate, DEFAULT_API_COLD_START_WAIT_MS, NO_WAIT_HEADER, serviceStarting, wantsNoWait } from '../../server/utils/cold-start'
 
 const gateway = (status = 502) => new Response('Bad Gateway', { status, headers: { 'content-type': 'text/html' } })
 const ok = () => new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } })
@@ -45,7 +45,7 @@ describe('api proxy cold start (Q-05)', () => {
     const { base, calls } = script([() => gateway(), () => gateway(503), () => gateway(504), () => gateway(), () => gateway(), ok])
     const response = await coldStartFetch(base, { method: 'GET', waitMs: 150_000, onGiveUp: giveUp, ...t })('http://b/x')
     expect(response.status).toBe(200)
-    expect(calls()).toBe(6)
+    expect(calls()).toBe(7) // 1 real + 5 probes + 1 real
     expect(t.pauses).toEqual([1000, 2000, 3000, 5000, 5000])
   })
 
@@ -71,7 +71,7 @@ describe('api proxy cold start (Q-05)', () => {
     const { base, calls } = script([failRefused, failRefused, ok])
     const response = await coldStartFetch(base, { method: 'POST', waitMs: 150_000, onGiveUp: giveUp, ...t })('http://b/x')
     expect(response.status).toBe(200)
-    expect(calls()).toBe(3)
+    expect(calls()).toBe(4) // refused, refused probe, answered probe, real
   })
 
   it('does not retry a POST on a reset connection (it may have been processed) but retries a GET', async () => {
@@ -134,5 +134,118 @@ describe('api proxy cold start (Q-05)', () => {
     expect(ru.body).toMatchObject({ status: 503, code: 'SERVICE_STARTING', requestId: 'r-1', instance: '/api/auth/me' })
     expect(ru.language).toBe('ru')
     expect(serviceStarting('/api/x', 'kk-KZ,kk;q=0.9', 'r-2').language).toBe('kk')
+  })
+
+  describe('Render edge 429 and single-flight', () => {
+    const edge429 = (retryAfter?: string) => new Response('Too Many Requests', {
+      status: 429,
+      headers: retryAfter ? { 'content-type': 'text/html', 'retry-after': retryAfter } : { 'content-type': 'text/html' },
+    })
+    const own429 = () => new Response('{}', { status: 429, headers: { 'content-type': 'application/problem+json' } })
+    const run = (base: typeof fetch, t: ReturnType<typeof clock>, extra: Record<string, unknown> = {}) =>
+      coldStartFetch(base, { method: 'GET', waitMs: 20_000, onGiveUp: giveUp, gate: createWakeGate(), ...t, ...extra })
+
+    it('treats a 429 without problem+json like a starting gateway: retried', async () => {
+      const t = clock()
+      const { base } = script([() => edge429(), () => edge429(), ok])
+      expect((await run(base, t)('http://b/api/auth/me')).status).toBe(200)
+    })
+
+    it('SSR gives up at once on such a 429', async () => {
+      const t = clock()
+      const { base, calls } = script([() => edge429(), ok])
+      expect(await (await run(base, t, { noWait: true })('http://b/api/auth/me')).text()).toBe('gave up')
+      expect(calls()).toBe(1)
+    })
+
+    it('passes the own 429 problem+json of the backend through, not retried', async () => {
+      const t = clock()
+      const { base, calls } = script([own429, ok])
+      expect((await run(base, t)('http://b/api/auth/login')).status).toBe(429)
+      expect(calls()).toBe(1)
+      expect(t.pauses).toEqual([])
+    })
+
+    it('does not retry a POST that got a 429', async () => {
+      const t = clock()
+      const { base, calls } = script([() => edge429(), ok])
+      expect((await run(base, t, { method: 'POST' })('http://b/api/auth/login')).status).toBe(429)
+      expect(calls()).toBe(1)
+    })
+
+    it('honours Retry-After (seconds) when longer than the backoff step, capped at 10 s', async () => {
+      const t = clock()
+      const { base } = script([() => edge429('4'), () => edge429('60'), ok])
+      await run(base, t)('http://b/x')
+      expect(t.pauses).toEqual([4000, 10_000])
+    })
+
+    it('honours a Retry-After HTTP date and ignores a shorter or unreadable one', async () => {
+      const t = clock()
+      const date = new Date(Date.now() + 3500).toUTCString()
+      const { base } = script([() => edge429(date), () => edge429('junk'), () => edge429('0'), ok])
+      await run(base, t)('http://b/x')
+      expect(t.pauses[0]).toBeGreaterThanOrEqual(2000)
+      expect(t.pauses[0]).toBeLessThanOrEqual(3500)
+      expect(t.pauses.slice(1)).toEqual([2000, 3000])
+    })
+
+    it('N concurrent requests during start: one probe per backoff step, all succeed once it is up', async () => {
+      const t = clock()
+      const gate = createWakeGate()
+      let up = false
+      const seen: string[] = []
+      const base = (async (input: RequestInfo | URL) => {
+        const url = String(input)
+        seen.push(url)
+        if (url.endsWith('/api/auth/csrf') && t.pauses.length >= 3) up = true
+        return up ? ok() : edge429()
+      }) as typeof fetch
+      const go = coldStartFetch(base, { method: 'GET', waitMs: 20_000, onGiveUp: giveUp, gate, ...t })
+      const results = await Promise.all(Array.from({ length: 8 }, (_, i) => go(`http://b/api/item/${i}`)))
+      expect(results.map(r => r.status)).toEqual(Array(8).fill(200))
+      // 8 first attempts (all found it starting; the first one started the probe), then one probe per pause, then 8 real ones
+      expect(seen.filter(u => u.endsWith('/api/auth/csrf'))).toHaveLength(3)
+      expect(seen.filter(u => u.includes('/api/item/'))).toHaveLength(16)
+      expect(t.pauses).toEqual([1000, 2000, 3000])
+    })
+
+    it('a request arriving while a probe runs waits for it instead of hitting the backend', async () => {
+      const t = clock()
+      const gate = createWakeGate()
+      let up = false
+      const seen: string[] = []
+      const base = (async (input: RequestInfo | URL) => {
+        seen.push(String(input))
+        if (String(input).endsWith('/csrf') && t.pauses.length >= 2) up = true
+        return up ? ok() : edge429()
+      }) as typeof fetch
+      const go = coldStartFetch(base, { method: 'GET', waitMs: 20_000, onGiveUp: giveUp, gate, ...t })
+      const first = go('http://b/api/a')
+      await new Promise(resolve => setTimeout(resolve, 0))
+      const late = go('http://b/api/b')
+      expect((await Promise.all([first, late])).map(r => r.status)).toEqual([200, 200])
+      expect(seen.filter(u => u.endsWith('/api/b'))).toHaveLength(1)
+    })
+
+    it('SSR does not wait while a probe is running', async () => {
+      const t = clock()
+      const gate = createWakeGate()
+      gate.probes.set('http://b', new Promise<boolean>(() => undefined))
+      const { base, calls } = script([ok])
+      const ssr = await coldStartFetch(base, { method: 'GET', waitMs: 20_000, noWait: true, onGiveUp: giveUp, gate, ...t })('http://b/api/b')
+      expect(await ssr.text()).toBe('gave up')
+      expect(calls()).toBe(0)
+    })
+
+    it('every waiter gives up with the fallback at its deadline when the backend never comes up', async () => {
+      const t = clock()
+      const gate = createWakeGate()
+      const { base } = script([() => edge429()])
+      const go = coldStartFetch(base, { method: 'GET', waitMs: 20_000, onGiveUp: giveUp, gate, ...t })
+      const results = await Promise.all([go('http://b/api/a'), go('http://b/api/b'), go('http://b/api/c')])
+      for (const r of results) expect(await r.text()).toBe('gave up')
+      expect(gate.probes.size).toBe(0)
+    })
   })
 })

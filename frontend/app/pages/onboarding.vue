@@ -11,6 +11,9 @@ import { createAttemptKey, homePathFor, isOrganizationType } from '~/utils/sessi
  * 3. the user lands in the cabinet.
  * A supplier stops after step 1: contacts, categories and verification documents have no API yet,
  * so they are not collected here (nothing is asked that could not be saved).
+ * The account type is chosen at registration and arrives in the `optibuy-onboarding-type` cookie, so it is NOT asked
+ * here. Only when it is unknown (cookie expired, or a user who registered earlier and signs in later) the type
+ * choice is shown as a fallback.
  * A cafe that has an organization but no branch (the browser was closed between the steps) resumes at step 2.
  */
 definePageMeta({ layout: 'auth' })
@@ -26,6 +29,7 @@ const { handle } = useErrorHandling()
 const onboardingType = useCookie<string | null>('optibuy-onboarding-type', { default: () => null, sameSite: 'lax', maxAge: 60 * 60 * 24 })
 
 const resuming = session.kind.value === 'CAFE'
+const typeKnown = resuming || isOrganizationType(onboardingType.value)
 const initialType: OrganizationType = resuming
   ? 'CAFE'
   : isOrganizationType(onboardingType.value) ? onboardingType.value : 'CAFE'
@@ -186,6 +190,7 @@ const branchForm = useForm({
           </div>
           <OForm :form="orgForm">
             <OFormRadioGroup
+              v-if="!typeKnown"
               name="type"
               :label="t('auth.accountType.label')"
               :hint="t('auth.onboarding.typeHint')"

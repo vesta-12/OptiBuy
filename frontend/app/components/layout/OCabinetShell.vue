@@ -13,7 +13,8 @@ const props = defineProps<{
   kind: AccountKind
 }>()
 
-const { t, locale, locales, setLocale } = useI18n()
+const { t, locale, locales } = useI18n()
+const { switchTo } = useLocaleSwitch()
 const router = useRouter()
 const route = useRoute()
 const session = useDemoSession()
@@ -78,7 +79,7 @@ const accountItems = computed<MenuItem[]>(() => [
     label: option.name ?? option.code,
     checked: locale.value === option.code,
     onSelect: () => {
-      setLocale(option.code)
+      switchTo(option.code === 'kk' ? 'kk' : 'ru')
     },
   })),
   // Role switcher: the test stand only (NUXT_PUBLIC_DEV_PAGES); real accounts never see it.

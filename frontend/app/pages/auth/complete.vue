@@ -20,6 +20,7 @@ const route = useRoute()
 const { toast } = useToast()
 const session = useDemoSession()
 const validation = useIdentityValidation()
+const onboardingType = useCookie<string | null>('optibuy-onboarding-type', { default: () => null, sameSite: 'lax', maxAge: 60 * 60 * 24 })
 
 type Source = 'phone' | 'google' | 'telegram' | 'apple'
 const SOURCES: Source[] = ['phone', 'google', 'telegram', 'apple']
@@ -60,6 +61,7 @@ const form = useForm({
     toast({ title: t('auth.mock.title'), description: t('auth.mock.notSent'), tone: 'info' })
     // Demo only: the chosen type decides which onboarding the reviewer sees.
     session.setRole(value.accountType === 'SUPPLIER' ? 'SUPPLIER_OWNER' : 'CAFE_OWNER')
+    onboardingType.value = value.accountType
     await navigateTo('/onboarding')
   },
 })
@@ -112,12 +114,6 @@ const showDocument = () => {
       </div>
 
       <OForm :form="form">
-        <OFormInput
-          name="displayName"
-          :label="t('auth.common.displayName')"
-          autocomplete="name"
-          required
-        />
         <OFormField
           v-slot="field"
           name="accountType"
@@ -166,6 +162,13 @@ const showDocument = () => {
             </RadioGroupItem>
           </RadioGroupRoot>
         </OFormField>
+
+        <OFormInput
+          name="displayName"
+          :label="t('auth.common.displayName')"
+          autocomplete="name"
+          required
+        />
 
         <div>
           <OFormCheckbox

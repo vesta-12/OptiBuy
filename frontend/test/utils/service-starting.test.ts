@@ -12,6 +12,8 @@ describe('service starting (Q-05)', () => {
     expect(isServiceStarting(failure(503, 'SERVICE_STARTING'))).toBe(true)
     expect(isServiceStarting(failure(0, 'NETWORK_ERROR', false))).toBe(true)
     expect(isServiceStarting(failure(502, 'INTERNAL_ERROR', false))).toBe(true)
+    expect(isServiceStarting(failure(429, 'INTERNAL_ERROR', false))).toBe(true)
+    expect(isServiceStarting(failure(429, 'RATE_LIMITED'))).toBe(false)
     expect(isServiceStarting(failure(500, 'INTERNAL_ERROR'))).toBe(false)
     expect(isServiceStarting(failure(401, 'UNAUTHENTICATED'))).toBe(false)
     expect(isServiceStarting(new Error('x'))).toBe(false)

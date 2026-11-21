@@ -105,7 +105,7 @@ const DELIVERY_TERMS: Record<string, DemoDeliveryTerms> = {
     minimumOrder: { kind: 'AMOUNT', amount: kzt(10000), includesDelivery: 'NO' },
     notes: 'Доставка 2 500 ₸ на заказ, а не на позицию.',
     updatedAt: DEMO_DATE,
-    source: 'Демонстрационный прайс',
+    source: 'Прайс поставщика',
   },
   'sup-b': {
     zones: [
@@ -123,7 +123,7 @@ const DELIVERY_TERMS: Record<string, DemoDeliveryTerms> = {
     minimumOrder: { kind: 'AMOUNT', amount: kzt(15000), includesDelivery: 'NO' },
     notes: 'Бесплатная доставка указана в личном прайсе вашего кафе.',
     updatedAt: DEMO_DATE,
-    source: 'Личный демопрайс · только ваше кафе',
+    source: 'Личный прайс · только ваше кафе',
   },
 }
 
@@ -209,7 +209,7 @@ const DOCUMENTS: Record<string, DocumentView[]> = {
   'sup-a': [
     {
       id: 'doc-a-registration',
-      title: 'Свидетельство о регистрации (демо)',
+      title: 'Свидетельство о регистрации',
       fileType: 'pdf',
       issuedAt: '2025-02-10',
       validUntil: null,
@@ -221,7 +221,7 @@ const DOCUMENTS: Record<string, DocumentView[]> = {
     },
     {
       id: 'doc-a-declaration',
-      title: 'Декларация соответствия на молочную продукцию (демо)',
+      title: 'Декларация соответствия на молочную продукцию',
       fileType: 'pdf',
       related: ['Молочные продукты'],
       issuedAt: '2026-03-12',
@@ -234,7 +234,7 @@ const DOCUMENTS: Record<string, DocumentView[]> = {
     },
     {
       id: 'doc-a-contract',
-      title: 'Типовой договор поставки (демо)',
+      title: 'Типовой договор поставки',
       fileType: 'pdf',
       status: 'provided',
       visibility: 'restricted',
@@ -245,7 +245,7 @@ const DOCUMENTS: Record<string, DocumentView[]> = {
   'sup-c': [
     {
       id: 'doc-c-packaging',
-      title: 'Сертификат на упаковочные материалы (демо)',
+      title: 'Сертификат на упаковочные материалы',
       fileType: 'pdf',
       related: ['Упаковка'],
       issuedAt: '2026-05-04',

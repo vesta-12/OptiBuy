@@ -191,12 +191,5 @@ onMounted(() => {
     </template>
 
     <slot />
-
-    <p
-      v-if="demoScreens"
-      class="mt-12 border-t border-line pt-4 text-xs text-muted"
-    >
-      {{ t('shell.demo.notice') }}
-    </p>
   </OAppShell>
 </template>

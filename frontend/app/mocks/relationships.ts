@@ -233,7 +233,7 @@ const subOrder = (seed: SubOrderSeed): SubOrder => {
 }
 
 const PRIVATE_IVAN_ID = 'priv-ivan'
-const IVAN_NAME = 'Фермер Иван (личная запись, демо)'
+const IVAN_NAME = 'Фермер Иван (личная запись)'
 
 const supplierName = (supplierId: string): string =>
   supplierId === PRIVATE_IVAN_ID ? IVAN_NAME : (supplierById(supplierId)?.name ?? supplierId)
@@ -331,7 +331,7 @@ const seedRecords = (): MySupplierRecord[] => [
     personalContacts: [
       { id: 'pc-a-1', kind: 'whatsapp', value: '+7 700 000 00 12', label: 'Менеджер Марат' },
     ],
-    note: 'Привозят по вторникам и пятницам, заказ принимают до 14:00 (заметка кафе, демо).',
+    note: 'Привозят по вторникам и пятницам, заказ принимают до 14:00 (заметка кафе).',
     privateTerms: {
       discountNote: '−5 % при заказе от 100 000 ₸ (договорились устно)',
       paymentTerms: 'Отсрочка 7 дней после поставки',

@@ -76,9 +76,9 @@ export const roleDefinition = (role: DemoRole): RoleDefinition => ROLES[role]
 export { homePathFor } from '~/utils/session'
 
 export const demoBranches: DemoBranch[] = [
-  { id: 'br-abay', name: 'Кафе на Абая', address: 'Алматы, пр. Абая, 10 (демо)', zone: 'Алмалинский район', contactName: 'Айгерим', contactPhone: '+7 700 000 00 01', isDefault: true },
-  { id: 'br-dostyk', name: 'Кафе на Достык', address: 'Алматы, пр. Достык, 50 (демо)', zone: 'Медеуский район', contactName: null, contactPhone: null, isDefault: false },
-  { id: 'br-new', name: 'Новая точка', address: 'Алматы, адрес уточняется (демо)', zone: null, contactName: null, contactPhone: null, isDefault: false },
+  { id: 'br-abay', name: 'Кафе на Абая', address: 'Алматы, пр. Абая, 10', zone: 'Алмалинский район', contactName: 'Айгерим', contactPhone: '+7 700 000 00 01', isDefault: true },
+  { id: 'br-dostyk', name: 'Кафе на Достык', address: 'Алматы, пр. Достык, 50', zone: 'Медеуский район', contactName: null, contactPhone: null, isDefault: false },
+  { id: 'br-new', name: 'Новая точка', address: 'Алматы, адрес уточняется', zone: null, contactName: null, contactPhone: null, isDefault: false },
 ]
 
 const ORGANIZATIONS: Record<AccountKind, { id: string, name: string }> = {
@@ -90,7 +90,7 @@ const ORGANIZATIONS: Record<AccountKind, { id: string, name: string }> = {
 const PEOPLE: Record<AccountKind, { displayName: string, email: string }> = {
   CAFE: { displayName: 'Айгерим Демо', email: 'cafe@example.test' },
   SUPPLIER: { displayName: 'Ержан Демо', email: 'supplier@example.test' },
-  STAFF: { displayName: 'Оператор Демо', email: 'operator@example.test' },
+  STAFF: { displayName: 'Оператор Берик', email: 'operator@example.test' },
 }
 
 /** Demo roles exist only on the test stand: `NUXT_PUBLIC_DEV_PAGES=true` and a role picked in the account menu. */

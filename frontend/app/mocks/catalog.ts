@@ -46,7 +46,7 @@ export const demoSuppliers: DemoSupplier[] = [
     deliveryCost: kzt(2500),
     contacts: [{ channel: 'whatsapp', value: '+7 700 000 00 11' }, { channel: 'phone', value: '+7 700 000 00 11' }],
     origin: 'claimed',
-    source: 'Демонстрационный прайс',
+    source: 'Прайс поставщика',
     updatedAt: DEMO_DATE,
     mine: true,
     verification: 'verified',
@@ -75,13 +75,13 @@ export const demoSuppliers: DemoSupplier[] = [
     description: 'Ингредиенты и упаковка',
     categories: ['Упаковка', 'Для чистоты', 'Молочные продукты'],
     deliveryZone: 'Весь город',
-    deliveryTerms: 'Бесплатно по условиям демопрайса',
+    deliveryTerms: 'Бесплатно по условиям прайса',
     minOrder: kzt(15000),
     deliveryStatus: 'free_confirmed',
     deliveryCost: null,
     contacts: [{ channel: 'whatsapp', value: '+7 700 000 00 33' }, { channel: 'email', value: 'c@example.test' }],
     origin: 'claimed',
-    source: 'Личный демопрайс · только ваше кафе',
+    source: 'Личный прайс · только ваше кафе',
     updatedAt: DEMO_DATE,
     mine: true,
     verification: 'verified',
@@ -102,9 +102,9 @@ export type DemoProduct = ProductView & {
 const product = (p: Omit<DemoProduct, 'characteristics'> & { characteristics?: string[] }): DemoProduct => p
 
 export const demoProducts: DemoProduct[] = [
-  product({ id: 'milk', name: 'Молоко 3,2%', brand: 'Daily', categoryId: 'dairy', category: 'Молочные продукты', unit: 'l', subtitle: 'Пастеризованное · 1 л', characteristics: ['3,2%', 'Пастеризованное'], defaultQuantity: 12, description: 'Для этой позиции фиксируем бренд, жирность и объём. Предложения с другой жирностью или брендом не подменяют выбранный товар.', specs: [['Бренд', 'Daily — демо'], ['Жирность', '3,2%'], ['Объём единицы', '1 л'], ['Единица потребности', 'Литр']] }),
-  product({ id: 'coffee', name: 'Кофе в зёрнах', brand: 'Roast Lab', categoryId: 'coffee', category: 'Кофе и чай', unit: 'kg', subtitle: 'Espresso Blend · 1 кг', characteristics: ['Espresso Blend'], defaultQuantity: 2, description: 'Обжарка под эспрессо. Сорт и обжарка — существенные характеристики.', specs: [['Бренд', 'Roast Lab — демо'], ['Смесь', 'Espresso Blend'], ['Фасовка', '1 кг']] }),
-  product({ id: 'syrup', name: 'Сироп ванильный', brand: 'Flavor', categoryId: 'syrup', category: 'Сиропы и напитки', unit: 'l', subtitle: 'Ваниль · 1 л', characteristics: ['Ваниль'], defaultQuantity: 2, description: 'Вкус и бренд фиксируются для позиции.', specs: [['Бренд', 'Flavor — демо'], ['Вкус', 'Ваниль'], ['Объём', '1 л']] }),
+  product({ id: 'milk', name: 'Молоко 3,2%', brand: 'Daily', categoryId: 'dairy', category: 'Молочные продукты', unit: 'l', subtitle: 'Пастеризованное · 1 л', characteristics: ['3,2%', 'Пастеризованное'], defaultQuantity: 12, description: 'Для этой позиции фиксируем бренд, жирность и объём. Предложения с другой жирностью или брендом не подменяют выбранный товар.', specs: [['Бренд', 'Daily'], ['Жирность', '3,2%'], ['Объём единицы', '1 л'], ['Единица потребности', 'Литр']] }),
+  product({ id: 'coffee', name: 'Кофе в зёрнах', brand: 'Roast Lab', categoryId: 'coffee', category: 'Кофе и чай', unit: 'kg', subtitle: 'Espresso Blend · 1 кг', characteristics: ['Espresso Blend'], defaultQuantity: 2, description: 'Обжарка под эспрессо. Сорт и обжарка — существенные характеристики.', specs: [['Бренд', 'Roast Lab'], ['Смесь', 'Espresso Blend'], ['Фасовка', '1 кг']] }),
+  product({ id: 'syrup', name: 'Сироп ванильный', brand: 'Flavor', categoryId: 'syrup', category: 'Сиропы и напитки', unit: 'l', subtitle: 'Ваниль · 1 л', characteristics: ['Ваниль'], defaultQuantity: 2, description: 'Вкус и бренд фиксируются для позиции.', specs: [['Бренд', 'Flavor'], ['Вкус', 'Ваниль'], ['Объём', '1 л']] }),
   product({ id: 'cups', name: 'Стаканы бумажные', brand: 'Paper Co.', categoryId: 'packaging', category: 'Упаковка', unit: 'pcs', subtitle: 'Крафт · 350 мл', characteristics: ['350 мл', 'Крафт'], defaultQuantity: 100, description: 'Объём стакана важен для совместимости с крышками.', specs: [['Объём', '350 мл'], ['Цвет', 'Крафт']] }),
   product({ id: 'pastry', name: 'Круассан сливочный', brand: 'Bakery House', categoryId: 'bakery', category: 'Выпечка', unit: 'pcs', subtitle: 'Без начинки · 70 г', characteristics: ['70 г'], defaultQuantity: 12, description: 'Заморозка, без начинки.', specs: [['Вес', '70 г'], ['Начинка', 'Без начинки']] }),
   product({ id: 'cream', name: 'Сливки 10%', brand: 'Daily', categoryId: 'dairy', category: 'Молочные продукты', unit: 'l', subtitle: 'Ультрапастеризованные · 1 л', characteristics: ['10%'], defaultQuantity: 6, description: 'Жирность — существенная характеристика.', specs: [['Жирность', '10%'], ['Объём', '1 л']] }),
@@ -159,7 +159,7 @@ export const demoOffers: DemoOffer[] = demoProducts.flatMap(p =>
     availability,
     private: priv,
     updatedAt: DEMO_DATE,
-    source: priv ? 'Личный демопрайс · только ваше кафе' : 'Демонстрационный прайс',
+    source: priv ? 'Личный прайс · только ваше кафе' : 'Прайс поставщика',
   })),
 )
 

@@ -195,9 +195,6 @@ const changeNumber = () => {
             {{ t('auth.phone.changeNumber') }}
           </OButton>
         </div>
-        <p class="text-center text-xs text-muted">
-          {{ t('auth.phone.demoCodes') }}
-        </p>
       </div>
     </template>
   </div>

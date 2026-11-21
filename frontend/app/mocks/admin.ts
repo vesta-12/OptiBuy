@@ -395,10 +395,10 @@ export const adminPackKinds: PackKindCode[] = ['PIECE', 'PACK', 'BOX', 'CRATE', 
 
 /** Registries offered for a manual check (D-11). The list is TEMPORARY: the real registries are not agreed yet. */
 export const adminRegistries: { value: string, label: string }[] = [
-  { value: 'legal-entities', label: 'Реестр юридических лиц (демо)' },
-  { value: 'conformity', label: 'Реестр деклараций соответствия (демо)' },
-  { value: 'vet', label: 'Ветеринарный реестр (демо)' },
-  { value: 'sanitary', label: 'Реестр санитарных заключений (демо)' },
+  { value: 'legal-entities', label: 'Реестр юридических лиц' },
+  { value: 'conformity', label: 'Реестр деклараций соответствия' },
+  { value: 'vet', label: 'Ветеринарный реестр' },
+  { value: 'sanitary', label: 'Реестр санитарных заключений' },
 ]
 
 /* ------------------------------------------------------------------ seed: products */
@@ -442,7 +442,7 @@ const supplier = (s: Omit<AdminSupplier, 'updatedAt'>): AdminSupplier => ({ ...s
 
 const seedSuppliers: AdminSupplier[] = [
   supplier({
-    id: 'sup-a', name: 'Поставщик A', legalName: 'ТОО «Поставщик A (демо)»', bin: '000000000011', managed: true, verificationStatus: 'VERIFIED',
+    id: 'sup-a', name: 'Поставщик A', legalName: 'ТОО «Поставщик A»', bin: '000000000011', managed: true, verificationStatus: 'VERIFIED',
     categoryIds: ['cat-dairy', 'cat-coffee', 'cat-packaging'], contacts: [{ kind: 'WHATSAPP', value: '+7 700 000 00 11' }, { kind: 'EMAIL', value: 'sales-a@example.test' }],
     source: { kind: 'SUPPLIER', label: 'Прайс поставщика от 28.10.2026', url: null }, dataDate: '2026-10-28', offersCount: 42, isDemo: true,
   }),
@@ -452,7 +452,7 @@ const seedSuppliers: AdminSupplier[] = [
     source: { kind: 'IMPORT', label: 'Открытый прайс из источников', url: 'https://example.test/price-b' }, dataDate: '2026-10-20', offersCount: 18, isDemo: true,
   }),
   supplier({
-    id: 'sup-c', name: 'Поставщик C', legalName: 'ТОО «Поставщик C (демо)»', bin: '000000000033', managed: true, verificationStatus: 'PENDING',
+    id: 'sup-c', name: 'Поставщик C', legalName: 'ТОО «Поставщик C»', bin: '000000000033', managed: true, verificationStatus: 'PENDING',
     categoryIds: ['cat-packaging', 'cat-cleaning', 'cat-dairy'], contacts: [{ kind: 'WHATSAPP', value: '+7 700 000 00 33' }, { kind: 'EMAIL', value: 'c@example.test' }],
     source: { kind: 'SUPPLIER', label: 'Прайс поставщика от 25.10.2026', url: null }, dataDate: '2026-10-25', offersCount: 27, isDemo: true,
   }),
@@ -467,17 +467,17 @@ const seedSuppliers: AdminSupplier[] = [
     source: { kind: 'IMPORT', label: 'Прайс на сайте поставщика', url: 'https://example.test/price-e' }, dataDate: '2026-10-22', offersCount: 12, isDemo: true,
   }),
   supplier({
-    id: 'sup-f', name: 'Поставщик F', legalName: 'ИП «Поставщик F (демо)»', bin: '000000000066', managed: true, verificationStatus: 'REJECTED',
+    id: 'sup-f', name: 'Поставщик F', legalName: 'ИП «Поставщик F»', bin: '000000000066', managed: true, verificationStatus: 'REJECTED',
     categoryIds: ['cat-cleaning'], contacts: [{ kind: 'PHONE', value: '+7 700 000 00 66' }],
     source: { kind: 'SUPPLIER', label: 'Данные из заявки', url: null }, dataDate: '2026-10-18', offersCount: 0, isDemo: true,
   }),
   supplier({
     id: 'sup-g', name: 'Поставщик G', legalName: null, bin: null, managed: false, verificationStatus: 'UNVERIFIED',
     categoryIds: ['cat-dairy', 'cat-tea'], contacts: [{ kind: 'WEBSITE', value: 'https://example.test/g' }],
-    source: { kind: 'DEMO', label: 'Демонстрационный прайс', url: null }, dataDate: '2026-10-10', offersCount: 9, isDemo: true,
+    source: { kind: 'DEMO', label: 'Прайс поставщика', url: null }, dataDate: '2026-10-10', offersCount: 9, isDemo: true,
   }),
   supplier({
-    id: 'sup-h', name: 'Поставщик H', legalName: 'ТОО «Поставщик H (демо)»', bin: '000000000088', managed: true, verificationStatus: 'VERIFIED',
+    id: 'sup-h', name: 'Поставщик H', legalName: 'ТОО «Поставщик H»', bin: '000000000088', managed: true, verificationStatus: 'VERIFIED',
     categoryIds: ['cat-bakery'], contacts: [{ kind: 'WHATSAPP', value: '+7 700 000 00 88' }],
     source: { kind: 'SUPPLIER', label: 'Прайс поставщика от 01.11.2026', url: null }, dataDate: '2026-11-01', offersCount: 15, isDemo: true,
   }),
@@ -490,7 +490,7 @@ const file = (id: string, name: string, sizeKb: number, type: AdminFile['type'] 
 const seedVerifications: AdminVerification[] = [
   {
     id: 'vr-1', kind: 'VERIFY_ORGANIZATION', status: 'PENDING', supplierId: 'sup-c',
-    organization: { name: 'Поставщик C', legalName: 'ТОО «Поставщик C (демо)»', bin: '000000000033', address: 'Алматы, ул. Примерная, 1 (демо)', contactName: 'Асем Демо', contactEmail: 'asem@example.test', contactPhone: '+7 700 000 00 33' },
+    organization: { name: 'Поставщик C', legalName: 'ТОО «Поставщик C»', bin: '000000000033', address: 'Алматы, ул. Примерная, 1', contactName: 'Асем Демо', contactEmail: 'asem@example.test', contactPhone: '+7 700 000 00 33' },
     claimedProfile: null,
     files: [file('f-1', 'registration-c.pdf', 412), file('f-2', 'founder-order.pdf', 238)],
     comment: 'Просим подтвердить организацию, чтобы опубликовать прайс.',
@@ -498,7 +498,7 @@ const seedVerifications: AdminVerification[] = [
   },
   {
     id: 'vr-2', kind: 'CLAIM_PROFILE', status: 'PENDING', supplierId: 'sup-b',
-    organization: { name: 'Поставщик B (организация)', legalName: 'ТОО «Поставщик B (демо)»', bin: '000000000022', address: 'Алматы, пр. Примерный, 5 (демо)', contactName: 'Данияр Демо', contactEmail: 'daniyar@example.test', contactPhone: '+7 700 000 00 22' },
+    organization: { name: 'Поставщик B (организация)', legalName: 'ТОО «Поставщик B»', bin: '000000000022', address: 'Алматы, пр. Примерный, 5', contactName: 'Данияр Демо', contactEmail: 'daniyar@example.test', contactPhone: '+7 700 000 00 22' },
     claimedProfile: { id: 'sup-b', name: 'Поставщик B', bin: null, categoryNames: ['Молочные продукты', 'Сиропы и напитки', 'Выпечка'], offersCount: 18, sourceLabel: 'Открытый прайс из источников' },
     files: [file('f-3', 'registration-b.pdf', 365), file('f-4', 'power-of-attorney.pdf', 190)],
     comment: 'Это наш профиль, цены в нём взяты с нашего сайта. Хотим управлять сами.',
@@ -506,7 +506,7 @@ const seedVerifications: AdminVerification[] = [
   },
   {
     id: 'vr-3', kind: 'VERIFY_ORGANIZATION', status: 'PENDING', supplierId: 'sup-f',
-    organization: { name: 'Поставщик F', legalName: 'ИП «Поставщик F (демо)»', bin: '000000000066', address: null, contactName: 'Нурлан Демо', contactEmail: 'nurlan@example.test', contactPhone: null },
+    organization: { name: 'Поставщик F', legalName: 'ИП «Поставщик F»', bin: '000000000066', address: null, contactName: 'Нурлан Ахметов', contactEmail: 'nurlan@example.test', contactPhone: null },
     claimedProfile: null,
     files: [file('f-5', 'ip-certificate.jpg', 880, 'JPG')],
     comment: null,
@@ -514,7 +514,7 @@ const seedVerifications: AdminVerification[] = [
   },
   {
     id: 'vr-4', kind: 'CLAIM_PROFILE', status: 'PENDING', supplierId: 'sup-e',
-    organization: { name: 'Выпечка Плюс (организация)', legalName: 'ТОО «Выпечка Плюс (демо)»', bin: '000000000099', address: 'Алматы, ул. Тестовая, 12 (демо)', contactName: 'Мадина Демо', contactEmail: 'madina@example.test', contactPhone: '+7 700 000 00 99' },
+    organization: { name: 'Выпечка Плюс (организация)', legalName: 'ТОО «Выпечка Плюс»', bin: '000000000099', address: 'Алматы, ул. Тестовая, 12', contactName: 'Мадина Демо', contactEmail: 'madina@example.test', contactPhone: '+7 700 000 00 99' },
     claimedProfile: { id: 'sup-e', name: 'Поставщик E', bin: '000000000055', categoryNames: ['Выпечка', 'Сиропы и напитки'], offersCount: 12, sourceLabel: 'Прайс на сайте поставщика' },
     files: [file('f-6', 'registration-plus.pdf', 301)],
     comment: 'Мы работаем под названием «Поставщик E».',
@@ -522,25 +522,25 @@ const seedVerifications: AdminVerification[] = [
   },
   {
     id: 'vr-5', kind: 'VERIFY_ORGANIZATION', status: 'APPROVED', supplierId: 'sup-h',
-    organization: { name: 'Поставщик H', legalName: 'ТОО «Поставщик H (демо)»', bin: '000000000088', address: 'Алматы, ул. Образцовая, 3 (демо)', contactName: 'Алия Демо', contactEmail: 'aliya@example.test', contactPhone: '+7 700 000 00 88' },
+    organization: { name: 'Поставщик H', legalName: 'ТОО «Поставщик H»', bin: '000000000088', address: 'Алматы, ул. Образцовая, 3', contactName: 'Алия Демо', contactEmail: 'aliya@example.test', contactPhone: '+7 700 000 00 88' },
     claimedProfile: null,
     files: [file('f-7', 'registration-h.pdf', 402)],
     comment: null,
     submittedAt: '2026-10-28T10:00:00Z',
-    decision: { decision: 'APPROVE', reason: null, decidedAt: '2026-10-29T09:30:00Z', decidedBy: 'Оператор Алия (демо)' },
+    decision: { decision: 'APPROVE', reason: null, decidedAt: '2026-10-29T09:30:00Z', decidedBy: 'Оператор Алия' },
   },
   {
     id: 'vr-6', kind: 'CLAIM_PROFILE', status: 'REJECTED', supplierId: 'sup-g',
-    organization: { name: 'Чайный дом', legalName: 'ИП «Чайный дом (демо)»', bin: '000000000077', address: null, contactName: 'Ерлан Демо', contactEmail: 'erlan@example.test', contactPhone: null },
-    claimedProfile: { id: 'sup-g', name: 'Поставщик G', bin: null, categoryNames: ['Молочные продукты', 'Чай'], offersCount: 9, sourceLabel: 'Демонстрационный прайс' },
+    organization: { name: 'Чайный дом', legalName: 'ИП «Чайный дом»', bin: '000000000077', address: null, contactName: 'Ерлан Сейтов', contactEmail: 'erlan@example.test', contactPhone: null },
+    claimedProfile: { id: 'sup-g', name: 'Поставщик G', bin: null, categoryNames: ['Молочные продукты', 'Чай'], offersCount: 9, sourceLabel: 'Прайс поставщика' },
     files: [file('f-8', 'screenshot.png', 540, 'PNG')],
     comment: 'Похоже на нас.',
     submittedAt: '2026-10-26T15:00:00Z',
-    decision: { decision: 'REJECT', reason: 'В приложенном файле нет подтверждения права представлять этот профиль. Приложите доверенность или документ о регистрации.', decidedAt: '2026-10-27T08:10:00Z', decidedBy: 'Оператор Демо' },
+    decision: { decision: 'REJECT', reason: 'В приложенном файле нет подтверждения права представлять этот профиль. Приложите доверенность или документ о регистрации.', decidedAt: '2026-10-27T08:10:00Z', decidedBy: 'Оператор Берик' },
   },
   {
     id: 'vr-7', kind: 'VERIFY_ORGANIZATION', status: 'WITHDRAWN', supplierId: 'sup-d',
-    organization: { name: 'Поставщик D', legalName: 'ИП «Поставщик D (демо)»', bin: null, address: null, contactName: 'Руслан Демо', contactEmail: 'ruslan@example.test', contactPhone: '+7 700 000 00 44' },
+    organization: { name: 'Поставщик D', legalName: 'ИП «Поставщик D»', bin: null, address: null, contactName: 'Руслан Омаров', contactEmail: 'ruslan@example.test', contactPhone: '+7 700 000 00 44' },
     claimedProfile: null,
     files: [],
     comment: 'Отозвано: подам заявку позже с документами.',
@@ -563,11 +563,11 @@ const seedDocuments: AdminDocument[] = [
   doc({ id: 'doc-5', title: 'Декларация соответствия на упаковку', type: 'CONFORMITY', supplierId: 'sup-c', supplierName: 'Поставщик C', file: file('f-d5', 'conformity-packaging.pdf', 770), categoryNames: ['Стаканы и крышки'], issuedAt: '2023-09-30', validUntil: '2026-09-30', visibility: 'PUBLIC', uploadedAt: '2026-11-02T06:30:00Z' }),
   doc({
     id: 'doc-6', title: 'Декларация соответствия на кофе', type: 'CONFORMITY', supplierId: 'sup-a', supplierName: 'Поставщик A', file: file('f-d6', 'conformity-coffee.pdf', 690), categoryNames: ['Кофе в зёрнах'], issuedAt: '2025-08-14', validUntil: '2028-08-13', visibility: 'PUBLIC', uploadedAt: '2026-10-27T09:00:00Z',
-    verification: { status: 'VERIFIED', registry: 'Реестр деклараций соответствия (демо)', checkedAt: '2026-10-28T08:30:00Z', checkedBy: 'Оператор Алия (демо)', reason: null },
+    verification: { status: 'VERIFIED', registry: 'Реестр деклараций соответствия', checkedAt: '2026-10-28T08:30:00Z', checkedBy: 'Оператор Алия', reason: null },
   }),
   doc({
     id: 'doc-7', title: 'Ветеринарное свидетельство на сливки', type: 'VET', supplierId: 'sup-g', supplierName: 'Поставщик G', file: file('f-d7', 'vet-cream.jpg', 1020, 'JPG'), categoryNames: ['Сливки'], issuedAt: '2026-02-01', validUntil: '2026-08-01', visibility: 'PUBLIC', uploadedAt: '2026-10-26T12:00:00Z',
-    verification: { status: 'REJECTED', registry: 'Ветеринарный реестр (демо)', checkedAt: '2026-10-27T10:00:00Z', checkedBy: 'Оператор Демо', reason: 'Номер документа не найден в реестре. Загрузите актуальное свидетельство.' },
+    verification: { status: 'REJECTED', registry: 'Ветеринарный реестр', checkedAt: '2026-10-27T10:00:00Z', checkedBy: 'Оператор Берик', reason: 'Номер документа не найден в реестре. Загрузите актуальное свидетельство.' },
   }),
 ]
 
@@ -617,7 +617,7 @@ const seedMatches: AdminMatch[] = [
     attributes: {}, pack: pack(1, 19, 'l'),
     sourceLabel: 'Прайс поставщика от 28.10.2026', receivedAt: '2026-10-29T09:00:00Z',
     candidateIds: ['prd-water-19'],
-    decision: { status: 'EXACT', productId: 'prd-water-19', productName: 'Вода питьевая 19 л', differences: null, decidedAt: '2026-10-30T08:00:00Z', decidedBy: 'Оператор Демо' },
+    decision: { status: 'EXACT', productId: 'prd-water-19', productName: 'Вода питьевая 19 л', differences: null, decidedAt: '2026-10-30T08:00:00Z', decidedBy: 'Оператор Берик' },
   },
 ]
 
@@ -626,19 +626,19 @@ const seedMatches: AdminMatch[] = [
 const imp = (i: AdminImport): AdminImport => i
 
 const seedImports: AdminImport[] = [
-  imp({ id: 'imp-1', supplierId: 'sup-b', supplierName: 'Поставщик B', fileName: 'price-b-oct.xlsx', status: 'PUBLISHED', stats: { total: 120, valid: 96, warnings: 14, errors: 6, excluded: 4, published: 104 }, failure: null, createdBy: 'Оператор Демо', createdAt: '2026-10-20T09:30:00Z' }),
-  imp({ id: 'imp-2', supplierId: 'sup-d', supplierName: 'Поставщик D', fileName: 'price-d.csv', status: 'READY_FOR_REVIEW', stats: { total: 30, valid: 22, warnings: 5, errors: 3, excluded: 0, published: 0 }, failure: null, createdBy: 'Оператор Алия (демо)', createdAt: '2026-10-15T11:00:00Z' }),
-  imp({ id: 'imp-3', supplierId: 'sup-e', supplierName: 'Поставщик E', fileName: 'price-e.xlsx', status: 'FAILED', stats: { total: 0, valid: 0, warnings: 0, errors: 0, excluded: 0, published: 0 }, failure: { code: 'PARSE_FAILED', message: 'Не удалось прочитать файл: в первой строке нет заголовков колонок.' }, createdBy: 'Оператор Демо', createdAt: '2026-10-22T13:10:00Z' }),
-  imp({ id: 'imp-4', supplierId: 'sup-g', supplierName: 'Поставщик G', fileName: 'price-g.xlsx', status: 'NEEDS_MAPPING', stats: { total: 48, valid: 0, warnings: 0, errors: 0, excluded: 0, published: 0 }, failure: null, createdBy: 'Оператор Демо', createdAt: '2026-10-10T16:00:00Z' }),
-  imp({ id: 'imp-5', supplierId: 'sup-d', supplierName: 'Поставщик D', fileName: 'price-d-old.csv', status: 'CANCELLED', stats: { total: 12, valid: 9, warnings: 1, errors: 2, excluded: 0, published: 0 }, failure: null, createdBy: 'Оператор Алия (демо)', createdAt: '2026-10-12T08:45:00Z' }),
-  imp({ id: 'imp-6', supplierId: 'sup-b', supplierName: 'Поставщик B', fileName: 'price-b-nov.xlsx', status: 'PARSING', stats: { total: 0, valid: 0, warnings: 0, errors: 0, excluded: 0, published: 0 }, failure: null, createdBy: 'Оператор Демо', createdAt: '2026-11-03T08:50:00Z' }),
+  imp({ id: 'imp-1', supplierId: 'sup-b', supplierName: 'Поставщик B', fileName: 'price-b-oct.xlsx', status: 'PUBLISHED', stats: { total: 120, valid: 96, warnings: 14, errors: 6, excluded: 4, published: 104 }, failure: null, createdBy: 'Оператор Берик', createdAt: '2026-10-20T09:30:00Z' }),
+  imp({ id: 'imp-2', supplierId: 'sup-d', supplierName: 'Поставщик D', fileName: 'price-d.csv', status: 'READY_FOR_REVIEW', stats: { total: 30, valid: 22, warnings: 5, errors: 3, excluded: 0, published: 0 }, failure: null, createdBy: 'Оператор Алия', createdAt: '2026-10-15T11:00:00Z' }),
+  imp({ id: 'imp-3', supplierId: 'sup-e', supplierName: 'Поставщик E', fileName: 'price-e.xlsx', status: 'FAILED', stats: { total: 0, valid: 0, warnings: 0, errors: 0, excluded: 0, published: 0 }, failure: { code: 'PARSE_FAILED', message: 'Не удалось прочитать файл: в первой строке нет заголовков колонок.' }, createdBy: 'Оператор Берик', createdAt: '2026-10-22T13:10:00Z' }),
+  imp({ id: 'imp-4', supplierId: 'sup-g', supplierName: 'Поставщик G', fileName: 'price-g.xlsx', status: 'NEEDS_MAPPING', stats: { total: 48, valid: 0, warnings: 0, errors: 0, excluded: 0, published: 0 }, failure: null, createdBy: 'Оператор Берик', createdAt: '2026-10-10T16:00:00Z' }),
+  imp({ id: 'imp-5', supplierId: 'sup-d', supplierName: 'Поставщик D', fileName: 'price-d-old.csv', status: 'CANCELLED', stats: { total: 12, valid: 9, warnings: 1, errors: 2, excluded: 0, published: 0 }, failure: null, createdBy: 'Оператор Алия', createdAt: '2026-10-12T08:45:00Z' }),
+  imp({ id: 'imp-6', supplierId: 'sup-b', supplierName: 'Поставщик B', fileName: 'price-b-nov.xlsx', status: 'PARSING', stats: { total: 0, valid: 0, warnings: 0, errors: 0, excluded: 0, published: 0 }, failure: null, createdBy: 'Оператор Берик', createdAt: '2026-11-03T08:50:00Z' }),
 ]
 
 /* ------------------------------------------------------------------ seed: audit log */
 
-const OP1 = { id: 'usr-op-1', displayName: 'Оператор Демо', role: 'OPERATOR' as const }
-const OP2 = { id: 'usr-op-2', displayName: 'Оператор Алия (демо)', role: 'OPERATOR' as const }
-const ADM = { id: 'usr-adm-1', displayName: 'Администратор платформы (демо)', role: 'PLATFORM_ADMIN' as const }
+const OP1 = { id: 'usr-op-1', displayName: 'Оператор Берик', role: 'OPERATOR' as const }
+const OP2 = { id: 'usr-op-2', displayName: 'Оператор Алия', role: 'OPERATOR' as const }
+const ADM = { id: 'usr-adm-1', displayName: 'Администратор платформы', role: 'PLATFORM_ADMIN' as const }
 
 const none: AuditDetails = { key: null, params: {}, note: null }
 const audit = (
@@ -660,8 +660,8 @@ const seedAudit: AdminAuditEntry[] = [
   audit(6, '2026-10-31T14:10:00Z', ADM, 'REQUIRED_DOCUMENTS_CHANGED', 'CATEGORY', 'Выпечка'),
   audit(7, '2026-10-30T08:00:00Z', OP1, 'MATCH_EXACT', 'MATCH', 'Вода питьевая 19 л · Поставщик A', { key: 'product', params: { product: 'Вода питьевая 19 л' } }),
   audit(8, '2026-10-29T09:30:00Z', OP2, 'VERIFICATION_APPROVED', 'VERIFICATION', 'Поставщик H'),
-  audit(9, '2026-10-28T08:30:00Z', OP2, 'DOCUMENT_VERIFIED', 'DOCUMENT', 'Декларация соответствия на кофе', { key: 'registry', params: { registry: 'Реестр деклараций соответствия (демо)' } }),
-  audit(10, '2026-10-27T10:00:00Z', OP1, 'DOCUMENT_REJECTED', 'DOCUMENT', 'Ветеринарное свидетельство на сливки', { key: 'registry', params: { registry: 'Ветеринарный реестр (демо)' }, note: 'Номер документа не найден в реестре. Загрузите актуальное свидетельство.' }),
+  audit(9, '2026-10-28T08:30:00Z', OP2, 'DOCUMENT_VERIFIED', 'DOCUMENT', 'Декларация соответствия на кофе', { key: 'registry', params: { registry: 'Реестр деклараций соответствия' } }),
+  audit(10, '2026-10-27T10:00:00Z', OP1, 'DOCUMENT_REJECTED', 'DOCUMENT', 'Ветеринарное свидетельство на сливки', { key: 'registry', params: { registry: 'Ветеринарный реестр' }, note: 'Номер документа не найден в реестре. Загрузите актуальное свидетельство.' }),
   audit(11, '2026-10-27T08:10:00Z', OP1, 'VERIFICATION_REJECTED', 'VERIFICATION', 'Чайный дом → Поставщик G', { note: 'В приложенном файле нет подтверждения права представлять этот профиль.' }),
   audit(12, '2026-10-26T13:00:00Z', OP2, 'PRODUCTS_MERGED', 'PRODUCT', 'Сироп ванильный 1 л', { key: 'merged', params: { count: 2, target: 'Сироп ванильный 1 л' } }),
   audit(13, '2026-10-25T10:20:00Z', OP1, 'PRODUCT_CREATED', 'PRODUCT', 'Контейнер бумажный 750 мл'),

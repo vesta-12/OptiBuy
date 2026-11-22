@@ -3,18 +3,21 @@ import { useForm, useSelector } from '@tanstack/vue-form'
 import { z } from 'zod'
 import type { Organization, OrganizationType } from '~/utils/api-types'
 import { createAttemptKey, homePathFor, isOrganizationType } from '~/utils/session'
+import { addressPatch, addressSchema, emptyAddressForm, mapAddressErrorField } from '~/utils/supplier-address'
 
 /**
  * F-ORG-01, F-ORG-03 · C-01, S-01, D-07, D-13. First run after registration on the real API:
  * 1. `POST /api/organizations` (with an `Idempotency-Key`, one per attempt) creates the organization;
  * 2. a cafe then creates its first branch (`POST /api/organizations/{id}/branches`): address, delivery zone, contact;
  * 3. the user lands in the cabinet.
- * A supplier stops after step 1: contacts, categories and verification documents have no API yet,
- * so they are not collected here (nothing is asked that could not be saved).
+ * A supplier's step 2 is the address of the warehouse or office (D-37): `PATCH …/supplier/profile { address, version }`
+ * with the version read just before. Contacts, categories and verification documents are not collected here
+ * (nothing is asked that could not be saved).
  * The account type is chosen at registration and arrives in the `optibuy-onboarding-type` cookie, so it is NOT asked
  * here. Only when it is unknown (cookie expired, or a user who registered earlier and signs in later) the type
  * choice is shown as a fallback.
- * A cafe that has an organization but no branch (the browser was closed between the steps) resumes at step 2.
+ * A cafe that has an organization but no branch, and a supplier whose profile has no address (the browser was closed
+ * between the steps), resume at step 2.
  */
 definePageMeta({ layout: 'auth' })
 
@@ -25,27 +28,36 @@ const api = useApi()
 const session = useSession()
 const branches = useBranches()
 const zones = useDeliveryZones()
+const supplierApi = useSupplierApi()
 const { handle } = useErrorHandling()
 const onboardingType = useCookie<string | null>('optibuy-onboarding-type', { default: () => null, sameSite: 'lax', maxAge: 60 * 60 * 24 })
 
-const resuming = session.kind.value === 'CAFE'
+// The route guard lets a signed-in user in only to finish this step: a cafe without a branch, a supplier without an address.
+const resumingCafe = session.kind.value === 'CAFE'
+const resumingSupplier = session.kind.value === 'SUPPLIER'
+const resuming = resumingCafe || resumingSupplier
 const typeKnown = resuming || isOrganizationType(onboardingType.value)
-const initialType: OrganizationType = resuming
+const initialType: OrganizationType = resumingCafe
   ? 'CAFE'
-  : isOrganizationType(onboardingType.value) ? onboardingType.value : 'CAFE'
+  : resumingSupplier
+    ? 'SUPPLIER'
+    : isOrganizationType(onboardingType.value) ? onboardingType.value : 'CAFE'
 
-type StepId = 'org' | 'branch'
-const step = ref<StepId>(resuming ? 'branch' : 'org')
+type StepId = 'org' | 'branch' | 'address'
+const step = ref<StepId>(resumingCafe ? 'branch' : resumingSupplier ? 'address' : 'org')
 const chosenType = ref<OrganizationType>(initialType)
 const isSupplier = computed(() => chosenType.value === 'SUPPLIER')
 
 const steps = computed<{ id: StepId, label: string }[]>(() => (isSupplier.value
-  ? [{ id: 'org', label: t('auth.onboarding.supplier.company.label') }]
+  ? [
+      { id: 'org', label: t('auth.onboarding.supplier.company.label') },
+      { id: 'address', label: t('auth.onboarding.supplier.address.label') },
+    ]
   : [
       { id: 'org', label: t('auth.onboarding.cafe.org.label') },
       { id: 'branch', label: t('auth.onboarding.cafe.branch.label') },
     ]))
-const completed = computed(() => (step.value === 'branch' ? ['org'] : []))
+const completed = computed(() => (step.value === 'org' ? [] : ['org']))
 
 onMounted(() => {
   zones.load().catch(() => undefined)
@@ -80,11 +92,7 @@ const orgForm = useForm({
       await session.refresh()
       session.selectOrganization(organization.id)
       chosenType.value = organization.type
-      if (organization.type === 'SUPPLIER') {
-        await navigateTo(homePathFor('SUPPLIER'), { replace: true })
-        return
-      }
-      step.value = 'branch'
+      step.value = organization.type === 'SUPPLIER' ? 'address' : 'branch'
     }
     catch (error) {
       handle(error, { form: orgForm, title: t('auth.onboarding.failedOrg') })
@@ -96,7 +104,31 @@ watch(selectedType, (type) => {
   chosenType.value = type as OrganizationType
 })
 
-/* ------------------------------------------------------------------ 2. first branch */
+/* ------------------------------------------------------------------ 2. supplier address (D-37) */
+
+const supplierAddressSchema = addressSchema({
+  streetRequired: t('auth.errors.streetRequired'),
+  buildingRequired: t('auth.errors.buildingRequired'),
+  max: t('auth.errors.nameMax'),
+  commentMax: t('org.branches.errors.commentMax'),
+})
+const addressForm = useForm({
+  defaultValues: emptyAddressForm(),
+  validators: { onBlur: supplierAddressSchema, onSubmit: supplierAddressSchema },
+  canSubmitWhenInvalid: true,
+  onSubmit: async ({ value }) => {
+    try {
+      const profile = await supplierApi.getProfile()
+      await supplierApi.patchProfile(addressPatch(value), profile.version)
+      await navigateTo(homePathFor('SUPPLIER'), { replace: true })
+    }
+    catch (error) {
+      handle(error, { form: addressForm, title: t('auth.onboarding.failedAddress'), mapField: mapAddressErrorField })
+    }
+  },
+})
+
+/* ------------------------------------------------------------------ 3. first branch of a cafe */
 
 const optionalPhone = z.string().refine(
   value => value.replace(/\D/g, '').length <= 1 || isKazakhstanPhone(value),
@@ -216,7 +248,42 @@ const branchForm = useForm({
               size="lg"
               class="mt-2"
             >
-              {{ isSupplier ? t('auth.onboarding.finish') : t('auth.onboarding.next') }}
+              {{ t('auth.onboarding.next') }}
+            </OFormSubmit>
+          </OForm>
+        </section>
+
+        <!-- ============ 2. Supplier address (D-37) ============ -->
+        <section
+          v-else-if="step === 'address'"
+          aria-labelledby="onb-title"
+          class="flex flex-col gap-5"
+        >
+          <div>
+            <h2
+              id="onb-title"
+              class="font-display text-lg font-semibold text-ink"
+            >
+              {{ t('auth.onboarding.supplier.address.title') }}
+            </h2>
+            <p class="mt-1 text-sm text-muted">
+              {{ t('auth.onboarding.supplier.address.description') }}
+            </p>
+          </div>
+          <OForm :form="addressForm">
+            <OAddressFields />
+            <OAlert
+              tone="info"
+              :title="t('auth.onboarding.supplier.address.visibleTitle')"
+            >
+              {{ t('auth.onboarding.supplier.address.visibleBody') }}
+            </OAlert>
+            <OFormSubmit
+              block
+              size="lg"
+              class="mt-2"
+            >
+              {{ t('auth.onboarding.finish') }}
             </OFormSubmit>
           </OForm>
         </section>

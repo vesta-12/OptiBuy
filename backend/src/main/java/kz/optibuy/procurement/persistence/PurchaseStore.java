@@ -42,7 +42,7 @@ public class PurchaseStore {
             BigDecimal goodsTotalAmount, String goodsTotalCurrency, String delivery, String minimumOrder,
             BigDecimal totalAmount, String totalCurrency, String openQuestions, String status, String generatedRequestText,
             String requestText, boolean requestTextEdited, boolean termsChanged, Instant createdAt, Instant updatedAt,
-            long version) {
+            long version, String fulfillment, String pickupAddress, String deliveryAddress, boolean deliveryAddressChanged) {
     }
 
     public record EventRow(UUID id, UUID subOrderId, String type, Instant at, UUID byUserId, String comment,
@@ -62,7 +62,10 @@ public class PurchaseStore {
             + "s.lines::text as lines, s.goods_total_amount, s.goods_total_currency, s.delivery::text as delivery, "
             + "s.minimum_order::text as minimum_order, s.total_amount, s.total_currency, s.open_questions::text as open_questions, "
             + "s.status, s.generated_request_text, s.request_text, s.request_text_edited, s.terms_changed, s.created_at, "
-            + "s.updated_at, s.version";
+            + "s.updated_at, s.version, s.fulfillment, s.pickup_address, "
+            // D-39: a sub-order of a purchase from before it was delivered to the address of the branch: that is the snapshot of the purchase
+            + "coalesce(s.delivery_address, case when s.fulfillment = 'DELIVERY' then (select p.branch_snapshot -> 'address' "
+            + "from purchase p where p.id = s.purchase_id) end)::text as delivery_address, s.delivery_address_changed";
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -105,10 +108,12 @@ public class PurchaseStore {
     public void insertSubOrder(SubOrderRow s) {
         jdbc.update("insert into sub_order (id, purchase_id, supplier_id, supplier_snapshot, lines, goods_total_amount, "
                 + "goods_total_currency, delivery, minimum_order, total_amount, total_currency, open_questions, status, "
-                + "generated_request_text, request_text, request_text_edited, terms_changed, created_at, updated_at, version) "
+                + "generated_request_text, request_text, request_text_edited, terms_changed, created_at, updated_at, version, "
+                + "fulfillment, pickup_address, delivery_address, delivery_address_changed) "
                 + "values (:id, :purchase, :supplier, cast(:supplierSnapshot as jsonb), cast(:lines as jsonb), :goods, :goodsCur, "
                 + "cast(:delivery as jsonb), cast(:minimum as jsonb), :total, :totalCur, cast(:questions as jsonb), :status, "
-                + ":generated, :text, :edited, :changed, :at, :at, :version)",
+                + ":generated, :text, :edited, :changed, :at, :at, :version, :fulfillment, :pickupAddress, "
+                + "cast(:deliveryAddress as jsonb), :addressChanged)",
                 new MapSqlParameterSource().addValue("id", s.id()).addValue("purchase", s.purchaseId())
                         .addValue("supplier", s.supplierId()).addValue("supplierSnapshot", s.supplierSnapshot())
                         .addValue("lines", s.lines()).addValue("goods", s.goodsTotalAmount())
@@ -117,7 +122,9 @@ public class PurchaseStore {
                         .addValue("totalCur", s.totalCurrency()).addValue("questions", s.openQuestions())
                         .addValue("status", s.status()).addValue("generated", s.generatedRequestText())
                         .addValue("text", s.requestText()).addValue("edited", s.requestTextEdited())
-                        .addValue("changed", s.termsChanged()).addValue("at", utc(s.createdAt())).addValue("version", s.version()));
+                        .addValue("changed", s.termsChanged()).addValue("at", utc(s.createdAt())).addValue("version", s.version())
+                        .addValue("fulfillment", s.fulfillment()).addValue("pickupAddress", s.pickupAddress())
+                        .addValue("deliveryAddress", s.deliveryAddress()).addValue("addressChanged", s.deliveryAddressChanged()));
     }
 
     public void insertEvent(EventRow e) {
@@ -244,6 +251,7 @@ public class PurchaseStore {
                 rs.getString("open_questions"), rs.getString("status"), rs.getString("generated_request_text"),
                 rs.getString("request_text"), rs.getBoolean("request_text_edited"), rs.getBoolean("terms_changed"),
                 rs.getObject("created_at", OffsetDateTime.class).toInstant(),
-                rs.getObject("updated_at", OffsetDateTime.class).toInstant(), rs.getLong("version"));
+                rs.getObject("updated_at", OffsetDateTime.class).toInstant(), rs.getLong("version"), rs.getString("fulfillment"),
+                rs.getString("pickup_address"), rs.getString("delivery_address"), rs.getBoolean("delivery_address_changed"));
     }
 }

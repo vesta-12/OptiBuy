@@ -70,6 +70,14 @@ class CartController {
         return carts.removeLine(organizationId, user.id(), branchId, offerId, language);
     }
 
+    /** D-38: the "pickup" flag of the group of a supplier. The answer is the whole cart. */
+    @PutMapping("/suppliers/{supplierId}/pickup")
+    CartView setPickup(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID organizationId,
+            @PathVariable UUID supplierId, @RequestParam(name = "branchId") UUID branchId,
+            @Valid @RequestBody PickupRequest body, Locale language) {
+        return carts.setPickup(organizationId, user.id(), branchId, supplierId, body.pickup(), language);
+    }
+
     @DeleteMapping
     CartView clear(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID organizationId,
             @RequestParam(name = "branchId") UUID branchId, Locale language) {
@@ -94,7 +102,8 @@ class CartController {
                 () -> access.require(organizationId, user.id(), Permission.PURCHASES_EDIT),
                 () -> {
                     PurchaseView purchase = checkouts.checkout(organizationId, user.id(), branchId, body.plan(),
-                            body.optionsOrDefault().toOptions(), body.fingerprint(), body.desiredDeliveryDate(), language);
+                            body.optionsOrDefault().toOptions(), body.fingerprint(), body.desiredDeliveryDate(),
+                            body.commonAddress(), body.supplierAddresses(), language);
                     return ResponseEntity.created(URI.create("/api/organizations/" + organizationId + "/purchases/" + purchase.id()))
                             .body(purchase);
                 });

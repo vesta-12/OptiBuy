@@ -41,6 +41,13 @@
     "minimumOrder": {
       "kind": "NONE"
     },
+    "pickup": {
+      "available": true,
+      "note": {
+        "ru": "С 9:00 до 18:00, звоните за час",
+        "kk": "9:00-ден 18:00-ге дейін, бір сағат бұрын қоңырау шалыңыз"
+      }
+    },
     "notes": null,
     "updatedAt": "2026-11-14T09:00:00Z",
     "version": 3

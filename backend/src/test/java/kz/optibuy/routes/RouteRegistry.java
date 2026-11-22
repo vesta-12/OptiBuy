@@ -39,6 +39,7 @@ public final class RouteRegistry {
     private static final String PURCHASES = ORGANIZATION + "/purchases"; // M-09 purchases
     private static final String PURCHASE = PURCHASES + "/{purchaseId}"; // M-09 purchases
     private static final String SUB_ORDER = PURCHASE + "/sub-orders/{subOrderId}"; // M-09 purchases
+    private static final String SOURCING = ORGANIZATION + "/sourcing-requests"; // D-36 search for a supplier outside the platform
 
     public static final List<RouteEntry> ALL = List.of(
             // ------------------------------------------------------------ public
@@ -277,6 +278,14 @@ public final class RouteRegistry {
             RouteEntry.organization(DELETE, CART + "/lines/{offerId}", Permission.PURCHASES_EDIT, 200,
                     w -> RouteRequest.of("/api/organizations/" + w.organization + "/cart/lines/" + w.cartLine() + "?branchId=" + w.branch()))
                     .sharedObject("offerId"),
+            // D-38: the "pickup" flag of the group of a supplier; the supplier in the path is a catalog object, it has to have a line in the
+            // cart of the branch of this café (else 404, tested in CartApiTests). pickup:false is always allowed, true needs the supplier's consent.
+            RouteEntry.organization(PUT, CART + "/suppliers/{supplierId}/pickup", Permission.PURCHASES_EDIT, 200,
+                    w -> {
+                        w.cartLine();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/cart/suppliers/" + w.catalogSupplier()
+                                + "/pickup?branchId=" + w.branch(), Map.of("pickup", false));
+                    }).sharedObject("supplierId").withoutVersion("D-38: the flag has no version, the last write wins"),
             RouteEntry.organization(DELETE, CART, Permission.PURCHASES_EDIT, 200,
                     w -> {
                         w.cartLine();
@@ -323,7 +332,24 @@ public final class RouteRegistry {
                             Map.of("title", "Корзина " + UUID.randomUUID())))
                     .withoutVersion("D-33: the title is the whole state, the last write wins"),
             RouteEntry.organization(DELETE, PURCHASE + "/saved", Permission.PURCHASES_EDIT, 200,
-                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/purchases/" + w.savedPurchase() + "/saved")));
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/purchases/" + w.savedPurchase() + "/saved")),
+
+            // ------------------------------------------------------------ D-36 search for a supplier outside the platform
+            // The request belongs to the café of the path: another café gets 404 for its id (SourcingApiTests too). The search runs on
+            // the fake source of SourcingTestConfiguration. A candidate is looked up through its request and the organization, so the
+            // inner id is checked as well (RouteChecks.INNER_OBJECT_CHECKED); a new candidate is made on every call, because a second
+            // mark of the same channel changes nothing.
+            RouteEntry.organization(POST, SOURCING, Permission.PURCHASES_EDIT, 201,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/sourcing-requests",
+                            Map.of("query", "сливки 33 % 1 л", "quantity", "10 л", "note", "Нужна доставка утром"))),
+            RouteEntry.organization(GET, SOURCING + "/{requestId}", Permission.PURCHASES_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/sourcing-requests/" + w.sourcingRequest())),
+            RouteEntry.organization(POST, SOURCING + "/{requestId}/candidates/{candidateId}/contacts", Permission.PURCHASES_EDIT, 200,
+                    w -> {
+                        UUID[] ids = w.newSourcingCandidate();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/sourcing-requests/" + ids[0] + "/candidates/"
+                                + ids[1] + "/contacts", Map.of("channel", "WHATSAPP"));
+                    }));
 
     private RouteRegistry() {
     }

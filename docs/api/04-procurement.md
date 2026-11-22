@@ -43,6 +43,7 @@ type DeliveryCost =
   | { kind: 'KNOWN'; cost: Money }
   | { kind: 'FREE' }                       // явно подтверждено правилом поставщика
   | { kind: 'UNKNOWN'; reason: 'NOT_SPECIFIED' | 'BY_AGREEMENT' | 'ZONE_UNKNOWN' }
+  | { kind: 'PICKUP' }                     // D-38: кафе забирает само — доставки нет, в итоге 0
 
 type CartLine = {
   offerId: Uuid
@@ -64,9 +65,11 @@ type CartGroup = {                         // одна будущая доста
   supplier: SupplierRef
   lines: CartLine[]
   goodsTotal: Money | null
-  delivery: DeliveryCost                   // по зоне филиала
+  delivery: DeliveryCost                   // по зоне филиала; PICKUP — выбран самовывоз
   minimumOrder: { rule: MinimumOrder; met: Tri; shortfall: Money | null }
   total: Money | null
+  pickupAvailable: boolean                 // D-38: поставщик разрешает самовывоз
+  pickup: boolean                          // D-38: кафе выбрало самовывоз у этого поставщика (только если pickupAvailable)
 }
 
 type Cart = {
@@ -85,12 +88,14 @@ type Cart = {
 | `PUT …/cart/lines/{offerId}?branchId=` | `{quantity, locked?}` → `Cart`; добавляет или задаёт количество; `locked` (D-35) не передан — не меняется (у новой строки false) | `PURCHASES_EDIT` | F-CRT-02, 03 |
 | `DELETE …/cart/lines/{offerId}?branchId=` | → `Cart` | `PURCHASES_EDIT` | F-CRT-03 |
 | `DELETE …/cart?branchId=` | → `Cart` (пустая) | `PURCHASES_EDIT` | F-CRT-03 |
+| `PUT …/cart/suppliers/{supplierId}/pickup?branchId=` | `{pickup: boolean}` → `Cart`; D-38: флажок «Самовывоз» у группы поставщика | `PURCHASES_EDIT` | D-38 |
 
 Правила:
 - `branchId` обязателен; филиал своей организации и в `branchScope`, иначе `404`; архивный филиал — `409 BRANCH_ARCHIVED`.
 - В корзину кладётся только предложение, **видимое этому кафе** (опубликовано, поставщик опубликован, публичное или личное для этого кафе, товар `VERIFIED`), иначе `404`. Предложение с `availability = ABSENT` — `409 OFFER_UNAVAILABLE`.
 - Количество проверяет сервер по `saleUnit`: нарушение — `400 VALIDATION_FAILED` на `quantity`. `quantity = 0` в `PUT` — то же, что удаление.
 - Последняя запись побеждает: версии у строки нет, ответ всегда — вся корзина.
+- **Самовывоз (D-38).** Флажок хранится у корзины по поставщику. `pickup: true` у поставщика без самовывоза — `409 PICKUP_NOT_AVAILABLE`; поставщик без строк в корзине — `404`. Если поставщик позже выключил самовывоз, флажок не применяется (`pickup: false`) и снова включается сам, если самовывоз вернулся. Выбранный самовывоз: `delivery = {kind: 'PICKUP'}` (в итоге 0, это не «неизвестно»), зона доставки и срок поставки к этому поставщику не применяются; минимальный заказ поставщика действует как обычно. Оформление очищает флажки вместе с корзиной.
 - Цены, наличие и доставка в ответе — **текущие** (корзина не снимок). Строка, предложение которой стало невидимым или `ABSENT`, остаётся с `problem: 'UNAVAILABLE'` и не входит в группы и итоги.
 
 ## Оформление
@@ -105,6 +110,9 @@ type CheckoutOptions = {
   allowOverbuy: boolean                    // разрешить лишний объём из-за фасовки (купить 24 л при потребности 20 л)
   desiredDeliveryDate: LocalDate | null    // учитывается срок поставки поставщика (lead time) — поставщик, не успевающий к дате, не допускается
 }
+// D-38: самовывоз берётся из флажков корзины (CartGroup.pickup), в CheckoutOptions его нет. В плане у поставщика с выбранным
+// самовывозом PlanPart.delivery = {kind: 'PICKUP'}, NO_DELIVERY_TO_ZONE и TOO_LATE_FOR_DATE к нему не применяются; строка,
+// перенесённая планом к другому поставщику, едет с доставкой этого поставщика. Флажки входят в fingerprint.
 
 // Quantity — из README; в PlanLine/CartLine.need — в базовой единице товара
 
@@ -158,7 +166,7 @@ type CheckoutPreview = {
 | Метод и путь | Тело → ответ | Право | Функция |
 |---|---|---|---|
 | `POST …/cart/checkout-preview?branchId=` | `CheckoutOptions` (тело можно не передавать — все false/null) → `CheckoutPreview`; пустая корзина — `409 CART_EMPTY` | `PURCHASES_READ` | F-CRT-04, F-OPT-10, D-35 |
-| `POST …/cart/checkout?branchId=` | заголовок `Idempotency-Key`; `{plan: PlanKind, options: CheckoutOptions, fingerprint, desiredDeliveryDate}` → `201 Purchase` | `PURCHASES_EDIT` | F-REQ-01, 02 |
+| `POST …/cart/checkout?branchId=` | заголовок `Idempotency-Key`; `{plan: PlanKind, options: CheckoutOptions, fingerprint, desiredDeliveryDate, deliveryAddress?: Address \| null, supplierDeliveryAddresses?: {supplierId: Uuid; address: Address}[]}` → `201 Purchase` | `PURCHASES_EDIT` | F-REQ-01, 02 |
 
 Правила допустимости (D-35) — для CHEAPEST, FEWER_DELIVERIES, MY_SUPPLIERS:
 - Участвует только предложение, видимое кафе, не `ABSENT`, с известной ценой, от поставщика не из чёрного списка кафе, доставляющего в зону филиала (`zoneCoverage = NO` исключает; `UNKNOWN` допускается и попадает в `clarifications`), успевающего к `desiredDeliveryDate` (по `leadTimeDays`, если он задан).
@@ -173,6 +181,7 @@ type CheckoutPreview = {
 - Расчёт детерминирован: одинаковые данные дают одинаковый план. Ограничение времени решателя — 2 с; если за это время оптимум не доказан, берётся лучший найденный план, а в ответе это не скрывается (`clarifications` не затрагивает, но план помечается в журнале сервера).
 
 Правила оформления:
+- **Адрес доставки (D-39).** По умолчанию доставка — на адрес филиала (`Branch.address`, обязателен при создании филиала). На экране оформления кафе может задать другой адрес для всех поставщиков сразу (`deliveryAddress`) или для отдельного поставщика (`supplierDeliveryAddresses`); приоритет: адрес поставщика → общий → адрес филиала. Адрес — тип `Address` (01), проверяется так же, как адрес филиала (`400 VALIDATION_FAILED`, путь поля — `deliveryAddress.street`, `supplierDeliveryAddresses[0].address.building`). `supplierId`, которого нет в выбранном плане, — `400 VALIDATION_FAILED`. Для поставщика с самовывозом (D-38) адрес доставки не применяется. Стоимость доставки считается по зоне филиала; если адрес изменён, в вопросы запроса добавляется «Доставка по другому адресу — подтвердите стоимость и срок». Использованный адрес сохраняется в `SubOrder.deliveryAddress` и попадает в текст запроса. Адреса в `fingerprint` не входят: они не меняют расчёт.
 - Пустая корзина — `409 CART_EMPTY`; есть строки `UNAVAILABLE` — `409 CART_HAS_UNAVAILABLE_LINES` (поле `offerIds`); выбранный план недопустим — `409 PLAN_NOT_AVAILABLE`.
 - `desiredDeliveryDate` обязательна, не раньше сегодняшнего дня (Алматы) — иначе `400 VALIDATION_FAILED`.
 - Сервер заново строит выбранный план по текущим данным и тем же `options`. Если отпечаток не совпал — `409 OFFERS_CHANGED`, нужен новый предпросмотр.
@@ -227,6 +236,10 @@ type SubOrder = {
   lines: SubOrderLine[]
   goodsTotal: Money | null
   delivery: DeliveryCost
+  fulfillment: 'DELIVERY' | 'PICKUP'       // D-38: снимок выбора при оформлении; у закупок до D-38 — DELIVERY
+  pickupAddress: string | null             // D-38: строка адреса поставщика при самовывозе (снимок), иначе null
+  deliveryAddress: Address | null          // D-39: куда везти (снимок); null — самовывоз; у старых закупок — адрес филиала
+  deliveryAddressChanged: boolean          // D-39: адрес отличается от адреса филиала
   minimumOrder: { rule: MinimumOrder; met: Tri }
   total: Money | null
   openQuestions: string[]                  // неизвестные условия, вынесенные в вопросы (T-02)
@@ -289,7 +302,7 @@ type RepeatResult = {
 | `CONFIRMED_BY_USER` | | | → CHANGED_BY_USER | → DECLINED_BY_USER |
 
 Правила:
-- **Текст запроса** генерирует сервер на языке `Accept-Language` в момент оформления. Он содержит позиции, количества, фасовки, желаемую дату и адрес филиала, вопросы по неподтверждённым условиям — и **никаких цен других поставщиков** (`C-10`).
+- **Текст запроса** генерирует сервер на языке `Accept-Language` в момент оформления. Он содержит позиции, количества, фасовки, желаемую дату и адрес филиала, вопросы по неподтверждённым условиям — и **никаких цен других поставщиков** (`C-10`). D-38: текст явно говорит, как забирают заказ: при самовывозе — «Самовывоз: заберём сами» и адрес поставщика (если указан), без адреса филиала; при доставке — «Нужна доставка» с адресом филиала и желаемой датой.
 - **Ссылки на каналы** (`wa.me`, `tel:`, `mailto:`, `t.me`) строит фронтенд из `contacts` и `requestText`. Открытие ссылки **не вызывает** `marks` (`C-10`). Кнопка «Скопировать» есть всегда.
 - **Отметка `CHANGED`** требует `newTerms`. Сервер сохраняет прежние условия в `previousTerms`; публичный прайс поставщика не меняется (`C-11`, T-04).
 - **История неизменяема.** Подзаказ нельзя удалить; закупку нельзя удалить через API.

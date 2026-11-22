@@ -94,6 +94,14 @@ export type SubOrder = {
   lines: SubOrderLine[]
   goodsTotal: Money | null
   delivery: ProcDeliveryCost
+  /** D-38: the choice made at checkout; purchases before D-38 are DELIVERY. */
+  fulfillment?: 'DELIVERY' | 'PICKUP'
+  /** D-38: the supplier's address line at pickup (a snapshot), otherwise null. */
+  pickupAddress?: string | null
+  /** D-39: where to deliver (a snapshot); null at pickup; older purchases carry the branch address. */
+  deliveryAddress?: Address | null
+  /** D-39: the address differs from the branch address. */
+  deliveryAddressChanged?: boolean
   minimumOrder: { rule: MinimumOrderRule, met: Tri }
   total: Money | null
   openQuestions: string[]

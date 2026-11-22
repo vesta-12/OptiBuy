@@ -406,6 +406,7 @@ const removeSaved = async (): Promise<void> => {
                         :unknown-label="t('money.unknownPrice')"
                       />
                     </p>
+                    <OFulfillment :sub="sub" />
                     <ul class="flex flex-col gap-1.5">
                       <li
                         v-for="row in lineRows(sub)"

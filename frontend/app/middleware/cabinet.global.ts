@@ -47,6 +47,12 @@ export default defineNuxtRouteMiddleware(async (to) => {
     await branches.load().catch(() => undefined)
   }
 
+  // D-37: only the onboarding page needs to know whether the supplier still has to give an address.
+  let supplierWithoutAddress = false
+  if (kind === 'SUPPLIER' && session.isAuthenticated.value && to.path === '/onboarding') {
+    supplierWithoutAddress = await useSupplierApi().getProfile().then(profile => profile.address === null, () => false)
+  }
+
   const decision = guardDecision({
     path: to.path,
     fullPath: to.fullPath,
@@ -56,6 +62,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
     isStaff: Boolean(session.me.value?.staffRole),
     devPages: Boolean(useRuntimeConfig().public.devPages),
     cafeWithoutBranch: kind === 'CAFE' && branches.active.value.length === 0,
+    supplierWithoutAddress,
   })
   if (!decision) {
     return

@@ -11,6 +11,7 @@ type SupplierProfile = {
   description: LocalizedText | null
   categoryIds: Uuid[]
   contacts: Contact[]
+  address: Address | null                  // D-37: склад или офис, тот же тип, что у филиала (01); видят кафе
   logo: FileRef | null
   publishedAt: Instant | null              // профиль виден кафе только после верификации
   updatedAt: Instant
@@ -29,9 +30,11 @@ type SupplierOverview = {
 |---|---|---|---|---|
 | `GET …/supplier/overview` | → `SupplierOverview` | `SUPPLIER_DATA_READ` | план | F-SUP-10 |
 | `GET …/supplier/profile` | → `SupplierProfile` | `SUPPLIER_DATA_READ` | план | F-SUP-01 |
-| `PATCH …/supplier/profile` | `{description?, categoryIds?, contacts?, logoFileId?, version}` → `SupplierProfile` | `PROFILE_MANAGE` | план | F-SUP-01 |
+| `PATCH …/supplier/profile` | `{description?, categoryIds?, contacts?, address?, logoFileId?, version}` → `SupplierProfile` | `PROFILE_MANAGE` | план | F-SUP-01 |
 
-Реквизиты (название, юридическое название, БИН, адрес) меняются через `PATCH /api/organizations/{orgId}` из [01](01-identity.md#организации). Правка профиля или контактов **не обновляет** даты подтверждения цен и наличия (`S-03`).
+**Адрес поставщика (D-37).** `address` — фактический адрес склада или офиса в Алматы (`city: 'ALMATY'`, улица и дом обязательны, офис и комментарий — по желанию), его видят кафе в блоке поставщика на странице товара и на странице поставщика (текстом и на карте). При регистрации поставщик указывает его сразу после создания организации. `location` клиент может не присылать: сервер сам ищет координаты адреса в геокодере 2ГИС (если задан `TWOGIS_API_KEY`), точка вне Алматы отбрасывается; не нашлось — `location: null`, карта ищет по строке адреса. Присланный `location` (точка, поставленная на карте) сервер принимает, если она в пределах Алматы, иначе `400 VALIDATION_FAILED`. `address: null` очищает адрес. Юридический адрес организации (`legalAddress`, 01) — отдельное поле, кафе его не видят.
+
+Реквизиты (название, юридическое название, БИН, юридический адрес) меняются через `PATCH /api/organizations/{orgId}` из [01](01-identity.md#организации). Правка профиля или контактов **не обновляет** даты подтверждения цен и наличия (`S-03`).
 
 ## Верификация и заявка на существующий профиль
 ```ts
@@ -104,7 +107,7 @@ type ProductPick = { id: Uuid; name: string; displayName: string; brand: string 
 ## Предложения
 ```ts
 type OfferStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
-type SupplierOffer = Omit<Offer, 'supplier' | 'zoneCoverage' | 'visibility' | 'imageUrl'> & {
+type SupplierOffer = Omit<Offer, 'supplier' | 'zoneCoverage' | 'visibility' | 'imageUrl' | 'supplierAddress' | 'pickupAvailable'> & {
   status: OfferStatus
   sku: string | null
   categoryId: Uuid | null
@@ -225,9 +228,15 @@ type ImportRow = {
 
 ## Условия доставки
 ```ts
+/** D-38: самовывоз со склада или офиса поставщика (адрес — `SupplierProfile.address`, D-37). */
+type PickupTerms = {
+  available: boolean                       // false — самовывоза нет (по умолчанию)
+  note: LocalizedText | null               // «с 9:00 до 18:00, звонить за час»
+}
 type DeliveryTerms = {
   zones: ZoneTerms[]
   minimumOrder: MinimumOrder
+  pickup: PickupTerms                      // D-38
   notes: LocalizedText | null
   updatedAt: Instant | null
   version: number
@@ -236,7 +245,7 @@ type DeliveryTerms = {
 | Метод и путь | Тело → ответ | Право | Статус | Функция |
 |---|---|---|---|---|
 | `GET …/supplier/delivery-terms` | → `DeliveryTerms` | `SUPPLIER_DATA_READ` | план | F-SUP-07 |
-| `PUT …/supplier/delivery-terms` | `{zones: Omit<ZoneTerms,'zoneName'>[], minimumOrder, notes, version}` → `DeliveryTerms` | `DELIVERY_MANAGE` | план | F-SUP-07 |
+| `PUT …/supplier/delivery-terms` | `{zones: Omit<ZoneTerms,'zoneName'>[], minimumOrder, notes, pickup?, version}` → `DeliveryTerms`; `pickup` не передан — не меняется | `DELIVERY_MANAGE` | план | F-SUP-07 |
 
 Правила (`D-09`, `OPEN-05`):
 - Условия задаёт поставщик.

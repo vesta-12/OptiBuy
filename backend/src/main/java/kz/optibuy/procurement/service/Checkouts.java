@@ -10,9 +10,13 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.beans.factory.ObjectProvider;
@@ -63,6 +67,19 @@ public class Checkouts {
     public static final String OFFERS_CHANGED = "OFFERS_CHANGED";
 
     private static final ZoneId ALMATY = ZoneId.of("Asia/Almaty");
+    private static final String CITY_ALMATY = "ALMATY";
+    private static final BigDecimal MAX_LATITUDE = new BigDecimal("90");
+    private static final BigDecimal MAX_LONGITUDE = new BigDecimal("180");
+    private static final int COORDINATE_SCALE = 6;
+
+    /** An address of delivery as it came (D-39): the type {@code Address} of the contract; {@code lat} and {@code lng} both or none. */
+    public record DeliveryAddress(String city, String street, String building, String unit, String comment, BigDecimal lat,
+            BigDecimal lng) {
+    }
+
+    /** The address of the delivery of one supplier of the plan. */
+    public record SupplierDeliveryAddress(UUID supplierId, DeliveryAddress address) {
+    }
 
     private final Carts carts;
     private final CafeBranches cafes;
@@ -95,7 +112,8 @@ public class Checkouts {
         BranchRef branch = carts.enter(organizationId, userId, branchId, PURCHASES_READ);
         Carts.requireActive(branch);
         CartRow cart = nonEmpty(organizationId, branchId);
-        Snapshot snapshot = calculator.snapshot(organizationId, branch, cartStore.lines(cart.id()), language, options);
+        Snapshot snapshot = calculator.snapshot(organizationId, branch, cartStore.lines(cart.id()), cartStore.pickupSuppliers(cart.id()),
+                language, options);
         return viewBuilder.preview(snapshot, options, clock.instant(), cart.updatedAt());
     }
 
@@ -103,11 +121,13 @@ public class Checkouts {
      * @param plan {@code AS_IS} or {@code FEWER_DELIVERIES}
      * @throws ApiException 404; 409 {@code BRANCH_ARCHIVED}, {@code CART_EMPTY}, {@code CART_HAS_UNAVAILABLE_LINES} (with
      *         {@code offerIds}), {@code OFFERS_CHANGED}, {@code PLAN_NOT_AVAILABLE}
-     * @throws FieldValidationException 400 on {@code desiredDeliveryDate} (required, not before today in Almaty)
+     * @throws FieldValidationException 400 on {@code desiredDeliveryDate} (required, not before today in Almaty), on the addresses
+     *         of delivery (D-39: judged like the address of a branch; {@code supplierId} not in the plan)
      */
     @Transactional
     public PurchaseView checkout(UUID organizationId, UUID userId, UUID branchId, OptimizerResult.Kind plan,
-            OptimizerInput.Options options, String fingerprint, LocalDate date, Locale language) {
+            OptimizerInput.Options options, String fingerprint, LocalDate date, DeliveryAddress commonAddress,
+            List<SupplierDeliveryAddress> supplierAddresses, Locale language) {
         BranchRef branch = carts.enter(organizationId, userId, branchId, PURCHASES_EDIT);
         Carts.requireActive(branch);
         if (date == null) {
@@ -116,12 +136,15 @@ public class Checkouts {
         if (date.isBefore(LocalDate.now(clock.withZone(ALMATY)))) {
             throw new FieldValidationException("desiredDeliveryDate", "VALIDATION.dateInPast");
         }
+        DeliveryAddress common = commonAddress == null ? null : checkedAddress("deliveryAddress", commonAddress);
+        Map<UUID, DeliveryAddress> bySupplier = checkedSupplierAddresses(supplierAddresses);
         CartRow cart = nonEmpty(organizationId, branchId);
         if (!cartStore.lockActive(cart.id())) {
             // another checkout of this cart committed while we waited for the lock: the branch cart is empty now
             throw ApiException.conflict(CART_EMPTY, "The cart is empty");
         }
-        Snapshot snapshot = calculator.snapshot(organizationId, branch, cartStore.lines(cart.id()), language, options);
+        Snapshot snapshot = calculator.snapshot(organizationId, branch, cartStore.lines(cart.id()), cartStore.pickupSuppliers(cart.id()),
+                language, options);
         if (!snapshot.blockedOfferIds().isEmpty()) {
             throw ApiException.conflict(CART_HAS_UNAVAILABLE_LINES, "Some lines are not available any more")
                     .withProperty("offerIds", snapshot.blockedOfferIds());
@@ -132,6 +155,16 @@ public class Checkouts {
         Plan chosen = snapshot.result().plan(plan);
         if (chosen == null || !chosen.feasible()) {
             throw ApiException.conflict(PLAN_NOT_AVAILABLE, "This plan is not available for the cart");
+        }
+
+        Set<UUID> inPlan = new HashSet<>();
+        chosen.parts().forEach(part -> inPlan.add(part.supplierId()));
+        int position = 0;
+        for (SupplierDeliveryAddress given : supplierAddresses) {
+            if (!inPlan.contains(given.supplierId())) {
+                throw new FieldValidationException("supplierDeliveryAddresses[" + position + "].supplierId", "VALIDATION.supplierNotInPlan");
+            }
+            position++;
         }
 
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
@@ -147,7 +180,12 @@ public class Checkouts {
 
         String cafeName = cafes.cafeName(organizationId);
         for (Part part : chosen.parts()) {
-            insertSubOrder(purchaseId, userId, part, snapshot, cafeName, branchSnapshot.path("address"), date, language, now);
+            // D-39: the address of the supplier, else the common one, else the address of the branch; pickup has none
+            DeliveryAddress chosenAddress = bySupplier.getOrDefault(part.supplierId(), common);
+            tools.jackson.databind.JsonNode deliveryAddress = chosenAddress == null ? branchSnapshot.path("address")
+                    : addressNode(chosenAddress);
+            insertSubOrder(purchaseId, userId, part, snapshot, cafeName, deliveryAddress,
+                    !sameAddress(deliveryAddress, branchSnapshot.path("address")), date, language, now);
         }
         cartStore.checkOut(cart.id(), clock.instant());
         return views.purchase(store.findPurchase(organizationId, purchaseId).orElseThrow());
@@ -174,7 +212,11 @@ public class Checkouts {
     }
 
     private void insertSubOrder(UUID purchaseId, UUID userId, Part part, Snapshot snapshot, String cafeName,
-            tools.jackson.databind.JsonNode address, LocalDate date, Locale language, Instant now) {
+            tools.jackson.databind.JsonNode address, boolean addressChanged, LocalDate date, Locale language, Instant now) {
+        boolean pickup = part.delivery().kind() == DeliveryKind.PICKUP;
+        SupplierCard card = snapshot.suppliers().get(part.supplierId());
+        String pickupAddress = pickup && card != null && card.address() != null ? card.address().line(language) : null;
+        boolean otherAddress = !pickup && addressChanged;
         ArrayNode lines = json.createArrayNode();
         List<TextLine> textLines = new ArrayList<>();
         List<String> unknownPrice = new ArrayList<>();
@@ -217,10 +259,15 @@ public class Checkouts {
         if (part.minimumOrder().met() == Tri.UNKNOWN) {
             unknownParts.add("MINIMUM_ORDER");
         }
+        if (otherAddress) {
+            // the cost of the delivery is calculated by the zone of the branch: at another address it has to be asked again
+            unknownParts.add("OTHER_ADDRESS");
+        }
         List<String> questions = texts.questions(language, unknownParts, unknownPrice, unknownAvailability, date);
-        String text = texts.generate(language, cafeName, address, date, textLines, questions);
+        String text = texts.generate(language, cafeName,
+                pickup ? RequestTexts.Fulfillment.pickup(pickupAddress) : RequestTexts.Fulfillment.delivery(address), date, textLines,
+                questions);
 
-        SupplierCard card = snapshot.suppliers().get(part.supplierId());
         ObjectNode supplier = json.createObjectNode();
         supplier.set("supplier", json.valueToTree(viewBuilder.supplier(part.supplierId(), snapshot)));
         supplier.set("contacts", json.valueToTree(card == null ? List.of() : card.contacts()));
@@ -234,8 +281,72 @@ public class Checkouts {
         store.insertSubOrder(new SubOrderRow(subOrderId, purchaseId, part.supplierId(), supplier.toString(), lines.toString(),
                 amount(part.goodsTotal()), currency(part.goodsTotal()), json.valueToTree(part.delivery()).toString(),
                 minimum.toString(), amount(part.total()), currency(part.total()), questionNodes.toString(),
-                RequestStatus.PREPARED.name(), text, text, false, false, now, now, 1));
+                RequestStatus.PREPARED.name(), text, text, false, false, now, now, 1, pickup ? "PICKUP" : "DELIVERY", pickupAddress,
+                pickup ? null : address.toString(), otherAddress));
         store.insertEvent(new EventRow(UUID.randomUUID(), subOrderId, "CREATED", now, userId, null, null, null));
+    }
+
+    private ObjectNode addressNode(DeliveryAddress address) {
+        return addressNode(new BranchAddress(address.city(), address.street(), address.building(), address.unit(), address.comment(),
+                address.lat(), address.lng()));
+    }
+
+    /** Same city, street, building, office and comment, ignoring case and the spaces around; the point does not make another address. */
+    private static boolean sameAddress(tools.jackson.databind.JsonNode first, tools.jackson.databind.JsonNode second) {
+        for (String field : List.of("city", "street", "building", "unit", "comment")) {
+            if (!normalized(first.path(field)).equals(normalized(second.path(field)))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static String normalized(tools.jackson.databind.JsonNode text) {
+        return text.isString() ? text.asString().strip().toLowerCase(Locale.ROOT) : "";
+    }
+
+    private Map<UUID, DeliveryAddress> checkedSupplierAddresses(List<SupplierDeliveryAddress> given) {
+        Map<UUID, DeliveryAddress> bySupplier = new HashMap<>();
+        for (int i = 0; i < given.size(); i++) {
+            String path = "supplierDeliveryAddresses[" + i + "]";
+            SupplierDeliveryAddress entry = given.get(i);
+            if (bySupplier.containsKey(entry.supplierId())) {
+                throw new FieldValidationException(path + ".supplierId", "VALIDATION.duplicate");
+            }
+            bySupplier.put(entry.supplierId(), checkedAddress(path + ".address", entry.address()));
+        }
+        return bySupplier;
+    }
+
+    /** Judged like the address of a branch: the city, the street and the building are there, texts are trimmed, the point is whole and in range. */
+    private static DeliveryAddress checkedAddress(String path, DeliveryAddress address) {
+        if (address.city() == null || address.city().isBlank()) {
+            throw new FieldValidationException(path + ".city", "VALIDATION.required");
+        }
+        if (!CITY_ALMATY.equals(address.city())) {
+            throw new FieldValidationException(path + ".city", "VALIDATION.invalid");
+        }
+        BigDecimal lat = address.lat();
+        BigDecimal lng = address.lng();
+        if ((lat == null) != (lng == null) || lat != null && (lat.abs().compareTo(MAX_LATITUDE) > 0
+                || lng.abs().compareTo(MAX_LONGITUDE) > 0)) {
+            throw new FieldValidationException(path + ".location", "VALIDATION.locationOutOfRange");
+        }
+        return new DeliveryAddress(address.city(), requiredText(path + ".street", address.street()),
+                requiredText(path + ".building", address.building()), optionalText(address.unit()), optionalText(address.comment()),
+                lat == null ? null : lat.setScale(COORDINATE_SCALE, java.math.RoundingMode.HALF_UP),
+                lng == null ? null : lng.setScale(COORDINATE_SCALE, java.math.RoundingMode.HALF_UP));
+    }
+
+    private static String requiredText(String path, String value) {
+        if (value == null || value.isBlank()) {
+            throw new FieldValidationException(path, "VALIDATION.required");
+        }
+        return value.strip();
+    }
+
+    private static String optionalText(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
     }
 
     private ObjectNode addressNode(BranchAddress address) {

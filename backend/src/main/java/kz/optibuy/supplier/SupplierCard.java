@@ -10,11 +10,12 @@ import kz.optibuy.shared.measure.LocalizedText;
 /**
  * A supplier profile as the modules above {@code supplier} see it. {@code organizationId} is {@code null} for a
  * record that no supplier manages (created by an operator); {@code publishedAt} is {@code null} until an operator
- * has published the profile ({@code D-07}, {@code D-27}).
+ * has published the profile ({@code D-07}, {@code D-27}). {@code address} is {@code null} until the supplier gives one ({@code D-37}).
  */
 public record SupplierCard(UUID id, UUID organizationId, String name, String legalName, String bin,
         LocalizedText description, List<SupplierContact> contacts, List<UUID> categoryIds,
-        String verificationStatus, Instant publishedAt, DataSource source, boolean isDemo, Instant updatedAt) {
+        String verificationStatus, Instant publishedAt, DataSource source, boolean isDemo, Instant updatedAt,
+        SupplierAddress address) {
 
     public SupplierCard {
         contacts = List.copyOf(contacts);

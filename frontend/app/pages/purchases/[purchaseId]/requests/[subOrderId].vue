@@ -71,6 +71,9 @@ const deliveryText = (delivery: DeliveryCost): string => {
   if (delivery.status === 'known') {
     return formatMoney(delivery.amount) ?? t('money.unknownDelivery')
   }
+  if (delivery.status === 'pickup') {
+    return t('purchase.delivery.pickup')
+  }
   return delivery.status === 'free_confirmed' ? t('purchase.delivery.free') : t('money.unknownDelivery')
 }
 
@@ -691,6 +694,7 @@ const steps = computed(() => [
                 </p>
               </div>
             </template>
+            <OFulfillment :sub="sub" />
             <ul class="flex flex-col gap-3">
               <li
                 v-for="row in rows"

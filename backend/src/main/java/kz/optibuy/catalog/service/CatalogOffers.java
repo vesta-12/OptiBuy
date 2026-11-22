@@ -35,6 +35,7 @@ import kz.optibuy.catalog.persistence.ProductSearch.Order;
 import kz.optibuy.catalog.persistence.ProductSearch.ProductFilter;
 import kz.optibuy.catalog.service.CatalogProducts.AttributeValue;
 import kz.optibuy.delivery.DeliveryCoverage;
+import kz.optibuy.delivery.DeliveryTermsDirectory;
 import kz.optibuy.identity.BranchRef;
 import kz.optibuy.reference.CategoryDirectory;
 import kz.optibuy.reference.CategoryRef;
@@ -74,7 +75,8 @@ public class CatalogOffers {
             String imageUrl, List<AttributeValue> attributes, Match match, PackSpec pack, Price price, UnitPrice unitPrice,
             String priceStatus, Instant priceUpdatedAt, LocalDate priceValidUntil, String availability,
             Instant availabilityUpdatedAt, Tri zoneCoverage, String visibility, DataSource source, boolean isDemo,
-            SaleUnit saleUnit, Money saleUnitPrice, @JsonIgnore String saleUnitKey) {
+            SaleUnit saleUnit, Money saleUnitPrice, SupplierAddressView supplierAddress, boolean pickupAvailable,
+            @JsonIgnore String saleUnitKey) {
     }
 
     /** How the offer fits the product of the catalog. */
@@ -98,6 +100,7 @@ public class CatalogOffers {
     private final CatalogDoor door;
     private final SupplierDirectory suppliers;
     private final DeliveryCoverage delivery;
+    private final DeliveryTermsDirectory deliveryTerms;
     private final CategoryDirectory categories;
     private final ProductSearch products;
     private final OfferQueries offers;
@@ -106,12 +109,14 @@ public class CatalogOffers {
     private final JsonMapper json;
     private final SupplierScope scope;
 
-    CatalogOffers(CatalogDoor door, SupplierDirectory suppliers, DeliveryCoverage delivery, CategoryDirectory categories,
+    CatalogOffers(CatalogDoor door, SupplierDirectory suppliers, DeliveryCoverage delivery, DeliveryTermsDirectory deliveryTerms,
+            CategoryDirectory categories,
             ProductSearch products, OfferQueries offers, AttributeLabels attributeLabels, SaleUnits saleUnits, JsonMapper json,
             SupplierScope scope) {
         this.door = door;
         this.suppliers = suppliers;
         this.delivery = delivery;
+        this.deliveryTerms = deliveryTerms;
         this.categories = categories;
         this.products = products;
         this.offers = offers;
@@ -215,24 +220,27 @@ public class CatalogOffers {
         Map<UUID, SupplierCard> cards = suppliers.findAll(supplierIds);
         Map<UUID, CategoryRef> categoryById = categories.findAll(categoryIds);
         Map<UUID, Tri> coverage = branch == null ? null : delivery.coverage(supplierIds, branch.deliveryZoneId());
+        Set<UUID> pickup = deliveryTerms.pickupAvailable(supplierIds);
         LocalDate today = LocalDate.now(ALMATY);
         Set<UUID> mine = scope.mine(organizationId);
         List<OfferView> views = new ArrayList<>();
         for (OfferRow row : rows) {
-            views.add(view(row, SupplierRef.of(cards.get(row.supplierId()), mine.contains(row.supplierId())), categoryById.get(row.effectiveCategoryId()),
-                    coverage == null ? null : coverage.getOrDefault(row.supplierId(), Tri.UNKNOWN), today, language));
+            SupplierCard card = cards.get(row.supplierId());
+            views.add(view(row, SupplierRef.of(card, mine.contains(row.supplierId())), categoryById.get(row.effectiveCategoryId()),
+                    coverage == null ? null : coverage.getOrDefault(row.supplierId(), Tri.UNKNOWN), today, language,
+                    SupplierAddressView.of(card.address(), language), pickup.contains(row.supplierId())));
         }
         return views;
     }
 
     private OfferView view(OfferRow row, SupplierRef supplier, CategoryRef category, Tri coverage, LocalDate today,
-            Locale language) {
+            Locale language, SupplierAddressView supplierAddress, boolean pickupAvailable) {
         return new OfferView(row.id(), supplier, row.productId(), row.title(), row.brand(),
                 row.imageUrl(), attributeLabels.of(storedAttributes(row.attributesJson()), category, language), match(row), row.pack(),
                 row.price(), unitPrice(row), priceStatus(row, today), row.priceUpdatedAt(), row.priceValidUntil(),
                 row.availability(), row.availabilityUpdatedAt(), coverage, row.visibility(), row.source(), row.demo(),
                 saleUnits.of(row.pack(), row.price(), row.soldByWeight(), row.weightStep(), row.weightMin(), language),
-                SaleUnits.unitPrice(row.pack(), row.price(), row.soldByWeight()),
+                SaleUnits.unitPrice(row.pack(), row.price(), row.soldByWeight()), supplierAddress, pickupAvailable,
                 SaleUnits.key(row.pack(), row.soldByWeight(), row.price().per()));
     }
 

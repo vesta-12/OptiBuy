@@ -1,0 +1,20 @@
+{
+  "endpoint": "POST …/cart/checkout?branchId=",
+  "status": 400,
+  "type": "Problem",
+  "description": "D-39: supplierId адреса доставки нет в выбранном плане.",
+  "body": {
+    "title": "Bad Request",
+    "status": 400,
+    "detail": "Проверьте заполнение полей.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/cart/checkout",
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "field": "supplierDeliveryAddresses[0].supplierId",
+        "message": "Этого поставщика нет в выбранном плане"
+      }
+    ],
+    "requestId": "d3b07384-d9a0-4c9e-a6b1-000000000914"
+  }
+}

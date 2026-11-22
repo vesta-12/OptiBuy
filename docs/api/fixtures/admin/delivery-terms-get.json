@@ -73,6 +73,10 @@
       },
       "includesDelivery": "NO"
     },
+    "pickup": {
+      "available": false,
+      "note": null
+    },
     "notes": {
       "ru": "Доставка в день заказа при заказе до 14:00",
       "kk": null

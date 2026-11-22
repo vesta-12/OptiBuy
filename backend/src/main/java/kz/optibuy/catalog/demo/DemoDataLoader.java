@@ -181,6 +181,20 @@ public class DemoDataLoader implements ApplicationRunner {
                     concat(everywhere("FIXED", 1500, null, null, 0, "{MON,TUE,WED,THU,FRI,SAT,SUN}", "12:00", 1, 2, 3, 5),
                             everywhere("FREE_FROM", null, 40000, 4000, 1, "{MON,WED,FRI}", "18:00", 0, 4, 6, 7))));
 
+    /**
+     * D-37: the invented address of a demo supplier: a real major street, an invented building, a point inside Almaty. Synthetic
+     * like the rest of the demo data (D-29: nothing in the interface says so).
+     */
+    private record DemoAddress(String street, String building, String unit, String comment, String lat, String lng) {
+    }
+
+    private static final Map<String, DemoAddress> ADDRESSES = Map.of(
+            "Фреш Маркет", new DemoAddress("ул. Розыбакиева", "247", null, "Склад, ворота со двора", "43.212500", "76.889000"),
+            "ОптТорг Алматы", new DemoAddress("пр. Райымбека", "212", "5", "Вход со стороны парковки", "43.269000", "76.947000"),
+            "Гастро Сервис", new DemoAddress("пр. Аль-Фараби", "77", "12", null, "43.218000", "76.928000"),
+            "Мясной двор", new DemoAddress("ул. Тимирязева", "42", null, "Холодильный склад, второй въезд", "43.233000", "76.905000"),
+            "Универсам Опт", new DemoAddress("ул. Толе би", "286", "3", "Центральный склад", "43.242000", "76.901000"));
+
     private static List<ZoneTerms> concat(List<ZoneTerms> first, List<ZoneTerms> second) {
         List<ZoneTerms> all = new ArrayList<>(first);
         all.addAll(second);
@@ -380,8 +394,24 @@ public class DemoDataLoader implements ApplicationRunner {
                     insertSupplier(supplier, categories, zones, now);
                 }
             }
+            ensureAddresses();
             return operator;
         });
+    }
+
+    /** Every start: a base made before D-37 gets the addresses too; an address that exists is left alone. */
+    private void ensureAddresses() {
+        for (Map.Entry<String, DemoAddress> entry : ADDRESSES.entrySet()) {
+            DemoAddress address = entry.getValue();
+            jdbc.update("""
+                    update supplier set address_city = 'ALMATY', address_street = :street, address_building = :building,
+                        address_unit = :unit, address_comment = :comment, address_lat = cast(:lat as numeric),
+                        address_lng = cast(:lng as numeric)
+                    where is_demo and organization_id is null and name = :name and address_street is null""",
+                    new MapSqlParameterSource("name", entry.getKey()).addValue("street", address.street())
+                            .addValue("building", address.building()).addValue("unit", address.unit())
+                            .addValue("comment", address.comment()).addValue("lat", address.lat()).addValue("lng", address.lng()));
+        }
     }
 
     private UUID ensureOperator() {

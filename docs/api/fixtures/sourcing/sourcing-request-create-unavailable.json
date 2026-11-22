@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST …/sourcing-requests",
+  "status": 503,
+  "type": "Problem",
+  "description": "Не настроен ни один источник поиска (нет ключа 2ГИС и веб-поиска). Заявка не создаётся.",
+  "body": {
+    "status": 503,
+    "title": "Service Unavailable",
+    "detail": "Поиск поставщиков сейчас недоступен",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/sourcing-requests",
+    "code": "SOURCING_UNAVAILABLE",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f32"
+  }
+}

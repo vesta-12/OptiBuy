@@ -34,11 +34,11 @@ public record OptimizerResult(List<Plan> plans, Kind recommended, List<Kind> not
 
     public enum ClarificationKind { DELIVERY_UNKNOWN, MINIMUM_UNKNOWN, ZONE_UNKNOWN, AVAILABILITY_UNKNOWN, PRICE_ON_REQUEST }
 
-    public enum DeliveryKind { KNOWN, FREE, UNKNOWN }
+    public enum DeliveryKind { KNOWN, FREE, UNKNOWN, PICKUP }
 
     public enum UnknownDeliveryReason { NOT_SPECIFIED, BY_AGREEMENT, ZONE_UNKNOWN }
 
-    /** {@code KNOWN} with {@code cost}, {@code FREE}, or {@code UNKNOWN} with {@code reason}. */
+    /** {@code KNOWN} with {@code cost}, {@code FREE}, {@code PICKUP} (D-38: a known zero by the café's choice), or {@code UNKNOWN} with {@code reason}. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record DeliveryCost(DeliveryKind kind, Money cost, UnknownDeliveryReason reason) {
     }

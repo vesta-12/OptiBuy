@@ -166,7 +166,17 @@ const priceFromOf = (product: ProductSummary) => {
     <OPageHeader
       :title="$t('catalogPages.catalog.title')"
       :description="$t('catalogPages.catalog.lead')"
-    />
+    >
+      <template #actions>
+        <OButton
+          to="/catalog/find-supplier"
+          variant="secondary"
+          icon-left="store"
+        >
+          {{ $t('findSupplier.entry') }}
+        </OButton>
+      </template>
+    </OPageHeader>
 
     <div class="flex flex-col gap-5">
       <OCard
@@ -381,6 +391,13 @@ const priceFromOf = (product: ProductSummary) => {
               icon-left="store"
             >
               {{ $t('supplierMarks.empty.cta') }}
+            </OButton>
+            <OButton
+              v-if="q && !noMineYet"
+              :to="`/catalog/find-supplier?q=${encodeURIComponent(q)}`"
+              icon-left="store"
+            >
+              {{ $t('findSupplier.emptyCta') }}
             </OButton>
             <OButton
               variant="secondary"

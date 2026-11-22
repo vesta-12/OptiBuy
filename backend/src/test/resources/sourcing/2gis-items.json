@@ -1,0 +1,44 @@
+{
+  "meta": {"api_version": "3.0.1004", "code": 200, "issue_date": "20261101"},
+  "result": {
+    "total": 3,
+    "items": [
+      {
+        "id": "70000001012345678_hash123",
+        "name": "Алма-Молоко",
+        "address_name": "улица Райымбека, 212",
+        "type": "branch",
+        "rubrics": [
+          {"id": "1001", "name": "Молочная продукция", "kind": "primary"},
+          {"id": "1002", "name": "Продукты питания (оптовая торговля)", "kind": "additional"}
+        ],
+        "contact_groups": [
+          {
+            "contacts": [
+              {"type": "phone", "value": "+77272345678", "text": "+7 (727) 234-56-78", "print_text": "+7 (727) 234-56-78"},
+              {"type": "phone", "value": "+7 701 123 45 67", "text": "8 (701) 123-45-67"},
+              {"type": "email", "value": "sales@alma-moloko.example.kz", "text": "sales@alma-moloko.example.kz"},
+              {"type": "website", "value": "http://alma-moloko.example.kz", "text": "alma-moloko.example.kz"},
+              {"type": "whatsapp", "value": "https://wa.me/77011234567"},
+              {"type": "telegram", "value": "https://t.me/almamoloko"},
+              {"type": "instagram", "value": "https://instagram.com/almamoloko"},
+              {"type": "viber", "value": "viber://chat?number=77011234567"}
+            ]
+          }
+        ]
+      },
+      {
+        "id": "70000001099999999",
+        "name": "Кафе «Сливки»",
+        "address_name": "проспект Абая, 10",
+        "type": "branch",
+        "rubrics": [{"id": "2001", "name": "Кафе"}]
+      },
+      {
+        "id": "70000001055555555",
+        "name": "",
+        "rubrics": []
+      }
+    ]
+  }
+}

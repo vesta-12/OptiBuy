@@ -76,6 +76,7 @@ public final class RouteWorld {
     private UUID subOrder; // M-09 purchases
     private UUID productImage; // D-32 files
     private UUID unreviewedProduct; // D-32 moderation
+    private UUID sourcingRequest; // D-36 sourcing
 
     public RouteWorld(RouteTransport transport) {
         this(transport, null);
@@ -571,6 +572,26 @@ public final class RouteWorld {
             unreviewedProduct = newUnreviewedProduct();
         }
         return unreviewedProduct;
+    }
+
+    // ------------------------------------------------------------ D-36 search for a supplier outside the platform
+
+    private String sourcingUrl() {
+        return "/api/organizations/" + organization + "/sourcing-requests";
+    }
+
+    /** D-36: a new search request of the organization, made through the API with the fake source; returns its id and the first candidate. */
+    public UUID[] newSourcingCandidate() {
+        Answer made = require(owner.call(HttpMethod.POST, sourcingUrl(), Map.of("query", "сливки 33 % 1 л"), Csrf.VALID), 201);
+        return new UUID[] {UUID.fromString(JsonPath.read(made.body(), "$.id")), UUID.fromString(JsonPath.read(made.body(), "$.candidates[0].id"))};
+    }
+
+    /** D-36: one search request for the routes that read it; made on first use. */
+    public UUID sourcingRequest() {
+        if (sourcingRequest == null) {
+            sourcingRequest = newSourcingCandidate()[0];
+        }
+        return sourcingRequest;
     }
 
     private static Answer require(Answer answer, int status) {

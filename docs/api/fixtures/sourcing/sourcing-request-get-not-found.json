@@ -1,0 +1,14 @@
+{
+  "endpoint": "GET …/sourcing-requests/{requestId}",
+  "status": 404,
+  "type": "Problem",
+  "description": "Чужая или удалённая заявка: существование не раскрывается.",
+  "body": {
+    "status": 404,
+    "title": "Not Found",
+    "detail": "Заявка на поиск не найдена",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/sourcing-requests/0192f0a0-7c3e-7a10-8b11-000000000799",
+    "code": "NOT_FOUND",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f34"
+  }
+}

@@ -22,6 +22,7 @@ final class DeliveryMath {
         return switch (rule) {
             case DeliveryRule.Fixed fixed -> new DeliveryCost(DeliveryKind.KNOWN, fixed.cost(), null);
             case DeliveryRule.Free free -> new DeliveryCost(DeliveryKind.FREE, null, null);
+            case DeliveryRule.Pickup pickup -> new DeliveryCost(DeliveryKind.PICKUP, null, null);
             case DeliveryRule.FreeFrom from -> {
                 if (goodsKnown.compareTo(from.threshold()) >= 0) {
                     // an unknown price can only add to the goods, so the threshold is reached either way

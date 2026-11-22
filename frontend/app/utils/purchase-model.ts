@@ -7,6 +7,7 @@
  * an unknown price or delivery stays `null`/`needs_clarification` and is never shown as 0.
  */
 import type { LinePrice, MarkType, Purchase, SubOrderStatus, SubOrder, SubOrderEvent, SubOrderLine, SubOrderLineLegacy, SubOrderLineV2, TermsChange } from './api-types-purchases'
+import type { Address } from './api-types'
 import type { Availability, Contact } from './api-types-catalog'
 import type { MinimumOrderRule, ProcDeliveryCost, Money } from './api-types-procurement'
 import type { MoneyValue, QuantityUnit } from './format'
@@ -118,6 +119,9 @@ export const toDeliveryCost = (delivery: ProcDeliveryCost): DeliveryCost => {
   if (delivery.kind === 'KNOWN') {
     return { status: 'known', amount: toMoneyValue(delivery.cost)! }
   }
+  if (delivery.kind === 'PICKUP') {
+    return { status: 'pickup' }
+  }
   return delivery.kind === 'FREE' ? { status: 'free_confirmed' } : { status: 'needs_clarification' }
 }
 
@@ -184,6 +188,20 @@ export const toSupplierPart = (sub: SubOrder): SupplierPart => ({
   lines: sub.lines.map(toPurchaseLine),
   delivery: toDeliveryCost(sub.delivery),
 })
+
+export type FulfillmentView
+  = | { kind: 'pickup', address: string | null }
+    | { kind: 'delivery', address: Address | null, changed: boolean }
+
+/**
+ * D-38/D-39: how the sub-order is handed over — pickup (the supplier's address as saved at checkout) or delivery to
+ * `deliveryAddress` (a snapshot; «изменён» when it differs from the branch's). A purchase made before D-38 has none of
+ * these fields: it is a delivery to an address nobody recorded, shown as such without inventing one.
+ */
+export const fulfillmentView = (sub: Pick<SubOrder, 'fulfillment' | 'pickupAddress' | 'deliveryAddress' | 'deliveryAddressChanged'>): FulfillmentView =>
+  sub.fulfillment === 'PICKUP'
+    ? { kind: 'pickup', address: sub.pickupAddress ?? null }
+    : { kind: 'delivery', address: sub.deliveryAddress ?? null, changed: sub.deliveryAddressChanged === true }
 
 export type MinimumView = { amount: MoneyValue | null, met: 'yes' | 'no' | 'unknown' }
 

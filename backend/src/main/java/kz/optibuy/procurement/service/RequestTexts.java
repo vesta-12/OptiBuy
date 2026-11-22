@@ -29,23 +29,50 @@ class RequestTexts {
     record TextLine(String name, String brand, SaleUnit saleUnit, BigDecimal quantity) {
     }
 
+    /**
+     * How the order is handed over (D-38, D-39): picked up at the address of the supplier ({@code pickupAddress} null when the
+     * supplier gave none), or delivered to {@code deliveryAddress}.
+     */
+    record Fulfillment(boolean pickup, String pickupAddress, JsonNode deliveryAddress) {
+
+        static Fulfillment pickup(String pickupAddress) {
+            return new Fulfillment(true, pickupAddress, null);
+        }
+
+        static Fulfillment delivery(JsonNode deliveryAddress) {
+            return new Fulfillment(false, null, deliveryAddress);
+        }
+    }
+
     private final ApiMessages messages;
 
     RequestTexts(ApiMessages messages) {
         this.messages = messages;
     }
 
-    String generate(Locale language, String cafeName, JsonNode address, LocalDate date, List<TextLine> lines, List<String> questions) {
+    String generate(Locale language, String cafeName, Fulfillment fulfillment, LocalDate date, List<TextLine> lines,
+            List<String> questions) {
         StringBuilder text = new StringBuilder(msg("REQUEST_TEXT.greeting", language, cafeName)).append("\n\n");
         int number = 1;
         for (TextLine line : lines) {
             text.append(number++).append(". ").append(title(line)).append(" — ").append(quantity(line)).append('\n');
         }
         text.append('\n');
-        if (date != null) {
-            text.append(msg("REQUEST_TEXT.deliveryDate", language, DATE.format(date))).append('\n');
+        if (fulfillment.pickup()) {
+            // D-38: the café comes itself; the address of the branch is not in the text, the address of the supplier is, when known
+            text.append(msg("REQUEST_TEXT.pickup", language)).append('\n');
+            if (fulfillment.pickupAddress() != null && !fulfillment.pickupAddress().isBlank()) {
+                text.append(msg("REQUEST_TEXT.address", language, fulfillment.pickupAddress())).append('\n');
+            }
+            if (date != null) {
+                text.append(msg("REQUEST_TEXT.pickupDate", language, DATE.format(date))).append('\n');
+            }
+        } else {
+            if (date != null) {
+                text.append(msg("REQUEST_TEXT.deliveryDate", language, DATE.format(date))).append('\n');
+            }
+            text.append(msg("REQUEST_TEXT.delivery", language, address(fulfillment.deliveryAddress(), language))).append('\n');
         }
-        text.append(msg("REQUEST_TEXT.address", language, address(address, language))).append('\n');
         if (!questions.isEmpty()) {
             text.append('\n').append(msg("REQUEST_TEXT.questions", language)).append('\n');
             questions.forEach(question -> text.append("- ").append(question).append('\n'));
@@ -65,6 +92,7 @@ class RequestTexts {
                 case "AVAILABILITY" -> questions.add(msg("REQUEST_TEXT.question.availability", language,
                         String.join(", ", unknownAvailabilityNames)));
                 case "MINIMUM_ORDER" -> questions.add(msg("REQUEST_TEXT.question.minimumOrder", language));
+                case "OTHER_ADDRESS" -> questions.add(msg("REQUEST_TEXT.question.otherAddress", language));
                 default -> { }
             }
         }

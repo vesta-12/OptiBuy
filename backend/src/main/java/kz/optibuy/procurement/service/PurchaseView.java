@@ -32,7 +32,8 @@ public record PurchaseView(UUID id, UUID cartId, JsonNode branch, LocalDate desi
     }
 
     public record SubOrderView(UUID id, JsonNode supplier, JsonNode contacts, JsonNode lines, Money goodsTotal,
-            JsonNode delivery, JsonNode minimumOrder, Money total, JsonNode openQuestions, RequestStatus status,
+            JsonNode delivery, String fulfillment, String pickupAddress, JsonNode deliveryAddress, boolean deliveryAddressChanged,
+            JsonNode minimumOrder, Money total, JsonNode openQuestions, RequestStatus status,
             String requestText, boolean requestTextEdited, boolean termsChanged, List<EventView> events, long version) {
     }
 

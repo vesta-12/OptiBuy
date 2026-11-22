@@ -18,6 +18,13 @@ type SupplierRef = {
   isPrivateRecord: boolean                 // личная запись кафе, вне платформы (C-05)
 }
 
+/** D-37: адрес склада или офиса поставщика для кафе. Строку собирает сервер на языке запроса. */
+type SupplierAddressView = {
+  line: string                             // «Алматы, ул. Абая, 10, офис 5»
+  comment: string | null                   // как найти вход, где забирать
+  location: { lat: number; lng: number } | null   // null — адрес не удалось найти на карте; карта ищет по line
+}
+
 type MatchStatus = 'EXACT' | 'ALLOWED_ANALOG' | 'NEEDS_CONFIRMATION' | 'UNSUITABLE'
 type MatchDifference = { key: string; name: string; expected: string | null; actual: string | null }
 
@@ -48,6 +55,8 @@ type Offer = {
   isDemo: boolean
   saleUnit: SaleUnit                       // D-33, см. 04-procurement
   saleUnitPrice: Money | null              // D-33: цена одной единицы продажи
+  supplierAddress: SupplierAddressView | null   // D-37: адрес поставщика; null — не указан
+  pickupAvailable: boolean                 // D-38: поставщик разрешает самовывоз
 }
 
 /**
@@ -144,6 +153,7 @@ type MinimumOrder =
 type DeliveryTermsView = {
   zones: ZoneTerms[]
   minimumOrder: MinimumOrder
+  pickup: { available: boolean; note: string | null }   // D-38: самовывоз; адрес — SupplierProfileView.address
   notes: string | null
   updatedAt: Instant | null
   source: DataSource
@@ -180,6 +190,7 @@ type SupplierProfileView = {
   categories: { id: Uuid; name: string }[]
   logoUrl: string | null
   contacts: Contact[]                      // только реально указанные; пустой список — «контакты не указаны»
+  address: SupplierAddressView | null      // D-37: текстом и на карте; null — не указан
   deliveryTerms: DeliveryTermsView
   dataFacts: SupplierDataFacts | null      // null до решения K-1
   source: DataSource

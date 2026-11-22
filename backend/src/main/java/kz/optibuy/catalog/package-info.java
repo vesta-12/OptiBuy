@@ -8,6 +8,8 @@
  * <b>Exposes</b> (base package only): read-only views of products and offers for {@code procurement};
  * permission-aware queries that already apply the privacy rule (a private café price list is visible to
  * that café only).
+ * {@code VerifiedProductNames} (D-36): the names of the verified products with their categories, read-only, for the
+ * classifier of {@code sourcing}.
  * <p>
  * <b>Relationships (D-35):</b> {@code catalog} depends on {@code relationships} (never the reverse): the marks of a café,
  * "my suppliers" and the black list, come from {@code relationships.SupplierMarksLookup}. They decide which suppliers' offers a

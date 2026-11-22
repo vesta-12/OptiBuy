@@ -16,6 +16,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
@@ -28,6 +29,7 @@ import kz.optibuy.routes.RouteEntry;
 import kz.optibuy.routes.RouteKey;
 import kz.optibuy.routes.RouteRegistry;
 import kz.optibuy.routes.RouteWorld;
+import kz.optibuy.sourcing.FakeSupplierSource;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -42,6 +44,9 @@ import tools.jackson.databind.JsonNode;
 class ContractShapeTests extends IntegrationTestSupport {
 
     private static final int BODY_LIMIT = 1024 * 1024;
+
+    @Autowired
+    private FakeSupplierSource fakeSource;
 
     private static final String ORG = "/api/organizations/{organizationId}";
 
@@ -297,6 +302,43 @@ class ContractShapeTests extends IntegrationTestSupport {
                     t.fillCart(seed);
                     return seed.owner().client().delete(seed.cartUrl());
                 }),
+                // D-38 the "pickup" flag of the group of a supplier, D-39 the address of the delivery chosen at the checkout
+                fixture("procurement/cart-pickup-put", HttpMethod.PUT, ORG + "/cart/suppliers/{supplierId}/pickup", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    UUID supplier = t.supplierOf(seed);
+                    t.describeSupplier(seed, supplier);
+                    t.jdbc.update("update delivery_terms set pickup_available = true where supplier_id = ?", supplier);
+                    seed.owner().client().send(HttpMethod.PUT, seed.lineUrl(t.offerOf(seed, false)), Map.of("quantity", "12"));
+                    return seed.owner().client().send(HttpMethod.PUT, seed.pickupUrl(supplier), Map.of("pickup", true));
+                }),
+                fixture("procurement/error-pickup-not-available", HttpMethod.PUT, ORG + "/cart/suppliers/{supplierId}/pickup", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    t.fillCart(seed);
+                    return seed.owner().client().send(HttpMethod.PUT, seed.pickupUrl(t.supplierOf(seed)), Map.of("pickup", true));
+                }),
+                fixture("procurement/error-not-found-supplier-cart-pickup", HttpMethod.PUT, ORG + "/cart/suppliers/{supplierId}/pickup", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    t.fillCart(seed);
+                    return seed.owner().client().send(HttpMethod.PUT, seed.pickupUrl(UUID.randomUUID()), Map.of("pickup", false));
+                }),
+                fixture("procurement/error-validation-delivery-address", HttpMethod.POST, ORG + "/cart/checkout", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    t.fillCart(seed);
+                    return t.checkoutWithAddresses(seed, t.fingerprintOf(seed), null, List.of(Map.of("supplierId", t.supplierOf(seed),
+                            "address", Map.of("city", "ALMATY", "street", "улица Фурманова", "building", " "))));
+                }),
+                fixture("procurement/error-validation-supplier-not-in-plan", HttpMethod.POST, ORG + "/cart/checkout", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    t.fillCart(seed);
+                    return t.checkoutWithAddresses(seed, t.fingerprintOf(seed), null, List.of(Map.of("supplierId", UUID.randomUUID(),
+                            "address", Map.of("city", "ALMATY", "street", "улица Фурманова", "building", "50"))));
+                }),
+                fixture("procurement/checkout-address-changed", HttpMethod.POST, ORG + "/cart/checkout", t -> {
+                    CatalogSeed seed = t.seedCatalog();
+                    t.fillCart(seed);
+                    return t.checkoutWithAddresses(seed, t.fingerprintOf(seed),
+                            Map.of("city", "ALMATY", "street", "улица Фурманова", "building", "50"), null);
+                }),
                 fixture("procurement/error-branch-archived-cart", HttpMethod.PUT, ORG + "/cart/lines/{offerId}", t -> {
                     CatalogSeed seed = t.seedCatalog();
                     UUID second = t.createBranch(seed.owner(), seed.org(), "Второй");
@@ -472,6 +514,63 @@ class ContractShapeTests extends IntegrationTestSupport {
                     CatalogSeed seed = t.seedCatalog();
                     return seed.owner().client().delete(seed.marksUrl() + "/" + t.supplierOf(seed));
                 }),
+                // D-36 search for a supplier outside the platform (the source is the fake of SourcingTestConfiguration)
+                fixture("sourcing/sourcing-request-create", HttpMethod.POST, ORG + "/sourcing-requests", t -> {
+                    TestUser owner = t.registerAndLogin("shape-src-create");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    return owner.client().post("/api/organizations/" + org + "/sourcing-requests",
+                            Map.of("query", "сливки 33 % 1 л", "quantity", "10 л", "note", "Нужна доставка утром"));
+                }),
+                fixture("sourcing/sourcing-request-get", HttpMethod.GET, ORG + "/sourcing-requests/{requestId}", t -> {
+                    TestUser owner = t.registerAndLogin("shape-src-get");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    String[] ids = t.makeSourcingRequest(owner, org);
+                    owner.client().post("/api/organizations/" + org + "/sourcing-requests/" + ids[0] + "/candidates/" + ids[1] + "/contacts",
+                            Map.of("channel", "WHATSAPP"));
+                    return owner.client().get("/api/organizations/" + org + "/sourcing-requests/" + ids[0]);
+                }),
+                fixture("sourcing/sourcing-candidate-contacts", HttpMethod.POST, ORG + "/sourcing-requests/{requestId}/candidates/{candidateId}/contacts", t -> {
+                    TestUser owner = t.registerAndLogin("shape-src-contacts");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    String[] ids = t.makeSourcingRequest(owner, org);
+                    return owner.client().post("/api/organizations/" + org + "/sourcing-requests/" + ids[0] + "/candidates/" + ids[1] + "/contacts",
+                            Map.of("channel", "WHATSAPP"));
+                }),
+                fixture("sourcing/sourcing-request-create-invalid", HttpMethod.POST, ORG + "/sourcing-requests", t -> {
+                    TestUser owner = t.registerAndLogin("shape-src-invalid");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    return owner.client().post("/api/organizations/" + org + "/sourcing-requests", Map.of("query", "а"));
+                }),
+                fixture("sourcing/sourcing-request-create-unavailable", HttpMethod.POST, ORG + "/sourcing-requests", t -> {
+                    TestUser owner = t.registerAndLogin("shape-src-off");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    t.fakeSource.enable(false);
+                    try {
+                        return owner.client().post("/api/organizations/" + org + "/sourcing-requests", Map.of("query", "сливки"));
+                    } finally {
+                        t.fakeSource.reset();
+                    }
+                }),
+                fixture("sourcing/sourcing-request-create-rate-limited", HttpMethod.POST, ORG + "/sourcing-requests", t -> {
+                    TestUser owner = t.registerAndLogin("shape-src-limit");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    for (int i = 0; i < 20; i++) {
+                        owner.client().post("/api/organizations/" + org + "/sourcing-requests", Map.of("query", "сливки"));
+                    }
+                    return owner.client().post("/api/organizations/" + org + "/sourcing-requests", Map.of("query", "сливки"));
+                }),
+                fixture("sourcing/sourcing-request-get-not-found", HttpMethod.GET, ORG + "/sourcing-requests/{requestId}", t -> {
+                    TestUser owner = t.registerAndLogin("shape-src-404");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    return owner.client().get("/api/organizations/" + org + "/sourcing-requests/" + UUID.randomUUID());
+                }),
+                fixture("sourcing/sourcing-candidate-contacts-invalid", HttpMethod.POST, ORG + "/sourcing-requests/{requestId}/candidates/{candidateId}/contacts", t -> {
+                    TestUser owner = t.registerAndLogin("shape-src-call");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    String[] ids = t.makeSourcingRequest(owner, org);
+                    return owner.client().post("/api/organizations/" + org + "/sourcing-requests/" + ids[0] + "/candidates/" + ids[1] + "/contacts",
+                            Map.of("channel", "PHONE"));
+                }),
                 // M-03 café catalog: offers and suppliers
                 fixture("catalog/product-offers-page", HttpMethod.GET, ORG + "/catalog/products/{productId}/offers", t -> {
                     CatalogSeed seed = t.seedCatalog();
@@ -551,6 +650,21 @@ class ContractShapeTests extends IntegrationTestSupport {
                             "contacts", java.util.List.of(
                                     Map.of("kind", "PHONE", "value", "+77010000001", "label", "Отдел продаж", "preferred", true),
                                     Map.of("kind", "WHATSAPP", "value", "+77010000002", "preferred", false)),
+                            "version", 0));
+                }),
+                // D-37: the address of the supplier; the point is not sent, the geocoder of the tests finds nothing
+                fixture("supplier/profile-patch-address", HttpMethod.PATCH, SUPPLIER_PROFILE, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    return seed.owner().client().patch(seed.url("profile"), Map.of(
+                            "address", Map.of("city", "ALMATY", "street", "ул. Абая", "building", "10", "unit", "5",
+                                    "comment", "Вход со двора, склад слева"),
+                            "version", 0));
+                }),
+                fixture("supplier/profile-patch-address-invalid", HttpMethod.PATCH, SUPPLIER_PROFILE, t -> {
+                    SupplierSeed seed = t.seedSupplier();
+                    return seed.owner().client().patch(seed.url("profile"), Map.of(
+                            "address", Map.of("city", "ALMATY", "street", "ул. Абая", "building", "10",
+                                    "location", Map.of("lat", 51.1694, "lng", 71.4491)),
                             "version", 0));
                 }),
                 fixture("supplier/profile-patch-conflict", HttpMethod.PATCH, SUPPLIER_PROFILE, t -> {
@@ -880,6 +994,13 @@ class ContractShapeTests extends IntegrationTestSupport {
     }
 
     /** A root category and a child with one characteristic of each kind, so that every field is compared. */
+    /** D-36: a search request of the café through the API; returns its id and the id of its first candidate. */
+    private String[] makeSourcingRequest(TestUser owner, UUID org) throws Exception {
+        String made = body(owner.client().post("/api/organizations/" + org + "/sourcing-requests", Map.of("query", "сливки 33 % 1 л")));
+        JsonNode created = json.readTree(made);
+        return new String[] {created.path("id").asString(), created.path("candidates").get(0).path("id").asString()};
+    }
+
     private void insertShapeCategories() {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         UUID root = insertCategory(null, "shape-root-" + suffix, "Молочная продукция", "Сүт өнімдері", 20, "[]", false);
@@ -1082,6 +1203,10 @@ class ContractShapeTests extends IntegrationTestSupport {
             return "/api/organizations/" + org + "/cart/checkout-preview?branchId=" + branch;
         }
 
+        String pickupUrl(UUID supplier) { // D-38 pickup
+            return "/api/organizations/" + org + "/cart/suppliers/" + supplier + "/pickup?branchId=" + branch;
+        }
+
         String purchasesUrl() { // M-09 purchases
             return "/api/organizations/" + org + "/purchases";
         }
@@ -1113,6 +1238,22 @@ class ContractShapeTests extends IntegrationTestSupport {
         return seed.owner().client().withHeader("Idempotency-Key", UUID.randomUUID().toString())
                 .post("/api/organizations/" + seed.org() + "/cart/checkout?branchId=" + seed.branch(),
                         Map.of("plan", plan, "fingerprint", fingerprint, "desiredDeliveryDate", date));
+    }
+
+    private ResultActions checkoutWithAddresses(CatalogSeed seed, String fingerprint, Map<String, Object> common,
+            List<Map<String, Object>> perSupplier) throws Exception {
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("plan", "AS_IS");
+        body.put("fingerprint", fingerprint);
+        body.put("desiredDeliveryDate", "2099-01-01");
+        if (common != null) {
+            body.put("deliveryAddress", common);
+        }
+        if (perSupplier != null) {
+            body.put("supplierDeliveryAddresses", perSupplier);
+        }
+        return seed.owner().client().withHeader("Idempotency-Key", UUID.randomUUID().toString())
+                .post("/api/organizations/" + seed.org() + "/cart/checkout?branchId=" + seed.branch(), body);
     }
 
     /** M-09: a purchase of the seeded café: its id and the id of its first sub-order. */

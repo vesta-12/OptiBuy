@@ -54,7 +54,8 @@ class CartViewBuilder {
         for (Part part : asIs.parts()) {
             List<LineView> groupLines = part.lines().stream().map(planLine -> byLine.get(planLine.cartOfferId())).toList();
             groups.add(new GroupView(supplier(part.supplierId(), snapshot), groupLines, part.goodsTotal(), part.delivery(),
-                    minimumOrder(part, snapshot), part.total()));
+                    minimumOrder(part, snapshot), part.total(), snapshot.pickupAvailable().contains(part.supplierId()),
+                    snapshot.pickupApplied().contains(part.supplierId())));
         }
         int valid = (int) snapshot.lines().stream().filter(line -> !line.problem()).count();
         TotalsView totals = new TotalsView(asIs.totals().goodsKnown(), asIs.totals().deliveryKnown(), asIs.totals().total(),

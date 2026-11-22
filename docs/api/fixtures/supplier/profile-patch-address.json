@@ -1,0 +1,27 @@
+{
+  "endpoint": "PATCH …/supplier/profile",
+  "status": 200,
+  "type": "SupplierProfile",
+  "description": "Адрес без координат: сервер нашёл точку геокодером 2ГИС (если координат не нашлось, location: null и карта ищет по строке).",
+  "body": {
+    "organizationId": "0192f0a0-7c3e-7a10-8b11-000000000002",
+    "description": null,
+    "categoryIds": [],
+    "contacts": [],
+    "address": {
+      "city": "ALMATY",
+      "street": "ул. Абая",
+      "building": "10",
+      "unit": "5",
+      "comment": "Вход со двора, склад слева",
+      "location": {
+        "lat": 43.2389,
+        "lng": 76.9107
+      }
+    },
+    "logo": null,
+    "publishedAt": null,
+    "updatedAt": "2026-11-08T11:00:00Z",
+    "version": 1
+  }
+}

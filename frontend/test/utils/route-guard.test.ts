@@ -60,4 +60,10 @@ describe('guardDecision', () => {
     expect(decide({ path: '/onboarding', cafeWithoutBranch: true })).toBeNull()
     expect(decide({ path: '/onboarding' })).toEqual({ redirect: '/' })
   })
+
+  it('lets a supplier without an address resume onboarding (D-37), others go home', () => {
+    expect(decide({ path: '/onboarding', kind: 'SUPPLIER', supplierWithoutAddress: true })).toBeNull()
+    expect(decide({ path: '/onboarding', kind: 'SUPPLIER' })).toEqual({ redirect: '/supplier' })
+    expect(decide({ path: '/onboarding', kind: 'CAFE', supplierWithoutAddress: true })).toEqual({ redirect: '/' })
+  })
 })

@@ -36,6 +36,7 @@
         "preferred": false
       }
     ],
+    "address": null,
     "deliveryTerms": {
       "zones": [
         {
@@ -68,6 +69,10 @@
       ],
       "minimumOrder": {
         "kind": "NONE"
+      },
+      "pickup": {
+        "available": false,
+        "note": null
       },
       "notes": null,
       "updatedAt": "2026-10-25T09:00:00Z",

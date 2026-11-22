@@ -305,6 +305,47 @@ const sourceText = (source: { kind: string, label: string | null }): string => {
 
         <OCard
           as="section"
+          aria-labelledby="supplier-address-title"
+          data-test="supplier-address-card"
+        >
+          <h2
+            id="supplier-address-title"
+            class="text-lg font-semibold text-ink"
+          >
+            {{ $t('catalogPages.supplier.address.title') }}
+          </h2>
+          <template v-if="detail.address">
+            <p class="flex items-start gap-2 text-sm text-ink">
+              <OIcon
+                name="pin"
+                :size="16"
+                class="mt-0.5 shrink-0 text-muted"
+                aria-hidden="true"
+              />
+              <span class="min-w-0 break-words">{{ detail.address.line }}</span>
+            </p>
+            <p
+              v-if="detail.address.comment"
+              class="text-sm break-words text-muted"
+            >
+              {{ detail.address.comment }}
+            </p>
+            <OSupplierMap
+              :line="detail.address.line"
+              :location="detail.address.location"
+              :title="detail.supplier.name"
+            />
+          </template>
+          <p
+            v-else
+            class="text-sm text-muted"
+          >
+            {{ $t('catalogPages.supplier.address.none') }}
+          </p>
+        </OCard>
+
+        <OCard
+          as="section"
           aria-labelledby="supplier-delivery-title"
         >
           <h2
@@ -340,6 +381,26 @@ const sourceText = (source: { kind: string, label: string | null }): string => {
               </dd>
             </div>
           </dl>
+          <div
+            v-if="detail.deliveryTerms.pickup.available"
+            class="rounded-component bg-mint p-3 text-sm"
+            data-test="pickup-terms"
+          >
+            <p class="flex items-center gap-1.5 font-semibold text-ink">
+              <OIcon
+                name="store"
+                :size="16"
+                aria-hidden="true"
+              />
+              {{ $t('catalogPages.supplier.pickup.yes') }}
+            </p>
+            <p
+              v-if="detail.deliveryTerms.pickup.note"
+              class="text-ink"
+            >
+              {{ detail.deliveryTerms.pickup.note }}
+            </p>
+          </div>
           <ul
             v-if="detail.deliveryTerms.zones.length > 0"
             class="flex flex-col gap-3"

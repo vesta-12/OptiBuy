@@ -1,0 +1,35 @@
+{
+  "search_metadata": {"status": "Success", "engine": "google"},
+  "organic_results": [
+    {
+      "position": 1,
+      "title": "Сливки 33% оптом | ТОО «Алма Молоко» Алматы",
+      "link": "https://almamoloko.example.kz/slivki",
+      "snippet": "Сливки 33% 1 л оптом со склада в Алматы. Тел. 8 (701) 234-56-78, заказ: opt@almamoloko.example.kz"
+    },
+    {
+      "position": 2,
+      "title": "Сливки 33% - купить в Алматы, цены на OLX.kz",
+      "link": "https://www.olx.kz/d/obyavlenie/slivki",
+      "snippet": "Объявления: сливки, 8 777 000 11 22"
+    },
+    {
+      "position": 3,
+      "title": "Молочный дистрибьютор — Сливки, творог, сметана",
+      "link": "http://dairy-dist.example.kz/",
+      "snippet": "Поставки молочной продукции в кафе и рестораны. +7 727 300 40 50"
+    },
+    {
+      "position": 4,
+      "title": "",
+      "link": "https://empty-title.example.kz/",
+      "snippet": "нет названия"
+    },
+    {
+      "position": 5,
+      "title": "Странная ссылка",
+      "link": "javascript:alert(1)",
+      "snippet": "не веб-страница"
+    }
+  ]
+}

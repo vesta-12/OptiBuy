@@ -46,7 +46,7 @@ public record CartView(UUID id, BranchView branch, List<LineView> lines, List<Gr
 
     /** One future delivery. */
     public record GroupView(SupplierRefView supplier, List<LineView> lines, Money goodsTotal, DeliveryCost delivery,
-            MinimumOrderView minimumOrder, Money total) {
+            MinimumOrderView minimumOrder, Money total, boolean pickupAvailable, boolean pickup) {
     }
 
     public record TotalsView(Money goodsKnown, Money deliveryKnown, Money total, int linesCount, int deliveriesCount) {

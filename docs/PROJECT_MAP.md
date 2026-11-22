@@ -1,6 +1,6 @@
 # Карта проекта OptiBuy
 
-Обновлено: 2026-11-06. Обновлять в конце каждой существенной задачи (что где лежит, статус, что дальше).
+Обновлено: 2026-11-22. Обновлять в конце каждой существенной задачи (что где лежит, статус, что дальше).
 
 ## Актуальные продуктовые решения
 
@@ -20,6 +20,9 @@
 | Backend: identity (регистрация, вход/выход, me с `staffRole`, организации, участники, филиалы кафе — `M-01`) | реализовано минимально (вход по `D-06` ещё не реализован) | интеграционные тесты, включая изоляцию организаций |
 | Backend: reference, supplier, delivery, catalog (`M-02`, `M-03`), files (`D-32`, картинки товаров); optimization — оптимизатор оформления на OR-Tools CP-SAT: четыре плана (`D-35`); relationships (`D-35`: отметки «мои поставщики» и чёрный список), procurement | первые четыре, files, optimization и procurement (корзина `D-33`) реализованы для MVP; relationships — отметки поставщиков (`D-35`, `V012`), остальное план | `ModularityTests`, `ModuleMapTests`, `ArchitectureRulesTests` |
 | Макеты всех страниц | 48 страниц кафе, поставщика, оператора, входа и организации на компонентах UI-kit и **демоданных**; бэкенд не подключён. Карта экранов — `/dev/pages`. Ждут доработки с командой | lint 0, typecheck 0, vitest 320/320, build; все маршруты 200; нет переполнения на 360 px |
+| Поиск поставщика вне платформы (`D-36`, `docs/api/10-sourcing.md`) | Backend: модуль `sourcing` (`V014`, 2ГИС → веб-поиск SerpAPI/Brave, классификатор категорий без LLM, защита загрузки страниц от SSRF, анонимное приглашение через 10 мин один раз на контакт). Frontend: `/catalog/find-supplier`, кнопка в каталоге. Без ключей (`TWOGIS_API_KEY`, `WEB_SEARCH_*`, `SOURCING_CONTACT_SECRET`) — `503 SOURCING_UNAVAILABLE`; с живыми API не проверено | unit + интеграционные тесты, изоляция организаций |
+| Адрес поставщика и карта (`D-37`) | Backend: адрес в профиле поставщика (`V015`), геокодер 2ГИС `shared/geo` (по `TWOGIS_API_KEY`), `Offer.supplierAddress`, `SupplierProfileView.address`. Frontend: шаг «Адрес» в онбординге поставщика, блок в профиле кабинета, строка в `OSellerRow`, `OSupplierMap` (2ГИС → Яндекс → Google, `NUXT_PUBLIC_MAP_PROVIDERS`, `NUXT_PUBLIC_TWOGIS_MAP_KEY`), `utils/map-links.ts`, `OAddressFields` | тесты; живые 2ГИС/карты не проверены |
+| Самовывоз и адрес доставки (`D-38`, `D-39`) | Backend: `V016`, самовывоз в условиях доставки, флажок группы корзины `PUT …/cart/suppliers/{id}/pickup`, `DeliveryCost.PICKUP` в оптимизаторе, адрес доставки при оформлении (общий / по поставщику), `SubOrder.fulfillment/deliveryAddress`, тексты запросов. Frontend: раздел в `supplier/delivery.vue`, флажок в `OCartGroup`, `OCheckoutAddress` + `OAddressDialog`, `OFulfillment`, `utils/delivery-address.ts` | тесты, изоляция организаций |
 | Стенд | `compose.yaml`: postgres 18 → backend → frontend (prod-сборка) | скилл `optibuy-stand` |
 
 ## Где что лежит
@@ -69,6 +72,7 @@
 | D-34 бренд — часть товара | `utils/product-name` (`productDisplayName(name, brand)` = название + « «Бренд»», `displayNameOf`, `adminProductName`, `sameBrand`) — везде, где виден товар (карточка, страница товара, корзина, план, строки закупки, продавцы, модерация, выбор товара); шаг 1 «создать товар»: бренд обязателен или «Без бренда» (`unbranded`), `409 PRODUCT_ALREADY_EXISTS` → уведомление «Такой товар уже есть» + «Добавить предложение к нему»; шаг 2: бренд товара только для чтения, `brand` не шлётся вместе с `productId`; слияние: бренды рядом, предупреждение, `409 BRAND_MISMATCH` текстом |
 | Иконки категорий | `utils/category-icon.ts`: `categoryIcon(slug)` — своя иконка для каждой из 19 категорий (главная, чипы каталога и поставщиков), неизвестная категория — `grid`. Пищевые иконки в `utils/icons.ts` (часть — из Lucide, ISC, помечены комментарием). Счётчики `OQuantityStepper`/`OQuantityInput`: значение по центру капсулы, кнопки внутри с равным отступом |
 | D-33 покупка как в Kaspi | Кафе выбирает конкретное предложение поставщика на странице товара, количество — в единицах продажи (бутылка, блок, пачка; кг/л только у предложений «на развес»: флаг `soldByWeight`, шаг и минимум задаёт поставщик в форме предложения). Бренд — строкой в карточке каталога. Корзина одна на филиал; оформление предлагает «Как в корзине» и «Меньше доставок», сервер сам ничего не заменяет; после оформления — тексты запросов по поставщикам. Оформленную корзину можно сохранить под названием и повторить с вкладки «Сохранённые». Контракт — `docs/api/04-procurement.md`; демо: овощи и мясо — на развес |
+| F-SRC «Найти поставщика» (`D-36`) | `pages/catalog/find-supplier.vue`, `composables/useSourcing.ts`, `utils/{api-types-sourcing,sourcing-api,sourcing-links}.ts`; тексты — ключ `findSupplier` в `catalog-pages.json`; тесты — `test/pages/find-supplier.test.ts`, `test/utils/sourcing-*.test.ts` |
 | `server/routes/api/[...path].ts` | Прокси `/api/**` → backend (`NUXT_API_PROXY_TARGET`) |
 | `test/` | Vitest: `utils/`, `components/` |
 

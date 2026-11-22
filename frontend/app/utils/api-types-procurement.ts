@@ -3,7 +3,7 @@
  * (docs/api/04-procurement.md, D-33). Money and quantities are decimal strings; an unknown amount
  * is `null`, never "0".
  */
-import type { Uuid } from './api-types'
+import type { Address, Uuid } from './api-types'
 
 export type MeasureUnit = 'L' | 'ML' | 'KG' | 'G' | 'PCS' | 'BUNCH' | 'BUNDLE'
 export type Quantity = { value: string, unit: MeasureUnit }
@@ -37,6 +37,8 @@ export type ProcDeliveryCost
   = | { kind: 'KNOWN', cost: Money }
     | { kind: 'FREE' }
     | { kind: 'UNKNOWN', reason: 'NOT_SPECIFIED' | 'BY_AGREEMENT' | 'ZONE_UNKNOWN' }
+    /** D-38: the cafe picks the goods up itself — no delivery, a known 0 (chosen by the cafe, not an unknown). */
+    | { kind: 'PICKUP' }
 
 export type MinimumOrderRule
   = | { kind: 'NONE' }
@@ -76,6 +78,10 @@ export type CartGroup = {
   delivery: ProcDeliveryCost
   minimumOrder: MinimumOrderState
   total: Money | null
+  /** D-38: the supplier allows pickup. */
+  pickupAvailable: boolean
+  /** D-38: the cafe chose pickup at this supplier (only when `pickupAvailable`). */
+  pickup: boolean
 }
 
 export type CartTotals = {
@@ -183,7 +189,19 @@ export type CheckoutPreview = {
   blockedOfferIds: Uuid[]
 }
 
-export type CheckoutRequest = { plan: PlanKind, options: CheckoutOptions, fingerprint: string, desiredDeliveryDate: string }
+/** D-39: a delivery address other than the branch's; the fields are those of `Address` (docs/api/01-identity.md). */
+export type SupplierDeliveryAddress = { supplierId: Uuid, address: Address }
+
+export type CheckoutRequest = {
+  plan: PlanKind
+  options: CheckoutOptions
+  fingerprint: string
+  desiredDeliveryDate: string
+  /** D-39: one address for all suppliers; omitted when the branch address is used. */
+  deliveryAddress?: Address
+  /** D-39: an address for single suppliers (wins over `deliveryAddress`); omitted when empty. */
+  supplierDeliveryAddresses?: SupplierDeliveryAddress[]
+}
 
 /** `201 Purchase`: the purchase screens own the full type; checkout needs the id only. */
 export type PurchaseRef = { id: Uuid, cartId?: Uuid | null }

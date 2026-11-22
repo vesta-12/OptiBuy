@@ -23,6 +23,7 @@
     ],
     "logoUrl": null,
     "contacts": [],
+    "address": null,
     "deliveryTerms": {
       "zones": [
         {
@@ -53,6 +54,10 @@
       ],
       "minimumOrder": {
         "kind": "UNKNOWN"
+      },
+      "pickup": {
+        "available": false,
+        "note": null
       },
       "notes": null,
       "updatedAt": null,

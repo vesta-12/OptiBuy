@@ -18,8 +18,12 @@ import kz.optibuy.shared.measure.LocalizedText;
  * {@code DeliveryTerms} of {@code docs/api/06-supplier.md}. The cost rule and the minimum order are unions on the
  * contract, so they are maps with exactly the fields of their kind.
  */
-public record DeliveryTermsResponse(List<ZoneTermsResponse> zones, Map<String, Object> minimumOrder,
+public record DeliveryTermsResponse(List<ZoneTermsResponse> zones, Map<String, Object> minimumOrder, PickupResponse pickup,
         LocalizedText notes, Instant updatedAt, long version) {
+
+    /** {@code PickupTerms} (D-38). */
+    public record PickupResponse(boolean available, LocalizedText note) {
+    }
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -29,7 +33,7 @@ public record DeliveryTermsResponse(List<ZoneTermsResponse> zones, Map<String, O
 
     static DeliveryTermsResponse of(TermsView view, Locale language) {
         return new DeliveryTermsResponse(view.zones().stream().map(zone -> zone(zone, language)).toList(),
-                minimumOrder(view.minimumOrder()), view.notes(), view.updatedAt(), view.version());
+                minimumOrder(view.minimumOrder()), new PickupResponse(view.pickup().available(), view.pickup().note()), view.notes(), view.updatedAt(), view.version());
     }
 
     private static ZoneTermsResponse zone(ZoneView view, Locale language) {

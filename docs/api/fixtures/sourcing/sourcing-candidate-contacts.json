@@ -1,0 +1,53 @@
+{
+  "endpoint": "POST …/sourcing-requests/{requestId}/candidates/{candidateId}/contacts",
+  "status": 200,
+  "type": "SourcingCandidate",
+  "description": "Кафе нажало «Написать» в WhatsApp. Повтор — тот же ответ. Ответ не говорит, запланировано ли приглашение поставщику.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000711",
+    "name": "Алма Молоко",
+    "address": "Алматы, улица Райымбека, 212",
+    "source": "TWOGIS",
+    "sourceUrl": "https://2gis.kz/almaty/firm/70000001012345678",
+    "reasons": [
+      "Рубрика 2ГИС: Молочная продукция",
+      "В названии есть «сливки»",
+      "Есть признаки оптовой торговли"
+    ],
+    "contacts": [
+      {
+        "channel": "WHATSAPP",
+        "value": "+77011234567",
+        "display": "+7 701 123 45 67",
+        "derived": true
+      },
+      {
+        "channel": "EMAIL",
+        "value": "sales@alma-moloko.example.kz",
+        "display": "sales@alma-moloko.example.kz",
+        "derived": false
+      },
+      {
+        "channel": "TELEGRAM",
+        "value": "almamoloko",
+        "display": "@almamoloko",
+        "derived": false
+      },
+      {
+        "channel": "PHONE",
+        "value": "+77011234567",
+        "display": "+7 701 123 45 67",
+        "derived": false
+      },
+      {
+        "channel": "WEBSITE",
+        "value": "https://alma-moloko.example.kz",
+        "display": "alma-moloko.example.kz",
+        "derived": false
+      }
+    ],
+    "contactedChannels": [
+      "WHATSAPP"
+    ]
+  }
+}

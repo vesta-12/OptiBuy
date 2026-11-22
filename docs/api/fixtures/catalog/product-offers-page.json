@@ -80,7 +80,16 @@
         "saleUnitPrice": {
           "amount": "7200.00",
           "currency": "KZT"
-        }
+        },
+        "supplierAddress": {
+          "line": "Алматы, ул. Абая, 10, офис 5",
+          "comment": "Вход со двора, склад слева",
+          "location": {
+            "lat": 43.2389,
+            "lng": 76.9107
+          }
+        },
+        "pickupAvailable": false
       },
       {
         "id": "0192f0a0-7c3e-7a10-8b11-000000000332",
@@ -157,7 +166,9 @@
         "saleUnitPrice": {
           "amount": "1350.00",
           "currency": "KZT"
-        }
+        },
+        "supplierAddress": null,
+        "pickupAvailable": false
       },
       {
         "id": "0192f0a0-7c3e-7a10-8b11-000000000335",
@@ -234,7 +245,9 @@
         "saleUnitPrice": {
           "amount": "6900.00",
           "currency": "KZT"
-        }
+        },
+        "supplierAddress": null,
+        "pickupAvailable": false
       },
       {
         "id": "0192f0a0-7c3e-7a10-8b11-000000000334",
@@ -311,7 +324,9 @@
         "saleUnitPrice": {
           "amount": "6600.00",
           "currency": "KZT"
-        }
+        },
+        "supplierAddress": null,
+        "pickupAvailable": false
       },
       {
         "id": "0192f0a0-7c3e-7a10-8b11-000000000333",
@@ -376,7 +391,9 @@
           "kind": "PACK",
           "label": "5 л"
         },
-        "saleUnitPrice": null
+        "saleUnitPrice": null,
+        "supplierAddress": null,
+        "pickupAvailable": false
       }
     ],
     "page": 0,

@@ -22,6 +22,7 @@ export const CONTRACT_FILES = [
   '06-supplier.md',
   '07-files.md',
   '08-admin.md',
+  '10-sourcing.md',
 ]
 
 /**

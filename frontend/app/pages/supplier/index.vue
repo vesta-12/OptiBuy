@@ -143,6 +143,27 @@ const facts = computed(() => [
         </p>
       </OAlert>
 
+      <OAlert
+        v-if="profile && profile.address === null"
+        tone="warn"
+        data-test="address-missing"
+      >
+        {{ $t('supplierCabinet.overview.addressMissing.text') }}
+        <template
+          v-if="can('PROFILE_MANAGE')"
+          #actions
+        >
+          <OButton
+            to="/supplier/profile"
+            variant="secondary"
+            size="sm"
+            icon-right="arrow"
+          >
+            {{ $t('supplierCabinet.overview.addressMissing.action') }}
+          </OButton>
+        </template>
+      </OAlert>
+
       <OEmptyState
         v-if="isEmpty"
         kind="no-data"

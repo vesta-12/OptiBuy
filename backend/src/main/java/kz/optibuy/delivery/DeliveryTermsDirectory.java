@@ -4,10 +4,12 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -60,6 +62,12 @@ public class DeliveryTermsDirectory {
         return result;
     }
 
+    /** The suppliers among those asked about that allow pickup (D-38); one query, a supplier without terms does not. */
+    @Transactional(readOnly = true)
+    public Set<UUID> pickupAvailable(Collection<UUID> supplierIds) {
+        return supplierIds.isEmpty() ? Set.of() : new HashSet<>(terms.findPickupSupplierIds(supplierIds));
+    }
+
     private static DeliveryTermsInfo toInfo(DeliveryTerms row, List<ZoneTermsInfo> zones) {
         Money amount = row.getMinOrderAmount() == null ? null : Money.of(row.getMinOrderAmount(), row.getMinOrderCurrency());
         MinimumOrderInfo minimumOrder = new MinimumOrderInfo(row.getMinOrderKind(), amount,
@@ -68,8 +76,10 @@ public class DeliveryTermsDirectory {
                 : new LocalizedText(row.getNotesRu(), row.getNotesKk() == null || row.getNotesKk().isBlank() ? null : row.getNotesKk());
         DataSource source = new DataSource(DataSource.Kind.valueOf(row.getSourceKind()),
                 row.getSourceLabel() == null || row.getSourceLabel().isBlank() ? null : row.getSourceLabel(), null);
-        return new DeliveryTermsInfo(row.getSupplierId(), zones, minimumOrder, notes, row.getUpdatedAt(), source,
-                row.getVersion());
+        LocalizedText pickupNote = row.getPickupNoteRu() == null || row.getPickupNoteRu().isBlank() ? null
+                : new LocalizedText(row.getPickupNoteRu(), row.getPickupNoteKk() == null || row.getPickupNoteKk().isBlank() ? null : row.getPickupNoteKk());
+        return new DeliveryTermsInfo(row.getSupplierId(), zones, minimumOrder, new PickupInfo(row.isPickupAvailable(), pickupNote),
+                notes, row.getUpdatedAt(), source, row.getVersion());
     }
 
     private static ZoneTermsInfo toInfo(DeliveryZoneTerms row) {

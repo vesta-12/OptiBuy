@@ -30,6 +30,7 @@
         "preferred": true
       }
     ],
+    "address": null,
     "deliveryTerms": {
       "zones": [
         {
@@ -60,6 +61,10 @@
       ],
       "minimumOrder": {
         "kind": "UNKNOWN"
+      },
+      "pickup": {
+        "available": false,
+        "note": null
       },
       "notes": null,
       "updatedAt": null,

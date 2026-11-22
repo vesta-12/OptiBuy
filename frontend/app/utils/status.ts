@@ -21,7 +21,8 @@ export type PriceStatus = 'confirmed_by_supplier' | 'from_source' | 'needs_updat
 /** §7.3 — availability: confirmed / unknown / absent. Unknown is never shown as available. */
 export type AvailabilityStatus = 'confirmed' | 'unknown' | 'absent'
 /** §7.3 — delivery: known amount or rule / needs clarification. Free only when explicitly known. */
-export type DeliveryStatus = 'known' | 'free_confirmed' | 'needs_clarification'
+/** `pickup` (D-38): the cafe collects the order itself — a known 0, never «бесплатная доставка». */
+export type DeliveryStatus = 'known' | 'free_confirmed' | 'needs_clarification' | 'pickup'
 /** §7.3 — match between need and offer. */
 export type MatchStatus = 'exact' | 'allowed_analog' | 'needs_confirmation' | 'unsuitable'
 /** §7.3 — document: provided ≠ verified. */
@@ -50,6 +51,7 @@ export const deliveryStatus: Record<DeliveryStatus, StatusMeta> = {
   known: { labelKey: 'status.delivery.known', tone: 'info', icon: 'truck' },
   free_confirmed: { labelKey: 'status.delivery.free_confirmed', tone: 'success', icon: 'truck' },
   needs_clarification: { labelKey: 'status.delivery.needs_clarification', tone: 'warn', icon: 'truck' },
+  pickup: { labelKey: 'status.delivery.pickup', tone: 'info', icon: 'store' },
 }
 
 export const matchStatus: Record<MatchStatus, StatusMeta> = {

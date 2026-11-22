@@ -4,8 +4,11 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.dao.DuplicateKeyException;
@@ -99,10 +102,40 @@ public class CartStore {
 
     public void clear(UUID cartId, Instant now) {
         jdbc.update("delete from cart_line where cart_id = :cart", new MapSqlParameterSource("cart", cartId));
+        jdbc.update("delete from cart_supplier_pickup where cart_id = :cart", new MapSqlParameterSource("cart", cartId));
         touch(cartId, now);
     }
 
+    /** D-38: the suppliers of this cart the café chose to pick the order up from. */
+    public Set<UUID> pickupSuppliers(UUID cartId) {
+        return new HashSet<>(jdbc.queryForList("select supplier_id from cart_supplier_pickup where cart_id = :cart",
+                new MapSqlParameterSource("cart", cartId), UUID.class));
+    }
+
+    /** D-38: sets or clears the pickup flag of a supplier; the cart changes, so a calculation made before is stale. */
+    public void setPickup(UUID cartId, UUID supplierId, boolean pickup, Instant now) {
+        MapSqlParameterSource params = new MapSqlParameterSource().addValue("cart", cartId).addValue("supplier", supplierId);
+        if (pickup) {
+            jdbc.update("insert into cart_supplier_pickup (cart_id, supplier_id) values (:cart, :supplier) on conflict do nothing", params);
+        } else {
+            jdbc.update("delete from cart_supplier_pickup where cart_id = :cart and supplier_id = :supplier", params);
+        }
+        touch(cartId, now);
+    }
+
+    /** D-38: a supplier that left the cart (its last line was removed) keeps no flag. */
+    public void retainPickup(UUID cartId, Collection<UUID> suppliersInCart) {
+        if (suppliersInCart.isEmpty()) {
+            jdbc.update("delete from cart_supplier_pickup where cart_id = :cart", new MapSqlParameterSource("cart", cartId));
+            return;
+        }
+        jdbc.update("delete from cart_supplier_pickup where cart_id = :cart and supplier_id not in (:suppliers)",
+                new MapSqlParameterSource().addValue("cart", cartId).addValue("suppliers", suppliersInCart));
+    }
+
     public void checkOut(UUID cartId, Instant now) {
+        // the flags belong to the cart that has just become an order: they are cleared with it
+        jdbc.update("delete from cart_supplier_pickup where cart_id = :cart", new MapSqlParameterSource("cart", cartId));
         jdbc.update("update cart set status = 'CHECKED_OUT', updated_at = :at, version = version + 1 where id = :id",
                 new MapSqlParameterSource().addValue("id", cartId).addValue("at", utc(now)));
     }

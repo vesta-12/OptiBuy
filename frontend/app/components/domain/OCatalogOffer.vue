@@ -135,6 +135,19 @@ const sourceText = computed(() => {
                 </NuxtLink>
               </span>
             </p>
+            <p
+              v-if="props.by === 'supplier' && props.offer.supplierAddress"
+              class="flex min-w-0 items-start gap-1.5 text-xs text-muted"
+              data-test="supplier-address"
+            >
+              <OIcon
+                name="pin"
+                :size="14"
+                class="mt-px shrink-0"
+                aria-hidden="true"
+              />
+              <span class="min-w-0 break-words">{{ props.offer.supplierAddress.line }}</span>
+            </p>
             <div
               v-if="props.offer.visibility === 'PRIVATE' || props.offer.supplier.isMySupplier"
               class="flex flex-wrap gap-1.5"

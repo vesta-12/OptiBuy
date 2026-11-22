@@ -1,0 +1,25 @@
+{
+  "type": "search",
+  "query": {"original": "сливки оптом Алматы поставщик", "country": "kz"},
+  "web": {
+    "type": "search",
+    "results": [
+      {
+        "title": "Сливки оптом в Алматы - Молочный двор",
+        "url": "https://molochnyi-dvor.example.kz/",
+        "description": "Продажа сливок оптом. Склад в Алматы. WhatsApp: https://wa.me/77052223344 Почта info@molochnyi-dvor.example.kz",
+        "profile": {"name": "Молочный двор"}
+      },
+      {
+        "title": "Сливки — Википедия",
+        "url": "https://ru.wikipedia.org/wiki/Сливки",
+        "description": "Сливки — жирная часть молока."
+      },
+      {
+        "title": "Сливки: Instagram",
+        "url": "https://www.instagram.com/slivki_almaty/",
+        "description": "Магазин сливок"
+      }
+    ]
+  }
+}

@@ -103,6 +103,10 @@ const unclosedForm = computed(() => ruPluralForm(props.unclosedCount))
             v-if="part.delivery.status === 'free_confirmed'"
             class="text-sm font-semibold text-success"
           >{{ $t('purchase.delivery.free') }}</span>
+          <span
+            v-else-if="part.delivery.status === 'pickup'"
+            class="text-sm font-semibold text-ink"
+          >{{ $t('purchase.delivery.pickup') }}</span>
           <OPrice
             v-else
             :value="part.delivery.status === 'known' ? part.delivery.amount : null"

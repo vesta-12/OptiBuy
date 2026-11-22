@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.ResultActions;
@@ -28,12 +29,26 @@ import tools.jackson.databind.JsonNode;
 class SourcingApiTests extends SourcingTestSupport {
 
     private Cafe cafe;
+    /** The category this test made, if the demo base had not made it: removed after the test (see {@link #removeOwnCategory}). */
+    private UUID ownDairy;
 
     @BeforeEach
     void setUp() throws Exception {
         cafe = cafe("src-owner");
+        ownDairy = null;
         if (count("select count(*) from category where slug = 'demo-dairy'") == 0) {
-            insertCategory(null, "demo-dairy", "Молочная продукция", "Сүт өнімдері", 1, "[]", false);
+            ownDairy = insertCategory(null, "demo-dairy", "Молочная продукция", "Сүт өнімдері", 1, "[]", false);
+        }
+    }
+
+    /**
+     * The database is shared with the other tests. A {@code demo-dairy} left here without characteristics would be taken by
+     * the demo base ({@code on conflict do nothing}), and its test would find one category too many without them.
+     */
+    @AfterEach
+    void removeOwnCategory() {
+        if (ownDairy != null) {
+            jdbc.update("delete from category where id = ?", ownDairy);
         }
     }
 

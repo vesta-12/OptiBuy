@@ -24,6 +24,8 @@ class PageTransportTests {
 
     /** Answers once with the bytes and returns the request it got. */
     private CompletableFuture<String> serve(ServerSocket server, byte[] answer, boolean hangAfterAnswer) {
+        // a thread of its own: in the common pool a server of another test, still sleeping in hangAfterAnswer, would hold the
+        // only worker of a small CI machine, and this one would not accept until the client had timed out
         return CompletableFuture.supplyAsync(() -> {
             try (Socket socket = server.accept()) {
                 InputStream in = socket.getInputStream();
@@ -47,7 +49,7 @@ class PageTransportTests {
             } catch (IOException | InterruptedException e) {
                 return "error " + e;
             }
-        });
+        }, task -> Thread.ofVirtual().start(task));
     }
 
     private UrlGuard.Target target(ServerSocket server, String path) {

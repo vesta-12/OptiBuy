@@ -4,6 +4,13 @@
  * Desktop adds the brand panel beside it; on phones only the form remains (no decoration
  * pushes the fields below the fold).
  */
+
+const { locale } = useI18n()
+const { switchTo } = useLocaleSwitch()
+const languages: { code: 'ru' | 'kk', label: string }[] = [
+  { code: 'ru', label: 'Рус' },
+  { code: 'kk', label: 'Қаз' },
+]
 </script>
 
 <template>
@@ -34,7 +41,26 @@
         >
           <OLogo class="h-8 w-auto" />
         </NuxtLink>
-        <OThemeToggle />
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <div
+            role="group"
+            :aria-label="$t('auth.brand.language')"
+            class="inline-flex gap-1 rounded-control border border-line bg-surface p-1"
+          >
+            <OButton
+              v-for="option in languages"
+              :key="option.code"
+              size="sm"
+              :lang="option.code"
+              :variant="locale === option.code ? 'tonal' : 'ghost'"
+              :aria-pressed="locale === option.code"
+              @click="switchTo(option.code)"
+            >
+              {{ option.label }}
+            </OButton>
+          </div>
+          <OThemeToggle />
+        </div>
       </div>
       <div class="mx-auto flex w-full max-w-md flex-1 flex-col justify-center">
         <slot />

@@ -199,7 +199,9 @@ public final class RouteChecks {
             // M-09: a sub-order is looked up through its purchase
             new RouteKey(org.springframework.http.HttpMethod.PUT, "/api/organizations/{organizationId}/purchases/{purchaseId}/sub-orders/{subOrderId}/request-text"),
             new RouteKey(org.springframework.http.HttpMethod.POST, "/api/organizations/{organizationId}/purchases/{purchaseId}/sub-orders/{subOrderId}/request-text/reset"),
-            new RouteKey(org.springframework.http.HttpMethod.POST, "/api/organizations/{organizationId}/purchases/{purchaseId}/sub-orders/{subOrderId}/marks"));
+            new RouteKey(org.springframework.http.HttpMethod.POST, "/api/organizations/{organizationId}/purchases/{purchaseId}/sub-orders/{subOrderId}/marks"),
+            // D-36: a candidate is looked up through its request and the organization
+            new RouteKey(org.springframework.http.HttpMethod.POST, "/api/organizations/{organizationId}/sourcing-requests/{requestId}/candidates/{candidateId}/contacts"));
 
     static boolean checksInnerObject(RouteEntry entry) {
         return INNER_OBJECT_CHECKED.contains(entry.key());

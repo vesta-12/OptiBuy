@@ -1,0 +1,20 @@
+{
+  "endpoint": "POST …/sourcing-requests/{requestId}/candidates/{candidateId}/contacts",
+  "status": 400,
+  "type": "Problem",
+  "description": "Звонок не отмечается: канал PHONE (и WEBSITE) недопустим; так же — канал, которого нет среди контактов кандидата.",
+  "body": {
+    "status": 400,
+    "title": "Bad Request",
+    "detail": "Проверьте заполнение полей.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/sourcing-requests/0192f0a0-7c3e-7a10-8b11-000000000701/candidates/0192f0a0-7c3e-7a10-8b11-000000000711/contacts",
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "field": "channel",
+        "message": "Этот канал для кандидата не подходит"
+      }
+    ],
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f35"
+  }
+}

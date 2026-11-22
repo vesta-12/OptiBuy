@@ -11,6 +11,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 
+import kz.optibuy.sourcing.SourcingTestConfiguration;
+
 /**
  * Full application context on the real filter chain (MockMvc), with PostgreSQL 18 from
  * Testcontainers and the production Flyway migrations. All tests that use it share one context.
@@ -21,6 +23,6 @@ import org.springframework.context.annotation.Import;
 @Inherited
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, SourcingTestConfiguration.class})
 public @interface IntegrationTest {
 }

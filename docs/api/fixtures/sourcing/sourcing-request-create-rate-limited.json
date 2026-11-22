@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST …/sourcing-requests",
+  "status": 429,
+  "type": "Problem",
+  "description": "Больше 20 заявок в час на организацию; заголовок Retry-After.",
+  "body": {
+    "status": 429,
+    "title": "Too Many Requests",
+    "detail": "Слишком много запросов. Повторите позже",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/sourcing-requests",
+    "code": "RATE_LIMITED",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f33"
+  }
+}

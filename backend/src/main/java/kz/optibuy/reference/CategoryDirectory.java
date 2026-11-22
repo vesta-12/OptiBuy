@@ -86,6 +86,18 @@ public class CategoryDirectory {
         return byLabel;
     }
 
+    /** The categories that may be chosen (not archived) by their slug (D-36: the classifier of {@code sourcing} names a category by it). */
+    @Transactional(readOnly = true)
+    public Map<String, UUID> selectableIdsBySlug() {
+        Map<String, UUID> bySlug = new HashMap<>();
+        for (Category category : categories.findAll()) {
+            if (!category.isArchived()) {
+                bySlug.put(category.getSlug(), category.getId());
+            }
+        }
+        return bySlug;
+    }
+
     private static CategoryRef toRef(Category category) {
         List<AttributeDef> defs = category.getAttributeDefs().stream().map(CategoryDirectory::toDef).toList();
         return new CategoryRef(category.getId(), category.name(), defs);

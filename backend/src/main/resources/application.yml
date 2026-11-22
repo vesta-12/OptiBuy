@@ -154,6 +154,10 @@ optibuy:
       auth-register-ip:
         limit: ${RATE_LIMIT_REGISTER_IP_LIMIT:10}
         window: ${RATE_LIMIT_REGISTER_IP_WINDOW:PT1H}
+      # D-36: the sources of the supplier search are paid; the subject is the id of the organization
+      sourcing-search-org:
+        limit: ${RATE_LIMIT_SOURCING_LIMIT:20}
+        window: ${RATE_LIMIT_SOURCING_WINDOW:PT1H}
     cleanup:
       enabled: ${RATE_LIMIT_CLEANUP_ENABLED:true}
       interval: ${RATE_LIMIT_CLEANUP_INTERVAL:PT15M}
@@ -192,6 +196,42 @@ optibuy:
       # Finished messages keep no ciphertext; the rest of the row is kept this long.
       retention: ${OUTBOUND_RETENTION:P30D}
       batch-size: 1000
+
+  # D-36. Search for a supplier outside the platform (docs/api/10-sourcing.md). Nothing here has a secret default; with no
+  # source configured the module starts and POST .../sourcing-requests answers 503 SOURCING_UNAVAILABLE.
+  sourcing:
+    twogis:
+      # 2GIS Places API 3.0 key (contacts need a separate permission of the key); empty: 2GIS is off
+      api-key: ${TWOGIS_API_KEY:}
+      # region id of Almaty; empty: found by name once
+      region-id: ${TWOGIS_REGION_ID:}
+    web:
+      # none | serpapi (Google) | brave. The Google Custom Search JSON API is not used (closed to new clients)
+      provider: ${WEB_SEARCH_PROVIDER:none}
+      api-key: ${WEB_SEARCH_API_KEY:}
+    # HMAC key of the list of invited contacts, at least 32 bytes; required only if a source is configured
+    contact-secret: ${SOURCING_CONTACT_SECRET:}
+    # where a supplier registers: the link of the invitation. Empty: no invitation is sent (NO_CHANNEL)
+    register-url: ${SOURCING_REGISTER_URL:}
+    notice-delay: ${SOURCING_NOTICE_DELAY:PT10M}
+    search-timeout: ${SOURCING_SEARCH_TIMEOUT:PT12S}
+    retention: ${SOURCING_RETENTION:P30D}
+    notice:
+      # WhatsApp Business Cloud API; off unless the token, the number id and the template approved by Meta are all set
+      whatsapp:
+        token: ${WHATSAPP_CLOUD_TOKEN:}
+        phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+        template: ${WHATSAPP_TEMPLATE:}
+        api-version: ${WHATSAPP_API_VERSION:v21.0}
+    worker:
+      enabled: ${SOURCING_WORKER_ENABLED:true}
+      interval: ${SOURCING_WORKER_INTERVAL:PT1M}
+    cleanup:
+      enabled: ${SOURCING_CLEANUP_ENABLED:true}
+      interval: ${SOURCING_CLEANUP_INTERVAL:PT6H}
+    classifier:
+      retrain-enabled: ${SOURCING_CLASSIFIER_RETRAIN_ENABLED:true}
+      retrain-interval: ${SOURCING_CLASSIFIER_RETRAIN_INTERVAL:PT1H}
 
 logging:
   # B0-10 (D-24). One JSON line per event in the Elastic Common Schema, every string value masked

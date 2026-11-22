@@ -16,6 +16,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
@@ -28,6 +29,7 @@ import kz.optibuy.routes.RouteEntry;
 import kz.optibuy.routes.RouteKey;
 import kz.optibuy.routes.RouteRegistry;
 import kz.optibuy.routes.RouteWorld;
+import kz.optibuy.sourcing.FakeSupplierSource;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -42,6 +44,9 @@ import tools.jackson.databind.JsonNode;
 class ContractShapeTests extends IntegrationTestSupport {
 
     private static final int BODY_LIMIT = 1024 * 1024;
+
+    @Autowired
+    private FakeSupplierSource fakeSource;
 
     private static final String ORG = "/api/organizations/{organizationId}";
 
@@ -472,6 +477,63 @@ class ContractShapeTests extends IntegrationTestSupport {
                     CatalogSeed seed = t.seedCatalog();
                     return seed.owner().client().delete(seed.marksUrl() + "/" + t.supplierOf(seed));
                 }),
+                // D-36 search for a supplier outside the platform (the source is the fake of SourcingTestConfiguration)
+                fixture("sourcing/sourcing-request-create", HttpMethod.POST, ORG + "/sourcing-requests", t -> {
+                    TestUser owner = t.registerAndLogin("shape-src-create");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    return owner.client().post("/api/organizations/" + org + "/sourcing-requests",
+                            Map.of("query", "сливки 33 % 1 л", "quantity", "10 л", "note", "Нужна доставка утром"));
+                }),
+                fixture("sourcing/sourcing-request-get", HttpMethod.GET, ORG + "/sourcing-requests/{requestId}", t -> {
+                    TestUser owner = t.registerAndLogin("shape-src-get");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    String[] ids = t.makeSourcingRequest(owner, org);
+                    owner.client().post("/api/organizations/" + org + "/sourcing-requests/" + ids[0] + "/candidates/" + ids[1] + "/contacts",
+                            Map.of("channel", "WHATSAPP"));
+                    return owner.client().get("/api/organizations/" + org + "/sourcing-requests/" + ids[0]);
+                }),
+                fixture("sourcing/sourcing-candidate-contacts", HttpMethod.POST, ORG + "/sourcing-requests/{requestId}/candidates/{candidateId}/contacts", t -> {
+                    TestUser owner = t.registerAndLogin("shape-src-contacts");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    String[] ids = t.makeSourcingRequest(owner, org);
+                    return owner.client().post("/api/organizations/" + org + "/sourcing-requests/" + ids[0] + "/candidates/" + ids[1] + "/contacts",
+                            Map.of("channel", "WHATSAPP"));
+                }),
+                fixture("sourcing/sourcing-request-create-invalid", HttpMethod.POST, ORG + "/sourcing-requests", t -> {
+                    TestUser owner = t.registerAndLogin("shape-src-invalid");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    return owner.client().post("/api/organizations/" + org + "/sourcing-requests", Map.of("query", "а"));
+                }),
+                fixture("sourcing/sourcing-request-create-unavailable", HttpMethod.POST, ORG + "/sourcing-requests", t -> {
+                    TestUser owner = t.registerAndLogin("shape-src-off");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    t.fakeSource.enable(false);
+                    try {
+                        return owner.client().post("/api/organizations/" + org + "/sourcing-requests", Map.of("query", "сливки"));
+                    } finally {
+                        t.fakeSource.reset();
+                    }
+                }),
+                fixture("sourcing/sourcing-request-create-rate-limited", HttpMethod.POST, ORG + "/sourcing-requests", t -> {
+                    TestUser owner = t.registerAndLogin("shape-src-limit");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    for (int i = 0; i < 20; i++) {
+                        owner.client().post("/api/organizations/" + org + "/sourcing-requests", Map.of("query", "сливки"));
+                    }
+                    return owner.client().post("/api/organizations/" + org + "/sourcing-requests", Map.of("query", "сливки"));
+                }),
+                fixture("sourcing/sourcing-request-get-not-found", HttpMethod.GET, ORG + "/sourcing-requests/{requestId}", t -> {
+                    TestUser owner = t.registerAndLogin("shape-src-404");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    return owner.client().get("/api/organizations/" + org + "/sourcing-requests/" + UUID.randomUUID());
+                }),
+                fixture("sourcing/sourcing-candidate-contacts-invalid", HttpMethod.POST, ORG + "/sourcing-requests/{requestId}/candidates/{candidateId}/contacts", t -> {
+                    TestUser owner = t.registerAndLogin("shape-src-call");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    String[] ids = t.makeSourcingRequest(owner, org);
+                    return owner.client().post("/api/organizations/" + org + "/sourcing-requests/" + ids[0] + "/candidates/" + ids[1] + "/contacts",
+                            Map.of("channel", "PHONE"));
+                }),
                 // M-03 café catalog: offers and suppliers
                 fixture("catalog/product-offers-page", HttpMethod.GET, ORG + "/catalog/products/{productId}/offers", t -> {
                     CatalogSeed seed = t.seedCatalog();
@@ -880,6 +942,13 @@ class ContractShapeTests extends IntegrationTestSupport {
     }
 
     /** A root category and a child with one characteristic of each kind, so that every field is compared. */
+    /** D-36: a search request of the café through the API; returns its id and the id of its first candidate. */
+    private String[] makeSourcingRequest(TestUser owner, UUID org) throws Exception {
+        String made = body(owner.client().post("/api/organizations/" + org + "/sourcing-requests", Map.of("query", "сливки 33 % 1 л")));
+        JsonNode created = json.readTree(made);
+        return new String[] {created.path("id").asString(), created.path("candidates").get(0).path("id").asString()};
+    }
+
     private void insertShapeCategories() {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         UUID root = insertCategory(null, "shape-root-" + suffix, "Молочная продукция", "Сүт өнімдері", 20, "[]", false);

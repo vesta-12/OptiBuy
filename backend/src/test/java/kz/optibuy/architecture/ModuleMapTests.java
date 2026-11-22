@@ -37,6 +37,7 @@ class ModuleMapTests {
         map.put("catalog", Set.of("identity", "supplier", "delivery", "reference", "files", "staff", "relationships", "shared"));
         map.put("relationships", Set.of("identity", "supplier", "delivery", "reference", "shared"));
         map.put("optimization", Set.of("shared"));
+        map.put("sourcing", Set.of("identity", "reference", "catalog", "shared")); // D-36
         map.put("procurement", Set.of("identity", "supplier", "catalog", "delivery", "relationships", "reference",
                 "optimization", "shared"));
         return map;
@@ -73,7 +74,7 @@ class ModuleMapTests {
     @Test
     void procurementMayUseEverythingExceptFilesAndStaff() {
         Set<String> others = new HashSet<>(ALLOWED.keySet());
-        others.removeAll(List.of("procurement", "files", "staff"));
+        others.removeAll(List.of("procurement", "files", "staff", "sourcing"));
 
         assertThat(ALLOWED.get("procurement")).isEqualTo(others);
     }

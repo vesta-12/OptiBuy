@@ -16,11 +16,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import kz.optibuy.TestcontainersConfiguration;
+import kz.optibuy.sourcing.SourcingTestConfiguration;
 import tools.jackson.databind.json.JsonMapper;
 
 /** The same checks on a real Tomcat, with real sockets and cookies. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "management.server.port=0")
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, SourcingTestConfiguration.class})
 class RouteAccessRealHttpTests {
 
     private static final String[] SERVLETS = {"dispatcherServlet"};

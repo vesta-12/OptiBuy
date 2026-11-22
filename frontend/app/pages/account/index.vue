@@ -12,7 +12,8 @@ import type { IconName } from '~/utils/icons'
  * Preview: `?state=loading|error`, `?state=unverified` (e-mail not confirmed), `?state=single` (only one sign-in method).
  * Deletion by a sole owner of an organization with other members is refused (SOLE_OWNER) — shown for owner roles.
  */
-const { t, locale, setLocale } = useI18n()
+const { t, locale } = useI18n()
+const { switchTo } = useLocaleSwitch()
 useHead({ title: () => t('account.meta') })
 
 const route = useRoute()
@@ -39,7 +40,12 @@ const profileForm = useForm({
   validators: { onBlur: profileSchema, onSubmit: profileSchema },
   canSubmitWhenInvalid: true,
   onSubmit: async ({ value }) => {
-    await setLocale(value.locale as 'ru' | 'kk')
+    const next = value.locale === 'kk' ? 'kk' : 'ru'
+    if (next !== locale.value) {
+      // The page reloads in the new language, so no toast.
+      await switchTo(next)
+      return
+    }
     toast({ title: t('account.profile.saved'), description: t('account.mock.notSent'), tone: 'info' })
   },
 })

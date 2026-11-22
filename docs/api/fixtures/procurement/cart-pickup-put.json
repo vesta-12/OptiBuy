@@ -1,0 +1,150 @@
+{
+  "endpoint": "PUT …/cart/suppliers/{supplierId}/pickup?branchId=",
+  "status": 200,
+  "type": "Cart",
+  "description": "Самовывоз у поставщика включён: доставка группы — {kind: PICKUP}, известный ноль; минимальный заказ по-прежнему проверяется. Ответ — вся корзина.",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000401",
+    "branch": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000011",
+      "name": "Кофейня «Тополь» на Абая",
+      "deliveryZoneId": "0192f0a0-7c3e-7a10-8b11-000000000051"
+    },
+    "lines": [
+      {
+        "offerId": "0192f0a0-7c3e-7a10-8b11-000000000711",
+        "product": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000301",
+          "name": "Молоко 3,2 % 1 л",
+          "brand": "Алатау",
+          "imageUrl": null
+        },
+        "supplier": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000211",
+          "name": "ТОО «Алатау Молоко»",
+          "verificationStatus": "VERIFIED",
+          "managed": true,
+          "isMySupplier": false,
+          "isPrivateRecord": false
+        },
+        "saleUnit": {
+          "kind": "PACK",
+          "label": "1 л"
+        },
+        "unitPrice": {
+          "amount": "520.00",
+          "currency": "KZT"
+        },
+        "quantity": "12",
+        "lineTotal": {
+          "amount": "6240.00",
+          "currency": "KZT"
+        },
+        "availability": "CONFIRMED",
+        "priceStatus": "CONFIRMED_BY_SUPPLIER",
+        "problem": null,
+        "locked": true,
+        "need": {
+          "value": "12",
+          "unit": "L"
+        },
+        "addedAt": "2026-11-19T09:00:00Z"
+      }
+    ],
+    "groups": [
+      {
+        "supplier": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000211",
+          "name": "ТОО «Алатау Молоко»",
+          "verificationStatus": "VERIFIED",
+          "managed": true,
+          "isMySupplier": false,
+          "isPrivateRecord": false
+        },
+        "lines": [
+          {
+            "offerId": "0192f0a0-7c3e-7a10-8b11-000000000711",
+            "product": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000301",
+              "name": "Молоко 3,2 % 1 л",
+              "brand": "Алатау",
+              "imageUrl": null
+            },
+            "supplier": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000211",
+              "name": "ТОО «Алатау Молоко»",
+              "verificationStatus": "VERIFIED",
+              "managed": true,
+              "isMySupplier": false,
+              "isPrivateRecord": false
+            },
+            "saleUnit": {
+              "kind": "PACK",
+              "label": "1 л"
+            },
+            "unitPrice": {
+              "amount": "520.00",
+              "currency": "KZT"
+            },
+            "quantity": "12",
+            "lineTotal": {
+              "amount": "6240.00",
+              "currency": "KZT"
+            },
+            "availability": "CONFIRMED",
+            "priceStatus": "CONFIRMED_BY_SUPPLIER",
+            "problem": null,
+            "locked": false,
+            "need": {
+              "value": "12",
+              "unit": "L"
+            },
+            "addedAt": "2026-11-19T09:00:00Z"
+          }
+        ],
+        "goodsTotal": {
+          "amount": "6240.00",
+          "currency": "KZT"
+        },
+        "delivery": {
+          "kind": "PICKUP"
+        },
+        "minimumOrder": {
+          "rule": {
+            "kind": "AMOUNT",
+            "amount": {
+              "amount": "5000.00",
+              "currency": "KZT"
+            },
+            "includesDelivery": "NO"
+          },
+          "met": "YES",
+          "shortfall": null
+        },
+        "total": {
+          "amount": "6240.00",
+          "currency": "KZT"
+        },
+        "pickupAvailable": true,
+        "pickup": true
+      }
+    ],
+    "totals": {
+      "goodsKnown": {
+        "amount": "6240.00",
+        "currency": "KZT"
+      },
+      "deliveryKnown": {
+        "amount": "0.00",
+        "currency": "KZT"
+      },
+      "total": {
+        "amount": "6240.00",
+        "currency": "KZT"
+      },
+      "linesCount": 1,
+      "deliveriesCount": 1
+    },
+    "updatedAt": "2026-11-19T09:05:00Z"
+  }
+}

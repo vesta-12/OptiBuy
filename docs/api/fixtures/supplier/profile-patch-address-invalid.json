@@ -1,0 +1,20 @@
+{
+  "endpoint": "PATCH …/supplier/profile",
+  "status": 400,
+  "type": "Problem",
+  "description": "Точка, поставленная на карте, вне Алматы.",
+  "body": {
+    "title": "Bad Request",
+    "status": 400,
+    "detail": "Некорректные данные запроса.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000002/supplier/profile",
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "field": "address.location",
+        "message": "Точка должна быть в пределах Алматы"
+      }
+    ],
+    "requestId": "0192f0a0-7c3e-7a10-9c22-000000000191"
+  }
+}

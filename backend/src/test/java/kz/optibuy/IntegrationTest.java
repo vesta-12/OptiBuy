@@ -11,6 +11,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 
+import kz.optibuy.shared.geo.GeoTestConfiguration;
 import kz.optibuy.sourcing.SourcingTestConfiguration;
 
 /**
@@ -23,6 +24,6 @@ import kz.optibuy.sourcing.SourcingTestConfiguration;
 @Inherited
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, SourcingTestConfiguration.class})
+@Import({TestcontainersConfiguration.class, SourcingTestConfiguration.class, GeoTestConfiguration.class})
 public @interface IntegrationTest {
 }

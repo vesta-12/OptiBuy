@@ -56,6 +56,13 @@ export type SupplierRef = {
   isPrivateRecord: boolean
 }
 
+/** D-37: the supplier's warehouse or office for cafes. `line` is built by the server in the request language; `null` location — the map searches by `line`. */
+export type SupplierAddressView = {
+  line: string
+  comment: string | null
+  location: { lat: number, lng: number } | null
+}
+
 export type OfferMatchStatus = 'EXACT' | 'ALLOWED_ANALOG' | 'NEEDS_CONFIRMATION' | 'UNSUITABLE'
 export type MatchDifference = { key: string, name: string, expected: string | null, actual: string | null }
 export type OfferPriceStatus = 'CONFIRMED_BY_SUPPLIER' | 'FROM_SOURCE' | 'NEEDS_UPDATE' | 'UNKNOWN'
@@ -87,6 +94,10 @@ export type Offer = {
   /** D-33: how the offer is sold (whole packs or by weight) and the price of ONE sale unit. */
   saleUnit: SaleUnit
   saleUnitPrice: Money | null
+  /** D-37: the supplier's address; null — not specified (never invented). */
+  supplierAddress: SupplierAddressView | null
+  /** D-38: the supplier allows pickup. */
+  pickupAvailable: boolean
 }
 
 export type ProductReviewStatus = 'VERIFIED' | 'UNREVIEWED'
@@ -140,6 +151,8 @@ export type MinimumOrder
 export type DeliveryTermsView = {
   zones: ZoneTerms[]
   minimumOrder: MinimumOrder
+  /** D-38: pickup; the address is `SupplierProfileView.address`. */
+  pickup: { available: boolean, note: string | null }
   notes: string | null
   updatedAt: Instant | null
   source: DataSource
@@ -176,6 +189,8 @@ export type SupplierProfileView = {
   categories: { id: Uuid, name: string }[]
   logoUrl: string | null
   contacts: Contact[]
+  /** D-37: as text and on the map; null — not specified. */
+  address: SupplierAddressView | null
   deliveryTerms: DeliveryTermsView
   dataFacts: SupplierDataFacts | null
   source: DataSource

@@ -9,6 +9,8 @@ import { isWeightUnit, quantityRule, weightRuleText } from '~/utils/quantity'
  * is called, the price of ONE sale unit, availability and delivery coverage as separate facts, and the
  * action: «В корзину» → a quantity stepper once the offer is in the cart. An unknown price is shown as
  * unknown (never 0) and is still allowed into the cart; an offer without stock cannot be added.
+ * D-37: the supplier's address line is shown under the offer name; nothing when the supplier gave none.
+ * D-38: a badge «Самовывоз» when the supplier allows pickup.
  */
 const props = withDefaults(defineProps<{
   offer: Offer
@@ -65,6 +67,19 @@ const addLabel = computed(() => t('catalogPages.seller.add'))
         <p class="truncate text-xs text-muted">
           {{ productDisplayName(props.offer.title, props.offer.brand) }}
         </p>
+        <p
+          v-if="props.offer.supplierAddress"
+          class="flex min-w-0 items-start gap-1.5 text-xs text-muted"
+          data-test="supplier-address"
+        >
+          <OIcon
+            name="pin"
+            :size="14"
+            class="mt-px shrink-0"
+            aria-hidden="true"
+          />
+          <span class="min-w-0 break-words">{{ props.offer.supplierAddress.line }}</span>
+        </p>
         <div class="flex flex-wrap items-center gap-1.5">
           <ODataStatus
             kind="availability"
@@ -90,6 +105,15 @@ const addLabel = computed(() => t('catalogPages.seller.add'))
             size="sm"
           >
             {{ $t('catalog.supplier.mine') }}
+          </OBadge>
+          <OBadge
+            v-if="props.offer.pickupAvailable"
+            tone="info"
+            icon="store"
+            size="sm"
+            data-test="pickup-badge"
+          >
+            {{ $t('catalogPages.seller.pickup') }}
           </OBadge>
           <OBadge
             v-if="weight"

@@ -36,6 +36,14 @@
         "preferred": false
       }
     ],
+    "address": {
+      "line": "Алматы, ул. Абая, 10, офис 5",
+      "comment": "Вход со двора, склад слева",
+      "location": {
+        "lat": 43.2389,
+        "lng": 76.9107
+      }
+    },
     "deliveryTerms": {
       "zones": [
         {
@@ -78,6 +86,10 @@
           "currency": "KZT"
         },
         "includesDelivery": "NO"
+      },
+      "pickup": {
+        "available": false,
+        "note": null
       },
       "notes": "Доставка по будням до 11:00.",
       "updatedAt": "2026-10-25T09:00:00Z",

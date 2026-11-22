@@ -12,14 +12,15 @@ import { quantityToApi } from './quantity'
 export type Cell<T> = { get: () => T, set: (value: T) => void }
 
 export type CartStoreDeps = {
-  api: Pick<ProcurementApi, 'getCart' | 'setLine' | 'removeLine' | 'clearCart'>
+  api: Pick<ProcurementApi, 'getCart' | 'setLine' | 'removeLine' | 'clearCart' | 'setPickup'>
   cart: Cell<Cart | null>
   /** offerId → quantity the user set that the server has not confirmed yet (0 = removal). */
   pending: Cell<Record<string, number>>
   debounceMs?: number
   schedule?: (callback: () => void, ms: number) => unknown
   cancel?: (handle: unknown) => void
-  onError: (error: unknown, offerId: string | null) => void
+  /** `key` is the offer id of a line change, the supplier id of a pickup change, `null` for the whole cart. */
+  onError: (error: unknown, key: string | null) => void
 }
 
 export const serverQuantity = (cart: Cart | null, offerId: string): number => {
@@ -149,6 +150,35 @@ export const createCartStore = (deps: CartStoreDeps) => {
     })
   }
 
+  /**
+   * «Самовывоз» (D-38): the switch is shown at once (the delivery of the group reads as pickup, or as
+   * «уточняется» when switched off — the real cost comes with the server's answer); the answer is the whole
+   * cart. A failure puts the group back as it was and reports the error (`PICKUP_NOT_AVAILABLE` too).
+   */
+  const setPickup = (branchId: string, supplierId: string, pickup: boolean): Promise<void> => {
+    const group = cart.get()?.groups.find(item => item.supplier.id === supplierId)
+    if (!group || group.pickup === pickup) {
+      return Promise.resolve()
+    }
+    const before = { pickup: group.pickup, delivery: group.delivery }
+    const patch = (value: Pick<typeof group, 'pickup' | 'delivery'>): void => {
+      const now = cart.get()
+      if (now) {
+        cart.set({ ...now, groups: now.groups.map(item => (item.supplier.id === supplierId ? { ...item, ...value } : item)) })
+      }
+    }
+    patch({ pickup, delivery: pickup ? { kind: 'PICKUP' } : { kind: 'UNKNOWN', reason: 'ZONE_UNKNOWN' } })
+    return enqueue(async () => {
+      try {
+        cart.set(await api.setPickup(branchId, supplierId, pickup))
+      }
+      catch (error) {
+        patch(before)
+        onError(error, supplierId)
+      }
+    })
+  }
+
   /** Waits until every queued request has been answered (checkout must see the final cart). */
   const settle = async (): Promise<void> => {
     await tail
@@ -165,5 +195,5 @@ export const createCartStore = (deps: CartStoreDeps) => {
     await settle()
   }
 
-  return { quantityOf, setQuantity, setLocked, remove, load, clear, settle, flush }
+  return { quantityOf, setQuantity, setLocked, setPickup, remove, load, clear, settle, flush }
 }

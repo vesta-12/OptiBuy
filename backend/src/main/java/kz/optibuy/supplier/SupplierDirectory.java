@@ -107,7 +107,7 @@ public class SupplierDirectory {
         return new SupplierCard(supplier.getId(), supplier.getOrganizationId(), supplier.getName(),
                 supplier.getLegalName(), supplier.getBin(), description, contacts, categoryIds,
                 supplier.getVerificationStatus(), supplier.getPublishedAt(), source, supplier.isDemo(),
-                supplier.getUpdatedAt());
+                supplier.getUpdatedAt(), supplier.address());
     }
 
     private static String blankToNull(String text) {

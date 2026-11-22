@@ -225,6 +225,11 @@ public class DemoAccounts implements ApplicationRunner {
             jdbc.update("update supplier set contacts = cast(:contacts as jsonb) where id = :id and contacts = '[]'::jsonb",
                     Map.of("id", supplier, "contacts", CONTACTS));
         }
+        // D-37: an invented address in Almaty (a real street, an invented building); an address that someone filled in is left alone
+        jdbc.update("""
+                update supplier set address_city = 'ALMATY', address_street = 'пр. Абая', address_building = '150',
+                    address_comment = 'Склад во дворе, въезд со стороны ул. Тулебаева', address_lat = 43.238900, address_lng = 76.910700
+                where id = :id and address_street is null""", Map.of("id", supplier));
         for (String slug : SUPPLIER_CATEGORIES) {
             jdbc.update("""
                     insert into supplier_category (supplier_id, category_id) select :supplier, id from category where slug = :slug

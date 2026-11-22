@@ -197,6 +197,11 @@ optibuy:
       retention: ${OUTBOUND_RETENTION:P30D}
       batch-size: 1000
 
+  # D-37. The coordinates of a supplier address are looked up by the 2GIS geocoder when the client sends none; empty key: off
+  # (the map then looks for the address text). The key is the same as of the search for suppliers.
+  geo:
+    twogis-key: ${TWOGIS_API_KEY:}
+
   # D-36. Search for a supplier outside the platform (docs/api/10-sourcing.md). Nothing here has a secret default; with no
   # source configured the module starts and POST .../sourcing-requests answers 503 SOURCING_UNAVAILABLE.
   sourcing:

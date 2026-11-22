@@ -59,6 +59,10 @@ export default defineNuxtConfig({
       // Q-06: the browser pings this URL (no-cors, every 20 s) while the starting page is shown, to wake a sleeping backend
       // (NUXT_PUBLIC_BACKEND_WAKE_URL; empty = off). On Render: the backend's public URL + /api/auth/csrf.
       backendWakeUrl: '',
+      // D-37: map provider order for the supplier address (NUXT_PUBLIC_MAP_PROVIDERS): twogis needs a key and a point, yandex and google are keyless.
+      mapProviders: 'twogis,yandex,google',
+      // 2GIS MapGL key (NUXT_PUBLIC_TWOGIS_MAP_KEY); empty = 2GIS is skipped. A browser key, it is public by design.
+      twogisMapKey: '',
     },
   },
   compatibilityDate: '2026-10-01',

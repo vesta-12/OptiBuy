@@ -207,7 +207,9 @@
           "total": {
             "amount": "10620.00",
             "currency": "KZT"
-          }
+          },
+          "pickupAvailable": true,
+          "pickup": false
         }
       ],
       "totals": {

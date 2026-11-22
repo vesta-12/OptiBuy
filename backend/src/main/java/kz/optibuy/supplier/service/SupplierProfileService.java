@@ -3,8 +3,11 @@ package kz.optibuy.supplier.service;
 import static kz.optibuy.identity.Permission.PROFILE_MANAGE;
 import static kz.optibuy.identity.Permission.SUPPLIER_DATA_READ;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -16,14 +19,22 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import kz.optibuy.reference.CategoryDirectory;
 import kz.optibuy.shared.api.FieldValidationException;
 import kz.optibuy.shared.api.VersionCheck;
+import kz.optibuy.shared.geo.AlmatyArea;
+import kz.optibuy.shared.geo.GeoPoint;
+import kz.optibuy.shared.geo.Geocoder;
 import kz.optibuy.shared.measure.LocalizedText;
 import kz.optibuy.supplier.OwnSupplier;
+import kz.optibuy.supplier.SupplierAddress;
 import kz.optibuy.supplier.SupplierContact;
 import kz.optibuy.supplier.SupplierDirectory;
 import kz.optibuy.supplier.persistence.ContactData;
@@ -43,6 +54,13 @@ public class SupplierProfileService {
     static final int MAX_DESCRIPTION = 4000;
     static final int MAX_VALUE = 300;
     static final int MAX_LABEL = 100;
+    static final int MAX_STREET = 200;
+    static final int MAX_BUILDING = 50;
+    static final int MAX_UNIT = 50;
+    static final int MAX_ADDRESS_COMMENT = 500;
+    static final Duration GEOCODE_TIMEOUT = Duration.ofSeconds(3);
+
+    private static final Logger log = LoggerFactory.getLogger(SupplierProfileService.class);
 
     private static final Set<String> CONTACT_KINDS = Set.of("WHATSAPP", "PHONE", "EMAIL", "TELEGRAM", "WEBSITE", "INSTAGRAM");
     private static final Pattern E164 = Pattern.compile("\\+[1-9][0-9]{7,14}");
@@ -51,25 +69,31 @@ public class SupplierProfileService {
 
     /** The profile as the cabinet shows it. {@code logo} is not here: files are not in the MVP week. */
     public record ProfileView(UUID organizationId, LocalizedText description, List<UUID> categoryIds,
-            List<SupplierContact> contacts, Instant publishedAt, Instant updatedAt, long version) {
+            List<SupplierContact> contacts, SupplierAddress address, Instant publishedAt, Instant updatedAt, long version) {
     }
 
     /**
      * What a PATCH changes. {@code null} means "not sent, leave as it is"; for the description an empty
-     * {@code Optional} means "sent as null, clear it". {@code logoFileId} is only told about: a logo cannot be set yet.
+     * {@code Optional} means "sent as null, clear it"; the same for the address (D-37). {@code logoFileId} is only told
+     * about: a logo cannot be set yet.
      */
     public record ProfileChanges(Optional<LocalizedText> description, List<UUID> categoryIds,
-            List<SupplierContact> contacts, boolean logoFileIdGiven) {
+            List<SupplierContact> contacts, Optional<SupplierAddress> address, boolean logoFileIdGiven) {
     }
 
     private final SupplierDirectory directory;
     private final SupplierRepository suppliers;
     private final CategoryDirectory categories;
+    private final Geocoder geocoder;
+    private final TransactionTemplate transaction;
 
-    SupplierProfileService(SupplierDirectory directory, SupplierRepository suppliers, CategoryDirectory categories) {
+    SupplierProfileService(SupplierDirectory directory, SupplierRepository suppliers, CategoryDirectory categories,
+            Geocoder geocoder, PlatformTransactionManager transactionManager) {
         this.directory = directory;
         this.suppliers = suppliers;
         this.categories = categories;
+        this.geocoder = geocoder;
+        this.transaction = new TransactionTemplate(transactionManager);
     }
 
     /** Made on first use: a supplier that never opened its cabinet gets an empty, unpublished profile. */
@@ -79,7 +103,10 @@ public class SupplierProfileService {
         return view(suppliers.findById(own.id()).orElseThrow());
     }
 
-    @Transactional
+    /**
+     * Not one transaction: the access check and the validation come first, then the geocoder (a network call, so never inside
+     * a database transaction), then the write in a transaction of its own.
+     */
     public ProfileView update(UUID organizationId, UUID userId, ProfileChanges changes, long clientVersion) {
         OwnSupplier own = directory.authorizeOwn(organizationId, userId, PROFILE_MANAGE);
         // a logo is a file of the files module, which is not in the MVP week: temporary, until files exist
@@ -88,23 +115,109 @@ public class SupplierProfileService {
         }
         Set<UUID> categoryIds = changes.categoryIds() == null ? null : checkedCategories(changes.categoryIds());
         List<ContactData> contacts = changes.contacts() == null ? null : checkedContacts(changes.contacts());
+        Optional<SupplierAddress> address = changes.address() == null ? null
+                : Optional.ofNullable(changes.address().map(this::located).orElse(null));
 
-        Supplier supplier = suppliers.findById(own.id()).orElseThrow();
-        VersionCheck.require(clientVersion, supplier.getVersion());
+        return transaction.execute(status -> {
+            Supplier supplier = suppliers.findById(own.id()).orElseThrow();
+            VersionCheck.require(clientVersion, supplier.getVersion());
 
-        if (changes.description() != null) {
-            LocalizedText text = changes.description().orElse(null);
-            supplier.describe(text == null ? null : text.ru(), text == null ? null : text.kk());
+            if (changes.description() != null) {
+                LocalizedText text = changes.description().orElse(null);
+                supplier.describe(text == null ? null : text.ru(), text == null ? null : text.kk());
+            }
+            if (categoryIds != null) {
+                supplier.replaceCategories(categoryIds);
+            }
+            if (contacts != null) {
+                supplier.replaceContacts(contacts);
+            }
+            if (address != null) {
+                SupplierAddress given = address.orElse(null);
+                if (given == null) {
+                    supplier.relocate(null, null, null, null, null, null, null);
+                } else {
+                    supplier.relocate(given.city(), given.street(), given.building(), given.unit(), given.comment(),
+                            given.lat(), given.lng());
+                }
+            }
+            supplier.touch(Instant.now());
+            suppliers.saveAndFlush(supplier);
+            return view(supplier);
+        });
+    }
+
+    /**
+     * The address checked, and with a point: the one the client sent (inside Almaty, else 400), or the one the geocoder finds.
+     * A geocoder that finds nothing, fails or is late gives no point, never an error.
+     */
+    private SupplierAddress located(SupplierAddress sent) {
+        SupplierAddress checked = checkedAddress(sent);
+        if (checked.located()) {
+            return checked;
         }
-        if (categoryIds != null) {
-            supplier.replaceCategories(categoryIds);
+        GeoPoint found = locate(checked);
+        return found == null ? checked : new SupplierAddress(checked.city(), checked.street(), checked.building(),
+                checked.unit(), checked.comment(), found.lat(), found.lng());
+    }
+
+    private GeoPoint locate(SupplierAddress address) {
+        try {
+            return geocoder.locate("Алматы, " + address.street() + " " + address.building(), GEOCODE_TIMEOUT)
+                    .filter(GeoPoint::inAlmaty).orElse(null);
+        } catch (RuntimeException e) {
+            log.debug("The geocoder failed: {}", e.getClass().getSimpleName());
+            return null;
         }
-        if (contacts != null) {
-            supplier.replaceContacts(contacts);
+    }
+
+    /** Trimmed texts, a blank optional one is {@code null}, the point inside Almaty and to the scale of the column. */
+    static SupplierAddress checkedAddress(SupplierAddress address) {
+        if (address.city() == null) {
+            throw new FieldValidationException("address.city", "VALIDATION.required");
         }
-        supplier.touch(Instant.now());
-        suppliers.saveAndFlush(supplier);
-        return view(supplier);
+        if (!SupplierAddress.CITY_ALMATY.equals(address.city())) {
+            throw new FieldValidationException("address.city", "VALIDATION.invalid");
+        }
+        String street = requiredText("address.street", address.street(), MAX_STREET);
+        String building = requiredText("address.building", address.building(), MAX_BUILDING);
+        String unit = optionalText("address.unit", address.unit(), MAX_UNIT);
+        String comment = optionalText("address.comment", address.comment(), MAX_ADDRESS_COMMENT);
+        BigDecimal lat = address.lat();
+        BigDecimal lng = address.lng();
+        if ((lat == null) != (lng == null)) {
+            throw new FieldValidationException("address.location", "VALIDATION.locationOutOfRange");
+        }
+        if (lat != null) {
+            lat = lat.setScale(GeoPoint.SCALE, RoundingMode.HALF_UP);
+            lng = lng.setScale(GeoPoint.SCALE, RoundingMode.HALF_UP);
+            if (!AlmatyArea.contains(lat, lng)) {
+                throw new FieldValidationException("address.location", "VALIDATION.locationOutsideAlmaty");
+            }
+        }
+        return new SupplierAddress(address.city(), street, building, unit, comment, lat, lng);
+    }
+
+    private static String requiredText(String field, String value, int max) {
+        if (value == null || value.isBlank()) {
+            throw new FieldValidationException(field, "VALIDATION.required");
+        }
+        String text = value.strip();
+        if (text.length() > max) {
+            throw new FieldValidationException(field, "VALIDATION.tooLong");
+        }
+        return text;
+    }
+
+    private static String optionalText(String field, String value, int max) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String text = value.strip();
+        if (text.length() > max) {
+            throw new FieldValidationException(field, "VALIDATION.tooLong");
+        }
+        return text;
     }
 
     private Set<UUID> checkedCategories(List<UUID> ids) {
@@ -205,6 +318,6 @@ public class SupplierProfileService {
                 .toList();
         List<UUID> categoryIds = supplier.getCategoryIds().stream().sorted(Comparator.naturalOrder()).toList();
         return new ProfileView(supplier.getOrganizationId(), description, categoryIds, contacts,
-                supplier.getPublishedAt(), supplier.getUpdatedAt(), supplier.getVersion());
+                supplier.address(), supplier.getPublishedAt(), supplier.getUpdatedAt(), supplier.getVersion());
     }
 }

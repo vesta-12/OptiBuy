@@ -104,7 +104,8 @@ class PurchaseViews {
                 user(event.byUserId(), names), true, event.comment(), node(event.previousTerms()), node(event.newTerms()))).toList();
         return new SubOrderView(row.id(), supplier.path("supplier"), supplier.path("contacts"), linesOf(row.lines()),
                 row.goodsTotalAmount() == null ? null : Money.ofRounded(row.goodsTotalAmount(), row.goodsTotalCurrency()),
-                json.readTree(row.delivery()), json.readTree(row.minimumOrder()),
+                json.readTree(row.delivery()), row.fulfillment(), row.pickupAddress(), node(row.deliveryAddress()),
+                row.deliveryAddressChanged(), json.readTree(row.minimumOrder()),
                 row.totalAmount() == null ? null : Money.ofRounded(row.totalAmount(), row.totalCurrency()),
                 json.readTree(row.openQuestions()), RequestStatus.valueOf(row.status()), row.requestText(),
                 row.requestTextEdited(), row.termsChanged(), eventViews, row.version());

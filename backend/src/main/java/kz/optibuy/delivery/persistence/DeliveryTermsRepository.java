@@ -14,6 +14,10 @@ public interface DeliveryTermsRepository extends JpaRepository<DeliveryTerms, UU
     @Query("select t.supplierId from DeliveryTerms t where t.supplierId in :supplierIds")
     Set<UUID> findSupplierIdsWithTerms(@Param("supplierIds") Collection<UUID> supplierIds);
 
+    /** The suppliers, among the given ones, that allow pickup (D-38). */
+    @Query("select t.supplierId from DeliveryTerms t where t.pickupAvailable = true and t.supplierId in :supplierIds")
+    Set<UUID> findPickupSupplierIds(@Param("supplierIds") Collection<UUID> supplierIds);
+
     /** The suppliers, among the given ones, that name this zone in their terms. */
     @Query("select z.supplierId from DeliveryZoneTerms z where z.zoneId = :zoneId and z.supplierId in :supplierIds")
     Set<UUID> findSupplierIdsServing(@Param("zoneId") UUID zoneId, @Param("supplierIds") Collection<UUID> supplierIds);

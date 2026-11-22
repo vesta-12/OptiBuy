@@ -3,6 +3,7 @@ import { isApiError, toApiError } from '~/utils/api-client'
 import type { CheckoutPreview, PlanKind } from '~/utils/api-types-procurement'
 import { defaultDeliveryDate, isDeliveryDateValid, planByKind } from '~/utils/cart-view'
 import { buildOptions, isChoosable, pickPlan, staleReason } from '~/utils/checkout-view'
+import { buildAddressBody, mapAddressError, noAddresses, type AddressErrorTarget } from '~/utils/delivery-address'
 
 /**
  * Оформление заказа (D-35, F-CRT-04, F-REQ-01): the server's optimizer calculates four plans — «Как в корзине»,
@@ -10,6 +11,9 @@ import { buildOptions, isChoosable, pickPlan, staleReason } from '~/utils/checko
  * (alternatives, overbuy, delivery date). The calculation runs when the page opens with the defaults and afterwards ONLY
  * on «Пересчитать»: a change of the conditions or of the cart makes it stale and checkout stays disabled until it is
  * recalculated. Checkout prepares one request text per supplier and sends NOTHING.
+ * D-38/D-39: «Адрес доставки» — the branch address by default, replaceable for all suppliers or for one; a supplier with
+ * pickup has none. The addresses live here only, go into the request when they differ from the branch's and do not
+ * make the calculation stale (they are not part of it).
  */
 definePageMeta({ layout: 'cafe' })
 
@@ -34,6 +38,12 @@ const overbuy = ref(false)
 const date = ref(defaultDeliveryDate())
 const dateTouched = ref(false)
 
+// D-39: addresses other than the branch's (page state only) and the server's field messages for them.
+const addresses = ref(noAddresses())
+const errorsAll = ref<Record<string, string>>({})
+const errorsBySupplier = ref<Record<string, Record<string, string>>>({})
+const addressSection = useTemplateRef<{ openAll: () => void, openSupplier: (supplierId: string) => void }>('addressSection')
+
 const dateError = computed(() =>
   dateTouched.value && !isDeliveryDateValid(date.value) ? t('checkout.date.invalid') : undefined)
 
@@ -51,6 +61,15 @@ const blocked = computed(() => (preview.value?.blockedOfferIds.length ?? 0) > 0)
 useTour('checkout', { ready: () => preview.value !== null && !blocked.value })
 const chosen = computed(() => (selected.value ? planByKind(preview.value, selected.value) : null))
 const noneFeasible = computed(() => plans.value.length > 0 && plans.value.every(plan => !plan.feasible))
+const branchAddress = computed(() => {
+  const id = cart.cart.value?.branch.id ?? cart.branchId.value
+  return (branches.items.value.find(branch => branch.id === id) ?? branches.current.value)?.address ?? null
+})
+const addressParts = computed(() => (chosen.value?.parts ?? []).map(part => ({
+  supplierId: part.supplier.id,
+  name: part.supplier.name,
+  pickup: part.delivery.kind === 'PICKUP',
+})))
 const unknownDeliveries = computed(() => chosen.value?.parts.filter(part => part.delivery.kind === 'UNKNOWN').length ?? 0)
 const canSubmit = computed(() =>
   isChoosable(chosen.value) && stale.value === null && !calculating.value && !blocked.value
@@ -113,11 +132,14 @@ const submit = async (): Promise<void> => {
     return
   }
   try {
+    errorsAll.value = {}
+    errorsBySupplier.value = {}
     const purchase = await flow.submit(branchId, {
       plan,
       options: current.options,
       fingerprint: current.fingerprint,
       desiredDeliveryDate: date.value,
+      ...(branchAddress.value ? buildAddressBody(addresses.value, branchAddress.value, addressParts.value) : {}),
     })
     cart.reset()
     void cart.load(true).catch(() => undefined)
@@ -147,8 +169,50 @@ const submit = async (): Promise<void> => {
       refused.value = true
       return
     }
+    if (showAddressErrors(error)) {
+      return
+    }
     handle(error, { title: t('checkout.error.title') })
   }
+}
+
+/** D-39: a 400 on `deliveryAddress.*` / `supplierDeliveryAddresses[i].address.*` goes back to the form it belongs to. */
+const showAddressErrors = (error: ReturnType<typeof toApiError>): boolean => {
+  if (error.code !== 'VALIDATION_FAILED') {
+    return false
+  }
+  const sentIds = branchAddress.value
+    ? (buildAddressBody(addresses.value, branchAddress.value, addressParts.value).supplierDeliveryAddresses ?? []).map(item => item.supplierId)
+    : []
+  const all: Record<string, string> = {}
+  const own: Record<string, Record<string, string>> = {}
+  let first: AddressErrorTarget | null = null
+  for (const item of error.problem?.errors ?? []) {
+    const mapped = mapAddressError(item.field, sentIds)
+    if (!mapped) {
+      continue
+    }
+    first ??= mapped.target
+    if (mapped.target.scope === 'ALL') {
+      all[mapped.field] = item.message
+    }
+    else {
+      own[mapped.target.supplierId] = { ...own[mapped.target.supplierId], [mapped.field]: item.message }
+    }
+  }
+  if (!first) {
+    return false
+  }
+  errorsAll.value = all
+  errorsBySupplier.value = own
+  toast({ title: t('checkout.address.invalid'), tone: 'warn' })
+  if (first.scope === 'ALL') {
+    addressSection.value?.openAll()
+  }
+  else {
+    addressSection.value?.openSupplier(first.supplierId)
+  }
+  return true
 }
 </script>
 
@@ -282,6 +346,16 @@ const submit = async (): Promise<void> => {
           />
         </div>
       </section>
+
+      <OCheckoutAddress
+        v-if="chosen && chosen.feasible && branchAddress"
+        ref="addressSection"
+        v-model:addresses="addresses"
+        :branch-address="branchAddress"
+        :parts="addressParts"
+        :errors-all="errorsAll"
+        :errors-by-supplier="errorsBySupplier"
+      />
 
       <OCartSummary
         v-if="chosen && chosen.feasible"

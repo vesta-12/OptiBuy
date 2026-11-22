@@ -8,6 +8,10 @@
     "minimumOrder": {
       "kind": "UNKNOWN"
     },
+    "pickup": {
+      "available": false,
+      "note": null
+    },
     "notes": null,
     "updatedAt": null,
     "version": 0

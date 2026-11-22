@@ -34,6 +34,9 @@ export const createProcurementApi = (request: Requester, organizationId: () => s
       }),
     removeLine: (branchId: string, offerId: string): Promise<Cart> =>
       request<Cart>(`${cartUrl()}/lines/${offerId}`, { method: 'DELETE', query: { branchId } }),
+    /** D-38: the «Самовывоз» switch of one supplier group; the answer is the whole cart (409 `PICKUP_NOT_AVAILABLE`). */
+    setPickup: (branchId: string, supplierId: string, pickup: boolean): Promise<Cart> =>
+      request<Cart>(`${cartUrl()}/suppliers/${supplierId}/pickup`, { method: 'PUT', query: { branchId }, body: { pickup } }),
     clearCart: (branchId: string): Promise<Cart> => request<Cart>(cartUrl(), { method: 'DELETE', query: { branchId } }),
 
     /** The calculation runs on the server (D-35) with the given conditions; no body = all conditions off. */

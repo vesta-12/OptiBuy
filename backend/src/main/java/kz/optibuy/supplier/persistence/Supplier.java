@@ -1,5 +1,6 @@
 package kz.optibuy.supplier.persistence;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
@@ -19,8 +20,10 @@ import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import kz.optibuy.supplier.SupplierAddress;
+
 /**
- * A supplier profile. The supplier edits only what the cabinet shows: description, categories and contacts.
+ * A supplier profile. The supplier edits only what the cabinet shows: description, categories, contacts and the address ({@code D-37}).
  * The requisites, the verification status and the publication are set outside the cabinet (the organization,
  * an operator), so there are no setters for them ({@code D-27}).
  */
@@ -52,6 +55,27 @@ public class Supplier {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false)
     private List<ContactData> contacts;
+
+    @Column(name = "address_city", length = 16)
+    private String addressCity;
+
+    @Column(name = "address_street", length = 200)
+    private String addressStreet;
+
+    @Column(name = "address_building", length = 50)
+    private String addressBuilding;
+
+    @Column(name = "address_unit", length = 50)
+    private String addressUnit;
+
+    @Column(name = "address_comment", length = 500)
+    private String addressComment;
+
+    @Column(name = "address_lat", precision = 9, scale = 6)
+    private BigDecimal addressLat;
+
+    @Column(name = "address_lng", precision = 9, scale = 6)
+    private BigDecimal addressLng;
 
     @Column(name = "verification_status", nullable = false, length = 32)
     private String verificationStatus;
@@ -121,6 +145,40 @@ public class Supplier {
         return contacts == null ? List.of() : contacts;
     }
 
+    public String getAddressCity() {
+        return addressCity;
+    }
+
+    public String getAddressStreet() {
+        return addressStreet;
+    }
+
+    public String getAddressBuilding() {
+        return addressBuilding;
+    }
+
+    public String getAddressUnit() {
+        return addressUnit;
+    }
+
+    public String getAddressComment() {
+        return addressComment;
+    }
+
+    public BigDecimal getAddressLat() {
+        return addressLat;
+    }
+
+    public BigDecimal getAddressLng() {
+        return addressLng;
+    }
+
+    /** The address as the other layers see it, or {@code null} when the supplier gave none. */
+    public SupplierAddress address() {
+        return addressStreet == null ? null : new SupplierAddress(addressCity, addressStreet, addressBuilding, addressUnit,
+                addressComment, addressLat, addressLng);
+    }
+
     public String getVerificationStatus() {
         return verificationStatus;
     }
@@ -174,6 +232,17 @@ public class Supplier {
 
     public void replaceContacts(List<ContactData> newContacts) {
         this.contacts = List.copyOf(newContacts);
+    }
+
+    /** The address as a whole ({@code null} clears it); the point is both coordinates or none. */
+    public void relocate(String city, String street, String building, String unit, String comment, BigDecimal lat, BigDecimal lng) {
+        this.addressCity = city;
+        this.addressStreet = street;
+        this.addressBuilding = building;
+        this.addressUnit = unit;
+        this.addressComment = comment;
+        this.addressLat = lat;
+        this.addressLng = lng;
     }
 
     /** Marks the profile as changed now. Never touches the dates of prices and availability (S-03): they are not here. */

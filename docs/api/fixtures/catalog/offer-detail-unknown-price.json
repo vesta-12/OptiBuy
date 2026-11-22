@@ -66,6 +66,8 @@
       "kind": "PACK",
       "label": "5 л"
     },
-    "saleUnitPrice": null
+    "saleUnitPrice": null,
+    "supplierAddress": null,
+    "pickupAvailable": false
   }
 }

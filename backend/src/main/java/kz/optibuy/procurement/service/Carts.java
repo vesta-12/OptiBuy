@@ -5,6 +5,7 @@ import static kz.optibuy.identity.Permission.PURCHASES_READ;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import kz.optibuy.catalog.CartOffer;
 import kz.optibuy.catalog.CatalogOfferLookup;
+import kz.optibuy.delivery.DeliveryTermsDirectory;
 import kz.optibuy.identity.BranchRef;
 import kz.optibuy.identity.CafeBranches;
 import kz.optibuy.identity.OrganizationAccess;
@@ -42,6 +44,7 @@ public class Carts {
 
     public static final String BRANCH_ARCHIVED = "BRANCH_ARCHIVED";
     public static final String OFFER_UNAVAILABLE = "OFFER_UNAVAILABLE";
+    public static final String PICKUP_NOT_AVAILABLE = "PICKUP_NOT_AVAILABLE";
 
     private final OrganizationAccess access;
     private final CafeBranches cafes;
@@ -49,16 +52,18 @@ public class Carts {
     private final CartCalculator calculator;
     private final CartViewBuilder views;
     private final CatalogOfferLookup offers;
+    private final DeliveryTermsDirectory deliveryTerms;
     private final Clock clock;
 
     Carts(OrganizationAccess access, CafeBranches cafes, CartStore store, CartCalculator calculator, CartViewBuilder views,
-            CatalogOfferLookup offers, ObjectProvider<Clock> clock) {
+            CatalogOfferLookup offers, DeliveryTermsDirectory deliveryTerms, ObjectProvider<Clock> clock) {
         this.access = access;
         this.cafes = cafes;
         this.store = store;
         this.calculator = calculator;
         this.views = views;
         this.offers = offers;
+        this.deliveryTerms = deliveryTerms;
         this.clock = clock.getIfAvailable(Clock::systemUTC);
     }
 
@@ -100,8 +105,46 @@ public class Carts {
         BranchRef branch = enter(organizationId, userId, branchId, PURCHASES_EDIT);
         requireActive(branch);
         Optional<CartRow> cart = store.findActive(organizationId, branchId);
-        cart.ifPresent(row -> store.removeLine(row.id(), offerId, clock.instant()));
+        cart.ifPresent(row -> {
+            store.removeLine(row.id(), offerId, clock.instant());
+            dropPickupOfSuppliersLeft(row);
+        });
         return build(organizationId, branch, store.findActive(organizationId, branchId), language);
+    }
+
+    /**
+     * D-38: the "pickup" flag of a supplier of the cart. {@code pickup: false} clears it (also when it was not set).
+     *
+     * @throws ApiException 404 for a branch that is not the café's and for a supplier with no lines in the cart; 409
+     *         {@code BRANCH_ARCHIVED}, {@code PICKUP_NOT_AVAILABLE} (the supplier does not allow pickup)
+     */
+    @Transactional
+    public CartView setPickup(UUID organizationId, UUID userId, UUID branchId, UUID supplierId, boolean pickup, Locale language) {
+        BranchRef branch = enter(organizationId, userId, branchId, PURCHASES_EDIT);
+        requireActive(branch);
+        CartRow cart = store.findActive(organizationId, branchId)
+                .orElseThrow(() -> ApiException.notFound("Supplier not found").withMessage("NOT_FOUND.supplier"));
+        if (!suppliersOf(cart).contains(supplierId)) {
+            throw ApiException.notFound("Supplier not found").withMessage("NOT_FOUND.supplier");
+        }
+        if (pickup && !deliveryTerms.pickupAvailable(Set.of(supplierId)).contains(supplierId)) {
+            throw ApiException.conflict(PICKUP_NOT_AVAILABLE, "The supplier does not allow pickup");
+        }
+        store.setPickup(cart.id(), supplierId, pickup, clock.instant());
+        return build(organizationId, branch, store.findActive(organizationId, branchId), language);
+    }
+
+    /** The suppliers that have a line in the cart, visible to the café or not. */
+    private Set<UUID> suppliersOf(CartRow cart) {
+        Set<UUID> offerIds = new HashSet<>();
+        store.lines(cart.id()).forEach(line -> offerIds.add(line.offerId()));
+        Set<UUID> suppliers = new HashSet<>();
+        offers.stubsOf(offerIds).values().forEach(stub -> suppliers.add(stub.supplierId()));
+        return suppliers;
+    }
+
+    private void dropPickupOfSuppliersLeft(CartRow cart) {
+        store.retainPickup(cart.id(), suppliersOf(cart));
     }
 
     @Transactional
@@ -115,7 +158,8 @@ public class Carts {
     /** The cart of an active branch for the services of this module: the access has been checked by the caller. */
     CartView build(UUID organizationId, BranchRef branch, Optional<CartRow> cart, Locale language) {
         List<LineRow> lines = cart.map(row -> store.lines(row.id())).orElse(List.of());
-        Snapshot snapshot = calculator.snapshot(organizationId, branch, lines, language);
+        Set<UUID> pickup = cart.map(row -> store.pickupSuppliers(row.id())).orElse(Set.of());
+        Snapshot snapshot = calculator.snapshot(organizationId, branch, lines, pickup, language);
         return views.cart(cart.orElse(null), branch, snapshot);
     }
 

@@ -84,6 +84,20 @@
             "currency": "KZT"
           }
         },
+        "fulfillment": "DELIVERY",
+        "pickupAddress": null,
+        "deliveryAddress": {
+          "city": "ALMATY",
+          "street": "проспект Абая",
+          "building": "150",
+          "unit": null,
+          "comment": "Разгрузка со двора",
+          "location": {
+            "lat": 43.2389,
+            "lng": 76.8897
+          }
+        },
+        "deliveryAddressChanged": false,
         "minimumOrder": {
           "rule": {
             "kind": "AMOUNT",
@@ -101,7 +115,7 @@
         },
         "openQuestions": [],
         "status": "CONFIRMED_BY_USER",
-        "requestText": "Здравствуйте! Кофейня «Тополь» просит подтвердить заказ.\n\n1. Молоко 3,2 % — 2 × ящик 10 × 1 л\n\nЖелаемая дата доставки: 17.11.2026.\nАдрес: Алматы, проспект Абая, 150 (разгрузка со двора).\n\nПожалуйста, подтвердите наличие, цену и время доставки.",
+        "requestText": "Здравствуйте! Кофейня «Тополь» просит подтвердить заказ.\n\n1. Молоко 3,2 % — 2 × ящик 10 × 1 л\n\nЖелаемая дата доставки: 17.11.2026.\nНужна доставка: Алматы, проспект Абая, 150 (разгрузка со двора).\n\nПожалуйста, подтвердите наличие, цену и время доставки.",
         "requestTextEdited": false,
         "termsChanged": false,
         "events": [
@@ -210,6 +224,20 @@
         "delivery": {
           "kind": "FREE"
         },
+        "fulfillment": "DELIVERY",
+        "pickupAddress": null,
+        "deliveryAddress": {
+          "city": "ALMATY",
+          "street": "проспект Абая",
+          "building": "150",
+          "unit": null,
+          "comment": "Разгрузка со двора",
+          "location": {
+            "lat": 43.2389,
+            "lng": 76.8897
+          }
+        },
+        "deliveryAddressChanged": false,
         "minimumOrder": {
           "rule": {
             "kind": "NONE"
@@ -222,7 +250,7 @@
         },
         "openQuestions": [],
         "status": "CHANGED_BY_USER",
-        "requestText": "Здравствуйте! Кофейня «Тополь» просит подтвердить заказ.\n\n1. Кофе в зёрнах — 2 × мешок 5 кг\n\nЖелаемая дата доставки: 17.11.2026.\nАдрес: Алматы, проспект Абая, 150 (разгрузка со двора).\n\nПожалуйста, подтвердите наличие, цену и время доставки.",
+        "requestText": "Здравствуйте! Кофейня «Тополь» просит подтвердить заказ.\n\n1. Кофе в зёрнах — 2 × мешок 5 кг\n\nЖелаемая дата доставки: 17.11.2026.\nНужна доставка: Алматы, проспект Абая, 150 (разгрузка со двора).\n\nПожалуйста, подтвердите наличие, цену и время доставки.",
         "requestTextEdited": false,
         "termsChanged": true,
         "events": [
@@ -362,6 +390,20 @@
             "currency": "KZT"
           }
         },
+        "fulfillment": "DELIVERY",
+        "pickupAddress": null,
+        "deliveryAddress": {
+          "city": "ALMATY",
+          "street": "проспект Абая",
+          "building": "150",
+          "unit": null,
+          "comment": "Разгрузка со двора",
+          "location": {
+            "lat": 43.2389,
+            "lng": 76.8897
+          }
+        },
+        "deliveryAddressChanged": false,
         "minimumOrder": {
           "rule": {
             "kind": "NONE"
@@ -374,7 +416,7 @@
         },
         "openQuestions": [],
         "status": "DECLINED_BY_USER",
-        "requestText": "Здравствуйте! Кофейня «Тополь» просит подтвердить заказ.\n\n1. Сахар-песок — 2 × мешок 5 кг\n\nЖелаемая дата доставки: 17.11.2026.\nАдрес: Алматы, проспект Абая, 150 (разгрузка со двора).\n\nПожалуйста, подтвердите наличие, цену и время доставки.",
+        "requestText": "Здравствуйте! Кофейня «Тополь» просит подтвердить заказ.\n\n1. Сахар-песок — 2 × мешок 5 кг\n\nЖелаемая дата доставки: 17.11.2026.\nНужна доставка: Алматы, проспект Абая, 150 (разгрузка со двора).\n\nПожалуйста, подтвердите наличие, цену и время доставки.",
         "requestTextEdited": false,
         "termsChanged": false,
         "events": [

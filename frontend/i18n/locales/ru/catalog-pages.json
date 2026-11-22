@@ -263,14 +263,22 @@
       },
       "docChecked": "Проверено {date}, реестр: {registry}",
       "docValidUntil": "Действует до {date}",
-      "docOnRequest": "Файл по запросу у поставщика"
+      "docOnRequest": "Файл по запросу у поставщика",
+      "address": {
+        "title": "Адрес",
+        "none": "Адрес не указан"
+      },
+      "pickup": {
+        "yes": "Самовывоз: есть"
+      }
     },
     "seller": {
       "add": "В корзину",
       "byWeight": "На развес",
       "weightRule": "Шаг {step} {unit}, минимум {min} {unit}",
       "inCart": "В корзине · перейти",
-      "absent": "Нет в наличии"
+      "absent": "Нет в наличии",
+      "pickup": "Самовывоз"
     }
   },
   "supplierMarks": {

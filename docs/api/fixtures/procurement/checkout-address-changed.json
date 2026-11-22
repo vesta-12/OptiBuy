@@ -1,0 +1,299 @@
+{
+  "endpoint": "POST …/cart/checkout?branchId=",
+  "status": 201,
+  "type": "Purchase",
+  "description": "D-38, D-39: первому поставщику выбран другой адрес доставки — deliveryAddressChanged и вопрос о стоимости и сроке в запросе; второй поставщик — самовывоз (delivery PICKUP, адрес поставщика в запросе, адреса доставки нет).",
+  "body": {
+    "id": "0192f0a0-7c3e-7a10-8b11-000000000441",
+    "cartId": "0192f0a0-7c3e-7a10-8b11-000000000401",
+    "branch": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000011",
+      "name": "Кофейня «Тополь» на Абая",
+      "address": {
+        "city": "ALMATY",
+        "street": "проспект Абая",
+        "building": "150",
+        "unit": null,
+        "comment": "Разгрузка со двора",
+        "location": {
+          "lat": 43.2389,
+          "lng": 76.8897
+        }
+      }
+    },
+    "desiredDeliveryDate": "2026-11-22",
+    "plan": "AS_IS",
+    "options": {
+      "allowAlternatives": false,
+      "allowOverbuy": false,
+      "desiredDeliveryDate": null
+    },
+    "totals": {
+      "goodsKnown": {
+        "amount": "12245.00",
+        "currency": "KZT"
+      },
+      "deliveryKnown": {
+        "amount": "1500.00",
+        "currency": "KZT"
+      },
+      "total": {
+        "amount": "13745.00",
+        "currency": "KZT"
+      }
+    },
+    "saved": null,
+    "subOrders": [
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000451",
+        "supplier": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000211",
+          "name": "ТОО «Алатау Молоко»",
+          "verificationStatus": "VERIFIED",
+          "managed": true,
+          "isMySupplier": false,
+          "isPrivateRecord": false
+        },
+        "contacts": [
+          {
+            "kind": "WHATSAPP",
+            "value": "+77015550101",
+            "label": "Отдел продаж",
+            "preferred": true
+          }
+        ],
+        "lines": [
+          {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000461",
+            "offerId": "0192f0a0-7c3e-7a10-8b11-000000000711",
+            "productId": "0192f0a0-7c3e-7a10-8b11-000000000301",
+            "name": "Молоко 3,2 % 1 л",
+            "brand": "Алатау",
+            "saleUnit": {
+              "kind": "PACK",
+              "label": "1 л"
+            },
+            "quantity": "12",
+            "unitPrice": {
+              "amount": "520.00",
+              "currency": "KZT"
+            },
+            "lineTotal": {
+              "amount": "6240.00",
+              "currency": "KZT"
+            },
+            "need": {
+              "value": "12",
+              "unit": "L"
+            },
+            "purchased": {
+              "value": "12",
+              "unit": "L"
+            },
+            "overbuy": null,
+            "change": null
+          },
+          {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000462",
+            "offerId": "0192f0a0-7c3e-7a10-8b11-000000000712",
+            "productId": "0192f0a0-7c3e-7a10-8b11-000000000302",
+            "name": "Кефир 2,5 % 1 л",
+            "brand": "Алатау",
+            "saleUnit": {
+              "kind": "PACK",
+              "label": "1 л"
+            },
+            "quantity": "6",
+            "unitPrice": {
+              "amount": "480.00",
+              "currency": "KZT"
+            },
+            "lineTotal": {
+              "amount": "2880.00",
+              "currency": "KZT"
+            },
+            "need": {
+              "value": "6",
+              "unit": "L"
+            },
+            "purchased": {
+              "value": "6",
+              "unit": "L"
+            },
+            "overbuy": null,
+            "change": null
+          }
+        ],
+        "goodsTotal": {
+          "amount": "9120.00",
+          "currency": "KZT"
+        },
+        "delivery": {
+          "kind": "KNOWN",
+          "cost": {
+            "amount": "1500.00",
+            "currency": "KZT"
+          }
+        },
+        "fulfillment": "DELIVERY",
+        "pickupAddress": null,
+        "deliveryAddress": {
+          "city": "ALMATY",
+          "street": "улица Фурманова",
+          "building": "50",
+          "unit": null,
+          "comment": null,
+          "location": null
+        },
+        "deliveryAddressChanged": true,
+        "minimumOrder": {
+          "rule": {
+            "kind": "AMOUNT",
+            "amount": {
+              "amount": "5000.00",
+              "currency": "KZT"
+            },
+            "includesDelivery": "NO"
+          },
+          "met": "YES"
+        },
+        "total": {
+          "amount": "10620.00",
+          "currency": "KZT"
+        },
+        "openQuestions": [
+          "Доставка по другому адресу — подтвердите стоимость и срок."
+        ],
+        "status": "PREPARED",
+        "requestText": "Здравствуйте! Кофейня «Тополь» просит подтвердить заказ.\n\n1. Молоко 3,2 % 1 л (Алатау) — 12 × Бутылка 1 л\n2. Кефир 2,5 % 1 л (Алатау) — 6 × Бутылка 1 л\n\nЖелаемая дата доставки: 22.11.2026.\nНужна доставка: Алматы, улица Фурманова, 50.\n\nВопросы:\n- Доставка по другому адресу — подтвердите стоимость и срок.\n\nПожалуйста, подтвердите наличие, цену и время доставки.",
+        "requestTextEdited": false,
+        "termsChanged": false,
+        "events": [
+          {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000471",
+            "type": "CREATED",
+            "at": "2026-11-19T09:10:00Z",
+            "by": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+              "displayName": "Айгерим Сатыбалдина"
+            },
+            "markedByUser": true,
+            "comment": null,
+            "previousTerms": null,
+            "newTerms": null
+          }
+        ],
+        "version": 1
+      },
+      {
+        "id": "0192f0a0-7c3e-7a10-8b11-000000000452",
+        "supplier": {
+          "id": "0192f0a0-7c3e-7a10-8b11-000000000212",
+          "name": "ИП «Свежие овощи»",
+          "verificationStatus": "VERIFIED",
+          "managed": true,
+          "isMySupplier": false,
+          "isPrivateRecord": false
+        },
+        "contacts": [
+          {
+            "kind": "TELEGRAM",
+            "value": "@svezhie_ovoshi",
+            "label": null,
+            "preferred": true
+          }
+        ],
+        "lines": [
+          {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000463",
+            "offerId": "0192f0a0-7c3e-7a10-8b11-000000000713",
+            "productId": "0192f0a0-7c3e-7a10-8b11-000000000303",
+            "name": "Помидоры",
+            "brand": null,
+            "saleUnit": {
+              "kind": "WEIGHT",
+              "unit": "KG",
+              "step": "0.5",
+              "min": "1",
+              "label": "кг"
+            },
+            "quantity": "2.5",
+            "unitPrice": {
+              "amount": "1250.00",
+              "currency": "KZT"
+            },
+            "lineTotal": {
+              "amount": "3125.00",
+              "currency": "KZT"
+            },
+            "need": {
+              "value": "2.5",
+              "unit": "KG"
+            },
+            "purchased": {
+              "value": "2.5",
+              "unit": "KG"
+            },
+            "overbuy": null,
+            "change": null
+          }
+        ],
+        "goodsTotal": {
+          "amount": "3125.00",
+          "currency": "KZT"
+        },
+        "delivery": {
+          "kind": "PICKUP"
+        },
+        "fulfillment": "PICKUP",
+        "pickupAddress": "Алматы, Розыбакиева, 5",
+        "deliveryAddress": null,
+        "deliveryAddressChanged": false,
+        "minimumOrder": {
+          "rule": {
+            "kind": "NONE"
+          },
+          "met": "YES"
+        },
+        "total": {
+          "amount": "3125.00",
+          "currency": "KZT"
+        },
+        "openQuestions": [],
+        "status": "PREPARED",
+        "requestText": "Здравствуйте! Кофейня «Тополь» просит подтвердить заказ.\n\n1. Помидоры — 2,5 кг\n\nСамовывоз: заберём сами.\nАдрес: Алматы, Розыбакиева, 5.\nЖелаемая дата самовывоза: 22.11.2026.\n\nПожалуйста, подтвердите наличие, цену и время доставки.",
+        "requestTextEdited": false,
+        "termsChanged": false,
+        "events": [
+          {
+            "id": "0192f0a0-7c3e-7a10-8b11-000000000472",
+            "type": "CREATED",
+            "at": "2026-11-19T09:10:00Z",
+            "by": {
+              "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+              "displayName": "Айгерим Сатыбалдина"
+            },
+            "markedByUser": true,
+            "comment": null,
+            "previousTerms": null,
+            "newTerms": null
+          }
+        ],
+        "version": 1
+      }
+    ],
+    "statusCounts": {
+      "PREPARED": 2,
+      "AWAITING_CONFIRMATION": 0,
+      "CONFIRMED_BY_USER": 0,
+      "CHANGED_BY_USER": 0,
+      "DECLINED_BY_USER": 0
+    },
+    "needsRecalculation": false,
+    "createdBy": {
+      "id": "0192f0a0-7c3e-7a10-8b11-000000000021",
+      "displayName": "Айгерим Сатыбалдина"
+    },
+    "createdAt": "2026-11-19T09:10:00Z"
+  }
+}

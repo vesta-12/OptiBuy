@@ -78,6 +78,15 @@
     "saleUnitPrice": {
       "amount": "7200.00",
       "currency": "KZT"
-    }
+    },
+    "supplierAddress": {
+      "line": "Алматы, ул. Абая, 10, офис 5",
+      "comment": "Вход со двора, склад слева",
+      "location": {
+        "lat": 43.2389,
+        "lng": 76.9107
+      }
+    },
+    "pickupAvailable": false
   }
 }

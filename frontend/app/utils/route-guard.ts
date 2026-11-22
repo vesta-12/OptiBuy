@@ -53,6 +53,8 @@ export type GuardInput = {
   devPages: boolean
   /** A cafe that has no active branch yet may resume onboarding. */
   cafeWithoutBranch: boolean
+  /** D-37: a supplier whose profile has no address yet may resume onboarding at the address step. */
+  supplierWithoutAddress?: boolean
 }
 
 export type GuardDecision
@@ -78,7 +80,8 @@ export const guardDecision = (input: GuardInput): GuardDecision | null => {
     return matches(path, '/onboarding') || inAny(path, ['/auth', '/invite', '/dev', '/soon']) ? null : { redirect: '/onboarding' }
   }
   if (matches(path, '/onboarding')) {
-    return kind === 'CAFE' && input.cafeWithoutBranch ? null : { redirect: homePathFor(kind) }
+    const resumable = (kind === 'CAFE' && input.cafeWithoutBranch) || (kind === 'SUPPLIER' && input.supplierWithoutAddress === true)
+    return resumable ? null : { redirect: homePathFor(kind) }
   }
   const required = requiredKind(path)
   if (required === 'STAFF' && isStaff) {

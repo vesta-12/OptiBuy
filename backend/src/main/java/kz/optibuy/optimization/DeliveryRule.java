@@ -23,6 +23,12 @@ public sealed interface DeliveryRule {
         }
     }
 
+    /**
+     * D-38: the café picks the order up itself: a known zero, by its own choice. {@code procurement} gives such a supplier the zone
+     * coverage {@code YES} and no lead time, so that the zone and the date do not exclude it.
+     */
+    record Pickup() implements DeliveryRule { }
+
     record ByAgreement() implements DeliveryRule { }
 
     record Unknown() implements DeliveryRule { }

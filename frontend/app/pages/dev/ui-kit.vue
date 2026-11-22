@@ -26,6 +26,7 @@ const sections = [
   { id: 'primitives', title: 'Новые примитивы' },
   { id: 'product', title: 'Товар' },
   { id: 'supplier', title: 'Поставщик' },
+  { id: 'supplier-map', title: 'Карта поставщика' },
   { id: 'quantity', title: 'Количество' },
   { id: 'basket', title: 'Итог' },
   { id: 'documents', title: 'Документы' },
@@ -101,6 +102,7 @@ const sections = [
     <!-- Domain composites (purchase flow) -->
     <ShowcaseProduct />
     <ShowcaseSupplier />
+    <ShowcaseSupplierMap />
     <ShowcaseQuantity />
     <ShowcaseBasket />
     <ShowcaseDocuments />

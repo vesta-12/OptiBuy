@@ -5,6 +5,7 @@ import { toApiError } from '~/utils/api-client'
 import type { SupplierProfile } from '~/utils/api-types-supplier'
 import type { SupplierSummary } from '~/utils/catalog-view'
 import { formatDate } from '~/utils/format'
+import { addressLine, addressPatch, addressSchema, addressToForm, emptyAddressForm, mapAddressErrorField } from '~/utils/supplier-address'
 import {
   CONTACT_KINDS,
   contactProblem,
@@ -17,7 +18,8 @@ import type { ContactKind } from '~/utils/api-types-catalog'
 
 /**
  * Профиль компании (S-01, F-SUP-01, F-FIL-01) на настоящем API: описание на ru/kk, категории, контакты.
- * Редактирует только PROFILE_MANAGE. Реквизиты живут в /org/settings. Правка профиля не обновляет
+ * Адрес склада или офиса (D-37) правится отдельной формой со своим сохранением (PATCH `address` с версией профиля),
+ * чтобы несохранённые правки описания не сбрасывались. Редактирует только PROFILE_MANAGE. Реквизиты живут в /org/settings. Правка профиля не обновляет
  * даты подтверждения цен и наличия (S-03). Загрузка логотипа отложена вместе с модулем файлов.
  */
 definePageMeta({ layout: 'supplier' })
@@ -109,11 +111,68 @@ const form = useForm({
 })
 
 // The form is filled when the profile arrives (and again after a reload that follows a version conflict).
+// Saving the address bumps the version too, but must not wipe the description the user is still typing.
+let keepMainForm = false
 watch(profile, (value, previous) => {
+  if (keepMainForm) {
+    keepMainForm = false
+    return
+  }
   if (value && value.version !== previous?.version) {
     form.reset(profileToForm(value))
   }
 }, { immediate: true })
+
+/* ------------------------------------------------------------------ address (D-37) */
+
+const addressValidation = addressSchema({
+  streetRequired: t('auth.errors.streetRequired'),
+  buildingRequired: t('auth.errors.buildingRequired'),
+  max: t('auth.errors.nameMax'),
+  commentMax: t('org.branches.errors.commentMax'),
+})
+
+const saveAddress = async (patch: ReturnType<typeof addressPatch>): Promise<boolean> => {
+  keepMainForm = true
+  try {
+    const saved = await state.save(patch)
+    addressForm.reset(addressToForm(saved.address))
+    toast({
+      title: saved.address ? t('supplierCabinet.profile.address.saved.title') : t('supplierCabinet.profile.address.cleared.title'),
+      description: t('supplierCabinet.profile.address.saved.description'),
+      tone: 'success',
+    })
+    return true
+  }
+  catch (error) {
+    keepMainForm = false
+    const apiError = toApiError(error)
+    handle(apiError, { form: addressForm, mapField: mapAddressErrorField })
+    if (apiError.code === 'CONCURRENT_MODIFICATION') {
+      await state.refresh()
+    }
+    return false
+  }
+}
+
+const addressForm = useForm({
+  defaultValues: emptyAddressForm(),
+  validators: { onBlur: addressValidation, onSubmit: addressValidation },
+  canSubmitWhenInvalid: true,
+  onSubmit: async ({ value }) => {
+    await saveAddress(addressPatch(value))
+  },
+})
+// Refilled only when the saved address itself changes, not on every profile save.
+watch(() => JSON.stringify(profile.value?.address ?? null), () => {
+  addressForm.reset(addressToForm(profile.value?.address))
+}, { immediate: true })
+
+const clearAddress = async () => {
+  await saveAddress(addressPatch(null))
+}
+const savedAddress = computed(() => profile.value?.address ?? null)
+const savedAddressLine = computed(() => (savedAddress.value ? addressLine(savedAddress.value, t('ui.addressFields.cityAlmaty')) : ''))
 
 // Narrow subscriptions: the list re-renders on add/remove or a kind change, not on every keystroke.
 const contactCount = useSelector(form.store, state => state.values.contacts.length)
@@ -404,6 +463,61 @@ const showPreviewNote = () => {
           <p class="text-sm break-words text-ink">
             {{ profile?.description?.ru }}
           </p>
+        </OCard>
+
+        <OCard
+          as="section"
+          aria-labelledby="profile-address-title"
+          data-test="address-section"
+        >
+          <h2
+            id="profile-address-title"
+            class="font-display text-base font-semibold text-ink"
+          >
+            {{ $t('supplierCabinet.profile.sections.address') }}
+          </h2>
+          <p class="text-sm text-muted">
+            {{ $t('supplierCabinet.profile.address.hint') }}
+          </p>
+          <OAlert
+            v-if="!savedAddress"
+            tone="warn"
+          >
+            {{ $t('supplierCabinet.profile.address.none') }}
+          </OAlert>
+          <OForm
+            v-if="editable"
+            :form="addressForm"
+            class="gap-4"
+          >
+            <OAddressFields />
+            <div class="flex flex-wrap items-center gap-3">
+              <OFormSubmit>
+                {{ $t('supplierCabinet.profile.address.save') }}
+              </OFormSubmit>
+              <OButton
+                v-if="savedAddress"
+                variant="danger"
+                size="sm"
+                icon-left="trash"
+                @click="clearAddress"
+              >
+                {{ $t('supplierCabinet.profile.address.clear') }}
+              </OButton>
+            </div>
+          </OForm>
+          <p
+            v-else-if="savedAddress"
+            class="text-sm break-words text-ink"
+          >
+            {{ savedAddressLine }}
+          </p>
+          <OSupplierMap
+            v-if="savedAddress"
+            :line="savedAddressLine"
+            :location="savedAddress.location"
+            :title="organizationName"
+          />
         </OCard>
       </div>
 

@@ -263,14 +263,22 @@
       },
       "docChecked": "{date} тексерілген, тізілім: {registry}",
       "docValidUntil": "{date} дейін жарамды",
-      "docOnRequest": "Файл жеткізушіден сұрау бойынша"
+      "docOnRequest": "Файл жеткізушіден сұрау бойынша",
+      "address": {
+        "title": "Мекенжай",
+        "none": "Мекенжай көрсетілмеген"
+      },
+      "pickup": {
+        "yes": "Өзі алып кету: бар"
+      }
     },
     "seller": {
       "add": "Себетке",
       "byWeight": "Салмақпен",
       "weightRule": "Қадамы {step} {unit}, ең аз саны {min} {unit}",
       "inCart": "Себетте · өту",
-      "absent": "Қоймада жоқ"
+      "absent": "Қоймада жоқ",
+      "pickup": "Өзі алып кету"
     }
   },
   "supplierMarks": {

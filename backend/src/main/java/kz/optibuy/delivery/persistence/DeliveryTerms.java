@@ -41,6 +41,15 @@ public class DeliveryTerms {
     @Column(name = "notes_kk", length = 2000)
     private String notesKk;
 
+    @Column(name = "pickup_available", nullable = false)
+    private boolean pickupAvailable;
+
+    @Column(name = "pickup_note_ru", length = 500)
+    private String pickupNoteRu;
+
+    @Column(name = "pickup_note_kk", length = 500)
+    private String pickupNoteKk;
+
     @Column(name = "source_kind", nullable = false, length = 32)
     private String sourceKind;
 
@@ -93,6 +102,25 @@ public class DeliveryTerms {
 
     public String getNotesKk() {
         return notesKk;
+    }
+
+    public boolean isPickupAvailable() {
+        return pickupAvailable;
+    }
+
+    public String getPickupNoteRu() {
+        return pickupNoteRu;
+    }
+
+    public String getPickupNoteKk() {
+        return pickupNoteKk;
+    }
+
+    /** D-38: replaces the pickup terms; the note is kept only with its Russian text. */
+    public void replacePickup(boolean available, String russianNote, String kazakhNote) {
+        this.pickupAvailable = available;
+        this.pickupNoteRu = russianNote;
+        this.pickupNoteKk = russianNote == null ? null : kazakhNote;
     }
 
     public String getSourceKind() {

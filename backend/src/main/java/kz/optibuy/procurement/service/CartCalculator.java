@@ -85,7 +85,8 @@ class CartCalculator {
 
     /** {@code result} has all four plans when the snapshot was made with options, else only the plan as in the cart. */
     record Snapshot(List<LineData> lines, OptimizerResult result, Map<UUID, CartOffer> offers, Map<UUID, SupplierCard> suppliers,
-            Map<UUID, SupplierRules> rules, String fingerprint, List<UUID> blockedOfferIds) {
+            Map<UUID, SupplierRules> rules, String fingerprint, List<UUID> blockedOfferIds, Set<UUID> pickupAvailable,
+            Set<UUID> pickupApplied) {
 
         OptimizerResult.Plan asIs() {
             return result.asIs();
@@ -109,15 +110,20 @@ class CartCalculator {
         this.clock = clock.getIfAvailable(Clock::systemUTC);
     }
 
-    /** Only the plan as in the cart: what the cart screen needs. */
+    /** Only the plan as in the cart: what the cart screen needs. {@code pickupFlags}: the suppliers the café chose pickup for (D-38). */
     @Transactional(readOnly = true)
-    Snapshot snapshot(UUID organizationId, BranchRef branch, List<LineRow> rows, Locale language) {
-        return snapshot(organizationId, branch, rows, language, null);
+    Snapshot snapshot(UUID organizationId, BranchRef branch, List<LineRow> rows, Set<UUID> pickupFlags, Locale language) {
+        return snapshot(organizationId, branch, rows, pickupFlags, language, null);
     }
 
-    /** @param options null: only the plan as in the cart; else all four plans calculated with these conditions */
+    /**
+     * @param options null: only the plan as in the cart; else all four plans calculated with these conditions
+     * @param pickupFlags the suppliers the café marked "pickup" in the cart (D-38); a flag counts only while the supplier still
+     *        allows pickup and still has a line in the cart
+     */
     @Transactional(readOnly = true)
-    Snapshot snapshot(UUID organizationId, BranchRef branch, List<LineRow> rows, Locale language, OptimizerInput.Options options) {
+    Snapshot snapshot(UUID organizationId, BranchRef branch, List<LineRow> rows, Set<UUID> pickupFlags, Locale language,
+            OptimizerInput.Options options) {
         Set<UUID> offerIds = new HashSet<>();
         rows.forEach(row -> offerIds.add(row.offerId()));
         Map<UUID, CartOffer> visible = new HashMap<>();
@@ -167,6 +173,16 @@ class CartCalculator {
         offers.values().forEach(offer -> supplierIds.add(offer.supplierId()));
         Map<UUID, SupplierCard> cards = supplierDirectory.findAll(supplierIds);
         Map<UUID, DeliveryTermsInfo> terms = deliveryTerms.termsOf(supplierIds);
+        Set<UUID> pickupAvailable = new HashSet<>();
+        terms.forEach((id, info) -> {
+            if (info.pickup().available()) {
+                pickupAvailable.add(id);
+            }
+        });
+        Set<UUID> inCart = new HashSet<>();
+        lines.stream().filter(line -> line.offer() != null || line.stub() != null).forEach(line -> inCart.add(line.supplierId()));
+        Set<UUID> pickupApplied = new TreeSet<>();
+        pickupFlags.stream().filter(pickupAvailable::contains).filter(inCart::contains).forEach(pickupApplied::add);
         Map<UUID, Tri> coverage = new HashMap<>();
         offers.values().forEach(offer -> coverage.put(offer.supplierId(), offer.zoneCoverage()));
         Map<UUID, SupplierRules> rules = new HashMap<>();
@@ -174,7 +190,13 @@ class CartCalculator {
             DeliveryTermsInfo supplierTerms = terms.get(supplierId);
             ZoneTermsInfo zone = supplierTerms == null ? null : supplierTerms.zones().stream()
                     .filter(candidate -> candidate.zoneId().equals(branch.deliveryZoneId())).findFirst().orElse(null);
-            rules.put(supplierId, new SupplierRules(deliveryRule(zone), minimumRule(supplierTerms == null ? null : supplierTerms.minimumOrder()),
+            MinimumOrderRule minimum = minimumRule(supplierTerms == null ? null : supplierTerms.minimumOrder());
+            if (pickupApplied.contains(supplierId)) {
+                // D-38: pickup is a known zero by the café's choice; the zone and the date do not apply to it
+                rules.put(supplierId, new SupplierRules(new DeliveryRule.Pickup(), minimum, Tri.YES, null));
+                continue;
+            }
+            rules.put(supplierId, new SupplierRules(deliveryRule(zone), minimum,
                     coverage.getOrDefault(supplierId, Tri.UNKNOWN), zone == null ? null : zone.leadTimeDays()));
         }
 
@@ -212,7 +234,8 @@ class CartCalculator {
                 LocalDate.now(clock.withZone(ALMATY)));
         OptimizerResult result = options == null ? Optimizer.asIs(input) : Optimizer.optimize(input);
         return new Snapshot(List.copyOf(lines), result, offers, cards, rules,
-                fingerprint(lines, result, rules, used, mine, blockedSuppliers), List.copyOf(blocked));
+                fingerprint(lines, result, rules, used, mine, blockedSuppliers, pickupApplied), List.copyOf(blocked),
+                Set.copyOf(pickupAvailable), Set.copyOf(pickupApplied));
     }
 
     private static Candidate candidate(UUID lineOfferId, CartOffer offer, boolean alternative) {
@@ -226,17 +249,18 @@ class CartCalculator {
 
     /**
      * A stable hash of what the plans are made of: the lines (offer, quantity, price, availability, lock), the conditions, the
-     * suppliers the café marked, and the plans with the delivery and minimum order of the suppliers in them. What the user saw in
+     * suppliers the café marked, the suppliers it picks up from (D-38), and the plans with the delivery and minimum order of the suppliers in them. What the user saw in
      * the preview must be what is ordered.
      */
     private static String fingerprint(List<LineData> lines, OptimizerResult result, Map<UUID, SupplierRules> rules,
-            OptimizerInput.Options options, Set<UUID> mine, Set<UUID> blocked) {
+            OptimizerInput.Options options, Set<UUID> mine, Set<UUID> blocked, Set<UUID> pickup) {
         StringBuilder text = new StringBuilder();
         lines.stream().filter(line -> !line.problem()).sorted(Comparator.comparing(line -> line.offer().offerId()))
                 .forEach(line -> text.append(line.offer().offerId()).append('|')
                         .append(line.row().quantity().stripTrailingZeros().toPlainString()).append('|')
                         .append(line.offer().saleUnitPrice() == null ? "?" : line.offer().saleUnitPrice().toString()).append('|')
                         .append(line.offer().availability()).append('|').append(line.row().locked()).append('\n'));
+        text.append("pickup=").append(new TreeSet<>(pickup)).append('\n');
         text.append(options).append('\n').append(new TreeSet<>(mine)).append('\n').append(new TreeSet<>(blocked)).append('\n');
         result.plans().forEach(plan -> text.append(plan).append('\n'));
         Map<UUID, SupplierRules> used = new TreeMap<>();

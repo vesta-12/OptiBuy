@@ -84,6 +84,7 @@ final class Chooser {
                 yield switch (rules.delivery()) {
                     case DeliveryRule.Fixed fixed -> new Requirement.GoodsAndDelivery(minimum);
                     case DeliveryRule.Free free -> new Requirement.Goods(minimum);
+                    case DeliveryRule.Pickup pickup -> new Requirement.Goods(minimum);
                     case DeliveryRule.FreeFrom from -> {
                         if (Pools.tiyn(from.threshold()) <= 0) {
                             yield new Requirement.Goods(minimum);
@@ -161,6 +162,7 @@ final class Chooser {
                         }
                     }
                     case DeliveryRule.Free f -> { }
+                    case DeliveryRule.Pickup p -> { }
                     case DeliveryRule.ByAgreement a -> { }
                     case DeliveryRule.Unknown u -> { }
                 }

@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import kz.optibuy.delivery.DeliveryTermsDirectory;
 import kz.optibuy.delivery.DeliveryTermsInfo;
 import kz.optibuy.delivery.MinimumOrderInfo;
+import kz.optibuy.delivery.PickupInfo;
 import kz.optibuy.delivery.ZoneTermsInfo;
 import kz.optibuy.delivery.persistence.DeliveryTerms;
 import kz.optibuy.delivery.persistence.DeliveryTermsRepository;
@@ -46,6 +47,7 @@ public class DeliveryTermsService {
 
     static final int MAX_ZONES = 100;
     static final int MAX_NOTES = 2000;
+    static final int MAX_PICKUP_NOTE = 500;
 
     private static final List<String> WEEK = List.of("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN");
     private static final Set<String> COST_KINDS = Set.of("FIXED", "FREE", "FREE_FROM", "BY_AGREEMENT", "UNKNOWN");
@@ -60,8 +62,12 @@ public class DeliveryTermsService {
     public record MinimumOrderInput(String kind, Money amount, Tri includesDelivery) {
     }
 
-    /** What a PUT sends, without the version. */
-    public record Replacement(List<ZoneInput> zones, MinimumOrderInput minimumOrder, LocalizedText notes) {
+    /** D-38: pickup terms of a PUT. */
+    public record PickupInput(boolean available, LocalizedText note) {
+    }
+
+    /** What a PUT sends, without the version. {@code pickup} {@code null}: not sent, the stored pickup terms stay. */
+    public record Replacement(List<ZoneInput> zones, MinimumOrderInput minimumOrder, LocalizedText notes, PickupInput pickup) {
     }
 
     /** A zone of the terms with the zone itself, whose name the caller shows in the language of the request. */
@@ -69,7 +75,7 @@ public class DeliveryTermsService {
     }
 
     /** The terms as the cabinet shows them; a supplier that has filled in nothing has no zones, version 0 and an unknown minimum. */
-    public record TermsView(List<ZoneView> zones, MinimumOrderInfo minimumOrder, LocalizedText notes,
+    public record TermsView(List<ZoneView> zones, MinimumOrderInfo minimumOrder, PickupInfo pickup, LocalizedText notes,
             Instant updatedAt, long version) {
     }
 
@@ -116,6 +122,20 @@ public class DeliveryTermsService {
             kazakhNotes = replacement.notes().kk();
         }
 
+        PickupInput pickup = replacement.pickup();
+        String pickupNoteRu = null;
+        String pickupNoteKk = null;
+        if (pickup != null && pickup.note() != null) {
+            if (pickup.note().ru().length() > MAX_PICKUP_NOTE) {
+                throw new FieldValidationException("pickup.note.ru", "VALIDATION.tooLong");
+            }
+            if (pickup.note().kk() != null && pickup.note().kk().length() > MAX_PICKUP_NOTE) {
+                throw new FieldValidationException("pickup.note.kk", "VALIDATION.tooLong");
+            }
+            pickupNoteRu = pickup.note().ru();
+            pickupNoteKk = pickup.note().kk();
+        }
+
         DeliveryTerms row = terms.findById(own.id()).orElse(null);
         VersionCheck.require(clientVersion, row == null ? 0 : row.getVersion());
         Instant now = Instant.now();
@@ -134,6 +154,9 @@ public class DeliveryTermsService {
             zoneTerms.deleteAllOf(own.id());
             row.replace(minimum.kind(), amount, currency, minimum.includesDelivery().name(), russianNotes, kazakhNotes, now);
         }
+        if (pickup != null) {
+            row.replacePickup(pickup.available(), pickupNoteRu, pickupNoteKk);
+        }
         rows.forEach(entityManager::persist);
         entityManager.flush();
         return view(own.id());
@@ -141,13 +164,13 @@ public class DeliveryTermsService {
 
     private TermsView view(UUID supplierId) {
         return directory.termsOf(supplierId).map(this::view).orElseGet(() ->
-                new TermsView(List.of(), new MinimumOrderInfo("UNKNOWN", null, Tri.UNKNOWN), null, null, 0));
+                new TermsView(List.of(), new MinimumOrderInfo("UNKNOWN", null, Tri.UNKNOWN), PickupInfo.NONE, null, null, 0));
     }
 
     private TermsView view(DeliveryTermsInfo info) {
         List<ZoneView> views = info.zones().stream().map(zone -> new ZoneView(zone,
                 this.zones.find(zone.zoneId()).orElse(null))).toList();
-        return new TermsView(views, info.minimumOrder(), info.notes(), info.updatedAt(), info.version());
+        return new TermsView(views, info.minimumOrder(), info.pickup(), info.notes(), info.updatedAt(), info.version());
     }
 
     private List<DeliveryZoneTerms> checkedZones(UUID supplierId, List<ZoneInput> inputs) {

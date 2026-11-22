@@ -23,7 +23,7 @@ const DEFAULT_CURRENCY = 'KZT'
 /** C-07: the approach a calculated variant came from. */
 export type OptimizationStrategy = 'lowest_confirmed_cost' | 'fewest_suppliers' | 'selected_suppliers_only'
 
-/** §7.3 delivery: a known amount, free ONLY when explicitly confirmed, or still to be clarified. */
+/** §7.3 delivery: a known amount, free ONLY when explicitly confirmed, or still to be clarified; D-38: `pickup` — the cafe collects, a known 0 that is not «бесплатно». */
 export type DeliveryCost
   = | { status: 'known', amount: MoneyValue }
     | { status: Exclude<DeliveryStatus, 'known'> }
@@ -206,7 +206,7 @@ const sumMoney = (values: readonly MoneyValue[], fallbackCurrency: string): Mone
 const roundQuantity = (value: number): number => Math.round(value * 1000) / 1000
 
 const isDeliveryKnown = (delivery: DeliveryCost): boolean =>
-  delivery.status === 'free_confirmed' || (delivery.status === 'known' && isKnownAmount(delivery.amount))
+  delivery.status === 'free_confirmed' || delivery.status === 'pickup' || (delivery.status === 'known' && isKnownAmount(delivery.amount))
 
 /**
  * The sum of everything that is KNOWN, plus whether that sum is the full total.

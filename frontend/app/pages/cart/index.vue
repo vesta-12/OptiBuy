@@ -56,6 +56,9 @@ const setQuantity = (offerId: string, quantity: number): void => {
 const setLocked = (offerId: string, locked: boolean): void => {
   void cart.setLocked(offerId, locked)
 }
+const setPickup = (supplierId: string, pickup: boolean): void => {
+  void cart.setPickup(supplierId, pickup)
+}
 const removeLine = (offerId: string): void => {
   void cart.remove(offerId)
 }
@@ -249,6 +252,7 @@ const unsave = async (purchase: PurchaseSummary): Promise<void> => {
               :readonly="!cart.canEdit.value"
               @update:quantity="setQuantity"
               @update:locked="setLocked"
+              @update:pickup="setPickup"
               @remove="removeLine"
             />
           </div>

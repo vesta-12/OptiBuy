@@ -13,6 +13,8 @@ import { isWeightUnit } from '~/utils/quantity'
  * an unknown one says so. The quantity shown is the one the user just set (pending), the sums are the server's.
  * D-35: a line shows its need in the base unit («Потребность: 24 л») when the server knows it, and the switch
  * «Только этот товар» — the optimizer then never replaces this line with an alternative product.
+ * D-38: a supplier that allows pickup shows the switch «Самовывоз»; chosen, the delivery reads «Самовывоз — 0 ₸»
+ * (an explicit known zero chosen by the cafe, not «бесплатная доставка»).
  */
 const props = withDefaults(defineProps<{
   group: CartGroup
@@ -23,6 +25,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   'update:quantity': [offerId: string, quantity: number]
   'update:locked': [offerId: string, locked: boolean]
+  'update:pickup': [supplierId: string, pickup: boolean]
   'remove': [offerId: string]
 }>()
 
@@ -185,6 +188,43 @@ const onQuantity = (line: CartLine, quantity: number): void => {
       </li>
     </ul>
 
+    <div
+      v-if="props.group.pickupAvailable && (!props.readonly || props.group.pickup)"
+      class="flex flex-col gap-1 border-t border-line px-4 py-3 md:px-5"
+      data-test="pickup"
+    >
+      <OCheckbox
+        v-if="!props.readonly"
+        :model-value="props.group.pickup"
+        :label="$t('cart.group.pickup.label')"
+        :description="$t('cart.group.pickup.hint')"
+        class="text-sm"
+        @update:model-value="emit('update:pickup', props.group.supplier.id, $event === true)"
+      />
+      <OBadge
+        v-else
+        tone="info"
+        icon="store"
+        size="sm"
+        class="self-start"
+      >
+        {{ $t('cart.group.pickup.label') }}
+      </OBadge>
+      <p
+        v-if="props.group.pickup"
+        class="text-xs text-muted"
+        data-test="pickup-where"
+      >
+        {{ $t('cart.group.pickup.where', { supplier: props.group.supplier.name }) }}
+        <NuxtLink
+          :to="`/suppliers/${props.group.supplier.id}`"
+          class="font-semibold text-action"
+        >
+          {{ $t('cart.group.pickup.address') }}
+        </NuxtLink>
+      </p>
+    </div>
+
     <dl class="flex flex-col gap-1.5 border-t border-dashed border-line-strong bg-mint px-4 py-3 text-sm md:px-5">
       <div class="flex flex-wrap items-baseline justify-between gap-x-3">
         <dt class="text-muted">
@@ -207,6 +247,11 @@ const onQuantity = (line: CartLine, quantity: number): void => {
             v-if="delivery.kind === 'free'"
             class="text-sm font-semibold text-success"
           >{{ $t('purchase.delivery.free') }}</span>
+          <span
+            v-else-if="delivery.kind === 'pickup'"
+            class="text-sm font-semibold text-ink"
+            data-test="delivery-pickup"
+          >{{ $t('cart.group.pickup.zero') }}</span>
           <OPrice
             v-else
             :value="delivery.kind === 'known' ? toMoneyValue(delivery.amount) : null"

@@ -1,0 +1,14 @@
+{
+  "endpoint": "PUT …/cart/suppliers/{supplierId}/pickup?branchId=",
+  "status": 404,
+  "type": "Problem",
+  "description": "У поставщика нет строк в корзине этого филиала (или филиал не принадлежит кафе): ответ один и тот же.",
+  "body": {
+    "title": "Not Found",
+    "status": 404,
+    "detail": "Поставщик не найден.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/cart/suppliers/0192f0a0-7c3e-7a10-8b11-000000000211/pickup",
+    "code": "NOT_FOUND",
+    "requestId": "d3b07384-d9a0-4c9e-a6b1-000000000912"
+  }
+}

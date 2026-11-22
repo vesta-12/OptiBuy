@@ -23,6 +23,7 @@ import type { DeliveryZone } from './api-types'
 import type {
   DeliveryTermsInput,
   OfferInput,
+  PickupTerms,
   PublishRejectCode,
   SupplierDeliveryTerms,
   SupplierOffer,
@@ -326,6 +327,10 @@ export type DeliveryFormValues = {
   minKind: MinimumKind
   minAmount: number | null
   minIncludes: Tri
+  /** D-38: pickup from the supplier's address (the profile's, D-37). */
+  pickupAvailable: boolean
+  pickupNoteRu: string
+  pickupNoteKk: string
   notesRu: string
   notesKk: string
 }
@@ -373,6 +378,9 @@ export const deliveryToForm = (terms: SupplierDeliveryTerms, zones: Pick<Deliver
     minKind: minimum.kind,
     minAmount: minimum.kind === 'AMOUNT' ? moneyNumber(minimum.amount) : null,
     minIncludes: minimum.kind === 'AMOUNT' ? minimum.includesDelivery : 'UNKNOWN',
+    pickupAvailable: terms.pickup?.available ?? false,
+    pickupNoteRu: terms.pickup?.note?.ru ?? '',
+    pickupNoteKk: terms.pickup?.note?.kk ?? '',
     notesRu: terms.notes?.ru ?? '',
     notesKk: terms.notes?.kk ?? '',
   }
@@ -402,7 +410,14 @@ export const deliveryFormToInput = (values: DeliveryFormValues): DeliveryTermsIn
     : { kind: values.minKind } as MinimumOrder
   const ru = values.notesRu.trim()
   const kk = values.notesKk.trim()
-  return { zones, minimumOrder, notes: ru === '' ? null : { ru, kk: kk === '' ? null : kk } }
+  const pickupRu = values.pickupNoteRu.trim()
+  const pickupKk = values.pickupNoteKk.trim()
+  // D-38: always sent with the form's values; a note without pickup is dropped with it (the server keeps nothing to explain).
+  const pickup: PickupTerms = {
+    available: values.pickupAvailable,
+    note: values.pickupAvailable && pickupRu !== '' ? { ru: pickupRu, kk: pickupKk === '' ? null : pickupKk } : null,
+  }
+  return { zones, minimumOrder, pickup, notes: ru === '' ? null : { ru, kk: kk === '' ? null : kk } }
 }
 
 /**
@@ -434,6 +449,15 @@ export const deliveryFieldPath = (path: string, values: Pick<DeliveryFormValues,
   }
   if (path.startsWith('minimumOrder')) {
     return 'minKind'
+  }
+  if (path.startsWith('pickup.note.kk')) {
+    return 'pickupNoteKk'
+  }
+  if (path.startsWith('pickup.note')) {
+    return 'pickupNoteRu'
+  }
+  if (path.startsWith('pickup')) {
+    return 'pickupAvailable'
   }
   if (path.startsWith('notes.kk')) {
     return 'notesKk'

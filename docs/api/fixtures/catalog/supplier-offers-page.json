@@ -80,7 +80,9 @@
         "saleUnitPrice": {
           "amount": "7200.00",
           "currency": "KZT"
-        }
+        },
+        "supplierAddress": null,
+        "pickupAvailable": false
       },
       {
         "id": "0192f0a0-7c3e-7a10-8b11-000000000334",
@@ -157,7 +159,9 @@
         "saleUnitPrice": {
           "amount": "6600.00",
           "currency": "KZT"
-        }
+        },
+        "supplierAddress": null,
+        "pickupAvailable": false
       }
     ],
     "page": 0,

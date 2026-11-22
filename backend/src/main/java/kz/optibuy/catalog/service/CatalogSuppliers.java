@@ -65,7 +65,7 @@ public class CatalogSuppliers {
      */
     public record SupplierProfileView(SupplierRef supplier, String legalName, String bin, String description,
             List<CategoryName> categories, String logoUrl, List<SupplierContact> contacts,
-            DeliveryTermsView deliveryTerms, Object dataFacts, DataSource source, Instant updatedAt, boolean isDemo) {
+            SupplierAddressView address, DeliveryTermsView deliveryTerms, Object dataFacts, DataSource source, Instant updatedAt, boolean isDemo) {
     }
 
     /**
@@ -73,8 +73,12 @@ public class CatalogSuppliers {
      * of the profile, the only provenance there is. {@code minimumOrder} and the cost rule of a zone are unions of the
      * contract: maps with exactly the fields of their kind.
      */
-    public record DeliveryTermsView(List<ZoneTerms> zones, Map<String, Object> minimumOrder, String notes,
+    public record DeliveryTermsView(List<ZoneTerms> zones, Map<String, Object> minimumOrder, PickupView pickup, String notes,
             Instant updatedAt, DataSource source, ForBranch forBranch) {
+    }
+
+    /** D-38: pickup at the address of the supplier; {@code note} in the language of the request. */
+    public record PickupView(boolean available, String note) {
     }
 
     public record ZoneTerms(UUID zoneId, String zoneName, Map<String, Object> cost, Integer leadTimeDays,
@@ -162,7 +166,8 @@ public class CatalogSuppliers {
         Map<UUID, CategoryRef> categoryById = categoriesOf(List.of(card));
         return new SupplierProfileView(SupplierRef.of(card, scope.mine(organizationId).contains(supplierId)), card.legalName(), card.bin(),
                 card.description() == null ? null : card.description().in(language),
-                categoryNames(card, categoryById, language), null, card.contacts(), deliveryTerms(card, branch, language),
+                categoryNames(card, categoryById, language), null, card.contacts(), SupplierAddressView.of(card.address(), language),
+                deliveryTerms(card, branch, language),
                 null, card.source(), card.updatedAt(), card.isDemo());
     }
 
@@ -192,10 +197,11 @@ public class CatalogSuppliers {
                 : info.zones().stream().map(zone -> zoneTerms(zone, language)).toList();
         ForBranch forBranch = branch == null ? null : forBranch(card.id(), branch, zoneTerms);
         if (info == null) {
-            return new DeliveryTermsView(zoneTerms, minimumOrder(null), null, null, card.source(), forBranch);
+            return new DeliveryTermsView(zoneTerms, minimumOrder(null), new PickupView(false, null), null, null, card.source(), forBranch);
         }
         String notes = info.notes() == null ? null : info.notes().in(language);
-        return new DeliveryTermsView(zoneTerms, minimumOrder(info.minimumOrder()), notes, info.updatedAt(), info.source(),
+        PickupView pickup = new PickupView(info.pickup().available(), info.pickup().note() == null ? null : info.pickup().note().in(language));
+        return new DeliveryTermsView(zoneTerms, minimumOrder(info.minimumOrder()), pickup, notes, info.updatedAt(), info.source(),
                 forBranch);
     }
 

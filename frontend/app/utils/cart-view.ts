@@ -20,11 +20,25 @@ const toMinor = (money: Money): number => Math.round(Number(money.amount) * 100)
 export type DeliveryView
   = | { kind: 'known', amount: Money }
     | { kind: 'free' }
+    | { kind: 'pickup' }
     | { kind: 'unknown' }
 
-/** FREE only when the server says FREE; anything unclear is «уточняется», never 0. */
-export const deliveryView = (delivery: ProcDeliveryCost): DeliveryView =>
-  delivery.kind === 'KNOWN' ? { kind: 'known', amount: delivery.cost } : delivery.kind === 'FREE' ? { kind: 'free' } : { kind: 'unknown' }
+/**
+ * FREE only when the server says FREE; PICKUP (D-38) is the cafe's own explicit choice — a known 0 shown as
+ * «Самовывоз», never «бесплатная доставка»; anything unclear is «уточняется», never 0.
+ */
+export const deliveryView = (delivery: ProcDeliveryCost): DeliveryView => {
+  switch (delivery.kind) {
+    case 'KNOWN': return { kind: 'known', amount: delivery.cost }
+    case 'FREE': return { kind: 'free' }
+    case 'PICKUP': return { kind: 'pickup' }
+    case 'UNKNOWN': return { kind: 'unknown' }
+    default: {
+      const unreachable: never = delivery
+      return unreachable
+    }
+  }
+}
 
 export type MinimumState
   = | { kind: 'none' }

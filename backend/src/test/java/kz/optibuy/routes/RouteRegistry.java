@@ -278,6 +278,14 @@ public final class RouteRegistry {
             RouteEntry.organization(DELETE, CART + "/lines/{offerId}", Permission.PURCHASES_EDIT, 200,
                     w -> RouteRequest.of("/api/organizations/" + w.organization + "/cart/lines/" + w.cartLine() + "?branchId=" + w.branch()))
                     .sharedObject("offerId"),
+            // D-38: the "pickup" flag of the group of a supplier; the supplier in the path is a catalog object, it has to have a line in the
+            // cart of the branch of this café (else 404, tested in CartApiTests). pickup:false is always allowed, true needs the supplier's consent.
+            RouteEntry.organization(PUT, CART + "/suppliers/{supplierId}/pickup", Permission.PURCHASES_EDIT, 200,
+                    w -> {
+                        w.cartLine();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/cart/suppliers/" + w.catalogSupplier()
+                                + "/pickup?branchId=" + w.branch(), Map.of("pickup", false));
+                    }).sharedObject("supplierId").withoutVersion("D-38: the flag has no version, the last write wins"),
             RouteEntry.organization(DELETE, CART, Permission.PURCHASES_EDIT, 200,
                     w -> {
                         w.cartLine();

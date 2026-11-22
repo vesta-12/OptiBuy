@@ -29,6 +29,7 @@ const differenceText = computed(() => (difference.value ? formatApiMoney(differe
 const changes = computed(() => changeRows(props.plan, props.cart))
 const overbuys = computed(() => overbuyRows(props.plan))
 const unknownDeliveries = computed(() => props.plan.parts.filter(part => deliveryView(part.delivery).kind === 'unknown').length)
+const pickups = computed(() => props.plan.parts.filter(part => deliveryView(part.delivery).kind === 'pickup').length)
 const excluded = computed(() => props.plan.excluded)
 const clarifications = computed(() => props.plan.clarifications)
 const canChoose = computed(() => props.plan.feasible && !props.disabled)
@@ -139,6 +140,15 @@ const canChoose = computed(() => props.plan.feasible && !props.disabled)
               size="sm"
             >
               {{ $t('cart.summary.unknownDeliveries', { count: unknownDeliveries }) }}
+            </OBadge>
+            <OBadge
+              v-if="pickups > 0"
+              tone="info"
+              icon="store"
+              size="sm"
+              data-test="plan-pickups"
+            >
+              {{ $t('checkout.plan.pickups', { count: pickups }) }}
             </OBadge>
           </dd>
         </div>

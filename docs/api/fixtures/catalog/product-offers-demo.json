@@ -80,7 +80,9 @@
         "saleUnitPrice": {
           "amount": "7000.00",
           "currency": "KZT"
-        }
+        },
+        "supplierAddress": null,
+        "pickupAvailable": false
       }
     ],
     "page": 0,

@@ -18,6 +18,27 @@
     },
     "form": {
       "invalidSubmit": "Проверьте отмеченные поля"
+    },
+    "addressFields": {
+      "city": "Город",
+      "cityAlmaty": "Алматы",
+      "cityFixed": "пока только Алматы",
+      "street": "Улица",
+      "building": "Дом",
+      "unit": "Офис или помещение",
+      "unitHint": "Необязательно.",
+      "comment": "Как найти вход",
+      "commentHint": "Необязательно: этаж, подъезд, где забирать товар."
+    },
+    "supplierMap": {
+      "title": "Карта: {line}",
+      "unavailable": "Карту не удалось показать. Откройте адрес по ссылкам ниже.",
+      "linksLabel": "Открыть адрес «{name}» на карте",
+      "open": {
+        "twogis": "Открыть в 2ГИС",
+        "yandex": "Открыть в Яндекс Картах",
+        "google": "Открыть в Google Maps"
+      }
     }
   },
   "quantityStepper": {

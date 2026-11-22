@@ -1,0 +1,14 @@
+{
+  "endpoint": "PUT …/cart/suppliers/{supplierId}/pickup?branchId=",
+  "status": 409,
+  "type": "Problem",
+  "description": "pickup: true у поставщика, который самовывоз не разрешил.",
+  "body": {
+    "title": "Conflict",
+    "status": 409,
+    "detail": "Этот поставщик не предлагает самовывоз.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000001/cart/suppliers/0192f0a0-7c3e-7a10-8b11-000000000211/pickup",
+    "code": "PICKUP_NOT_AVAILABLE",
+    "requestId": "d3b07384-d9a0-4c9e-a6b1-000000000911"
+  }
+}

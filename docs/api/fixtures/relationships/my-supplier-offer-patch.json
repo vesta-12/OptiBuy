@@ -72,6 +72,8 @@
     "saleUnitPrice": {
       "amount": "9300.00",
       "currency": "KZT"
-    }
+    },
+    "supplierAddress": null,
+    "pickupAvailable": false
   }
 }

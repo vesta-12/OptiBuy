@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { toApiError } from '~/utils/api-client'
 import type { Tri, Weekday } from '~/utils/api-types-catalog'
 import { formatDate, formatMoney } from '~/utils/format'
+import { addressLine } from '~/utils/supplier-address'
 import {
   COST_KINDS,
   WEEKDAYS,
@@ -65,6 +66,9 @@ const schema = z.object({
   minKind: z.enum(['UNKNOWN', 'NONE', 'AMOUNT']),
   minAmount: money,
   minIncludes: z.enum(['UNKNOWN', 'YES', 'NO']),
+  pickupAvailable: z.boolean(),
+  pickupNoteRu: z.string().max(500, t('supplierCabinet.delivery.errors.notes')),
+  pickupNoteKk: z.string().max(500, t('supplierCabinet.delivery.errors.notes')),
   notesRu: z.string().max(500, t('supplierCabinet.delivery.errors.notes')),
   notesKk: z.string().max(500, t('supplierCabinet.delivery.errors.notes')),
 }).superRefine((value, ctx) => {
@@ -88,12 +92,15 @@ const schema = z.object({
   if (value.minKind === 'AMOUNT' && !positive(value.minAmount)) {
     ctx.addIssue({ code: 'custom', path: ['minAmount'], message: t('supplierCabinet.delivery.errors.minAmount') })
   }
+  if (value.pickupAvailable && value.pickupNoteRu.trim() === '' && value.pickupNoteKk.trim() !== '') {
+    ctx.addIssue({ code: 'custom', path: ['pickupNoteRu'], message: t('supplierCabinet.delivery.errors.notesRuFirst') })
+  }
   if (value.notesRu.trim() === '' && value.notesKk.trim() !== '') {
     ctx.addIssue({ code: 'custom', path: ['notesRu'], message: t('supplierCabinet.delivery.errors.notesRuFirst') })
   }
 })
 
-const blank: DeliveryFormValues = { zones: [], minKind: 'UNKNOWN', minAmount: null, minIncludes: 'UNKNOWN', notesRu: '', notesKk: '' }
+const blank: DeliveryFormValues = { zones: [], minKind: 'UNKNOWN', minAmount: null, minIncludes: 'UNKNOWN', pickupAvailable: false, pickupNoteRu: '', pickupNoteKk: '', notesRu: '', notesKk: '' }
 
 const form = useForm({
   defaultValues: blank,
@@ -137,6 +144,13 @@ const zoneInfo = (index: number): { served: boolean, costKind: CostKind } => {
   return { served: served === '1', costKind: costKind as CostKind }
 }
 const minKind = useSelector(form.store, state => state.values.minKind)
+const pickupAvailable = useSelector(form.store, state => state.values.pickupAvailable)
+
+// D-38: pickup is from the profile's address (D-37); without one the cafe cannot know where to come.
+const profileState = useOwnSupplierProfile()
+const profileAddress = computed(() => profileState.profile.value?.address ?? null)
+const profileAddressLine = computed(() => (profileAddress.value ? addressLine(profileAddress.value, t('ui.addressFields.cityAlmaty')) : null))
+const profileLoaded = computed(() => profileState.profile.value !== null)
 
 const costOptions = computed(() => COST_KINDS.map(kind => ({ value: kind, label: t(`supplierCabinet.delivery.cost.${kind}`) })))
 const minKindOptions = computed(() => (['UNKNOWN', 'NONE', 'AMOUNT'] as const).map(kind => ({ value: kind, label: t(`supplierCabinet.delivery.minimum.kind.${kind}`) })))
@@ -192,6 +206,7 @@ const previewItems = computed(() => {
     { term: t('supplierCabinet.delivery.preview.days'), value: zone.served && zone.deliveryDays.length > 0 ? zone.deliveryDays.map(day => t(`supplierCabinet.weekdays.short.${day}`)).join(', ') : null },
     { term: t('supplierCabinet.delivery.preview.cutoff'), value: zone.served && zone.cutoffTime !== '' ? t('supplierCabinet.delivery.preview.cutoffValue', { time: zone.cutoffTime }) : null },
     { term: t('supplierCabinet.delivery.preview.minimum'), value: minimum },
+    { term: t('supplierCabinet.delivery.preview.pickup'), value: values.value.pickupAvailable ? t('supplierCabinet.delivery.preview.pickupYes') : t('supplierCabinet.delivery.preview.pickupNo') },
   ]
 })
 
@@ -427,6 +442,67 @@ const unknownText = computed(() => t('supplierCabinet.delivery.preview.notSpecif
                 :hint="$t('supplierCabinet.delivery.minimum.includesHint')"
                 :options="includesOptions"
               />
+            </OCard>
+          </section>
+
+          <section aria-labelledby="delivery-pickup">
+            <OCard>
+              <h2
+                id="delivery-pickup"
+                class="font-display text-base font-semibold text-ink"
+              >
+                {{ $t('supplierCabinet.delivery.pickup.title') }}
+              </h2>
+              <p class="text-sm text-muted">
+                {{ $t('supplierCabinet.delivery.pickup.description') }}
+              </p>
+              <OFormSwitch
+                name="pickupAvailable"
+                :label="$t('supplierCabinet.delivery.pickup.available')"
+              />
+              <template v-if="pickupAvailable">
+                <p
+                  v-if="profileAddressLine"
+                  class="flex items-start gap-1.5 rounded-field bg-canvas px-3 py-2 text-sm text-ink"
+                  data-test="pickup-address"
+                >
+                  <OIcon
+                    name="pin"
+                    :size="16"
+                    class="mt-px shrink-0 text-muted"
+                    aria-hidden="true"
+                  />
+                  <span class="min-w-0 break-words">{{ $t('supplierCabinet.delivery.pickup.addressFromProfile', { address: profileAddressLine }) }}</span>
+                </p>
+                <p
+                  v-else-if="profileLoaded"
+                  class="flex flex-wrap items-center gap-x-2 rounded-field bg-canvas px-3 py-2 text-sm text-warn"
+                  data-test="pickup-no-address"
+                >
+                  <span>{{ $t('supplierCabinet.delivery.pickup.noAddress') }}</span>
+                  <NuxtLink
+                    to="/supplier/profile"
+                    class="font-semibold text-action"
+                  >
+                    {{ $t('supplierCabinet.delivery.pickup.fillAddress') }}
+                  </NuxtLink>
+                </p>
+                <OFormTextarea
+                  name="pickupNoteRu"
+                  :label="$t('supplierCabinet.delivery.pickup.noteRu')"
+                  :hint="$t('supplierCabinet.delivery.pickup.noteHint')"
+                  :rows="2"
+                  :maxlength="500"
+                  counter
+                />
+                <OFormTextarea
+                  name="pickupNoteKk"
+                  :label="$t('supplierCabinet.delivery.pickup.noteKk')"
+                  :rows="2"
+                  :maxlength="500"
+                  counter
+                />
+              </template>
             </OCard>
           </section>
 

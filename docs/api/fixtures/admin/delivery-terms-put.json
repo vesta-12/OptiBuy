@@ -41,6 +41,10 @@
     "minimumOrder": {
       "kind": "NONE"
     },
+    "pickup": {
+      "available": false,
+      "note": null
+    },
     "notes": null,
     "updatedAt": "2026-11-14T09:00:00Z",
     "version": 3

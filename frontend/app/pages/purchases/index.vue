@@ -125,17 +125,24 @@ const repeatFor = (id: string): Promise<void> => repeat(id)
       :title="t('purchasePages.list.heading')"
       :description="t('purchasePages.list.description')"
     >
-      <template
-        v-if="canEdit"
-        #actions
-      >
-        <OButton
-          to="/catalog"
-          icon-left="plus"
-          class="max-md:hidden"
-        >
-          {{ t('purchasePages.list.new') }}
-        </OButton>
+      <template #actions>
+        <div class="flex flex-wrap items-center gap-2">
+          <OButton
+            to="/purchases/insights"
+            variant="secondary"
+            icon-left="clock"
+          >
+            {{ t('purchasePages.list.insightsLink') }}
+          </OButton>
+          <OButton
+            v-if="canEdit"
+            to="/catalog"
+            icon-left="plus"
+            class="max-md:hidden"
+          >
+            {{ t('purchasePages.list.new') }}
+          </OButton>
+        </div>
       </template>
     </OPageHeader>
 

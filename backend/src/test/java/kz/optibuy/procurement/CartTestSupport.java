@@ -19,7 +19,7 @@ import kz.optibuy.IntegrationTestSupport;
  * delivery terms), seeded by SQL: the catalog has no write API for a café. The database is shared by all tests, so every test
  * makes its own café, category, suppliers and products.
  */
-abstract class CartTestSupport extends IntegrationTestSupport {
+public abstract class CartTestSupport extends IntegrationTestSupport {
 
     protected static final String FAR = "2099-01-01";
 

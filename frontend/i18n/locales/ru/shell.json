@@ -21,7 +21,8 @@
       "adminDocuments": "Документы",
       "adminMatching": "Сопоставления",
       "adminAudit": "Журнал действий",
-      "more": "Ещё"
+      "more": "Ещё",
+      "analytics": "Статистика"
     },
     "branch": {
       "choose": "Куда доставить",

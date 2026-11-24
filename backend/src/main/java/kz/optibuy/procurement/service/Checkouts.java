@@ -178,6 +178,9 @@ public class Checkouts {
         store.insertPurchase(new PurchaseRow(purchaseId, organizationId, cart.id(), null, null, branch.id(), branchSnapshot.toString(),
                 date, null, userId, now, plan.name(), json.valueToTree(totals).toString(), null, null, null, optionsJson(options)));
 
+        // D-40: "from the first line of the cart to the checkout" (the lines are still there: only the cart changes its status)
+        store.stampCartStart(purchaseId, cart.id());
+
         String cafeName = cafes.cafeName(organizationId);
         for (Part part : chosen.parts()) {
             // D-39: the address of the supplier, else the common one, else the address of the branch; pickup has none

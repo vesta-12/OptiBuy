@@ -281,6 +281,7 @@ const sendMark = async (type: MarkType, extra: { comment?: string, newTerms?: Re
       return false
     }
     apply(result.subOrder)
+    trackFunnel('REQUEST_MARKED')
     toast({ title: t(`purchasePages.request.marks.done.${markKey(type)}`), description: t('purchasePages.request.marks.doneHint'), tone: 'success' })
     return true
   }

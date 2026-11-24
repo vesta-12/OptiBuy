@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -13,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -23,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
+import kz.optibuy.catalog.OffersShown;
 import kz.optibuy.catalog.SaleUnit;
 
 import kz.optibuy.catalog.persistence.OfferQueries;
@@ -108,11 +111,13 @@ public class CatalogOffers {
     private final SaleUnits saleUnits;
     private final JsonMapper json;
     private final SupplierScope scope;
+    private final ApplicationEventPublisher events;
 
     CatalogOffers(CatalogDoor door, SupplierDirectory suppliers, DeliveryCoverage delivery, DeliveryTermsDirectory deliveryTerms,
             CategoryDirectory categories,
             ProductSearch products, OfferQueries offers, AttributeLabels attributeLabels, SaleUnits saleUnits, JsonMapper json,
-            SupplierScope scope) {
+            SupplierScope scope, ApplicationEventPublisher events) {
+        this.events = events;
         this.door = door;
         this.suppliers = suppliers;
         this.delivery = delivery;
@@ -148,7 +153,23 @@ public class CatalogOffers {
         List<OfferRow> rows = offers.ofProduct(new Scope(organizationId, published), productId, query.includeUnsuitable());
         List<OfferView> views = new ArrayList<>(views(organizationId, rows, branch, language));
         views.sort(order(page.getSort()));
-        return slice(views, page);
+        Page<OfferView> shown = slice(views, page);
+        announceShown(organizationId, shown.getContent());
+        return shown;
+    }
+
+    /** D-40: the offers of the page a cafe was shown. A failure of a listener never fails the read. */
+    private void announceShown(UUID cafeOrganizationId, List<OfferView> shown) {
+        if (shown.isEmpty()) {
+            return;
+        }
+        try {
+            Map<UUID, Set<UUID>> bySupplier = new HashMap<>();
+            shown.forEach(offer -> bySupplier.computeIfAbsent(offer.supplier().id(), id -> new HashSet<>()).add(offer.id()));
+            events.publishEvent(new OffersShown(cafeOrganizationId, bySupplier));
+        } catch (RuntimeException ignored) {
+            // statistics are never worth a failed read
+        }
     }
 
     /**

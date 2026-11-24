@@ -63,6 +63,7 @@ const form = useForm({
         ...(value.quantity.trim() ? { quantity: value.quantity.trim() } : {}),
         ...(value.note.trim() ? { note: value.note.trim() } : {}),
       })
+      trackFunnel('SOURCING_SEARCH')
       apply(request)
       await router.replace({ query: { request: request.id } })
     }
@@ -148,6 +149,7 @@ const writeLink = (contact: SourcingContact): string => {
  * request. If the mark fails, the link has been opened anyway and the user is told the mark was not saved.
  */
 const write = async (candidate: SourcingCandidate, contact: SourcingContact): Promise<void> => {
+  trackFunnel('SOURCING_WRITE')
   const link = writeLink(contact)
   if (contact.channel === 'EMAIL') {
     window.location.assign(link)

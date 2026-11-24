@@ -185,6 +185,10 @@ const confirmUnlink = () => {
   unlinkTarget.value = null
 }
 
+/* ------------------------------------------------------------------ anonymous statistics (D-40) */
+
+const { enabled: analyticsEnabled, setEnabled: setAnalyticsEnabled } = useAnalyticsPreference()
+
 /* ------------------------------------------------------------------ delete account */
 
 const CONFIRM_WORD = 'УДАЛИТЬ'
@@ -469,6 +473,30 @@ const deleteAccount = async () => {
         >
           {{ t('account.methods.lastBody') }}
         </OAlert>
+      </OCard>
+
+      <!-- Anonymous product statistics (D-40) -->
+      <OCard
+        as="section"
+        aria-labelledby="account-analytics"
+        padding="lg"
+      >
+        <h2
+          id="account-analytics"
+          class="font-display text-lg font-semibold text-ink"
+        >
+          {{ t('account.analytics.title') }}
+        </h2>
+        <OSwitch
+          :model-value="analyticsEnabled"
+          :label="t('account.analytics.switchLabel')"
+          :description="t('account.analytics.description')"
+          data-test="analytics-switch"
+          @update:model-value="setAnalyticsEnabled"
+        />
+        <p class="text-xs text-muted">
+          {{ t('account.analytics.deviceNote') }} {{ t('account.analytics.activityNote') }}
+        </p>
       </OCard>
 
       <!-- Danger zone -->

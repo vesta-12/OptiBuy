@@ -44,6 +44,9 @@ public record RouteEntry(HttpMethod method, String template, RouteAccess access,
     /** D-33: marker of a POST that reads only (the checkout preview): the checks treat it like a read, CSRF aside. */
     static final String READ_ONLY_POST = "readOnlyPost";
 
+    /** D-40: marker of a write that every member may do, because it records only the member's own use (the activity of a cafe). */
+    static final String OWN_USAGE = "ownUsage";
+
     static final Set<String> ORGANIZATION_VARIABLES = Set.of("organizationId", "orgId", "cafeOrgId", "supplierOrgId");
 
     public static RouteEntry publicRoute(HttpMethod method, String template, int success, Function<RouteWorld, RouteRequest> request) {
@@ -103,6 +106,16 @@ public record RouteEntry(HttpMethod method, String template, RouteAccess access,
      */
     public RouteEntry readOnlyPost() {
         return sharedObject(READ_ONLY_POST);
+    }
+
+    /**
+     * D-40: a {@code POST} that every role of the organization may make, because it records only the caller's own use of the
+     * screens (the active time of {@code PURCHASES_READ}). The checks then do not ask for a role that is refused; everything
+     * else (anonymous, CSRF, outsider, former member, the data changes) is checked as for any write. Never use it for a route
+     * that changes what the organization owns.
+     */
+    public RouteEntry recordsOwnUsage() {
+        return sharedObject(OWN_USAGE);
     }
 
     /** M-04: the route needs an {@code Idempotency-Key}; the checks send a new one with every request. */

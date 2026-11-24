@@ -40,6 +40,8 @@ public final class RouteRegistry {
     private static final String PURCHASE = PURCHASES + "/{purchaseId}"; // M-09 purchases
     private static final String SUB_ORDER = PURCHASE + "/sub-orders/{subOrderId}"; // M-09 purchases
     private static final String SOURCING = ORGANIZATION + "/sourcing-requests"; // D-36 search for a supplier outside the platform
+    private static final String SUPPLIER_ANALYTICS = "/api/organizations/{supplierOrgId}/supplier/analytics"; // D-40 statistics of a supplier
+    private static final String INSIGHTS = "/api/organizations/{cafeOrgId}/insights"; // D-40 the year of a cafe
 
     public static final List<RouteEntry> ALL = List.of(
             // ------------------------------------------------------------ public
@@ -55,6 +57,12 @@ public final class RouteRegistry {
             RouteEntry.authenticated(PUT, "/api/auth/me/tour", 200, w -> RouteRequest.of("/api/auth/me/tour",
                     Map.of("active", true, "seen", List.of("catalog"))))
                     .withoutVersion("D-31: last write wins, no version"), // own row only
+            // D-40 pseudonymous analytics: a user-level route, no organization; the data of a user is the user's pseudonym only
+            RouteEntry.authenticated(POST, "/api/analytics/batch", 202, w -> RouteRequest.of("/api/analytics/batch",
+                    Map.of("events", List.of(Map.of("name", "PAGE_VIEW", "at", "2026-11-22T10:15:30Z", "page", "/catalog/[product-id]",
+                            "role", "CAFE", "durationMs", 12000))))),
+            RouteEntry.authenticated(POST, "/api/analytics/rating", 204, w -> RouteRequest.of("/api/analytics/rating",
+                    Map.of("rating", "GOOD", "context", "CHECKOUT"))),
             RouteEntry.authenticated(POST, "/api/organizations", 201, w -> RouteRequest.of("/api/organizations",
                     Map.of("name", "Route Check " + UUID.randomUUID(), "type", "CAFE"))),
             RouteEntry.authenticated(GET, "/api/organizations", 200, w -> RouteRequest.of("/api/organizations?page=0&size=20&sort=createdAt,desc")),
@@ -349,7 +357,23 @@ public final class RouteRegistry {
                         UUID[] ids = w.newSourcingCandidate();
                         return RouteRequest.of("/api/organizations/" + w.organization + "/sourcing-requests/" + ids[0] + "/candidates/"
                                 + ids[1] + "/contacts", Map.of("channel", "WHATSAPP"));
-                    }));
+                    }),
+
+            // ------------------------------------------------------------ D-40 statistics of a supplier, the year of a cafe
+            // The numbers are those of the organization of the path (SupplierDirectory#authorizeOwn); a cafe on the supplier route and a
+            // supplier on the cafe route get the 404 of an object that is not there. The first read of a supplier makes its profile, so
+            // the fixture reads it first and the route itself writes nothing.
+            RouteEntry.organization(GET, SUPPLIER_ANALYTICS, Permission.SUPPLIER_DATA_READ, 200,
+                    w -> {
+                        w.supplierProfileVersion();
+                        return RouteRequest.of("/api/organizations/" + w.organization + "/supplier/analytics");
+                    }),
+            RouteEntry.organization(GET, INSIGHTS, Permission.PURCHASES_READ, 200,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/insights")),
+            RouteEntry.organization(POST, INSIGHTS + "/activity", Permission.PURCHASES_READ, 204,
+                    w -> RouteRequest.of("/api/organizations/" + w.organization + "/insights/activity",
+                            Map.of("seconds", Map.of("CATALOG", 120, "CART", 30))))
+                    .recordsOwnUsage());
 
     private RouteRegistry() {
     }

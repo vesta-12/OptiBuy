@@ -7,7 +7,7 @@
  * in the `X-XSRF-TOKEN` header (cookie-based double submit). On `403 CSRF_INVALID` the client
  * fetches a fresh token and repeats the request once.
  */
-import { createApiClient, type RequestOptions } from '~/utils/api-client'
+import { createApiClient, toApiError, type RequestOptions } from '~/utils/api-client'
 
 const CSRF_COOKIE = 'XSRF-TOKEN'
 
@@ -46,6 +46,20 @@ export const useApi = () => {
     refreshCsrf,
   })
 
-  /** Throws `ApiError` (with the `Problem` and `requestId`) on any failure. */
-  return <T>(url: string, options?: RequestOptions) => client.request<T>(url, options)
+  /**
+   * Throws `ApiError` (with the `Problem` and `requestId`) on any failure. A failure is also counted for the product
+   * analytics (D-40) as a bare status key — never a message, an id or a URL; 401 is the normal answer for a visitor.
+   */
+  return async <T>(url: string, options?: RequestOptions): Promise<T> => {
+    try {
+      return await client.request<T>(url, options)
+    }
+    catch (raised) {
+      const error = toApiError(raised)
+      if (error.status !== 401) {
+        trackClientError(error.status)
+      }
+      throw error
+    }
+  }
 }

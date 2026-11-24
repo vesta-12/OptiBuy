@@ -158,6 +158,13 @@ optibuy:
       sourcing-search-org:
         limit: ${RATE_LIMIT_SOURCING_LIMIT:20}
         window: ${RATE_LIMIT_SOURCING_WINDOW:PT1H}
+      # D-40: the pseudonymous analytics; the subject is the pseudonym, never the user
+      analytics-batch-subject:
+        limit: ${RATE_LIMIT_ANALYTICS_BATCH_LIMIT:30}
+        window: ${RATE_LIMIT_ANALYTICS_BATCH_WINDOW:PT1H}
+      analytics-rating-subject:
+        limit: ${RATE_LIMIT_ANALYTICS_RATING_LIMIT:20}
+        window: ${RATE_LIMIT_ANALYTICS_RATING_WINDOW:PT1H}
     cleanup:
       enabled: ${RATE_LIMIT_CLEANUP_ENABLED:true}
       interval: ${RATE_LIMIT_CLEANUP_INTERVAL:PT15M}
@@ -237,6 +244,18 @@ optibuy:
     classifier:
       retrain-enabled: ${SOURCING_CLASSIFIER_RETRAIN_ENABLED:true}
       retrain-interval: ${SOURCING_CLASSIFIER_RETRAIN_INTERVAL:PT1H}
+
+  # D-40 (docs/api/11-analytics.md). The pseudonym of a user is an HMAC of the user id under this secret (at least 32 bytes,
+  # from the environment only, no default). Without it the application starts and POST /api/analytics/batch and /rating answer
+  # 503 ANALYTICS_UNAVAILABLE; statistics of suppliers and the year of a cafe do not need it.
+  analytics:
+    subject-secret: ${ANALYTICS_SUBJECT_SECRET:}
+    # events and ratings; the active time of a cafe and the daily facts of a supplier are kept 3 years
+    event-retention: ${ANALYTICS_EVENT_RETENTION:P400D}
+    activity-retention: ${ANALYTICS_ACTIVITY_RETENTION:P1095D}
+    cleanup:
+      enabled: ${ANALYTICS_CLEANUP_ENABLED:true}
+      interval: ${ANALYTICS_CLEANUP_INTERVAL:PT6H}
 
 logging:
   # B0-10 (D-24). One JSON line per event in the Elastic Common Schema, every string value masked

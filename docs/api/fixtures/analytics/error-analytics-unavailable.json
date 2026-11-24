@@ -1,0 +1,14 @@
+{
+  "endpoint": "POST /api/analytics/batch",
+  "status": 503,
+  "type": "Problem",
+  "description": "Не задан ANALYTICS_SUBJECT_SECRET: псевдоним создать нельзя, событие не принято (то же у /api/analytics/rating).",
+  "body": {
+    "status": 503,
+    "title": "Service Unavailable",
+    "detail": "Сбор статистики сейчас недоступен",
+    "instance": "/api/analytics/batch",
+    "code": "ANALYTICS_UNAVAILABLE",
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f45"
+  }
+}

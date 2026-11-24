@@ -24,6 +24,12 @@ public final class UserLogFilter extends OncePerRequestFilter {
 
     static final String ATTRIBUTE = UserLogFilter.class.getName() + ".userId";
 
+    /** D-40: the pseudonymous analytics are not logged with a user, see {@link UserlessRoutes}. */
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return UserlessRoutes.matches(request);
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {

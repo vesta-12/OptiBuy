@@ -75,6 +75,14 @@ const canSubmit = computed(() =>
   isChoosable(chosen.value) && stale.value === null && !calculating.value && !blocked.value
   && isDeliveryDateValid(date.value) && cart.canEdit.value)
 
+/** D-40: choosing a plan is a funnel step (a new choice, not a re-click on the chosen one). */
+const choosePlan = (kind: PlanKind): void => {
+  if (selected.value !== kind) {
+    trackFunnel('PLAN_CHOSEN')
+  }
+  selected.value = kind
+}
+
 const backToCart = async (): Promise<void> => {
   await navigateTo('/cart')
 }
@@ -94,7 +102,9 @@ const calculate = async (): Promise<void> => {
   try {
     await cart.flush()
     await cart.load(true)
+    const startedAt = performance.now()
     const next = await flow.preview(branchId, options.value)
+    trackTiming('CHECKOUT_PREVIEW', performance.now() - startedAt)
     preview.value = next
     refused.value = false
     selected.value = pickPlan(next, selected.value)
@@ -143,8 +153,10 @@ const submit = async (): Promise<void> => {
     })
     cart.reset()
     void cart.load(true).catch(() => undefined)
+    trackFunnel('CHECKOUT_DONE')
     toast({ title: t('checkout.done.title'), description: t('checkout.done.text'), tone: 'success' })
-    await navigateTo(`/purchases/${purchase.id}`)
+    // `checkout=done` lets the purchase page offer the rating card once (D-40); it carries no personal data.
+    await navigateTo({ path: `/purchases/${purchase.id}`, query: { checkout: 'done' } })
   }
   catch (raised) {
     const error = toApiError(raised)
@@ -342,7 +354,7 @@ const showAddressErrors = (error: ReturnType<typeof toApiError>): boolean => {
             :selected="selected === plan.kind"
             :recommended="preview.recommended === plan.kind"
             :disabled="stale !== null || calculating"
-            @select="selected = plan.kind"
+            @select="choosePlan(plan.kind)"
           />
         </div>
       </section>

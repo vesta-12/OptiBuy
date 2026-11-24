@@ -57,6 +57,14 @@ services:
       # D-30 (profile demo only): where the browser loads the pictures of the prepared catalog from: the public bucket of MinIO below.
       # On a hosted stand without S3 (Render) it is /product-images (static files of the frontend), set in the service's Environment.
       DEMO_IMAGE_BASE_URL: ${DEMO_IMAGE_BASE_URL:-http://localhost:${MINIO_PORT:-9000}/product-images}
+      # D-36/D-37: supplier search and geocoding (empty = off)
+      TWOGIS_API_KEY: ${TWOGIS_API_KEY:-}
+      WEB_SEARCH_PROVIDER: ${WEB_SEARCH_PROVIDER:-none}
+      WEB_SEARCH_API_KEY: ${WEB_SEARCH_API_KEY:-}
+      SOURCING_CONTACT_SECRET: ${SOURCING_CONTACT_SECRET:-}
+      SOURCING_REGISTER_URL: ${SOURCING_REGISTER_URL:-}
+      # D-40: pseudonyms of product analytics (empty = analytics answers 503)
+      ANALYTICS_SUBJECT_SECRET: ${ANALYTICS_SUBJECT_SECRET:-}
       # D-32: uploaded files (product pictures made by suppliers) go to the private bucket `uploads` of the MinIO below, which
       # the backend reads and writes with the MinIO root account (local stand only). The browser never talks to MinIO for them:
       # it loads /api/files/{id}/content from the backend. OPTIBUY_FILES_STORE=db keeps them in PostgreSQL instead.

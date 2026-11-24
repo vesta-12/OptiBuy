@@ -149,6 +149,15 @@ class CafeInsightsApiTests extends AnalyticsTestSupport {
         insights("year=abc").andExpect(status().isBadRequest());
     }
 
+    @Test
+    void aYearThatIsNotOverYetIsNotReady() throws Exception {
+        // the tests open the current year on 1 January (optibuy.analytics.year-opens=01-01); a later year is never open
+        int next = today().getYear() + 1;
+        insights("year=" + next).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("INSIGHTS_NOT_READY"))
+                .andExpect(jsonPath("$.availableFrom").value(next + "-01-01"));
+        insights("year=" + today().getYear()).andExpect(status().isOk());
+    }
+
     // ------------------------------------------------------------------------------------------------ activity
 
     @Test

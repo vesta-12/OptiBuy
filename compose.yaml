@@ -54,6 +54,7 @@ services:
       SMS_ENABLED: "false"
       # Q-03 (profile demo only): one password for the three demo accounts (cafe@, supplier@, operator@optibuy.local); empty = none.
       DEMO_ACCOUNTS_PASSWORD: ${DEMO_ACCOUNTS_PASSWORD:-}
+      DEMO_HISTORY_ENABLED: ${DEMO_HISTORY_ENABLED:-false}
       # D-30 (profile demo only): where the browser loads the pictures of the prepared catalog from: the public bucket of MinIO below.
       # On a hosted stand without S3 (Render) it is /product-images (static files of the frontend), set in the service's Environment.
       DEMO_IMAGE_BASE_URL: ${DEMO_IMAGE_BASE_URL:-http://localhost:${MINIO_PORT:-9000}/product-images}
@@ -65,6 +66,7 @@ services:
       SOURCING_REGISTER_URL: ${SOURCING_REGISTER_URL:-}
       # D-40: pseudonyms of product analytics (empty = analytics answers 503)
       ANALYTICS_SUBJECT_SECRET: ${ANALYTICS_SUBJECT_SECRET:-}
+      ANALYTICS_YEAR_OPENS: ${ANALYTICS_YEAR_OPENS:-12-01}
       # D-32: uploaded files (product pictures made by suppliers) go to the private bucket `uploads` of the MinIO below, which
       # the backend reads and writes with the MinIO root account (local stand only). The browser never talks to MinIO for them:
       # it loads /api/files/{id}/content from the backend. OPTIBUY_FILES_STORE=db keeps them in PostgreSQL instead.

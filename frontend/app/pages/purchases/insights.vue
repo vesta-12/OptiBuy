@@ -6,6 +6,7 @@ import {
   currentYearOf,
   isEmptyYear,
   knownSpent,
+  newestOpenYear,
   pickupPercent,
   splitMinutes,
   yearOptions,
@@ -30,9 +31,13 @@ const organizationId = computed(() => {
   return active?.organizationType === 'CAFE' ? active.organizationId : null
 })
 
-const thisYear = currentYearOf(almatyToday())
-const year = ref(String(thisYear))
-const yearChoices = yearOptions(thisYear).map(value => ({ value: String(value), label: String(value) }))
+const today = almatyToday()
+const thisYear = currentYearOf(today)
+/** D-40: the current year is not shown before 1 December; until then the newest year is the previous one. */
+const openYear = newestOpenYear(today)
+const yearNotOver = openYear < thisYear
+const year = ref(String(openYear))
+const yearChoices = yearOptions(openYear).map(value => ({ value: String(value), label: String(value) }))
 
 const data = useRemote<CafeYearInsights>(
   () => api.cafeInsights(organizationId.value ?? '', Number(year.value)),
@@ -117,6 +122,15 @@ const supplierSpent = (supplier: TopSupplier): string => {
       :back="{ to: '/purchases', label: $t('purchasePages.insights.back') }"
     />
 
+    <OAlert
+      v-if="yearNotOver"
+      tone="info"
+      class="mb-4"
+      :title="$t('purchasePages.insights.notYet.title', { year: thisYear })"
+      data-insights-not-yet
+    >
+      {{ $t('purchasePages.insights.notYet.text') }}
+    </OAlert>
     <div class="mb-6 flex flex-wrap items-center gap-3">
       <OSegmented
         v-model="year"

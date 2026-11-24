@@ -2,6 +2,8 @@ package kz.optibuy.analytics.service;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.MonthDay;
+import java.time.format.DateTimeParseException;
 import java.util.Objects;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -15,9 +17,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param eventRetention how long events and ratings are kept (400 days)
  * @param activityRetention how long the active time of a cafe and the daily facts of a supplier are kept (3 years)
  * @param cleanup the deletion of what is older
+ * @param yearOpens the day (Almaty) from which the year of a cafe of the current year can be read; earlier it is not finished
+ *        as {@code MM-dd} ({@code 12-01}, {@code ANALYTICS_YEAR_OPENS})
  */
 @ConfigurationProperties("optibuy.analytics")
-public record AnalyticsProperties(String subjectSecret, Duration eventRetention, Duration activityRetention, Cleanup cleanup) {
+public record AnalyticsProperties(String subjectSecret, Duration eventRetention, Duration activityRetention, Cleanup cleanup,
+        String yearOpens) {
 
     static final int MIN_SECRET_BYTES = 32;
 
@@ -33,6 +38,12 @@ public record AnalyticsProperties(String subjectSecret, Duration eventRetention,
         eventRetention = Objects.requireNonNullElse(eventRetention, Duration.ofDays(400));
         activityRetention = Objects.requireNonNullElse(activityRetention, Duration.ofDays(1095));
         cleanup = cleanup == null ? new Cleanup(true, null) : cleanup;
+        yearOpens = yearOpens == null || yearOpens.isBlank() ? "12-01" : yearOpens.strip();
+        try {
+            MonthDay.parse("--" + yearOpens);
+        } catch (DateTimeParseException wrong) {
+            throw new IllegalArgumentException("optibuy.analytics.year-opens (ANALYTICS_YEAR_OPENS) must be MM-dd, e.g. 12-01");
+        }
         if (eventRetention.isNegative() || eventRetention.isZero() || activityRetention.isNegative() || activityRetention.isZero()) {
             throw new IllegalArgumentException("optibuy.analytics retention must be positive");
         }
@@ -46,6 +57,11 @@ public record AnalyticsProperties(String subjectSecret, Duration eventRetention,
         return secret.getBytes(StandardCharsets.UTF_8).length >= MIN_SECRET_BYTES;
     }
 
+    /** The day of the year from which the current year of a cafe opens. */
+    public MonthDay yearOpensOn() {
+        return MonthDay.parse("--" + yearOpens);
+    }
+
     /** Whether the pseudonyms can be made. */
     public boolean configured() {
         return !subjectSecret.isEmpty();
@@ -55,6 +71,6 @@ public record AnalyticsProperties(String subjectSecret, Duration eventRetention,
     @Override
     public String toString() {
         return "AnalyticsProperties[subjectSecret=***, eventRetention=" + eventRetention + ", activityRetention=" + activityRetention
-                + ", cleanup=" + cleanup + "]";
+                + ", cleanup=" + cleanup + ", yearOpens=" + yearOpens + "]";
     }
 }

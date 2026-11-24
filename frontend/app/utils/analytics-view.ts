@@ -108,6 +108,13 @@ export const yearOptions = (currentYear: number, count = 3): number[] =>
 
 export const currentYearOf = (today: LocalDate): number => Number(today.slice(0, 4))
 
+/** D-40: the current year opens on 1 December (Almaty), as on the server (`optibuy.analytics.year-opens`). */
+export const YEAR_OPENS = '12-01'
+
+/** The newest year whose insights can be read on that day: the current one from 1 December, else the one before. */
+export const newestOpenYear = (today: LocalDate): number =>
+  today.slice(5) >= YEAR_OPENS ? currentYearOf(today) : currentYearOf(today) - 1
+
 /** Share 0…1 → whole percent; `null` (no requests) stays `null`. */
 export const pickupPercent = (share: number | null): number | null =>
   share === null || !Number.isFinite(share) ? null : Math.round(Math.min(1, Math.max(0, share)) * 100)

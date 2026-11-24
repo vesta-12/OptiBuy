@@ -12,6 +12,7 @@ import {
   pickupPercent,
   splitMinutes,
   stepConversion,
+  newestOpenYear,
 } from '../../app/utils/analytics-view'
 
 const analytics = (patch: Partial<SupplierAnalytics> = {}): SupplierAnalytics => ({
@@ -97,5 +98,16 @@ describe('cafe year view', () => {
       { area: 'CATALOG', minutes: 90, share: 75 },
       { area: 'CART', minutes: 30, share: 25 },
     ])
+  })
+})
+
+describe('the year opens on 1 December', () => {
+  it('before 1 December the newest open year is the previous one', () => {
+    expect(newestOpenYear('2026-01-01')).toBe(2025)
+    expect(newestOpenYear('2026-11-30')).toBe(2025)
+  })
+  it('from 1 December the current year is open', () => {
+    expect(newestOpenYear('2026-12-01')).toBe(2026)
+    expect(newestOpenYear('2026-12-31')).toBe(2026)
   })
 })

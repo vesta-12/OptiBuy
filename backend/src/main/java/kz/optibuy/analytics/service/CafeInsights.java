@@ -66,28 +66,45 @@ public class CafeInsights {
     private final PurchaseStatistics statistics;
     private final AnalyticsStore store;
     private final Clock clock;
+    private final java.time.MonthDay yearOpens;
 
     CafeInsights(OrganizationAccess access, CafeBranches cafes, PurchaseStatistics statistics, AnalyticsStore store,
-            ObjectProvider<Clock> clock) {
+            AnalyticsProperties properties, ObjectProvider<Clock> clock) {
         this.access = access;
         this.cafes = cafes;
         this.statistics = statistics;
         this.store = store;
         this.clock = clock.getIfAvailable(Clock::systemUTC);
+        this.yearOpens = properties.yearOpensOn();
     }
 
     /**
-     * @param year {@code null}: the current year in Almaty
+     * The newest year that can be read on that day: the current one from {@code yearOpens} (1 December), else the one before.
+     */
+    static int newestOpenYear(LocalDate today, java.time.MonthDay yearOpens) {
+        return today.isBefore(yearOpens.atYear(today.getYear())) ? today.getYear() - 1 : today.getYear();
+    }
+
+    /**
+     * @param year {@code null}: the newest year that is open (see {@link #newestOpenYear})
      * @throws kz.optibuy.shared.api.ApiException 404 for an organization that is not the user's or not a cafe, 403 without the right
      * @throws FieldValidationException 400 for a year outside 2000..2100
+     * @throws kz.optibuy.shared.api.ApiException 409 {@code INSIGHTS_NOT_READY} (with {@code availableFrom}) for a year that is not
+     *         finished yet: the current one before {@code yearOpens}, or a later one
      */
     @Transactional(readOnly = true)
     public View get(UUID organizationId, UUID userId, Integer year) {
         access.require(organizationId, userId, PURCHASES_READ);
         cafes.requireCafe(organizationId);
-        int chosen = year != null ? year : today().getYear();
+        LocalDate today = today();
+        int chosen = year != null ? year : newestOpenYear(today, yearOpens);
         if (chosen < FIRST_YEAR || chosen > LAST_YEAR) {
             throw new FieldValidationException("year", "VALIDATION.invalid");
+        }
+        // D-40: the year is shown when it is (nearly) over, not as a running counter
+        LocalDate opensOn = yearOpens.atYear(chosen);
+        if (today.isBefore(opensOn)) {
+            throw AnalyticsErrors.insightsNotReady(opensOn);
         }
         CafeYear bought = statistics.forCafe(organizationId, chosen);
         Map<String, Long> seconds = store.activitySeconds(organizationId, LocalDate.of(chosen, 1, 1), LocalDate.of(chosen, 12, 31));

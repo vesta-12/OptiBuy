@@ -113,6 +113,10 @@ optibuy:
   demo:
     accounts:
       password: ${DEMO_ACCOUNTS_PASSWORD:}
+    # D-40 (profile demo only): a made-up history of purchases and analytics facts for the hosted accounts, made once at start-up
+    # (a year of the demo cafe, three months of four more cafes). Off by default; needs the accounts above.
+    history:
+      enabled: ${DEMO_HISTORY_ENABLED:false}
     # D-30 (profile demo only): base URL of the product pictures of the prepared catalog (<base>/<slug>.webp); empty = leave
     # product.image_url as it is. Local stand: MinIO (http://localhost:9000/product-images); Render: /product-images.
     image-base-url: ${DEMO_IMAGE_BASE_URL:}
@@ -253,6 +257,8 @@ optibuy:
     # events and ratings; the active time of a cafe and the daily facts of a supplier are kept 3 years
     event-retention: ${ANALYTICS_EVENT_RETENTION:P400D}
     activity-retention: ${ANALYTICS_ACTIVITY_RETENTION:P1095D}
+    # the year of a cafe of the current year opens on this day (MM-dd, Almaty); the years before are always open
+    year-opens: ${ANALYTICS_YEAR_OPENS:12-01}
     cleanup:
       enabled: ${ANALYTICS_CLEANUP_ENABLED:true}
       interval: ${ANALYTICS_CLEANUP_INTERVAL:PT6H}

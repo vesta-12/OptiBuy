@@ -7,6 +7,9 @@ const { starting } = useServiceStarting()
 </script>
 
 <template>
+  <!-- D-41: the network bar and the install banner sit above every layout (mobile only for the banner). -->
+  <OOfflineBar />
+  <OInstallBanner v-if="!starting" />
   <OServiceStarting v-if="starting" />
   <NuxtLayout v-else>
     <NuxtPage />

@@ -1,6 +1,8 @@
 /**
  * Small client-side loader for read-only screens: `pending` / `error` / `data`, a reload when its
  * sources change, and protection against a slow old response overwriting a newer one.
+ * D-41: when the browser comes back online, a load that failed only because of the network
+ * (`error.status === 0`) runs again by itself; other errors are left for the user to retry.
  * Runs in the browser only (the session cookie is the user's); on the server the screen renders its
  * loading state, so server and client markup agree.
  */
@@ -55,6 +57,14 @@ export const useRemote = <T>(
     { immediate: !import.meta.server },
   )
   onScopeDispose(stop)
+
+  if (import.meta.client) {
+    useEventListener(window, 'online', () => {
+      if (error.value?.status === 0) {
+        void run()
+      }
+    })
+  }
 
   return { data, error, pending, refresh: run }
 }

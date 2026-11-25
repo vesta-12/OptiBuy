@@ -35,6 +35,7 @@ const sections = [
   { id: 'import', title: 'Импорт' },
   { id: 'privacy', title: 'Приватность' },
   { id: 'assistant', title: 'Помощник (P1)' },
+  { id: 'pwa', title: 'Приложение (PWA)' },
 ] as const
 </script>
 
@@ -111,5 +112,6 @@ const sections = [
     <ShowcaseImport />
     <ShowcasePrivacy />
     <ShowcaseAssistant />
+    <ShowcasePwa />
   </div>
 </template>

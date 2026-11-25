@@ -104,9 +104,15 @@ npm run build && node .output/server/index.mjs
 
 Витрина компонентов: `/dev/ui-kit` — доступна в `nuxt dev` и при `NUXT_PUBLIC_DEV_PAGES=true` (тест-стенд). В продакшене скрыта.
 
+## PWA (`D-41`, `F-X-04`)
+
+- **Service worker свой** — `server/routes/sw.js.ts`; какой запрос как обслуживать, решает одна функция `app/utils/sw-routing.ts` (её текст встраивается в `sw.js`, она же покрыта тестами). `/api/**` и HTML страниц не кэшируются никогда; кэш — только статика (`/_nuxt/`, `/_fonts/`, иконки, бренд, картинки товаров). Имя кэша содержит id сборки: новая сборка ставит новый SW и удаляет старый кэш.
+- **Офлайн** — без сети переход по странице показывает `/offline.html` (`server/routes/offline.html.ts`: токены из `tokens.css` и тексты из `i18n/locales/*/pwa.json` читаются как server assets, ru/kk, обе темы). Плашка `OOfflineBar` и повторная загрузка экранов `useRemote` после возврата сети.
+- **Установка** — `OInstallBanner` (логика `useInstallPrompt`, платформа `utils/install-platform.ts`, событие ловит `plugins/install-prompt.client.ts`): только на сенсорных устройствах и не в установленном приложении; Android — системный диалог, iOS — инструкция. «Не сейчас» — на 14 дней.
+- **Регистрация** — `plugins/pwa.client.ts`, только в production-сборке: в `nuxt dev` SW нет, проверять на стенде. `theme-color` — `plugins/theme-color.client.ts`: цвет `--surface` берётся из `tokens.css`, тег ставится только в браузере (на сервере выбор темы неизвестен, а серверный тег unhead не заменяет — браузер взял бы первый подходящий). Манифест — `public/manifest.webmanifest`, иконки — `public/icons/` (сгенерированы из знака без изменений, maskable — с полями).
+
 ## Открытые вопросы
 
-- PWA (manifest + стратегия service worker) — не выбрана (UI guide: «стратегия service worker не выбрана»).
 - Финальная навигация и экраны — `OPEN-08`; `OAppShell` — только каркас из UI-kit.
 - Тёмная тема — рабочая адаптация; контраст проверить на реальных экранах.
 

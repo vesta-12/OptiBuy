@@ -1,8 +1,11 @@
+import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
+
+const fromRoot = (path: string): string => fileURLToPath(new URL(path, import.meta.url))
 
 const I18N_AREAS = [
   'base', 'ui', 'shell', 'auth', 'account', 'org', 'home', 'catalog-pages',
-  'cart', 'purchases', 'my-suppliers', 'reports', 'supplier', 'admin', 'tour',
+  'cart', 'purchases', 'my-suppliers', 'reports', 'supplier', 'admin', 'tour', 'pwa',
 ]
 
 export default defineNuxtConfig({
@@ -30,8 +33,17 @@ export default defineNuxtConfig({
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
         { name: 'color-scheme', content: 'light dark' },
+        // D-41 (PWA): theme-color comes from plugins/theme-color.ts (tokens.css), not from here.
+        { name: 'mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-title', content: 'OptiBuy' },
+        { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
       ],
-      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/brand/OptiBuy_App_Icon.svg' }],
+      link: [
+        { rel: 'icon', type: 'image/svg+xml', href: '/brand/OptiBuy_App_Icon.svg' },
+        { rel: 'manifest', href: '/manifest.webmanifest' },
+        { rel: 'apple-touch-icon', href: '/icons/apple-touch-icon.png' },
+      ],
     },
   },
 
@@ -66,6 +78,15 @@ export default defineNuxtConfig({
     },
   },
   compatibilityDate: '2026-10-01',
+
+  // D-41: /offline.html is built at runtime from the app's own tokens, texts and logo (no copies).
+  nitro: {
+    serverAssets: [
+      { baseName: 'pwa-css', dir: fromRoot('./app/assets/css') },
+      { baseName: 'pwa-locales', dir: fromRoot('./i18n/locales') },
+      { baseName: 'pwa-brand', dir: fromRoot('./public/brand') },
+    ],
+  },
 
   vite: {
     plugins: [tailwindcss()],

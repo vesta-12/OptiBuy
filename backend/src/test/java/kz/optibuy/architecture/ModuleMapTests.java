@@ -40,6 +40,8 @@ class ModuleMapTests {
         map.put("sourcing", Set.of("identity", "reference", "catalog", "shared")); // D-36
         map.put("procurement", Set.of("identity", "supplier", "catalog", "delivery", "relationships", "reference",
                 "optimization", "shared"));
+        // D-40: the top of the graph; nothing depends on it, it listens to events of catalog and procurement
+        map.put("analytics", Set.of("identity", "supplier", "catalog", "procurement", "reference", "shared"));
         return map;
     }
 
@@ -74,9 +76,16 @@ class ModuleMapTests {
     @Test
     void procurementMayUseEverythingExceptFilesAndStaff() {
         Set<String> others = new HashSet<>(ALLOWED.keySet());
-        others.removeAll(List.of("procurement", "files", "staff", "sourcing"));
+        others.removeAll(List.of("procurement", "files", "staff", "sourcing", "analytics"));
 
         assertThat(ALLOWED.get("procurement")).isEqualTo(others);
+    }
+
+    /** D-40: analytics listens to the events of the lower modules; none of them may ever depend on it. */
+    @Test
+    void nothingDependsOnAnalytics() {
+        ALLOWED.forEach((module, dependencies) -> assertThat(dependencies).as(module).doesNotContain("analytics"));
+        assertThat(ALLOWED.get("analytics")).doesNotContain("sourcing", "files", "staff", "delivery", "relationships", "optimization");
     }
 
     /** Implementing a contract of the lower module is allowed; the lower module can never reach back. */

@@ -56,7 +56,13 @@ const priceFrom = computed(() => {
   return from ? { money: from.amount, basis: priceBasis(from.per), unit: unitText(from.per) } : null
 })
 
-const addOffer = (offer: Offer, quantity: number): Promise<void> => cart.setQuantity(offer.id, quantity)
+const addOffer = (offer: Offer, quantity: number): Promise<void> => {
+  // D-40: only the first addition of an offer is the funnel step; changing a quantity is not.
+  if (quantity > 0 && cart.quantityOf(offer.id) === 0) {
+    trackFunnel('ADD_TO_CART')
+  }
+  return cart.setQuantity(offer.id, quantity)
+}
 
 const offersError = computed(() => offers.error.value)
 </script>

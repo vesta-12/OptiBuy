@@ -8,6 +8,7 @@
  * <b>Exposes</b> (base package only): read-only views of products and offers for {@code procurement};
  * permission-aware queries that already apply the privacy rule (a private café price list is visible to
  * that café only).
+ * {@code SupplierProfileViewed} and {@code OffersShown} (D-40): events after a successful read of a cafe, heard by {@code analytics}.
  * {@code VerifiedProductNames} (D-36): the names of the verified products with their categories, read-only, for the
  * classifier of {@code sourcing}.
  * <p>

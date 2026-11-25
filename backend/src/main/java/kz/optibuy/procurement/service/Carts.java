@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +24,7 @@ import kz.optibuy.identity.BranchRef;
 import kz.optibuy.identity.CafeBranches;
 import kz.optibuy.identity.OrganizationAccess;
 import kz.optibuy.identity.Permission;
+import kz.optibuy.procurement.CartLineAdded;
 import kz.optibuy.procurement.persistence.CartStore;
 import kz.optibuy.procurement.persistence.CartStore.CartRow;
 import kz.optibuy.procurement.persistence.CartStore.LineRow;
@@ -54,9 +56,12 @@ public class Carts {
     private final CatalogOfferLookup offers;
     private final DeliveryTermsDirectory deliveryTerms;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     Carts(OrganizationAccess access, CafeBranches cafes, CartStore store, CartCalculator calculator, CartViewBuilder views,
-            CatalogOfferLookup offers, DeliveryTermsDirectory deliveryTerms, ObjectProvider<Clock> clock) {
+            CatalogOfferLookup offers, DeliveryTermsDirectory deliveryTerms, ObjectProvider<Clock> clock,
+            ApplicationEventPublisher events) {
+        this.events = events;
         this.access = access;
         this.cafes = cafes;
         this.store = store;
@@ -96,6 +101,7 @@ public class Carts {
         }
         CartRow cart = store.activeOrCreate(organizationId, branchId, userId, clock.instant());
         store.putLine(cart.id(), offerId, checked, locked, clock.instant());
+        events.publishEvent(new CartLineAdded(organizationId, offer.supplierId(), offerId)); // D-40, the listener writes after the commit
         return build(organizationId, branch, store.findActive(organizationId, branchId), language);
     }
 

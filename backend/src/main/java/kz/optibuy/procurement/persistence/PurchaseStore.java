@@ -91,6 +91,12 @@ public class PurchaseStore {
                         .addValue("at", utc(p.createdAt())).addValue("plan", p.plan()).addValue("totals", p.totals()).addValue("options", p.options()));
     }
 
+    /** D-40: the time of the earliest line of the cart, kept in the purchase made from it; null for a cart without lines. */
+    public void stampCartStart(UUID purchaseId, UUID cartId) {
+        jdbc.update("update purchase set cart_started_at = (select min(added_at) from cart_line where cart_id = :cart) where id = :id",
+                new MapSqlParameterSource().addValue("id", purchaseId).addValue("cart", cartId));
+    }
+
     /** F-HIS-05: keeps the purchase under a title (a new title renames it). */
     public void save(UUID organizationId, UUID purchaseId, String title, Instant at, UUID userId) {
         jdbc.update("update purchase set saved_title = :title, saved_at = :at, saved_by_user_id = :by "

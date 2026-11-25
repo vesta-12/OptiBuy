@@ -1,0 +1,84 @@
+{
+  "endpoint": "GET …/supplier/analytics?from=&to=",
+  "status": 200,
+  "type": "SupplierAnalytics",
+  "description": "Тихая неделя: нулевые числа, число кафе скрыто (меньше 3), денег нет, среднего чека нет; каждая дата периода есть.",
+  "body": {
+    "period": {
+      "from": "2026-11-16",
+      "to": "2026-11-22"
+    },
+    "funnel": {
+      "profileViews": 0,
+      "offerViews": 0,
+      "cartAdds": 0,
+      "orders": 0,
+      "confirmedOrders": 0
+    },
+    "cafes": {
+      "viewed": null,
+      "ordered": null,
+      "new": null,
+      "returning": null
+    },
+    "revenueKnown": {
+      "amount": "0.00",
+      "currency": "KZT"
+    },
+    "averageOrderKnown": null,
+    "daily": [
+      {
+        "date": "2026-11-16",
+        "profileViews": 0,
+        "offerViews": 0,
+        "cartAdds": 0,
+        "orders": 0
+      },
+      {
+        "date": "2026-11-17",
+        "profileViews": 0,
+        "offerViews": 0,
+        "cartAdds": 0,
+        "orders": 0
+      },
+      {
+        "date": "2026-11-18",
+        "profileViews": 0,
+        "offerViews": 0,
+        "cartAdds": 0,
+        "orders": 0
+      },
+      {
+        "date": "2026-11-19",
+        "profileViews": 0,
+        "offerViews": 0,
+        "cartAdds": 0,
+        "orders": 0
+      },
+      {
+        "date": "2026-11-20",
+        "profileViews": 0,
+        "offerViews": 0,
+        "cartAdds": 0,
+        "orders": 0
+      },
+      {
+        "date": "2026-11-21",
+        "profileViews": 0,
+        "offerViews": 0,
+        "cartAdds": 0,
+        "orders": 0
+      },
+      {
+        "date": "2026-11-22",
+        "profileViews": 0,
+        "offerViews": 0,
+        "cartAdds": 0,
+        "orders": 0
+      }
+    ],
+    "topOffers": [],
+    "pairs": [],
+    "updatedAt": "2026-11-22T10:15:30Z"
+  }
+}

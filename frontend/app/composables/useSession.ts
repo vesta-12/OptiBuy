@@ -102,6 +102,8 @@ export const useSession = () => {
   }
 
   const logout = async (): Promise<void> => {
+    // D-40: queued statistics leave while the session still lives (and are then emptied).
+    await flushAnalyticsForLogout()
     try {
       await api('/api/auth/logout', { method: 'POST' })
     }

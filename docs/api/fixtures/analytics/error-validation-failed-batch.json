@@ -1,0 +1,20 @@
+{
+  "endpoint": "POST /api/analytics/batch",
+  "status": 400,
+  "type": "Problem",
+  "description": "events не массив, пуст или длиннее 500: отклоняется вся пачка.",
+  "body": {
+    "status": 400,
+    "title": "Bad Request",
+    "detail": "Проверьте заполнение полей.",
+    "instance": "/api/analytics/batch",
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "field": "events",
+        "message": "Нужно от 1 до 500 событий"
+      }
+    ],
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f43"
+  }
+}

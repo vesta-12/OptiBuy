@@ -135,7 +135,7 @@ public final class RouteCoverage {
             problems.add("two organizations in one path: " + entry);
         }
         // M-02 catalog: the marker of a shared list is not a variable of the path
-        if (!variables.containsAll(entry.sharedObjects().stream().filter(name -> !name.equals(RouteEntry.SHARED_LIST) && !name.equals(RouteEntry.READ_ONLY_POST)).toList())) {
+        if (!variables.containsAll(entry.sharedObjects().stream().filter(name -> !name.equals(RouteEntry.SHARED_LIST) && !name.equals(RouteEntry.READ_ONLY_POST) && !name.equals(RouteEntry.OWN_USAGE)).toList())) {
             problems.add("sharedObject() names a variable the path does not have: " + entry);
         }
         if (entry.request() == null) {

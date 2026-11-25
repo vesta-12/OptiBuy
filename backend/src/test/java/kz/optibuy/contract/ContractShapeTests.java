@@ -49,6 +49,7 @@ class ContractShapeTests extends IntegrationTestSupport {
     private FakeSupplierSource fakeSource;
 
     private static final String ORG = "/api/organizations/{organizationId}";
+    private static final String ORG_SUPPLIER = "/api/organizations/{supplierOrgId}/supplier";
 
     /** Routes of the registry without a scenario, with the reason. Empty: every route is compared. */
     static final Map<RouteKey, String> EXEMPT_ROUTES = Map.of(
@@ -571,6 +572,48 @@ class ContractShapeTests extends IntegrationTestSupport {
                     return owner.client().post("/api/organizations/" + org + "/sourcing-requests/" + ids[0] + "/candidates/" + ids[1] + "/contacts",
                             Map.of("channel", "PHONE"));
                 }),
+                // D-40 statistics of a supplier, the year of a cafe, pseudonymous analytics
+                fixture("analytics/supplier-analytics", HttpMethod.GET, ORG_SUPPLIER + "/analytics", t -> t.supplierAnalytics("shape-an-sup", "")),
+                fixture("analytics/supplier-analytics-empty", HttpMethod.GET, ORG_SUPPLIER + "/analytics",
+                        t -> t.supplierAnalytics("shape-an-sup-empty", "?from=" + java.time.LocalDate.now().minusDays(6) + "&to=" + java.time.LocalDate.now())),
+                fixture("analytics/error-validation-failed-period", HttpMethod.GET, ORG_SUPPLIER + "/analytics",
+                        t -> t.supplierAnalytics("shape-an-sup-bad", "?from=2026-11-22&to=2026-11-16")),
+                fixture("analytics/insights", HttpMethod.GET, "/api/organizations/{cafeOrgId}/insights", t -> {
+                    TestUser owner = t.registerAndLogin("shape-an-insights");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    return owner.client().get("/api/organizations/" + org + "/insights");
+                }),
+                fixture("analytics/insights-empty", HttpMethod.GET, "/api/organizations/{cafeOrgId}/insights", t -> {
+                    TestUser owner = t.registerAndLogin("shape-an-insights-empty");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    return owner.client().get("/api/organizations/" + org + "/insights?year=2025");
+                }),
+                bodyless("analytics/insights-activity", "POST …/insights/activity", 204, HttpMethod.POST, "/api/organizations/{cafeOrgId}/insights/activity", t -> {
+                    TestUser owner = t.registerAndLogin("shape-an-activity");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    return owner.client().post("/api/organizations/" + org + "/insights/activity", Map.of("seconds", Map.of("CATALOG", 60)));
+                }),
+                fixture("analytics/error-validation-failed-activity", HttpMethod.POST, "/api/organizations/{cafeOrgId}/insights/activity", t -> {
+                    TestUser owner = t.registerAndLogin("shape-an-activity-bad");
+                    UUID org = t.createOrganization(owner, "Cafe", "CAFE");
+                    return owner.client().post("/api/organizations/" + org + "/insights/activity", Map.of("seconds", Map.of("CATALOG", 3601)));
+                }),
+                fixture("analytics/analytics-batch", HttpMethod.POST, "/api/analytics/batch", t -> t.registerAndLogin("shape-an-batch").client()
+                        .post("/api/analytics/batch", Map.of("events", List.of(
+                                Map.of("name", "PAGE_VIEW", "at", "2026-11-22T10:15:30Z", "page", "/catalog/[product-id]", "role", "CAFE", "durationMs", 4200),
+                                Map.of("name", "LOGIN", "at", "2026-11-22T10:15:30Z", "page", "/catalog", "role", "CAFE"))))),
+                fixture("analytics/error-validation-failed-batch", HttpMethod.POST, "/api/analytics/batch",
+                        t -> t.registerAndLogin("shape-an-batch-bad").client().post("/api/analytics/batch", Map.of("events", List.of()))),
+                fixture("analytics/error-rate-limited-batch", HttpMethod.POST, "/api/analytics/batch", t -> {
+                    TestUser user = t.registerAndLogin("shape-an-batch-limit");
+                    Map<String, Object> body = Map.of("events", List.of(Map.of("name", "PAGE_VIEW", "at", "2026-11-22T10:15:30Z", "page", "/catalog", "role", "CAFE")));
+                    for (int i = 0; i < 30; i++) {
+                        user.client().post("/api/analytics/batch", body);
+                    }
+                    return user.client().post("/api/analytics/batch", body);
+                }),
+                bodyless("analytics/rating", "POST /api/analytics/rating", 204, HttpMethod.POST, "/api/analytics/rating",
+                        t -> t.registerAndLogin("shape-an-rating").client().post("/api/analytics/rating", Map.of("rating", "GOOD", "context", "CHECKOUT"))),
                 // M-03 café catalog: offers and suppliers
                 fixture("catalog/product-offers-page", HttpMethod.GET, ORG + "/catalog/products/{productId}/offers", t -> {
                     CatalogSeed seed = t.seedCatalog();
@@ -1354,6 +1397,13 @@ class ContractShapeTests extends IntegrationTestSupport {
                     price == null ? null : "KZT", price == null ? "UNKNOWN" : "FROM_SOURCE");
         }
         return new CatalogSeed(owner, org, branch, category, product);
+    }
+
+    /** D-40: the statistics of a supplier organization that has nothing yet (its profile is made on the first read). */
+    private ResultActions supplierAnalytics(String label, String query) throws Exception {
+        TestUser owner = registerAndLogin(label);
+        UUID org = createOrganization(owner, "Supplier", "SUPPLIER");
+        return owner.client().get("/api/organizations/" + org + "/supplier/analytics" + query);
     }
 
     @ParameterizedTest(name = "{0}")

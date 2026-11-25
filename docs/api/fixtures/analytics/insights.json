@@ -1,0 +1,173 @@
+{
+  "endpoint": "GET …/insights?year=",
+  "status": 200,
+  "type": "CafeYearInsights",
+  "description": "Итоги года кафе: закупки, запросы, известная сумма, медиана времени закупки, активное время по экранам, топы, 12 месяцев.",
+  "body": {
+    "year": 2026,
+    "purchases": 14,
+    "subOrders": 31,
+    "suppliersUsed": 6,
+    "spentKnown": {
+      "amount": "414750.00",
+      "currency": "KZT"
+    },
+    "medianPurchaseMinutes": 12.5,
+    "activeMinutes": 125.5,
+    "activeMinutesByArea": [
+      {
+        "area": "CATALOG",
+        "minutes": 42.5
+      },
+      {
+        "area": "PRODUCT",
+        "minutes": 18.0
+      },
+      {
+        "area": "SUPPLIERS",
+        "minutes": 12.5
+      },
+      {
+        "area": "CART",
+        "minutes": 25.0
+      },
+      {
+        "area": "CHECKOUT",
+        "minutes": 15.0
+      },
+      {
+        "area": "PURCHASES",
+        "minutes": 9.5
+      },
+      {
+        "area": "SOURCING",
+        "minutes": 3.0
+      }
+    ],
+    "averageActiveMinutesPerPurchase": 9.0,
+    "topProducts": [
+      {
+        "productId": "0192f0a0-7c3e-7a10-8b11-000000000b01",
+        "name": "Молоко 3,2 % 1 л",
+        "brand": "Простоквашино",
+        "times": 11
+      },
+      {
+        "productId": null,
+        "name": "Свои салфетки",
+        "brand": null,
+        "times": 2
+      }
+    ],
+    "topSuppliers": [
+      {
+        "supplierId": "0192f0a0-7c3e-7a10-8b11-000000000c01",
+        "name": "Алатау Молоко",
+        "subOrders": 12,
+        "spentKnown": {
+          "amount": "210400.00",
+          "currency": "KZT"
+        }
+      }
+    ],
+    "byMonth": [
+      {
+        "month": 1,
+        "purchases": 3,
+        "spentKnown": {
+          "amount": "92000.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "month": 2,
+        "purchases": 4,
+        "spentKnown": {
+          "amount": "118500.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "month": 3,
+        "purchases": 5,
+        "spentKnown": {
+          "amount": "140250.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "month": 4,
+        "purchases": 0,
+        "spentKnown": {
+          "amount": "0.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "month": 5,
+        "purchases": 0,
+        "spentKnown": {
+          "amount": "0.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "month": 6,
+        "purchases": 0,
+        "spentKnown": {
+          "amount": "0.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "month": 7,
+        "purchases": 0,
+        "spentKnown": {
+          "amount": "0.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "month": 8,
+        "purchases": 0,
+        "spentKnown": {
+          "amount": "0.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "month": 9,
+        "purchases": 0,
+        "spentKnown": {
+          "amount": "0.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "month": 10,
+        "purchases": 0,
+        "spentKnown": {
+          "amount": "0.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "month": 11,
+        "purchases": 2,
+        "spentKnown": {
+          "amount": "64000.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "month": 12,
+        "purchases": 0,
+        "spentKnown": {
+          "amount": "0.00",
+          "currency": "KZT"
+        }
+      }
+    ],
+    "pickupShare": 0.161
+  }
+}

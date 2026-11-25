@@ -60,6 +60,8 @@ const SUPPLIER_PRIMARY: NavSeed[] = [
   { to: '/supplier/imports', labelKey: 'shell.nav.imports', icon: 'upload', permission: 'SUPPLIER_DATA_READ' },
   { to: '/supplier/delivery', labelKey: 'shell.nav.delivery', icon: 'truck', permission: 'SUPPLIER_DATA_READ' },
   { to: '/supplier/documents', labelKey: 'shell.nav.documents', icon: 'file', permission: 'SUPPLIER_DATA_READ' },
+  // D-40: aggregates of how cafes see the supplier; on a phone it sits behind «Ещё» like the other later items.
+  { to: '/supplier/analytics', labelKey: 'shell.nav.analytics', icon: 'compare', permission: 'SUPPLIER_DATA_READ' },
 ]
 const SUPPLIER_SECONDARY: NavSeed[] = [
   { to: '/supplier/profile', labelKey: 'shell.nav.profile', icon: 'store', permission: 'PROFILE_MANAGE' },

@@ -31,7 +31,7 @@ class ArchitectureRulesTests {
     private static final String[] APPLICATION_MODULES_EXCEPT_OPTIMIZATION = {
         "kz.optibuy.identity..", "kz.optibuy.reference..", "kz.optibuy.files..", "kz.optibuy.supplier..",
         "kz.optibuy.delivery..", "kz.optibuy.catalog..", "kz.optibuy.relationships..", "kz.optibuy.procurement..",
-        "kz.optibuy.sourcing.."
+        "kz.optibuy.sourcing..", "kz.optibuy.analytics.."
     };
 
     @Test
@@ -49,7 +49,7 @@ class ArchitectureRulesTests {
         ArchitectureRules.mustNotDependOn("kz.optibuy.shared..",
                 "kz.optibuy.identity..", "kz.optibuy.reference..", "kz.optibuy.files..", "kz.optibuy.supplier..",
                 "kz.optibuy.delivery..", "kz.optibuy.catalog..", "kz.optibuy.relationships..",
-                "kz.optibuy.optimization..", "kz.optibuy.procurement..", "kz.optibuy.sourcing..")
+                "kz.optibuy.optimization..", "kz.optibuy.procurement..", "kz.optibuy.sourcing..", "kz.optibuy.analytics..")
                 .check(PRODUCTION);
     }
 

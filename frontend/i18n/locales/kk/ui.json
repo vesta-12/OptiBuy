@@ -39,6 +39,9 @@
         "yandex": "Яндекс Карталарда ашу",
         "google": "Google Maps-те ашу"
       }
+    },
+    "chart": {
+      "showTable": "Кесте түрінде көрсету"
     }
   },
   "quantityStepper": {

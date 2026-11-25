@@ -6,6 +6,7 @@
  * prepared requests, saved purchases ("saved baskets"), repeat into the cart.
  * <p>
  * <b>Exposes</b> (base package only): the purchase and sub-order identifiers needed by other modules.
+ * D-40: {@code CartLineAdded} (event) and {@code PurchaseStatistics} (read-only numbers for {@code analytics}).
  * <p>
  * <b>Implements for later</b> ({@code B4-02}): {@code relationships.PurchaseFacts}.
  * <p>

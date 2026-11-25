@@ -20,12 +20,15 @@ public final class DatabaseState {
      * Sessions change with every request, and the history of Flyway is not data. So a refused delete of a session is not seen here.
      * {@code rate_limit_counter} (B0-08) changes by design on every login and registration, refused ones included: a failed
      * login must count. It holds only HMACs of addresses and e-mails, no business data, and the rate limit tests check it.
+     * {@code analytics_supplier_daily} (D-40) is written by a successful read of a café (a profile, the offers of a product):
+     * "this café looked at this supplier today" is a counter of the supplier statistics, not data of the organization. A refused
+     * read writes nothing, and the analytics tests check what it holds.
      * {@code outbound_message} (B0-09) is deliberately <em>not</em> on the list: a queued e-mail or SMS is an effect of the
      * request, and a refused request must not send one. Its worker and cleanup are off in the tests, so only a request can
      * change it here.
      */
     private static final Set<String> NOT_DATA = Set.of("spring_session", "spring_session_attributes", "flyway_schema_history",
-            "rate_limit_counter");
+            "rate_limit_counter", "analytics_supplier_daily");
 
     private final JdbcTemplate jdbc;
 

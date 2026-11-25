@@ -1,0 +1,150 @@
+{
+  "endpoint": "GET …/insights?year=",
+  "status": 200,
+  "type": "CafeYearInsights",
+  "description": "Год без закупок: нули, медианы и среднего нет, 12 месяцев с нулями, самовывоза нет.",
+  "body": {
+    "year": 2025,
+    "purchases": 0,
+    "subOrders": 0,
+    "suppliersUsed": 0,
+    "spentKnown": {
+      "amount": "0.00",
+      "currency": "KZT"
+    },
+    "medianPurchaseMinutes": null,
+    "activeMinutes": 0.0,
+    "activeMinutesByArea": [
+      {
+        "area": "CATALOG",
+        "minutes": 0.0
+      },
+      {
+        "area": "PRODUCT",
+        "minutes": 0.0
+      },
+      {
+        "area": "SUPPLIERS",
+        "minutes": 0.0
+      },
+      {
+        "area": "CART",
+        "minutes": 0.0
+      },
+      {
+        "area": "CHECKOUT",
+        "minutes": 0.0
+      },
+      {
+        "area": "PURCHASES",
+        "minutes": 0.0
+      },
+      {
+        "area": "SOURCING",
+        "minutes": 0.0
+      }
+    ],
+    "averageActiveMinutesPerPurchase": null,
+    "topProducts": [],
+    "topSuppliers": [],
+    "byMonth": [
+      {
+        "month": 1,
+        "purchases": 0,
+        "spentKnown": {
+          "amount": "0.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "month": 2,
+        "purchases": 0,
+        "spentKnown": {
+          "amount": "0.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "month": 3,
+        "purchases": 0,
+        "spentKnown": {
+          "amount": "0.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "month": 4,
+        "purchases": 0,
+        "spentKnown": {
+          "amount": "0.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "month": 5,
+        "purchases": 0,
+        "spentKnown": {
+          "amount": "0.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "month": 6,
+        "purchases": 0,
+        "spentKnown": {
+          "amount": "0.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "month": 7,
+        "purchases": 0,
+        "spentKnown": {
+          "amount": "0.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "month": 8,
+        "purchases": 0,
+        "spentKnown": {
+          "amount": "0.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "month": 9,
+        "purchases": 0,
+        "spentKnown": {
+          "amount": "0.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "month": 10,
+        "purchases": 0,
+        "spentKnown": {
+          "amount": "0.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "month": 11,
+        "purchases": 0,
+        "spentKnown": {
+          "amount": "0.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "month": 12,
+        "purchases": 0,
+        "spentKnown": {
+          "amount": "0.00",
+          "currency": "KZT"
+        }
+      }
+    ],
+    "pickupShare": null
+  }
+}

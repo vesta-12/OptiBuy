@@ -304,6 +304,12 @@ const removeSaved = async (): Promise<void> => {
       v-else
       class="flex flex-col gap-6"
     >
+      <!-- D-40: right after checkout (the flag is set by the checkout page); the card keeps its own once-per-14-days rule -->
+      <OCheckoutRating
+        v-if="route.query.checkout === 'done'"
+        :purchase-id="purchase.id"
+      />
+
       <OAlert
         v-if="!canEdit"
         tone="info"

@@ -27,6 +27,6 @@ class ModularityTests {
 
         assertThat(names).containsExactlyInAnyOrder(
                 "shared", "staff", "reference", "identity", "files", "supplier", "delivery", "catalog", "relationships",
-                "optimization", "procurement", "sourcing");
+                "optimization", "procurement", "sourcing", "analytics");
     }
 }

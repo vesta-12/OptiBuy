@@ -136,7 +136,7 @@ public final class RouteChecks {
         if (allowed.isEmpty()) {
             throw new AssertionError(entry + ": no role has " + entry.permission() + ", so nothing can prove the route works");
         }
-        if (entry.changesState() && denied.isEmpty()) {
+        if (entry.changesState() && denied.isEmpty() && !entry.sharedObjects().contains(RouteEntry.OWN_USAGE)) {
             throw new AssertionError(entry + ": every role may change this, so nothing shows that the permission is checked");
         }
 

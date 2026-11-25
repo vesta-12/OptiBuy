@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -19,6 +20,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import kz.optibuy.catalog.SupplierProfileViewed;
 import kz.optibuy.catalog.persistence.OfferQueries;
 import kz.optibuy.catalog.persistence.OfferQueries.Scope;
 import kz.optibuy.delivery.DeliveryCoverage;
@@ -104,10 +106,12 @@ public class CatalogSuppliers {
     private final CategoryDirectory categories;
     private final OfferQueries offers;
     private final SupplierScope scope;
+    private final ApplicationEventPublisher events;
 
     CatalogSuppliers(CatalogDoor door, SupplierDirectory suppliers, DeliveryCoverage coverage,
             DeliveryTermsDirectory terms, DeliveryZoneDirectory zones, CategoryDirectory categories, OfferQueries offers,
-            SupplierScope scope) {
+            SupplierScope scope, ApplicationEventPublisher events) {
+        this.events = events;
         this.door = door;
         this.suppliers = suppliers;
         this.coverage = coverage;
@@ -164,11 +168,21 @@ public class CatalogSuppliers {
         BranchRef branch = door.enter(organizationId, userId, branchId);
         SupplierCard card = published(supplierId);
         Map<UUID, CategoryRef> categoryById = categoriesOf(List.of(card));
+        announceViewed(supplierId, organizationId);
         return new SupplierProfileView(SupplierRef.of(card, scope.mine(organizationId).contains(supplierId)), card.legalName(), card.bin(),
                 card.description() == null ? null : card.description().in(language),
                 categoryNames(card, categoryById, language), null, card.contacts(), SupplierAddressView.of(card.address(), language),
                 deliveryTerms(card, branch, language),
                 null, card.source(), card.updatedAt(), card.isDemo());
+    }
+
+    /** D-40: a cafe opened the profile. A failure of a listener never fails the read. */
+    private void announceViewed(UUID supplierId, UUID cafeOrganizationId) {
+        try {
+            events.publishEvent(new SupplierProfileViewed(supplierId, cafeOrganizationId));
+        } catch (RuntimeException ignored) {
+            // statistics are never worth a failed read
+        }
     }
 
     /**

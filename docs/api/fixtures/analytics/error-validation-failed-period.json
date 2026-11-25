@@ -1,0 +1,20 @@
+{
+  "endpoint": "GET …/supplier/analytics?from=&to=",
+  "status": 400,
+  "type": "Problem",
+  "description": "Начало периода позже его конца (или период длиннее 366 дней).",
+  "body": {
+    "status": 400,
+    "title": "Bad Request",
+    "detail": "Проверьте заполнение полей.",
+    "instance": "/api/organizations/0192f0a0-7c3e-7a10-8b11-000000000002/supplier/analytics",
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "field": "from",
+        "message": "Начало периода позже его конца"
+      }
+    ],
+    "requestId": "0192f0a0-7c3e-7a10-8b11-000000000f41"
+  }
+}

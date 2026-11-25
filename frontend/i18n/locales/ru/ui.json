@@ -39,6 +39,9 @@
         "yandex": "Открыть в Яндекс Картах",
         "google": "Открыть в Google Maps"
       }
+    },
+    "chart": {
+      "showTable": "Показать таблицей"
     }
   },
   "quantityStepper": {

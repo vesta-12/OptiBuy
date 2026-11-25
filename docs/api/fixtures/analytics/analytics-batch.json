@@ -1,0 +1,10 @@
+{
+  "endpoint": "POST /api/analytics/batch",
+  "status": 202,
+  "type": "{ accepted: number; rejected: number }",
+  "description": "Пачка из пяти событий: четыре приняты, одно отброшено само по себе (неизвестное имя); остальные сохранены.",
+  "body": {
+    "accepted": 4,
+    "rejected": 1
+  }
+}

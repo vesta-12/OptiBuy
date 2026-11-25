@@ -1,0 +1,124 @@
+{
+  "endpoint": "GET …/supplier/analytics?from=&to=",
+  "status": 200,
+  "type": "SupplierAnalytics",
+  "description": "Неделя поставщика: воронка, число кафе (от 3), деньги только по известным строкам, ряд по дням, топ предложений и пара «вместе».",
+  "body": {
+    "period": {
+      "from": "2026-11-16",
+      "to": "2026-11-22"
+    },
+    "funnel": {
+      "profileViews": 41,
+      "offerViews": 128,
+      "cartAdds": 19,
+      "orders": 7,
+      "confirmedOrders": 4
+    },
+    "cafes": {
+      "viewed": 23,
+      "ordered": 5,
+      "new": 3,
+      "returning": null
+    },
+    "revenueKnown": {
+      "amount": "184500.00",
+      "currency": "KZT"
+    },
+    "averageOrderKnown": {
+      "amount": "30750.00",
+      "currency": "KZT"
+    },
+    "daily": [
+      {
+        "date": "2026-11-16",
+        "profileViews": 5,
+        "offerViews": 14,
+        "cartAdds": 2,
+        "orders": 0
+      },
+      {
+        "date": "2026-11-17",
+        "profileViews": 6,
+        "offerViews": 19,
+        "cartAdds": 3,
+        "orders": 1
+      },
+      {
+        "date": "2026-11-18",
+        "profileViews": 4,
+        "offerViews": 17,
+        "cartAdds": 2,
+        "orders": 2
+      },
+      {
+        "date": "2026-11-19",
+        "profileViews": 7,
+        "offerViews": 21,
+        "cartAdds": 4,
+        "orders": 1
+      },
+      {
+        "date": "2026-11-20",
+        "profileViews": 8,
+        "offerViews": 22,
+        "cartAdds": 3,
+        "orders": 1
+      },
+      {
+        "date": "2026-11-21",
+        "profileViews": 6,
+        "offerViews": 20,
+        "cartAdds": 3,
+        "orders": 1
+      },
+      {
+        "date": "2026-11-22",
+        "profileViews": 5,
+        "offerViews": 15,
+        "cartAdds": 2,
+        "orders": 1
+      }
+    ],
+    "topOffers": [
+      {
+        "offerId": "0192f0a0-7c3e-7a10-8b11-000000000a01",
+        "name": "Молоко 3,2 % 1 л",
+        "brand": "Простоквашино",
+        "orders": 5,
+        "quantity": "48",
+        "saleUnitName": "упаковка",
+        "revenueKnown": {
+          "amount": "52800.00",
+          "currency": "KZT"
+        }
+      },
+      {
+        "offerId": "0192f0a0-7c3e-7a10-8b11-000000000a02",
+        "name": "Сливки 33 % 1 л",
+        "brand": null,
+        "orders": 3,
+        "quantity": "7.5",
+        "saleUnitName": "л",
+        "revenueKnown": {
+          "amount": "0.00",
+          "currency": "KZT"
+        }
+      }
+    ],
+    "pairs": [
+      {
+        "a": {
+          "offerId": "0192f0a0-7c3e-7a10-8b11-000000000a01",
+          "name": "Молоко 3,2 % 1 л"
+        },
+        "b": {
+          "offerId": "0192f0a0-7c3e-7a10-8b11-000000000a02",
+          "name": "Сливки 33 % 1 л"
+        },
+        "together": 3
+      }
+    ],
+    "updatedAt": "2026-11-22T10:15:30Z"
+  }
+}

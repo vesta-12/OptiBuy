@@ -73,7 +73,15 @@ const searchText = ref(q.value)
 watch(q, (value) => {
   searchText.value = value
 })
-const pushSearch = useDebounceFn((value: string) => update({ q: value.trim() || null }, 'replace'), 350)
+/** Applies the typed text; a new non-empty query is a funnel step «поиск» (D-40: only the step, never the text). */
+const applySearch = (value: string): void => {
+  const text = value.trim()
+  if (text !== '' && text !== q.value) {
+    trackFunnel('CATALOG_SEARCH')
+  }
+  update({ q: text || null }, 'replace')
+}
+const pushSearch = useDebounceFn(applySearch, 350)
 const onSearchInput = (value: string | number | null): void => {
   searchText.value = value === null ? '' : String(value)
   void pushSearch(searchText.value)
@@ -189,7 +197,7 @@ const priceFromOf = (product: ProductSummary) => {
           <form
             role="search"
             class="min-w-0 flex-1"
-            @submit.prevent="update({ q: searchText.trim() || null }, 'replace')"
+            @submit.prevent="applySearch(searchText)"
           >
             <OInput
               :model-value="searchText"

@@ -27,6 +27,7 @@ export function swStrategy(pathname: string, method: string, mode: string, sameO
   if (
     pathname.indexOf('/icons/') === 0
     || pathname.indexOf('/brand/') === 0
+    || pathname.indexOf('/banners/') === 0
     || pathname.indexOf('/product-images/') === 0
     || pathname === '/manifest.webmanifest'
   ) {

@@ -19,6 +19,7 @@ describe('swStrategy (D-41)', () => {
     ['/icons/icon-192.png', 'GET', 'no-cors', true, 'stale-while-revalidate'],
     ['/brand/OptiBuy_App_Icon.svg', 'GET', 'no-cors', true, 'stale-while-revalidate'],
     ['/product-images/milk.jpg', 'GET', 'no-cors', true, 'stale-while-revalidate'],
+    ['/banners/home-wide.webp', 'GET', 'no-cors', true, 'stale-while-revalidate'],
     ['/manifest.webmanifest', 'GET', 'cors', true, 'stale-while-revalidate'],
     ['/sw.js', 'GET', 'same-origin', true, 'network'],
     ['/offline.html', 'GET', 'same-origin', true, 'network'],

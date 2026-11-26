@@ -277,61 +277,50 @@ const retry = () => navigateTo({ path: route.path, query: {} })
         <!-- brand banner -->
         <section
           aria-labelledby="home-banner-title"
-          class="relative isolate overflow-hidden rounded-screen-card bg-brand p-6 text-white @3xl:p-10"
+          data-theme="light"
+          class="relative isolate flex flex-col overflow-hidden rounded-screen-card border border-line bg-surface text-ink @3xl:min-h-64 @3xl:justify-center"
         >
-          <div class="relative z-10 flex max-w-xl flex-col items-start gap-4">
+          <!-- decorative illustration: light background in both themes, hence data-theme="light" above -->
+          <picture
+            aria-hidden="true"
+            class="block @3xl:absolute @3xl:inset-0 @3xl:-z-10"
+          >
+            <source
+              media="(min-width: 48rem)"
+              srcset="/banners/home-wide.webp"
+              type="image/webp"
+            >
+            <img
+              src="/banners/home-mobile.webp"
+              alt=""
+              width="1080"
+              height="1440"
+              decoding="async"
+              class="aspect-[5/4] w-full object-cover object-top @3xl:aspect-auto @3xl:h-full @3xl:object-right"
+            >
+          </picture>
+          <div class="relative z-10 flex flex-col items-start gap-4 p-6 @3xl:w-[45%] @3xl:max-w-md @3xl:p-10">
             <p class="max-w-full rounded-control bg-pear px-3 py-1 text-[10px] font-semibold tracking-wide text-pear-ink uppercase @3xl:text-[11px] @3xl:tracking-widest">
               {{ $t('home.banner.kicker') }}
             </p>
             <h2
               id="home-banner-title"
-              class="font-display text-3xl leading-tight font-semibold text-balance @3xl:text-4xl"
+              class="font-display text-3xl leading-tight font-semibold text-balance text-ink @3xl:text-4xl"
             >
               {{ $t('home.banner.title') }}
             </h2>
-            <p class="text-sm leading-relaxed text-pretty @3xl:text-base">
+            <p class="text-sm leading-relaxed text-pretty text-ink @3xl:text-base">
               {{ $t('home.banner.text') }}
             </p>
             <OButton
               to="/catalog"
-              variant="pear"
               size="lg"
+              class="w-full justify-center @3xl:w-auto"
               data-tour="start-purchase"
               icon-right="arrow"
             >
               {{ canEdit ? $t('home.banner.cta') : $t('home.banner.ctaBrowse') }}
             </OButton>
-          </div>
-          <div
-            aria-hidden="true"
-            class="pointer-events-none absolute inset-y-0 right-0 -z-0 hidden w-2/5 @3xl:block"
-          >
-            <span class="absolute -right-16 -bottom-20 size-72 rounded-full bg-pear/20" />
-            <span class="absolute top-10 right-40 grid size-24 place-items-center rounded-component bg-surface text-action shadow-lift">
-              <OIcon
-                name="milk"
-                :size="44"
-              />
-            </span>
-            <span class="absolute top-28 right-8 grid size-28 place-items-center rounded-component bg-pear text-pear-ink shadow-lift">
-              <OIcon
-                name="coffee"
-                :size="52"
-              />
-            </span>
-            <span class="absolute right-44 bottom-20 grid size-20 place-items-center rounded-component bg-mint text-action shadow-lift">
-              <OIcon
-                name="package"
-                :size="36"
-              />
-            </span>
-            <span class="absolute right-6 bottom-6 inline-flex items-center gap-2 rounded-control bg-pear px-3 py-2 text-xs font-semibold text-pear-ink">
-              <OIcon
-                name="compare"
-                :size="14"
-              />
-              {{ $t('home.banner.sticker') }}
-            </span>
           </div>
         </section>
 

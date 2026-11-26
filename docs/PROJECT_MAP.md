@@ -106,6 +106,7 @@
 | `.github/workflows/ci.yml`, `.github/scripts/` | CI: фронтенд (lint/typecheck/test/build) и бэкенд (`mvnw verify`, неизменность влитых миграций) |
 | `frontend/app/utils/route-guard.ts`, `app/pages/soon.vue` | Правила кабинетов вынесены из middleware и покрыты тестами: оператор (`me.staffRole`) открывает `/admin/**` при любой организации; экраны на макетных данных вне `NUXT_PUBLIC_DEV_PAGES` ведут на «Раздел появится позже» |
 | `frontend/server/routes/sw.js.ts`, `offline.html.ts`, `app/utils/sw-routing.ts`, `public/manifest.webmanifest`, `public/icons/`, `OInstallBanner`, `OOfflineBar` | PWA (`D-41`, `F-X-04`): свой service worker без кэша API и HTML, офлайн-страница, баннер установки (Android — кнопка, iOS — инструкция), плашка «Нет сети». Подробно — `docs/architecture/frontend.md`, «PWA» |
+| `frontend/public/banners/` | Иллюстрации баннеров (WebP): `home-wide`/`home-mobile` — баннер на главной кафе (`pages/index.vue`), `auth-wide`/`auth-mobile` — страницы входа и регистрации (`layouts/auth.vue`). Иллюстрации светлые, поэтому блоки над ними в `data-theme="light"` в обеих темах; файл выбирается `<picture>` по ширине, телефон не грузит широкую версию |
 | `.claude/launch.json` | Превью: `frontend-dev` (3001), `stand` (3000) |
 
 ## Открытые вопросы и решения

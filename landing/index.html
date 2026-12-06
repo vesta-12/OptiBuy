@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OptiBuy — закупки для кафе без таблиц и переписок</title>
-  <meta name="description" content="OptiBuy сравнивает предложения поставщиков с учётом фасовки, минимального заказа и доставки и готовит запросы каждому поставщику. Пилот в Алматы, тенге, русский и казахский.">
+  <title>OptiBuy — закупки кафе за минуты, а не вечера</title>
+  <meta name="description" content="OptiBuy сравнивает предложения поставщиков с учётом фасовки, минимального заказа и доставки и готовит запрос каждому поставщику. Бесплатный пилот в Алматы, тенге, русский и казахский.">
   <meta name="theme-color" content="#006D77">
-  <meta property="og:title" content="OptiBuy — закупки для кафе без таблиц и переписок">
-  <meta property="og:description" content="Сравнение предложений поставщиков с учётом фасовки, минимального заказа и доставки. Готовые запросы каждому поставщику.">
+  <meta property="og:title" content="OptiBuy — закупки кафе за минуты, а не вечера">
+  <meta property="og:description" content="Сравнение предложений поставщиков с учётом фасовки, минимального заказа и доставки. Бесплатный пилот для кафе и поставщиков в Алматы.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="./assets/home-wide.webp">
   <link rel="icon" href="./assets/OptiBuy_Icon_Light.svg" type="image/svg+xml">
@@ -19,284 +19,643 @@
   <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
+  <!-- Icon sprite (decorative) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M9 10h6M9 13.5h4"/></symbol>
+      <symbol id="i-box" viewBox="0 0 24 24"><path d="m21 8-9-5-9 5 9 5 9-5Z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/></symbol>
+      <symbol id="i-truck" viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/></symbol>
+      <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.2 8 8 9 4.8-1 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="m4 12 16-8-6 16-3-7-7-1Z"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+      <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-4.5L4 9"/><path d="M4 4v5h5M4 13a8 8 0 0 0 14 4.5L20 15"/><path d="M20 20v-5h-5"/></symbol>
+      <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 14l2 2 4-4"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+      <symbol id="i-msg" viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4V5Z"/><path d="M8 9h8M8 12h5"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+      <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5c.5-1 1.5-1.5 2.5-1.5 1.5 0 2.5.8 2.5 2s-1 1.7-2.5 2-2.5.8-2.5 2 1 2 2.5 2c1 0 2-.5 2.5-1.5M12 6v2M12 16v2"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
+      <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.2c2.4.3 4 2.2 4 4.8"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+      <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+      <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+      <symbol id="i-envelope" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></symbol>
+      <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 9 5.5 4h13L20 9M4 9h16v11H4zM4 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3"/></symbol>
+      <symbol id="i-cup" viewBox="0 0 24 24"><path d="M5 8h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5V8ZM17 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v2M12 3v2"/></symbol>
+    </defs>
+  </svg>
+
   <a class="skip-link" href="#main">Перейти к содержимому</a>
 
-  <header class="site-header">
+  <header class="site-header" id="header">
     <div class="container header-inner">
       <a class="logo" href="#top" aria-label="OptiBuy — в начало страницы">
         <img src="./assets/OptiBuy_Logo_Light.svg" alt="OptiBuy" height="32" width="139">
       </a>
-      <nav class="nav" aria-label="Основная навигация">
+      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav">
+        <svg class="ico-open" aria-hidden="true" width="22" height="22"><use href="#i-menu"/></svg>
+        <svg class="ico-close" aria-hidden="true" width="22" height="22"><use href="#i-close"/></svg>
+        <span>Меню</span>
+      </button>
+      <nav class="nav" id="site-nav" aria-label="Основная навигация">
         <ul>
           <li><a href="#product">Продукт</a></li>
           <li><a href="#how">Как работает</a></li>
-          <li><a href="#suppliers">Поставщикам</a></li>
+          <li><a href="#benefits">Выгоды</a></li>
+          <li><a href="#research">Исследование</a></li>
           <li><a href="#investors">Инвесторам</a></li>
           <li><a href="#faq">FAQ</a></li>
         </ul>
       </nav>
     </div>
+    <div class="scroll-progress" aria-hidden="true"></div>
   </header>
 
   <main id="main">
-    <!-- 2. Hero -->
-    <section class="hero" id="top">
-      <picture class="hero-bg" aria-hidden="true">
-        <source media="(max-width: 720px)" srcset="./assets/home-mobile.webp">
-        <img src="./assets/home-wide.webp" alt="" width="2000" height="583" fetchpriority="high" decoding="async">
-      </picture>
+    <!-- 2. HERO -->
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="hero-bg" aria-hidden="true"><span class="blob blob-a"></span><span class="blob blob-b"></span><span class="blob blob-c"></span></div>
       <div class="container hero-grid">
         <div class="hero-copy">
-          <ul class="chips" aria-label="Коротко о продукте">
-            <li class="chip">Пилот в Алматы</li>
-            <li class="chip">₸ · RU / KZ</li>
+          <p class="badge-pilot reveal"><span class="pulse-dot" aria-hidden="true"></span>Бесплатный пилот в Алматы</p>
+          <h1 id="hero-title" class="reveal" style="--i:1">Закупки кафе&nbsp;— за минуты, а не&nbsp;вечера</h1>
+          <p class="lead reveal" style="--i:2">OptiBuy сравнивает предложения поставщиков с учётом фасовки, минимального заказа и доставки. Затем готовит запрос каждому поставщику: вы выбираете план и отправляете.</p>
+          <ul class="chips reveal" style="--i:3" aria-label="Коротко о продукте">
+            <li class="chip">₸ тенге</li>
+            <li class="chip">RU / KZ</li>
             <li class="chip">Web + PWA</li>
           </ul>
-          <h1>Закупки для кафе — без таблиц и переписок</h1>
-          <p class="lead">OptiBuy сравнивает предложения поставщиков с учётом фасовки, минимального заказа и доставки, а затем готовит запрос каждому поставщику.</p>
-          <div class="cta-row">
-            <a class="btn btn-primary" href="https://optibuy-frontend.onrender.com" target="_blank" rel="noopener">Открыть демо
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>
+          <div class="cta-row reveal" style="--i:4">
+            <a class="btn btn-primary" href="https://optibuy-frontend.onrender.com" target="_blank" rel="noopener"><span>Открыть демо</span>
+              <svg class="arrow" aria-hidden="true" width="18" height="18"><use href="#i-arrow"/></svg>
             </a>
-            <a class="text-link" href="#how">Как это работает ↓</a>
+            <a class="text-link" href="#how">Как это работает</a>
           </div>
-          <p class="note">Демо-стенд на бесплатном сервере: первое открытие может занять до минуты</p>
+          <p class="note reveal" style="--i:5">Демо на бесплатном сервере: первое открытие — до минуты</p>
         </div>
 
-        <div class="mockup" role="img" aria-label="Пример сравнения двух планов закупки: «Дешевле» у двух поставщиков и «Меньше доставок» у одного. Суммы условные.">
-          <div class="mock-head">
-            <span class="mock-title">Расчёт закупки</span>
-            <span class="tag-example">пример</span>
-          </div>
-          <div class="mock-plan mock-plan-active">
-            <div class="mock-plan-top">
-              <strong>Дешевле</strong>
-              <span class="mock-badge">2 поставщика</span>
+        <div class="stage hero-stage reveal reveal-scale" style="--i:2">
+          <!-- Laptop (>= 900px) -->
+          <div class="laptop show-lg" data-tilt-in role="img" aria-label="Ноутбук с экраном приложения OptiBuy: путь от каталога до готовых запросов">
+            <div class="laptop-lid">
+              <div class="laptop-screen">
+                <img class="shot" src="./media/desktop-flow.jpg" alt="" width="1440" height="900" loading="lazy" decoding="async">
+                <video class="shot-video" autoplay muted loop playsinline preload="metadata" aria-label="Запись экрана: сравнение планов закупки и подготовка запросов поставщикам на ноутбуке" data-variant="desktop" data-eager data-poster="./media/desktop-flow.jpg" data-webm="./media/desktop-flow.webm" data-mp4="./media/desktop-flow.mp4"></video>
+                <span class="glare"></span>
+              </div>
             </div>
-            <dl class="mock-rows">
-              <div><dt>Товары</dt><dd>118 400 ₸</dd></div>
-              <div><dt>Доставка</dt><dd>4 000 ₸</dd></div>
-              <div class="mock-total"><dt>Полная стоимость</dt><dd>122 400 ₸</dd></div>
-            </dl>
+            <div class="laptop-base"></div>
           </div>
-          <div class="mock-plan">
-            <div class="mock-plan-top">
-              <strong>Меньше доставок</strong>
-              <span class="mock-badge mock-badge-soft">1 поставщик</span>
+          <!-- Phone (always; overlaps laptop on desktop) -->
+          <div class="phone phone-hero" data-parallax="-0.05" role="img" aria-label="Смартфон с приложением OptiBuy: расчёт закупки">
+            <div class="phone-body">
+              <div class="phone-screen">
+                <img class="shot" src="./media/mobile-flow.jpg" alt="" width="780" height="1688" loading="lazy" decoding="async">
+                <video class="shot-video" autoplay muted loop playsinline preload="metadata" aria-label="Запись экрана: расчёт закупки и готовые запросы на смартфоне" data-variant="any" data-eager data-poster="./media/mobile-flow.jpg" data-webm="./media/mobile-flow.webm" data-mp4="./media/mobile-flow.mp4"></video>
+              </div>
+              <span class="phone-island"></span>
             </div>
-            <dl class="mock-rows">
-              <div><dt>Товары</dt><dd>121 400 ₸</dd></div>
-              <div><dt>Доставка</dt><dd>2 500 ₸</dd></div>
-              <div class="mock-total"><dt>Полная стоимость</dt><dd>123 900 ₸</dd></div>
-            </dl>
           </div>
-          <p class="mock-foot">Суммы условные, показаны для иллюстрации.</p>
+
+          <div class="float float-a" data-parallax="-0.08">
+            <span class="ico-tile"><svg aria-hidden="true" width="20" height="20"><use href="#i-check"/></svg></span>
+            <div><strong>Запрос готов</strong><span>2 поставщика</span></div>
+          </div>
+          <div class="float float-b" data-parallax="0.06">
+            <span class="ico-tile ico-warn"><svg aria-hidden="true" width="20" height="20"><use href="#i-help"/></svg></span>
+            <div><strong>Доставка не указана</strong><span>это не 0 ₸</span></div>
+          </div>
+          <div class="float float-c" data-parallax="-0.04">
+            <span class="ico-tile ico-pear"><svg aria-hidden="true" width="20" height="20"><use href="#i-truck"/></svg></span>
+            <div><strong>−1 доставка</strong><span>пример</span></div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- 3. Problem -->
-    <section class="section" id="problem" aria-labelledby="problem-title">
+    <!-- 3. PROOF STRIP -->
+    <section class="proof" aria-label="Что показало исследование">
+      <div class="container">
+        <div class="proof-card reveal">
+          <p class="proof-head"><span class="pill pill-demo">демо-данные</span><span>Что показали интервью с кафе (<span data-stat="interviews.cafes">24</span> кафе, <span data-stat="interviews.suppliers">8</span> поставщиков)</span></p>
+          <ul class="proof-grid">
+            <li><b class="num"><span data-stat="cafe.hoursPerWeek">6</span></b><span class="unit">ч</span><p>в неделю уходит на закупки в среднем</p></li>
+            <li><b class="num"><span data-stat="cafe.suppliers">4–7</span></b><p>поставщиков у типичного кафе</p></li>
+            <li><b class="num"><span data-stat="cafe.manualCompare">71</span></b><span class="unit">%</span><p>сравнивают цены вручную в WhatsApp и Excel</p></li>
+            <li><b class="num"><span data-stat="cafe.overpay">58</span></b><span class="unit">%</span><p>переплачивали из-за минимального заказа или доставки</p></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. WAS -> BECAME -->
+    <section class="section" id="why" aria-labelledby="why-title">
       <div class="container">
         <div class="section-head reveal">
-          <p class="eyebrow">Проблема</p>
-          <h2 id="problem-title">Закупки кафе держатся на ручной работе</h2>
-          <p class="section-lead">Заказы живут в WhatsApp, Excel и блокнотах. Сравнить предложения вручную долго, а ошибка в расчёте стоит денег.</p>
+          <p class="eyebrow">Было → Стало</p>
+          <h2 id="why-title">Из чатов и таблиц — в один расчёт</h2>
+          <p class="section-lead">Цены в переписках, условия в заметках, итог в голове. OptiBuy собирает это в одно сравнение.</p>
         </div>
-        <ul class="grid grid-4">
-          <li class="card reveal">
-            <span class="icon-tile"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M9 10h6M9 13.5h4"/></svg></span>
-            <h3>Хаос в чатах и таблицах</h3>
-            <p>Цены, остатки и условия разбросаны по перепискам и файлам. Найти актуальное — отдельная задача.</p>
-          </li>
-          <li class="card reveal">
-            <span class="icon-tile"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21 8-9-5-9 5 9 5 9-5Z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/></svg></span>
-            <h3>Разные фасовки и единицы</h3>
-            <p>У каждого поставщика свои упаковки и единицы продажи. Цену за килограмм и цену за коробку не сравнить на глаз.</p>
-          </li>
-          <li class="card reveal">
-            <span class="icon-tile"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/></svg></span>
-            <h3>Минимальный заказ и доставка</h3>
-            <p>Условия поставщика съедают разницу в цене. Выгодная позиция может оказаться дороже с учётом доставки.</p>
-          </li>
-          <li class="card reveal">
-            <span class="icon-tile"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></span>
-            <h3>Нет истории</h3>
-            <p>Каждый раз закупку собирают заново. Прошлый удачный заказ приходится вспоминать и пересчитывать.</p>
-          </li>
-        </ul>
+
+        <div class="board" id="board" data-board>
+          <div class="board-col board-before">
+            <span class="board-tag board-tag-bad">Было</span>
+            <div class="chaos-canvas" aria-hidden="true">
+              <div class="canvas-tabs"><span>Чат · Поставщик А</span><span>Чат · Поставщик Б</span><span>Прайс_финал_2.xlsx</span></div>
+              <div class="canvas-grid"></div>
+              <span class="mark mark-q">?</span>
+              <span class="mark mark-x">!!</span>
+              <svg class="mark mark-circle" viewBox="0 0 120 60" width="120" height="60"><path d="M10 32C6 14 40 4 70 8c34 4 52 18 42 32-8 12-44 16-72 10C22 46 14 40 10 32Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+              <span class="canvas-empty">Перенесено в расчёт</span>
+            </div>
+          </div>
+
+          <div class="board-col board-after">
+            <span class="board-tag board-tag-good">Стало</span>
+            <div class="order-card">
+              <div class="order-head">
+                <strong>Сравнение предложений</strong>
+                <span class="pill pill-soft">пример · суммы условные</span>
+              </div>
+              <ul class="order-list">
+                <li class="slot">
+                  <div class="ghost" aria-hidden="true" style="--dx:-106%;--dy:34px;--cr:-5deg;--mx:-4%;--my:-288px;--i:0"><div class="skin skin-chaos bubble bubble-in">Молоко 3,2% — 520 ₸/л, от 30 л. Доставка завтра</div></div>
+                  <div class="it" style="--dx:-106%;--dy:34px;--cr:-5deg;--mx:-4%;--my:-288px;--i:0">
+                    <div class="skin skin-chaos bubble bubble-in">Молоко 3,2% — 520 ₸/л, от 30 л. Доставка завтра</div>
+                    <div class="skin skin-order row"><span class="row-main"><b>Молоко 3,2%</b><small>Поставщик А · л</small></span><span class="row-price">520 ₸</span></div>
+                  </div>
+                </li>
+                <li class="slot">
+                  <div class="ghost" aria-hidden="true" style="--dx:-88%;--dy:-30px;--cr:4deg;--mx:7%;--my:-488px;--i:1"><div class="skin skin-chaos sticky-note">кофе 1 кг — Б дешевле?? проверить!</div></div>
+                  <div class="it" style="--dx:-88%;--dy:-30px;--cr:4deg;--mx:7%;--my:-488px;--i:1">
+                    <div class="skin skin-chaos sticky-note">кофе 1 кг — Б дешевле?? проверить!</div>
+                    <div class="skin skin-order row"><span class="row-main"><b>Кофе в зёрнах</b><small>Поставщик Б · 1 кг</small></span><span class="row-price">4 900 ₸</span></div>
+                  </div>
+                </li>
+                <li class="slot">
+                  <div class="ghost" aria-hidden="true" style="--dx:-100%;--dy:12px;--cr:-3deg;--mx:-6%;--my:-332px;--i:2"><div class="skin skin-chaos bubble bubble-out">Масло оливковое 0,5 л — 3 450, привезём в пятницу</div></div>
+                  <div class="it" style="--dx:-100%;--dy:12px;--cr:-3deg;--mx:-6%;--my:-332px;--i:2">
+                    <div class="skin skin-chaos bubble bubble-out">Масло оливковое 0,5 л — 3 450, привезём в пятницу</div>
+                    <div class="skin skin-order row"><span class="row-main"><b>Масло оливковое</b><small>Поставщик В · 500 мл</small></span><span class="row-price">3 450 ₸</span></div>
+                  </div>
+                </li>
+                <li class="slot">
+                  <div class="ghost" aria-hidden="true" style="--dx:-92%;--dy:-44px;--cr:6deg;--mx:6%;--my:-558px;--i:3"><div class="skin skin-chaos cell"><span>A12</span><span>1 450</span><span class="cell-bad">#Н/Д</span></div></div>
+                  <div class="it" style="--dx:-92%;--dy:-44px;--cr:6deg;--mx:6%;--my:-558px;--i:3">
+                    <div class="skin skin-chaos cell"><span>A12</span><span>1 450</span><span class="cell-bad">#Н/Д</span></div>
+                    <div class="skin skin-order row"><span class="row-main"><b>Сахар 25 кг</b><small>Поставщик А · упаковка</small></span><span class="row-price">14 800 ₸</span></div>
+                  </div>
+                </li>
+                <li class="slot">
+                  <div class="ghost" aria-hidden="true" style="--dx:-104%;--dy:22px;--cr:-7deg;--mx:-7%;--my:-510px;--i:4"><div class="skin skin-chaos bubble bubble-in">Доставку уточню, цена по звонку</div></div>
+                  <div class="it" style="--dx:-104%;--dy:22px;--cr:-7deg;--mx:-7%;--my:-510px;--i:4">
+                    <div class="skin skin-chaos bubble bubble-in">Доставку уточню, цена по звонку</div>
+                    <div class="skin skin-order row"><span class="row-main"><b>Доставка</b><small>Поставщик В</small></span><span class="row-price row-unknown">не указано</span></div>
+                  </div>
+                </li>
+              </ul>
+              <div class="order-total">
+                <span class="check"><svg aria-hidden="true" width="16" height="16"><use href="#i-check"/></svg></span>
+                <span>План «Дешевле всего» · полная стоимость</span>
+                <b>122 400 ₸</b>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="board-foot reveal">
+          <ul class="ticks">
+            <li><svg aria-hidden="true" width="18" height="18"><use href="#i-check"/></svg>Все предложения в одном месте и в одних единицах</li>
+            <li><svg aria-hidden="true" width="18" height="18"><use href="#i-check"/></svg>Фасовка, минимальный заказ и доставка уже в сумме</li>
+            <li><svg aria-hidden="true" width="18" height="18"><use href="#i-check"/></svg>Неизвестное не считается нулём — оно помечено</li>
+          </ul>
+          <button class="btn-ghost" type="button" data-replay hidden>Показать ещё раз</button>
+        </div>
       </div>
     </section>
 
-    <!-- 4. Product -->
-    <section class="section section-alt" id="product" aria-labelledby="product-title">
-      <div class="container">
-        <div class="section-head reveal">
-          <p class="eyebrow">Продукт</p>
-          <h2 id="product-title">Один расчёт вместо десятка переписок</h2>
-          <p class="section-lead">Вы описываете, что и сколько нужно. OptiBuy считает полную стоимость по доступным предложениям и показывает понятные планы.</p>
-        </div>
-        <ul class="grid grid-3">
-          <li class="card reveal">
-            <span class="icon-tile"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span>
-            <h3>Сравнение полной стоимости</h3>
-            <p>Предложения сравниваются в единицах продажи с учётом фасовки, минимального заказа, доставки в вашу зону и сроков.</p>
-          </li>
-          <li class="card reveal">
-            <span class="icon-tile"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="18" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg></span>
-            <h3>Планы «Дешевле» и «Меньше доставок»</h3>
-            <p>Первый — с меньшей подтверждённой полной стоимостью, второй — с меньшим числом поставщиков. Если возможен один вариант, вы увидите один. Если решения нет, расчёт объяснит причины и ничего не ослабит сам.</p>
-          </li>
-          <li class="card reveal">
-            <span class="icon-tile"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.2 8 8 9 4.8-1 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg></span>
-            <h3>Честные данные</h3>
-            <p>Неизвестная цена, доставка или наличие никогда не считаются нулём, бесплатными или доступными. Мы не обещаем «лучшую цену на рынке» — мы сравниваем доступные предложения.</p>
-          </li>
-          <li class="card reveal">
-            <span class="icon-tile"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 16-8-6 16-3-7-7-1Z"/></svg></span>
-            <h3>Запрос каждому поставщику</h3>
-            <p>Готовый текст с вашей частью заказа. Вы отправляете его через WhatsApp, по телефону или почте и вручную отмечаете ответ.</p>
-          </li>
-          <li class="card reveal">
-            <span class="icon-tile"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
-            <h3>Мои поставщики и приватные прайсы</h3>
-            <p>Личные прайсы и индивидуальные условия видны только вашему кафе и не публикуются.</p>
-          </li>
-          <li class="card reveal">
-            <span class="icon-tile"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14-4.5L4 9"/><path d="M4 4v5h5M4 13a8 8 0 0 0 14 4.5L20 15"/><path d="M20 20v-5h-5"/></svg></span>
-            <h3>Повтор закупки в один клик</h3>
-            <p>Тот же состав, но по текущим ценам. Старые цены и подтверждения не переносятся.</p>
-          </li>
-        </ul>
-      </div>
-    </section>
-
-    <!-- 5. How -->
-    <section class="section" id="how" aria-labelledby="how-title">
+    <!-- 5. HOW IT WORKS -->
+    <section class="section section-tint" id="how" aria-labelledby="how-title">
       <div class="container">
         <div class="section-head reveal">
           <p class="eyebrow">Как работает</p>
           <h2 id="how-title">Четыре шага от списка до запроса</h2>
         </div>
-        <ol class="steps">
-          <li class="step reveal">
-            <span class="step-num" aria-hidden="true">1</span>
-            <h3>Соберите потребность</h3>
-            <p>Укажите, что и сколько нужно закупить.</p>
-          </li>
-          <li class="step reveal">
-            <span class="step-num" aria-hidden="true">2</span>
-            <h3>Укажите ограничения</h3>
-            <p>Зона доставки, сроки и ваши поставщики.</p>
-          </li>
-          <li class="step reveal">
-            <span class="step-num" aria-hidden="true">3</span>
-            <h3>Выберите план</h3>
-            <p>«Дешевле» или «Меньше доставок» — решаете вы.</p>
-          </li>
-          <li class="step reveal">
-            <span class="step-num" aria-hidden="true">4</span>
-            <h3>Отправьте запросы</h3>
-            <p>Каждому поставщику — свой текст, например в WhatsApp.</p>
-          </li>
-        </ol>
+
+        <div class="how-layout" data-how>
+          <ol class="how-steps">
+            <li class="how-step is-active" data-step="1">
+              <span class="step-num">1</span>
+              <div>
+                <h3>Соберите потребность</h3>
+                <p>Выберите позиции в каталоге и укажите, сколько нужно.</p>
+              </div>
+              <div class="phone phone-sm show-sm"><div class="phone-body"><div class="phone-screen"><img class="shot" src="./media/mobile-catalog.jpg" alt="Экран смартфона: каталог предложений поставщиков" width="780" height="1688" loading="lazy" decoding="async"></div><span class="phone-island"></span></div></div>
+            </li>
+            <li class="how-step" data-step="2">
+              <span class="step-num">2</span>
+              <div>
+                <h3>Укажите условия</h3>
+                <p>Зона доставки филиала, сроки и ваши поставщики. Из корзины нажмите «Оформить заказ»: откроется сравнение планов.</p>
+              </div>
+              <div class="phone phone-sm show-sm"><div class="phone-body"><div class="phone-screen"><img class="shot" src="./media/mobile-home.jpg" alt="Экран смартфона: главная страница приложения" width="780" height="1688" loading="lazy" decoding="async"></div><span class="phone-island"></span></div></div>
+            </li>
+            <li class="how-step" data-step="3">
+              <span class="step-num">3</span>
+              <div>
+                <h3>Выберите план</h3>
+                <p>«Как в корзине», «Дешевле всего» или «Меньше доставок». Заменить поставщика строки можно только по вашему выбору.</p>
+              </div>
+              <div class="phone phone-sm show-sm"><div class="phone-body"><div class="phone-screen"><img class="shot" src="./media/mobile-compare.jpg" alt="Экран смартфона: сравнение планов закупки" width="780" height="1688" loading="lazy" decoding="async"></div><span class="phone-island"></span></div></div>
+            </li>
+            <li class="how-step" data-step="4">
+              <span class="step-num">4</span>
+              <div>
+                <h3>Отправьте запросы</h3>
+                <p>Каждому поставщику — свой готовый текст. Отправляете вы сами, ответ отмечаете вручную.</p>
+              </div>
+              <div class="phone phone-sm show-sm"><div class="phone-body"><div class="phone-screen"><img class="shot" src="./media/mobile-request.jpg" alt="Экран смартфона: готовый запрос поставщику" width="780" height="1688" loading="lazy" decoding="async"></div><span class="phone-island"></span></div></div>
+            </li>
+          </ol>
+
+          <div class="how-stage show-lg" aria-hidden="true">
+            <div class="laptop" data-tilt-in>
+              <div class="laptop-lid">
+                <div class="laptop-screen">
+                  <img class="shot swap is-on" data-for="1" src="./media/desktop-catalog.jpg" alt="" width="1440" height="900" loading="lazy" decoding="async">
+                  <img class="shot swap" data-for="2" src="./media/desktop-home.jpg" alt="" width="1440" height="900" loading="lazy" decoding="async">
+                  <img class="shot swap" data-for="3" src="./media/desktop-compare.jpg" alt="" width="1440" height="900" loading="lazy" decoding="async">
+                  <img class="shot swap" data-for="4" src="./media/desktop-request.jpg" alt="" width="1440" height="900" loading="lazy" decoding="async">
+                  <span class="glare"></span>
+                </div>
+              </div>
+              <div class="laptop-base"></div>
+            </div>
+            <ul class="dots"><li class="is-on"></li><li></li><li></li><li></li></ul>
+          </div>
+        </div>
+
         <div class="cta-center reveal">
-          <a class="btn btn-primary" href="https://optibuy-frontend.onrender.com" target="_blank" rel="noopener">Открыть демо
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>
+          <a class="btn btn-primary" href="https://optibuy-frontend.onrender.com" target="_blank" rel="noopener"><span>Открыть демо</span>
+            <svg class="arrow" aria-hidden="true" width="18" height="18"><use href="#i-arrow"/></svg>
           </a>
           <p class="note">Откроется демо-версия с примерами данных</p>
         </div>
       </div>
     </section>
 
-    <!-- 6. Suppliers -->
-    <section class="section section-mint" id="suppliers" aria-labelledby="suppliers-title">
-      <div class="container split">
-        <div class="reveal">
-          <p class="eyebrow">Поставщикам</p>
-          <h2 id="suppliers-title">Заявки от кафе — с понятными условиями</h2>
-          <p class="section-lead">Профиль и каталог в одном месте. Кафе видят ваши предложения в единицах продажи и присылают запросы только на вашу часть заказа.</p>
+    <!-- 6. BENEFITS -->
+    <section class="section" id="benefits" aria-labelledby="benefits-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow">Выгоды</p>
+          <h2 id="benefits-title">Что получает каждая сторона</h2>
         </div>
-        <ul class="list-cards">
-          <li class="card reveal">
-            <span class="icon-tile"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 14l2 2 4-4"/></svg></span>
-            <div><h3>Каталог и импорт Excel/CSV</h3><p>Загрузка прайса с предпросмотром ошибок до публикации. Цены и фасовки под вашим контролем.</p></div>
-          </li>
-          <li class="card reveal">
-            <span class="icon-tile"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>
-            <div><h3>Условия по зонам доставки</h3><p>Минимальный заказ и стоимость доставки для каждой зоны, плюс документы.</p></div>
-          </li>
-          <li class="card reveal">
-            <span class="icon-tile"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H8l-4 4V5Z"/><path d="M8 9h8M8 12h5"/></svg></span>
-            <div><h3>Запросы от кафе</h3><p>Готовый текст с составом заказа на ваши позиции. Согласование идёт в привычных каналах.</p></div>
-          </li>
-          <li class="card reveal">
-            <span class="icon-tile"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span>
-            <div><h3>Аналитика спроса</h3><p>Видно, какие позиции востребованы у кафе.</p></div>
-          </li>
-        </ul>
+
+        <div class="tabs" data-tabs>
+          <div class="tablist" role="tablist" aria-label="Для кого">
+            <button class="tab" role="tab" id="tab-cafe" aria-controls="panel-cafe" aria-selected="true" type="button"><svg aria-hidden="true" width="18" height="18"><use href="#i-cup"/></svg>Кафе</button>
+            <button class="tab" role="tab" id="tab-sup" aria-controls="panel-sup" aria-selected="false" tabindex="-1" type="button"><svg aria-hidden="true" width="18" height="18"><use href="#i-store"/></svg>Поставщики</button>
+            <button class="tab" role="tab" id="tab-market" aria-controls="panel-market" aria-selected="false" tabindex="-1" type="button"><svg aria-hidden="true" width="18" height="18"><use href="#i-users"/></svg>Рынок</button>
+            <span class="tab-ink" aria-hidden="true"></span>
+          </div>
+
+          <div class="tabpanel" role="tabpanel" id="panel-cafe" aria-labelledby="tab-cafe">
+            <ul class="benefit-grid">
+              <li class="card tilt"><span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-clock"/></svg></span><h3>Меньше времени на сравнение</h3><p>Предложения сравниваются в одном расчёте, а не в чатах и таблицах.</p></li>
+              <li class="card tilt"><span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-coin"/></svg></span><h3>Полная стоимость</h3><p>Товары, доставка и минимальный заказ в одной сумме. Видно, что на самом деле выгоднее.</p></li>
+              <li class="card tilt"><span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-box"/></svg></span><h3>Меньше ошибок с фасовкой</h3><p>Штуки и упаковки в единицах продажи. Развес — только если поставщик его отметил.</p></li>
+              <li class="card tilt"><span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-repeat"/></svg></span><h3>История и повтор закупки</h3><p>Тот же состав в корзину по текущим ценам. Старые цены не переносятся.</p></li>
+            </ul>
+            <div class="benefit-visual">
+              <div class="laptop show-lg" data-tilt-in role="img" aria-label="Ноутбук: экран сравнения планов закупки">
+                <div class="laptop-lid"><div class="laptop-screen"><img class="shot" src="./media/desktop-compare.jpg" alt="" width="1440" height="900" loading="lazy" decoding="async"><span class="glare"></span></div></div>
+                <div class="laptop-base"></div>
+              </div>
+              <div class="phone phone-md show-sm" role="img" aria-label="Смартфон: экран сравнения планов закупки">
+                <div class="phone-body"><div class="phone-screen"><img class="shot" src="./media/mobile-compare.jpg" alt="" width="780" height="1688" loading="lazy" decoding="async"></div><span class="phone-island"></span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="tabpanel" role="tabpanel" id="panel-sup" aria-labelledby="tab-sup">
+            <ul class="benefit-grid">
+              <li class="card tilt"><span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-msg"/></svg></span><h3>Запросы от кафе в вашей зоне</h3><p>Новые запросы приходят от кафе, чья точка входит в вашу зону доставки.</p></li>
+              <li class="card tilt"><span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-file"/></svg></span><h3>Каталог из Excel или CSV</h3><p>Загрузите прайс: ошибки видны до публикации. Пустая цена означает «по запросу», а не 0 ₸.</p></li>
+              <li class="card tilt"><span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-chart"/></svg></span><h3>Аналитика спроса</h3><p>Видно, какие позиции востребованы у кафе.</p></li>
+              <li class="card tilt"><span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-lock"/></svg></span><h3>Только ваша часть запроса</h3><p>Вы видите свои позиции. Остальной состав закупки вам не показывается.</p></li>
+            </ul>
+            <div class="benefit-visual">
+              <div class="laptop show-lg" data-tilt-in role="img" aria-label="Ноутбук: кабинет поставщика">
+                <div class="laptop-lid"><div class="laptop-screen"><img class="shot" src="./media/desktop-supplier.jpg" alt="" width="1440" height="900" loading="lazy" decoding="async"><span class="glare"></span></div></div>
+                <div class="laptop-base"></div>
+              </div>
+              <div class="phone phone-md show-sm" role="img" aria-label="Смартфон: кабинет поставщика">
+                <div class="phone-body"><div class="phone-screen"><img class="shot" src="./media/mobile-supplier.jpg" alt="" width="780" height="1688" loading="lazy" decoding="async"></div><span class="phone-island"></span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="tabpanel" role="tabpanel" id="panel-market" aria-labelledby="tab-market">
+            <ul class="benefit-grid">
+              <li class="card tilt"><span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-layers"/></svg></span><h3>Прозрачность цен и условий</h3><p>Цены, минимальный заказ и доставка показаны в одном формате.</p></li>
+              <li class="card tilt"><span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-help"/></svg></span><h3>Честные пробелы</h3><p>Если данных нет, мы пишем «не указано». Догадок в расчёте нет.</p></li>
+              <li class="card tilt"><span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-chat"/></svg></span><h3>Привычные каналы</h3><p>Согласование остаётся внешним: WhatsApp, Telegram, почта или телефон.</p></li>
+              <li class="card tilt"><span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-pin"/></svg></span><h3>Локальный рынок</h3><p>Пилот идёт в Алматы: тенге, русский и казахский язык, зоны доставки.</p></li>
+            </ul>
+            <div class="benefit-visual">
+              <div class="network" role="img" aria-label="Схема: кафе и поставщики связаны через OptiBuy">
+                <div class="net-col net-cafes">
+                  <span class="net-node"><svg aria-hidden="true" width="18" height="18"><use href="#i-cup"/></svg>Кафе 1</span>
+                  <span class="net-node"><svg aria-hidden="true" width="18" height="18"><use href="#i-cup"/></svg>Кафе 2</span>
+                  <span class="net-node"><svg aria-hidden="true" width="18" height="18"><use href="#i-cup"/></svg>Кафе 3</span>
+                </div>
+                <div class="net-core"><span class="net-ring"></span><span class="net-ring net-ring-2"></span><b>OptiBuy</b><small>один формат</small></div>
+                <div class="net-col net-sups">
+                  <span class="net-node"><svg aria-hidden="true" width="18" height="18"><use href="#i-store"/></svg>Поставщик А</span>
+                  <span class="net-node"><svg aria-hidden="true" width="18" height="18"><use href="#i-store"/></svg>Поставщик Б</span>
+                  <span class="net-node"><svg aria-hidden="true" width="18" height="18"><use href="#i-store"/></svg>Поставщик В</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- 7. Principles -->
-    <section class="section" id="principles" aria-labelledby="principles-title">
+    <!-- 7. BENTO -->
+    <section class="section section-tint" id="product" aria-labelledby="product-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow">Продукт</p>
+          <h2 id="product-title">Один расчёт вместо десятка переписок</h2>
+          <p class="section-lead">Вы описываете, что и сколько нужно. OptiBuy считает полную стоимость по доступным предложениям.</p>
+        </div>
+
+        <div class="bento">
+          <article class="tile tile-a reveal tilt">
+            <div class="tile-copy">
+              <span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-chart"/></svg></span>
+              <h3>Полная стоимость в одном экране</h3>
+              <p>Предложения в единицах продажи с учётом фасовки, минимального заказа, доставки в вашу зону и сроков.</p>
+            </div>
+            <div class="phone phone-tile" aria-hidden="true">
+              <div class="phone-body"><div class="phone-screen"><img class="shot" src="./media/mobile-compare.jpg" alt="" width="780" height="1688" loading="lazy" decoding="async"></div><span class="phone-island"></span></div>
+            </div>
+          </article>
+
+          <article class="tile tile-b reveal tilt" style="--i:1">
+            <h3>Три плана на выбор</h3>
+            <p>«Как в корзине», «Дешевле всего» и «Меньше доставок». Поставщика строки меняете только вы.</p>
+            <div class="mini-plans" aria-hidden="true">
+              <div class="mini-plan mp-1"><b>Как в корзине</b><span>3 поставщика</span><i>128 900 ₸</i></div>
+              <div class="mini-plan mp-2"><b>Дешевле всего</b><span>2 поставщика</span><i>122 400 ₸</i></div>
+              <div class="mini-plan mp-3"><b>Меньше доставок</b><span>1 поставщик</span><i>123 900 ₸</i></div>
+              <span class="mini-hint">суммы условные</span>
+            </div>
+          </article>
+
+          <article class="tile tile-c reveal tilt" style="--i:2">
+            <h3>Неизвестное ≠ 0</h3>
+            <p>Нет цены, доставки или наличия — так и написано.</p>
+            <div class="qchip" aria-hidden="true"><span class="q-zero">0 ₸</span><span class="q-mark">?</span><span class="q-text">не указано</span></div>
+          </article>
+
+          <article class="tile tile-d reveal tilt" style="--i:3">
+            <h3>Каждому — своя часть запроса</h3>
+            <p>Поставщик не видит остальной состав.</p>
+            <div class="split" aria-hidden="true">
+              <span class="env env-big"><svg width="26" height="26"><use href="#i-envelope"/></svg></span>
+              <span class="env env-s env-s1"><svg width="20" height="20"><use href="#i-envelope"/></svg></span>
+              <span class="env env-s env-s2"><svg width="20" height="20"><use href="#i-envelope"/></svg></span>
+              <span class="env env-s env-s3"><svg width="20" height="20"><use href="#i-envelope"/></svg></span>
+            </div>
+          </article>
+
+          <article class="tile tile-e reveal tilt" style="--i:1">
+            <span class="ico-tile ico-lock"><svg aria-hidden="true" width="22" height="22"><use href="#i-lock"/></svg></span>
+            <h3>Приватные прайсы</h3>
+            <p>Личные условия видны только вашему кафе.</p>
+          </article>
+
+          <article class="tile tile-f reveal tilt" style="--i:2">
+            <span class="ico-tile ico-spin"><svg aria-hidden="true" width="22" height="22"><use href="#i-repeat"/></svg></span>
+            <h3>Повтор закупки в один клик</h3>
+            <p>Тот же состав по текущим ценам.</p>
+          </article>
+
+          <article class="tile tile-g reveal tilt" style="--i:3">
+            <div class="tile-row">
+              <div>
+                <h3>Русский и казахский</h3>
+                <p>Интерфейс на двух языках, цены в тенге.</p>
+              </div>
+              <div class="lang" aria-hidden="true"><span class="lang-ru">Закупка</span><span class="lang-kk">Сатып алу</span></div>
+            </div>
+          </article>
+
+          <article class="tile tile-h reveal tilt" style="--i:4">
+            <div class="tile-row">
+              <div>
+                <h3>PWA — как приложение</h3>
+                <p>Работает в браузере на телефоне и ПК. Можно установить на главный экран, без App Store.</p>
+              </div>
+              <span class="install" aria-hidden="true"><svg width="22" height="22"><use href="#i-phone"/></svg><i>Установить</i></span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. RESEARCH -->
+    <section class="section" id="research" aria-labelledby="research-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow">Исследование</p>
+          <h2 id="research-title">Что мы узнали у кафе и поставщиков</h2>
+          <p class="pill pill-demo pill-lg">Демо-данные · заменим результатами исследования</p>
+        </div>
+
+        <div class="research-grid">
+          <article class="r-card r-cafe reveal">
+            <header><span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-cup"/></svg></span><h3>Кафе</h3><span class="r-meta"><span data-stat="interviews.cafes">24</span> интервью</span></header>
+            <div class="r-big">
+              <div><b class="num"><span data-stat="cafe.hoursPerWeek">6</span></b><span class="unit">ч</span><p>в неделю на закупки в среднем</p></div>
+              <div><b class="num"><span data-stat="cafe.suppliers">4–7</span></b><p>поставщиков у типичного кафе</p></div>
+            </div>
+            <ul class="bars">
+              <li><div class="bar-top"><span>Сравнивают цены вручную в WhatsApp и Excel</span><b><span data-stat="cafe.manualCompare">71</span>%</b></div><div class="bar"><span data-bar="cafe.manualCompare" style="--v:71"></span></div></li>
+              <li><div class="bar-top"><span>Переплачивали из-за минимального заказа или доставки</span><b><span data-stat="cafe.overpay">58</span>%</b></div><div class="bar"><span data-bar="cafe.overpay" style="--v:58"></span></div></li>
+            </ul>
+          </article>
+
+          <article class="r-card r-sup reveal" style="--i:1">
+            <header><span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-store"/></svg></span><h3>Поставщики</h3><span class="r-meta"><span data-stat="interviews.suppliers">8</span> интервью</span></header>
+            <ul class="bars">
+              <li><div class="bar-top"><span>Принимают заказы в мессенджерах</span><b><span data-stat="supplier.messengerOrders">3</span> из <span data-stat="supplier.messengerOf">4</span></b></div><div class="bar"><span data-bar="supplier.messengerOrders" data-of="supplier.messengerOf" style="--v:75"></span></div></li>
+              <li><div class="bar-top"><span>Времени менеджеров уходит на уточнение цен и наличия</span><b>~<span data-stat="supplier.managerTimeShare">30</span>%</b></div><div class="bar"><span data-bar="supplier.managerTimeShare" style="--v:30"></span></div></li>
+            </ul>
+            <p class="r-note">OptiBuy не заменяет мессенджеры: готовый запрос уходит туда, где поставщик уже принимает заказы.</p>
+          </article>
+
+          <article class="r-card r-target reveal" style="--i:2">
+            <div class="r-target-copy">
+              <span class="pill pill-pear">Цель пилота · гипотеза</span>
+              <h3>Что мы хотим проверить</h3>
+              <p>Это не результат, а ожидание. Проверим на пилоте с реальными закупками.</p>
+            </div>
+            <div class="r-target-nums">
+              <div><b class="num">−<span data-stat="target.compareTimeCut">60</span>%</b><p>времени на сравнение предложений</p></div>
+              <div><b class="num">−<span data-stat="target.deliveriesPerWeek">1</span></b><p>доставка в неделю в среднем</p></div>
+            </div>
+          </article>
+        </div>
+
+        <ul class="quotes" id="quotes" aria-label="Цитаты из интервью (демо)">
+          <li class="quote reveal"><p>«Каждый вечер сверяю цены в трёх чатах и в таблице. Хочется видеть всё в одном месте.»</p><footer>Управляющая кофейней, Алматы</footer></li>
+          <li class="quote reveal" style="--i:1"><p>«Минимальный заказ и доставку считаю в уме. Иногда ошибаюсь, и это стоит денег.»</p><footer>Шеф-повар, Алматы</footer></li>
+          <li class="quote reveal" style="--i:2"><p>«Половина звонков — уточнить цену и наличие. Готовый запрос с составом сэкономил бы время.»</p><footer>Менеджер поставщика, Алматы</footer></li>
+        </ul>
+
+        <script type="application/json" id="research-data">
+{
+  "demo": true,
+  "interviews": { "cafes": 24, "suppliers": 8 },
+  "cafe": { "hoursPerWeek": 6, "suppliers": [4, 7], "manualCompare": 71, "overpay": 58 },
+  "supplier": { "messengerOrders": 3, "messengerOf": 4, "managerTimeShare": 30 },
+  "target": { "compareTimeCut": 60, "deliveriesPerWeek": 1 },
+  "quotes": [
+    { "text": "Каждый вечер сверяю цены в трёх чатах и в таблице. Хочется видеть всё в одном месте.", "who": "Управляющая кофейней, Алматы" },
+    { "text": "Минимальный заказ и доставку считаю в уме. Иногда ошибаюсь, и это стоит денег.", "who": "Шеф-повар, Алматы" },
+    { "text": "Половина звонков — уточнить цену и наличие. Готовый запрос с составом сэкономил бы время.", "who": "Менеджер поставщика, Алматы" }
+  ]
+}
+        </script>
+      </div>
+    </section>
+
+    <!-- 9. SUPPLIERS -->
+    <section class="section section-mint" id="suppliers" aria-labelledby="suppliers-title">
+      <div class="container suppliers-grid">
+        <div class="suppliers-visual reveal">
+          <div class="laptop show-lg" data-tilt-in role="img" aria-label="Ноутбук: кабинет поставщика с каталогом и запросами">
+            <div class="laptop-lid"><div class="laptop-screen"><img class="shot" src="./media/desktop-supplier.jpg" alt="" width="1440" height="900" loading="lazy" decoding="async"><span class="glare"></span></div></div>
+            <div class="laptop-base"></div>
+          </div>
+          <div class="phone phone-md show-sm" role="img" aria-label="Смартфон: кабинет поставщика с каталогом и запросами">
+            <div class="phone-body"><div class="phone-screen"><img class="shot" src="./media/mobile-supplier.jpg" alt="" width="780" height="1688" loading="lazy" decoding="async"></div><span class="phone-island"></span></div>
+          </div>
+        </div>
+        <div class="suppliers-copy">
+          <div class="section-head reveal">
+            <p class="eyebrow">Поставщикам</p>
+            <h2 id="suppliers-title">Запросы от кафе — с понятными условиями</h2>
+            <p class="section-lead">Профиль и каталог в одном месте. Кафе видят ваши предложения в единицах продажи и присылают запросы только на вашу часть заказа.</p>
+          </div>
+          <ul class="rows">
+            <li class="row-card reveal"><span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-file"/></svg></span><div><h3>Каталог и импорт Excel/CSV</h3><p>Ошибки видны до публикации. Пустая цена — «по запросу», не 0 ₸.</p></div></li>
+            <li class="row-card reveal" style="--i:1"><span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-pin"/></svg></span><div><h3>Условия по зонам доставки</h3><p>Минимальный заказ и стоимость доставки для каждой зоны.</p></div></li>
+            <li class="row-card reveal" style="--i:2"><span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-msg"/></svg></span><div><h3>Запросы от кафе</h3><p>Готовый текст с составом на ваши позиции. Согласование — в привычных каналах.</p></div></li>
+            <li class="row-card reveal" style="--i:3"><span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-chart"/></svg></span><div><h3>Аналитика спроса</h3><p>Видно, какие позиции востребованы у кафе.</p></div></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10. PRINCIPLES MARQUEE -->
+    <section class="section section-tight" id="principles" aria-labelledby="principles-title">
       <div class="container">
         <div class="section-head reveal">
           <p class="eyebrow">Принципы</p>
           <h2 id="principles-title">Наши правила</h2>
         </div>
-        <ul class="grid grid-4 principles">
-          <li class="principle reveal"><strong>Не выдумываем цены</strong><span>Показываем только то, что известно из предложений.</span></li>
-          <li class="principle reveal"><strong>Не отправляем ничего за вас</strong><span>Запрос уходит, только когда вы сами его отправили.</span></li>
-          <li class="principle reveal"><strong>Приватные прайсы остаются приватными</strong><span>Личные условия видны только вашему кафе.</span></li>
-          <li class="principle reveal"><strong>Каждый поставщик видит только свою часть</strong><span>Остальной состав закупки ему не показывается.</span></li>
+      </div>
+      <div class="marquee" data-marquee>
+        <ul class="marquee-track">
+          <li class="principle"><span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-coin"/></svg></span><strong>Не выдумываем цены</strong><span>Показываем только то, что известно из предложений.</span></li>
+          <li class="principle"><span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-send"/></svg></span><strong>Не отправляем ничего за вас</strong><span>Запрос уходит, только когда вы сами его отправили.</span></li>
+          <li class="principle"><span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-lock"/></svg></span><strong>Приватные прайсы остаются приватными</strong><span>Личные условия видны только вашему кафе.</span></li>
+          <li class="principle"><span class="ico-tile"><svg aria-hidden="true" width="22" height="22"><use href="#i-layers"/></svg></span><strong>Каждый поставщик видит только свою часть</strong><span>Остальной состав закупки ему не показывается.</span></li>
         </ul>
       </div>
     </section>
 
-    <!-- 8. Investors -->
+    <!-- 11. INVESTORS -->
     <section class="section section-dark" id="investors" aria-labelledby="investors-title">
       <div class="container">
         <div class="section-head reveal">
           <p class="eyebrow eyebrow-pear">Инвесторам и партнёрам</p>
           <h2 id="investors-title">Платформа для фрагментированного рынка закупок</h2>
         </div>
-        <ul class="grid grid-3">
-          <li class="card card-dark reveal">
-            <h3>Рынок</h3>
-            <p>Закупки HoReCa фрагментированы и в основном идут офлайн: звонки, мессенджеры, таблицы. У каждого кафе и поставщика свой порядок работы.</p>
+
+        <ul class="inv-grid">
+          <li class="inv-card reveal">
+            <span class="inv-num">01</span>
+            <h3>Проблема и рынок</h3>
+            <p>Закупки HoReCa фрагментированы и в основном идут офлайн: звонки, мессенджеры, таблицы. У каждого кафе и поставщика свой порядок работы, а сравнение вручную дорого по времени.</p>
           </li>
-          <li class="card card-dark reveal">
+          <li class="inv-card reveal" style="--i:1">
+            <span class="inv-num">02</span>
             <h3>Модель</h3>
-            <p>Двусторонняя платформа: кафе и поставщики. Варианты монетизации, которые мы проверяем на пилоте, — это гипотезы:</p>
+            <p>Двусторонняя платформа: кафе и поставщики. Варианты монетизации — гипотезы для пилота:</p>
             <ul class="bullets">
               <li>подписка для поставщиков</li>
               <li>продвижение в каталоге</li>
               <li>расширенная аналитика</li>
             </ul>
           </li>
-          <li class="card card-dark reveal">
+          <li class="inv-card reveal" style="--i:2">
+            <span class="inv-num">03</span>
             <h3>Стадия</h3>
-            <p>Работающий MVP и демо-стенд. Пилот в Алматы. Команда из четырёх человек. Ищем пилотные кафе и поставщиков, а также партнёров и инвесторов.</p>
+            <p>Работающий MVP и демо-стенд. Бесплатный пилот в Алматы. Команда из четырёх человек. Ищем пилотные кафе и поставщиков, партнёров и инвесторов.</p>
           </li>
         </ul>
 
-        <div class="roadmap reveal">
-          <h3 class="roadmap-title">Планы развития</h3>
-          <ol class="timeline">
-            <li class="time-item time-now">
-              <span class="time-label">Сейчас</span>
-              <p>MVP и пилот в Алматы</p>
-            </li>
-            <li class="time-item">
-              <span class="time-label">Далее · план</span>
-              <p>Помощник на естественном языке, поиск новых поставщиков, сети кафе с несколькими точками</p>
-            </li>
-            <li class="time-item">
-              <span class="time-label">Потом · план</span>
-              <p>Другие города Казахстана</p>
-            </li>
-          </ol>
+        <div class="inv-lower">
+          <figure class="flywheel reveal">
+            <svg viewBox="0 0 400 400" role="img" aria-label="Цикл роста: кафе создают запросы, запросы привлекают поставщиков, поставщики дают предложения, предложения возвращают кафе">
+              <circle class="fw-ring" cx="200" cy="200" r="120"/>
+              <circle class="fw-spin" cx="200" cy="200" r="120"/>
+              <g class="fw-arrows" aria-hidden="true">
+                <path d="M200 86l-8-8m8 8-8 8"/>
+              </g>
+              <g class="fw-node fw-n1"><circle cx="200" cy="80" r="40"/><text x="200" y="78" text-anchor="middle">Кафе</text><text x="200" y="94" text-anchor="middle" class="fw-sub">закупают</text></g>
+              <g class="fw-node fw-n2"><circle cx="320" cy="200" r="40"/><text x="320" y="198" text-anchor="middle">Запросы</text><text x="320" y="214" text-anchor="middle" class="fw-sub">спрос</text></g>
+              <g class="fw-node fw-n3"><circle cx="200" cy="320" r="40"/><text x="200" y="318" text-anchor="middle">Поставщики</text><text x="200" y="334" text-anchor="middle" class="fw-sub">отвечают</text></g>
+              <g class="fw-node fw-n4"><circle cx="80" cy="200" r="40"/><text x="80" y="198" text-anchor="middle">Предложения</text><text x="80" y="214" text-anchor="middle" class="fw-sub">шире выбор</text></g>
+              <text x="200" y="196" text-anchor="middle" class="fw-center">Цикл</text>
+              <text x="200" y="214" text-anchor="middle" class="fw-center">роста</text>
+            </svg>
+            <figcaption>Больше кафе — больше запросов. Больше поставщиков — шире выбор для кафе.</figcaption>
+          </figure>
+
+          <div class="roadmap reveal" style="--i:1">
+            <h3 class="roadmap-title">Планы развития</h3>
+            <ol class="timeline">
+              <li class="time-item time-now">
+                <span class="time-dot" aria-hidden="true"></span>
+                <span class="time-label">Сейчас</span>
+                <p>MVP и бесплатный пилот в Алматы</p>
+              </li>
+              <li class="time-item">
+                <span class="time-dot" aria-hidden="true"></span>
+                <span class="time-label">Далее · план</span>
+                <p>Помощник на естественном языке, поиск новых поставщиков, сети кафе с несколькими точками</p>
+              </li>
+              <li class="time-item">
+                <span class="time-dot" aria-hidden="true"></span>
+                <span class="time-label">Потом · план</span>
+                <p>Другие города Казахстана</p>
+              </li>
+            </ol>
+          </div>
         </div>
 
         <!-- TODO: contact -->
@@ -304,52 +663,96 @@
       </div>
     </section>
 
-    <!-- 9. FAQ -->
+    <!-- 12. FAQ -->
     <section class="section" id="faq" aria-labelledby="faq-title">
-      <div class="container container-narrow">
-        <div class="section-head reveal">
+      <div class="container faq-layout">
+        <div class="faq-side reveal">
           <p class="eyebrow">FAQ</p>
           <h2 id="faq-title">Частые вопросы</h2>
+          <p class="section-lead">Коротко о том, как устроены расчёт, данные и пилот.</p>
+          <div class="faq-chips" role="group" aria-label="Группы вопросов" hidden>
+            <button class="fchip" type="button" aria-pressed="true" data-filter="all">Все</button>
+            <button class="fchip" type="button" aria-pressed="false" data-filter="cafe">Для кафе</button>
+            <button class="fchip" type="button" aria-pressed="false" data-filter="sup">Для поставщиков</button>
+            <button class="fchip" type="button" aria-pressed="false" data-filter="data">Данные и безопасность</button>
+            <button class="fchip" type="button" aria-pressed="false" data-filter="pilot">Пилот</button>
+          </div>
         </div>
+
         <div class="faq">
-          <details class="reveal">
-            <summary>Это маркетплейс с оплатой?</summary>
-            <p>Нет. Оплаты и чата внутри OptiBuy нет. Оплату и договорённости вы согласуете с поставщиком напрямую, в привычных каналах.</p>
+          <details data-group="pilot" open>
+            <summary><span>Сколько стоит пилот?</span><svg aria-hidden="true" width="20" height="20"><use href="#i-down"/></svg></summary>
+            <p>Бесплатный пилот для кафе и поставщиков в Алматы. Условия после пилота мы пока не объявляем: монетизацию проверяем как гипотезы.</p>
           </details>
-          <details class="reveal">
-            <summary>Сколько стоит?</summary>
-            <p>Условия пилота обсуждаем с каждым кафе и поставщиком индивидуально.</p>
+          <details data-group="cafe">
+            <summary><span>Что именно делает OptiBuy?</span><svg aria-hidden="true" width="20" height="20"><use href="#i-down"/></svg></summary>
+            <p>Сравнивает предложения поставщиков с учётом фасовки (штуки и упаковки; развес — только если поставщик его отметил), минимального заказа, доставки в зону вашего филиала и срока. Затем готовит запрос каждому поставщику.</p>
           </details>
-          <details class="reveal">
-            <summary>Кто видит мои прайсы?</summary>
-            <p>Только ваше кафе. Личные прайсы и индивидуальные условия не публикуются. Каждый поставщик получает только свою часть запроса.</p>
+          <details data-group="cafe">
+            <summary><span>Это оплата и заказ внутри OptiBuy?</span><svg aria-hidden="true" width="20" height="20"><use href="#i-down"/></svg></summary>
+            <p>Нет. OptiBuy не принимает оплату и не оформляет заказ за вас. Готовый запрос вы отправляете поставщику сами: через WhatsApp, Telegram, почту или по телефону. Статус ответа отмечаете вручную. Чата и звонков внутри сервиса нет.</p>
           </details>
-          <details class="reveal">
-            <summary>Что если цена или доставка неизвестны?</summary>
-            <p>Неизвестное значение никогда не считается нулём, бесплатным или доступным. Расчёт покажет, чего не хватает, и не будет подставлять догадки.</p>
+          <details data-group="cafe">
+            <summary><span>Что если цена, доставка или наличие неизвестны?</span><svg aria-hidden="true" width="20" height="20"><use href="#i-down"/></svg></summary>
+            <p>Такие значения показываются как «не указано». Они не считаются нулём, бесплатной доставкой или наличием. Расчёт покажет, чего не хватает.</p>
           </details>
-          <details class="reveal">
-            <summary>Нужно ли ставить приложение?</summary>
-            <p>Нет, достаточно браузера. При желании OptiBuy можно установить на главный экран как PWA.</p>
+          <details data-group="cafe">
+            <summary><span>Какие бывают планы закупки?</span><svg aria-hidden="true" width="20" height="20"><use href="#i-down"/></svg></summary>
+            <p>Сравнение открывается из корзины по кнопке «Оформить заказ». «Как в корзине» — ваш выбор без замен. «Дешевле всего» — с меньшей подтверждённой полной стоимостью. «Меньше доставок» — с меньшим числом поставщиков. Заменить поставщика строки можно только по вашему выбору: сам сервис ничего не подменяет.</p>
           </details>
-          <details class="reveal">
-            <summary>Есть ли казахский язык?</summary>
-            <p>Да. Интерфейс доступен на русском и казахском.</p>
+          <details data-group="cafe">
+            <summary><span>Что даёт повтор закупки?</span><svg aria-hidden="true" width="20" height="20"><use href="#i-down"/></svg></summary>
+            <p>Переносится состав закупки. Цены берутся текущие: старые цены и подтверждения не переносятся.</p>
+          </details>
+          <details data-group="sup">
+            <summary><span>Как поставщику загрузить прайс?</span><svg aria-hidden="true" width="20" height="20"><use href="#i-down"/></svg></summary>
+            <p>Файлом Excel или CSV. Ошибки видны до публикации. Пустая цена означает «по запросу», а не 0 ₸.</p>
+          </details>
+          <details data-group="sup">
+            <summary><span>Что видит поставщик?</span><svg aria-hidden="true" width="20" height="20"><use href="#i-down"/></svg></summary>
+            <p>Запросы только на свои позиции и аналитику спроса по каталогу. Остальной состав закупки кафе ему не показывается.</p>
+          </details>
+          <details data-group="data">
+            <summary><span>Кто видит мои прайсы и условия?</span><svg aria-hidden="true" width="20" height="20"><use href="#i-down"/></svg></summary>
+            <p>Личные прайсы и индивидуальные условия видны только вашему кафе и не публикуются.</p>
+          </details>
+          <details data-group="data">
+            <summary><span>Как защищены данные организации?</span><svg aria-hidden="true" width="20" height="20"><use href="#i-down"/></svg></summary>
+            <p>Доступ к данным организации проверяется на сервере, а не только скрывается в интерфейсе. Каждый поставщик получает только свою часть запроса.</p>
+          </details>
+          <details data-group="pilot">
+            <summary><span>Нужно ли ставить приложение? Какие языки?</span><svg aria-hidden="true" width="20" height="20"><use href="#i-down"/></svg></summary>
+            <p>Нет. OptiBuy работает в браузере на телефоне и ПК. Его можно установить на главный экран как приложение (PWA), без App Store. Интерфейс на русском и казахском языках, цены в тенге.</p>
+          </details>
+                    <details data-group="pilot">
+            <summary><span>Как попасть в пилот?</span><svg aria-hidden="true" width="20" height="20"><use href="#i-down"/></svg></summary>
+            <p>Пилот открыт для кафе и поставщиков в Алматы. Сначала можно открыть демо и посмотреть путь закупки.</p>
+            <p class="contact" hidden>Заявка на пилот: <a href="#" data-contact hidden>написать команде</a></p>
           </details>
         </div>
       </div>
     </section>
 
-    <!-- 10. Final CTA -->
+    <!-- 13. FINAL CTA -->
     <section class="section final" aria-labelledby="final-title">
       <div class="container">
-        <div class="final-card reveal">
-          <h2 id="final-title">Посмотрите, как выглядит закупка в OptiBuy</h2>
-          <p>Откройте демо и пройдите путь от списка до готовых запросов поставщикам.</p>
-          <a class="btn btn-pear" href="https://optibuy-frontend.onrender.com" target="_blank" rel="noopener">Открыть демо
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>
-          </a>
-          <p class="note note-on-brand">Демо-стенд на бесплатном сервере: первое открытие может занять до минуты</p>
+        <div class="final-card reveal reveal-scale">
+          <span class="mesh mesh-a" aria-hidden="true"></span><span class="mesh mesh-b" aria-hidden="true"></span>
+          <div class="final-copy">
+            <p class="badge-pilot badge-on-brand"><span class="pulse-dot" aria-hidden="true"></span>Пилот открыт</p>
+            <h2 id="final-title">Бесплатный пилот для кафе и поставщиков в Алматы</h2>
+            <p>Откройте демо и пройдите путь от списка до готовых запросов поставщикам.</p>
+            <a class="btn btn-pear" href="https://optibuy-frontend.onrender.com" target="_blank" rel="noopener"><span>Открыть демо</span>
+              <svg class="arrow" aria-hidden="true" width="18" height="18"><use href="#i-arrow"/></svg>
+            </a>
+            <p class="note note-on-brand">Демо на бесплатном сервере: первое открытие — до минуты</p>
+            <p class="contact contact-on-brand" hidden>Заявка на пилот: <a href="#" data-contact hidden>написать команде</a></p>
+          </div>
+          <div class="final-phone show-lg" aria-hidden="true">
+            <div class="phone">
+              <div class="phone-body"><div class="phone-screen"><img class="shot" src="./media/mobile-home.jpg" alt="" width="780" height="1688" loading="lazy" decoding="async"></div><span class="phone-island"></span></div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -364,7 +767,8 @@
         <ul class="footer-links">
           <li><a href="#product">Продукт</a></li>
           <li><a href="#how">Как работает</a></li>
-          <li><a href="#suppliers">Поставщикам</a></li>
+          <li><a href="#benefits">Выгоды</a></li>
+          <li><a href="#research">Исследование</a></li>
           <li><a href="#investors">Инвесторам</a></li>
           <li><a href="#faq">FAQ</a></li>
         </ul>

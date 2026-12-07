@@ -930,7 +930,9 @@ html:not(.js-ready) .tabpanel { margin-bottom: 40px; }
   .net-core b { font-size: .72rem; }
   .net-core small { display: none; }
   .net-cafes .net-node::after, .net-sups .net-node::before { width: 14px; }
-  .btn { width: 100%; max-width: 360px; }
+  .btn { width: 100%; max-width: 360px; margin-inline: auto; }
+  .cta-row { justify-content: center; }
+  .hero .note { text-align: center; }
   .cta-row .text-link { margin-inline: auto; }
   .float { font-size: .78rem; padding: 7px 12px 7px 7px; }
   .float .ico-tile { width: 30px; height: 30px; }

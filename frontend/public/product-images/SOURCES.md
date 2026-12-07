@@ -1,14 +1,14 @@
 # Product pictures: sources and licences
 
 Pictures of the prepared (presentation) catalog (D-30). Only for the local test and the presentation, not for production.
-Every file comes from Wikimedia Commons, is free (CC0, public domain, CC BY or CC BY-SA) and was scaled to at most 480 px and
+Every file except `milk.webp` and `coffee.webp` (illustrations provided by the OptiBuy team, 800 px) comes from Wikimedia Commons, is free (CC0, public domain, CC BY or CC BY-SA) and was scaled to at most 480 px and
 converted to WebP (the CC BY / CC BY-SA terms apply to these derivative files: attribution as below, a link to the licence,
 changes: scaling and conversion; CC BY-SA files stay under the same licence). Several products share a picture through the slug
 (`products.csv`, last column), e.g. the three milks.
 
 | File | Source page (Wikimedia Commons) | Author | Licence |
 |---|---|---|---|
-| `milk.webp` | [Glass_of_Milk_(33657535532).jpg](https://commons.wikimedia.org/wiki/File:Glass_of_Milk_%2833657535532%29.jpg) | NIAID | CC BY 2.0 |
+| `milk.webp` | Иллюстрация, предоставлена командой OptiBuy (2026-12-07) | OptiBuy | собственная |
 | `kefir.webp` | [Kefir glass london feb 10.jpg](https://commons.wikimedia.org/wiki/File:Kefir_glass_london_feb_10.jpg) | secretlondon123 | CC BY-SA 2.0 |
 | `sour-cream.webp` | [Sour Cream.jpg](https://commons.wikimedia.org/wiki/File:Sour_Cream.jpg) | jules | CC BY 2.0 |
 | `cottage-cheese.webp` | [Cottagecheese200px.jpg](https://commons.wikimedia.org/wiki/File:Cottagecheese200px.jpg) | FASTILY (TALK) | CC BY-SA 3.0 |
@@ -36,7 +36,7 @@ changes: scaling and conversion; CC BY-SA files stay under the same licence). Se
 | `pasta.webp` | [Spaghetti with dry tomatoes and pecorino (11776419744).jpg](https://commons.wikimedia.org/wiki/File:Spaghetti_with_dry_tomatoes_and_pecorino_%2811776419744%29.jpg) | Luca Nebuloni from Milan, Italy | CC BY 2.0 |
 | `oatmeal.webp` | [Rolled oats.jpg](https://commons.wikimedia.org/wiki/File:Rolled_oats.jpg) | en:user:Hankwang | Public domain |
 | `tea.webp` | [Pyramidal silk tea bag.jpg](https://commons.wikimedia.org/wiki/File:Pyramidal_silk_tea_bag.jpg) | Shaddack | Public domain |
-| `coffee.webp` | [Café molido.jpg](https://commons.wikimedia.org/wiki/File:Caf%C3%A9_molido.jpg) | -Abe | CC BY-SA 4.0 |
+| `coffee.webp` | Иллюстрация, предоставлена командой OptiBuy (2026-12-07) | OptiBuy | собственная |
 | `chicken-fillet.webp` | [Raw chicken slices.jpg](https://commons.wikimedia.org/wiki/File:Raw_chicken_slices.jpg) | kakyusei | CC0 |
 | `chicken.webp` | [Whole raw chicken - Japan Dec 22 2019.jpeg](https://commons.wikimedia.org/wiki/File:Whole_raw_chicken_-_Japan_Dec_22_2019.jpeg) | Nesnad | CC BY 4.0 |
 | `beef.webp` | [Assorted Raw Beef, Pork & Chicken Slices for Yakiniku.jpg](https://commons.wikimedia.org/wiki/File:Assorted_Raw_Beef,_Pork_%26_Chicken_Slices_for_Yakiniku.jpg) | Ceeseven | CC BY-SA 4.0 |

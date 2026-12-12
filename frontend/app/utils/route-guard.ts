@@ -18,7 +18,6 @@ export const GUEST_ONLY = ['/auth/login', '/auth/register']
 export const MOCK_ONLY_PREFIXES = [
   '/my-suppliers', '/reports', '/org/members', '/org/settings', '/account',
   '/auth/phone', '/auth/callback', '/auth/complete', '/invite',
-  '/admin/audit', '/admin/catalog', '/admin/suppliers', '/admin/verifications', '/admin/documents', '/admin/matching',
 ]
 
 export const matches = (path: string, prefix: string): boolean => path === prefix || path.startsWith(`${prefix}/`)

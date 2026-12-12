@@ -15,14 +15,15 @@
       "documents": "Документы",
       "profile": "Профиль компании",
       "verification": "Подтверждение",
-      "adminCatalog": "Каталог",
+      "adminCatalog": "Товары",
       "adminSuppliers": "Поставщики",
-      "adminVerifications": "Заявки",
-      "adminDocuments": "Документы",
-      "adminMatching": "Сопоставления",
       "adminAudit": "Журнал действий",
       "more": "Ещё",
-      "analytics": "Статистика"
+      "analytics": "Статистика",
+      "adminApplications": "Заявки",
+      "adminAccounts": "Аккаунты",
+      "adminOffers": "Предложения",
+      "adminSettings": "Настройки"
     },
     "branch": {
       "choose": "Куда доставить",

@@ -656,6 +656,10 @@
         "STAFF_ROLE_GRANTED": "Выданы права администратора"
       },
       "fields": {
+        "blockedAt": "Блокировка",
+        "blockedReason": "Причина блокировки",
+        "status": "Статус",
+        "rejectionReason": "Причина отказа",
         "password": "Пароль",
         "name": "Название",
         "title": "Название",

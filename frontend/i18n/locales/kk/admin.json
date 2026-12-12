@@ -656,6 +656,10 @@
         "STAFF_ROLE_GRANTED": "Әкімші құқығы берілді"
       },
       "fields": {
+        "blockedAt": "Бұғаттау",
+        "blockedReason": "Бұғаттау себебі",
+        "status": "Мәртебе",
+        "rejectionReason": "Бас тарту себебі",
         "password": "Құпиясөз",
         "name": "Атауы",
         "title": "Атауы",

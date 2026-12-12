@@ -207,6 +207,10 @@ public class Supplier {
         return demo;
     }
 
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
     public Instant getUpdatedAt() {
         return updatedAt;
     }
@@ -243,6 +247,28 @@ public class Supplier {
         this.addressComment = comment;
         this.addressLat = lat;
         this.addressLng = lng;
+    }
+
+    /** D-42: the requisites, which only staff changes. */
+    public void rename(String name, String legalName, String bin) {
+        this.name = name;
+        this.legalName = legalName;
+        this.bin = bin;
+    }
+
+    /** D-42: verified by staff and shown to cafés. The first publication keeps its date. */
+    public void publishVerified(Instant now) {
+        this.verificationStatus = "VERIFIED";
+        if (this.publishedAt == null) {
+            this.publishedAt = now;
+        }
+        this.updatedAt = now;
+    }
+
+    /** D-42: not shown to cafés any more; the verification stays. */
+    public void unpublish(Instant now) {
+        this.publishedAt = null;
+        this.updatedAt = now;
     }
 
     /** Marks the profile as changed now. Never touches the dates of prices and availability (S-03): they are not here. */

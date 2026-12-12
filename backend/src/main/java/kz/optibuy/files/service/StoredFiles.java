@@ -76,6 +76,19 @@ public class StoredFiles {
             throw new FieldValidationException("purpose", "VALIDATION.filePurposeNotSupported");
         }
         access.require(organizationId, userId, CATALOG_MANAGE);
+        return store(organizationId, userId, originalName, bytes);
+    }
+
+    /**
+     * D-42: a picture that the platform staff uploads for a product. It belongs to no organization (the same rules as for a
+     * supplier's picture: the type by the first bytes, up to 2 MB); the caller has checked that the user is staff.
+     */
+    @Transactional
+    public FileRef uploadStaffImage(UUID userId, String originalName, byte[] bytes) {
+        return store(null, userId, originalName, bytes);
+    }
+
+    private FileRef store(UUID organizationId, UUID userId, String originalName, byte[] bytes) {
         if (bytes == null) {
             throw new FieldValidationException("file", "VALIDATION.required");
         }
@@ -92,7 +105,7 @@ public class StoredFiles {
         UUID id = UUID.randomUUID();
         // the key of the "db" store is the id of the file, so it never carries anything the client sent
         String key = id.toString();
-        StoredFile file = StoredFile.ready(id, organizationId, purpose, FileNames.clean(originalName, contentType),
+        StoredFile file = StoredFile.ready(id, organizationId, FilePurpose.PRODUCT_IMAGE, FileNames.clean(originalName, contentType),
                 contentType, bytes.length, key, userId, clock.instant());
         files.saveAndFlush(file);
         store.put(key, bytes, contentType);

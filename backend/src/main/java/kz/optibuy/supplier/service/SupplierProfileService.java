@@ -113,38 +113,52 @@ public class SupplierProfileService {
         if (changes.logoFileIdGiven()) {
             throw new FieldValidationException("logoFileId", "VALIDATION.logoNotAvailable");
         }
-        Set<UUID> categoryIds = changes.categoryIds() == null ? null : checkedCategories(changes.categoryIds());
-        List<ContactData> contacts = changes.contacts() == null ? null : checkedContacts(changes.contacts());
-        Optional<SupplierAddress> address = changes.address() == null ? null
-                : Optional.ofNullable(changes.address().map(this::located).orElse(null));
+        Prepared prepared = prepare(changes);
 
         return transaction.execute(status -> {
             Supplier supplier = suppliers.findById(own.id()).orElseThrow();
             VersionCheck.require(clientVersion, supplier.getVersion());
-
-            if (changes.description() != null) {
-                LocalizedText text = changes.description().orElse(null);
-                supplier.describe(text == null ? null : text.ru(), text == null ? null : text.kk());
-            }
-            if (categoryIds != null) {
-                supplier.replaceCategories(categoryIds);
-            }
-            if (contacts != null) {
-                supplier.replaceContacts(contacts);
-            }
-            if (address != null) {
-                SupplierAddress given = address.orElse(null);
-                if (given == null) {
-                    supplier.relocate(null, null, null, null, null, null, null);
-                } else {
-                    supplier.relocate(given.city(), given.street(), given.building(), given.unit(), given.comment(),
-                            given.lat(), given.lng());
-                }
-            }
+            apply(supplier, changes, prepared);
             supplier.touch(Instant.now());
             suppliers.saveAndFlush(supplier);
             return view(supplier);
         });
+    }
+
+    /** What the checks of a change make: the same for the cabinet and for staff (D-42). */
+    record Prepared(Set<UUID> categoryIds, List<ContactData> contacts, Optional<SupplierAddress> address) {
+    }
+
+    /** Validates a change and finds the point of a new address; no database transaction is needed for it. */
+    Prepared prepare(ProfileChanges changes) {
+        Set<UUID> categoryIds = changes.categoryIds() == null ? null : checkedCategories(changes.categoryIds());
+        List<ContactData> contacts = changes.contacts() == null ? null : checkedContacts(changes.contacts());
+        Optional<SupplierAddress> address = changes.address() == null ? null
+                : Optional.ofNullable(changes.address().map(this::located).orElse(null));
+        return new Prepared(categoryIds, contacts, address);
+    }
+
+    /** Writes the checked change into the profile (inside the caller's transaction). */
+    static void apply(Supplier supplier, ProfileChanges changes, Prepared prepared) {
+        if (changes.description() != null) {
+            LocalizedText text = changes.description().orElse(null);
+            supplier.describe(text == null ? null : text.ru(), text == null ? null : text.kk());
+        }
+        if (prepared.categoryIds() != null) {
+            supplier.replaceCategories(prepared.categoryIds());
+        }
+        if (prepared.contacts() != null) {
+            supplier.replaceContacts(prepared.contacts());
+        }
+        if (prepared.address() != null) {
+            SupplierAddress given = prepared.address().orElse(null);
+            if (given == null) {
+                supplier.relocate(null, null, null, null, null, null, null);
+            } else {
+                supplier.relocate(given.city(), given.street(), given.building(), given.unit(), given.comment(),
+                        given.lat(), given.lng());
+            }
+        }
     }
 
     /**

@@ -7,16 +7,23 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface SupplierRepository extends JpaRepository<Supplier, UUID> {
+public interface SupplierRepository extends JpaRepository<Supplier, UUID>, JpaSpecificationExecutor<Supplier> {
 
     @Query("select s.id from Supplier s where s.publishedAt is not null")
     Set<UUID> findPublishedIds();
 
+    /** D-42: published and not a test supplier, for the café when the administrator hides the test data. */
+    @Query("select s.id from Supplier s where s.publishedAt is not null and s.demo = false")
+    Set<UUID> findPublishedRealIds();
+
     List<Supplier> findByPublishedAtIsNotNullOrderByNameAscIdAsc();
+
+    List<Supplier> findByPublishedAtIsNotNullAndDemoFalseOrderByNameAscIdAsc();
 
     Optional<Supplier> findByOrganizationId(UUID organizationId);
 

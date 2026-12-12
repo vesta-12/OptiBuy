@@ -18,6 +18,7 @@ import kz.optibuy.identity.Permission;
 import kz.optibuy.identity.SupplierOrganizations;
 import kz.optibuy.shared.measure.DataSource;
 import kz.optibuy.shared.measure.LocalizedText;
+import kz.optibuy.staff.PlatformSettings;
 import kz.optibuy.supplier.persistence.Supplier;
 import kz.optibuy.supplier.persistence.SupplierRepository;
 
@@ -28,20 +29,31 @@ public class SupplierDirectory {
     private final SupplierRepository suppliers;
     private final SupplierOrganizations organizations;
     private final OrganizationAccess access;
+    private final PlatformSettings settings;
 
-    SupplierDirectory(SupplierRepository suppliers, SupplierOrganizations organizations, OrganizationAccess access) {
+    SupplierDirectory(SupplierRepository suppliers, SupplierOrganizations organizations, OrganizationAccess access,
+            PlatformSettings settings) {
         this.suppliers = suppliers;
         this.organizations = organizations;
         this.access = access;
+        this.settings = settings;
     }
 
     /**
      * The suppliers whose profile is published ({@code D-07}): only their offers and the products they created
-     * are shown to cafés. The set is small for the pilot, so it is returned whole.
+     * are shown to cafés. The set is small for the pilot, so it is returned whole. D-42: when the administrator has switched
+     * the test data off ({@code showDemoData = false}), a test supplier is not in it.
      */
     @Transactional(readOnly = true)
     public Set<UUID> publishedIds() {
-        return Set.copyOf(suppliers.findPublishedIds());
+        return Set.copyOf(settings.showDemoData() ? suppliers.findPublishedIds() : suppliers.findPublishedRealIds());
+    }
+
+    /** The profile that a café may open: published and, with the test data switched off, not a test one (D-42). */
+    @Transactional(readOnly = true)
+    public Optional<SupplierCard> findVisibleToCafes(UUID supplierId) {
+        return suppliers.findById(supplierId).filter(Supplier::isPublished)
+                .filter(supplier -> !supplier.isDemo() || settings.showDemoData()).map(SupplierDirectory::toCard);
     }
 
     /** A profile, published or not: the caller decides what a café may see ({@link SupplierCard#published()}). */
@@ -63,7 +75,8 @@ public class SupplierDirectory {
     /** All published profiles, by name. Small for the pilot, so it is returned whole. */
     @Transactional(readOnly = true)
     public List<SupplierCard> published() {
-        return suppliers.findByPublishedAtIsNotNullOrderByNameAscIdAsc().stream().map(SupplierDirectory::toCard).toList();
+        return (settings.showDemoData() ? suppliers.findByPublishedAtIsNotNullOrderByNameAscIdAsc()
+                : suppliers.findByPublishedAtIsNotNullAndDemoFalseOrderByNameAscIdAsc()).stream().map(SupplierDirectory::toCard).toList();
     }
 
     /**

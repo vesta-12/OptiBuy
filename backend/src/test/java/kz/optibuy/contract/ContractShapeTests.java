@@ -52,9 +52,32 @@ class ContractShapeTests extends IntegrationTestSupport {
     private static final String ORG_SUPPLIER = "/api/organizations/{supplierOrgId}/supplier";
 
     /** Routes of the registry without a scenario, with the reason. Empty: every route is compared. */
-    static final Map<RouteKey, String> EXEMPT_ROUTES = Map.of(
-            new RouteKey(HttpMethod.GET, "/api/files/{fileId}/content"),
-            "D-32: the answer is the bytes of a picture with its own Content-Type, not JSON; FilesApiTests reads its headers and bytes");
+    static final Map<RouteKey, String> EXEMPT_ROUTES = exempt();
+
+    private static final String D42_CATALOG = "D-42 catalog: no fixture of docs/api/fixtures yet; AdminCatalogApiTests and the route registry check the behaviour";
+
+    private static Map<RouteKey, String> exempt() {
+        Map<RouteKey, String> routes = new java.util.LinkedHashMap<>();
+        routes.put(new RouteKey(HttpMethod.GET, "/api/files/{fileId}/content"),
+                "D-32: the answer is the bytes of a picture with its own Content-Type, not JSON; FilesApiTests reads its headers and bytes");
+        routes.put(new RouteKey(HttpMethod.GET, "/api/admin/products/{id}"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/products"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.PATCH, "/api/admin/products/{id}"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/products/{id}/image"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/products/{id}/archive"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/products/{id}/restore"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.GET, "/api/admin/suppliers"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.GET, "/api/admin/suppliers/{id}"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.PATCH, "/api/admin/suppliers/{id}"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/suppliers/{id}/publish"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/suppliers/{id}/hide"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.GET, "/api/admin/offers"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.GET, "/api/admin/offers/{offerId}"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.PATCH, "/api/admin/offers/{offerId}"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/offers/{offerId}/archive"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/offers/{offerId}/publish"), D42_CATALOG);
+        return Map.copyOf(routes);
+    }
 
     @FunctionalInterface
     interface Request {
@@ -1164,7 +1187,7 @@ class ContractShapeTests extends IntegrationTestSupport {
     private UUID insertVerifiedProduct(UUID category, String name) {
         UUID id = UUID.randomUUID();
         jdbc.update("insert into product (id, category_id, name_ru, base_unit, created_at, updated_at, version) "
-                + "values (?, ?, ?, 'KG', now(), now(), 0)", id, category, name);
+                + "values (?, ?, ?, 'L', now(), now(), 0)", id, category, name);
         return id;
     }
 

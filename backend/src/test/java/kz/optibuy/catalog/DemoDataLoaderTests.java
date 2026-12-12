@@ -85,45 +85,57 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
                 + "and published_at is not null and source_kind = 'DEMO' and source_label = 'Прайс поставщика'")).isEqualTo(5);
         assertThat(count("select count(*) from supplier where is_demo and name ~* 'demo|демо'")).isZero();
 
-        // the operator is a user that nobody can sign in as
-        assertThat(count("select count(*) from staff_member s join user_account u on u.id = s.user_id where u.email = ? "
-                + "and s.role = 'OPERATOR'", DemoDataLoader.OPERATOR_EMAIL)).isEqualTo(1);
+        // the importer is a user that nobody can sign in as, and it is not staff once the price lists are in (D-42: the
+        // administrator of a stand comes from the environment, and a leftover staff member would stop that bootstrap)
+        assertThat(count("select count(*) from user_account where email = ?", DemoDataLoader.OPERATOR_EMAIL)).isEqualTo(1);
+        assertThat(count("select count(*) from staff_member s join user_account u on u.id = s.user_id where u.email = ?",
+                DemoDataLoader.OPERATOR_EMAIL)).isZero();
         String hash = jdbc.queryForObject("select password_hash from user_account where email = ?", String.class,
                 DemoDataLoader.OPERATOR_EMAIL);
         assertThat(hash).startsWith("{bcrypt}$2a$10$").hasSize(8 + 60);
     }
 
     @Test
-    void aBaseMadeBeforeD32GetsTheNewCategoriesOnTheNextStartAndNothingTwice() {
-        String thirteen = "('demo-cheese', 'demo-eggs', 'demo-seafood', 'demo-deli', 'demo-greens', 'demo-bakery', 'demo-confectionery', "
-                + "'demo-spices', 'demo-canned', 'demo-frozen', 'demo-coffee-tea', 'demo-packaging', 'demo-household')";
-        List<java.util.UUID> six = jdbc.queryForList("select id from category where slug in ('demo-dairy', 'demo-produce', 'demo-grocery', "
-                + "'demo-meat', 'demo-oils', 'demo-drinks') order by slug", java.util.UUID.class);
-        jdbc.update("delete from category where slug in " + thirteen);
-        assertThat(count("select count(*) from category where slug like 'demo-%'")).isEqualTo(6);
-
-        loader.load();
-        assertThat(count("select count(*) from category where slug in " + thirteen)).isEqualTo(13);
-        assertThat(count("select count(*) from category where slug like 'demo-%'")).isEqualTo(19);
-        assertThat(count("select count(*) from supplier where is_demo")).isEqualTo(5);
-
-        loader.load();
-        assertThat(count("select count(*) from category where slug like 'demo-%'")).isEqualTo(19);
-        assertThat(jdbc.queryForList("select id from category where slug in ('demo-dairy', 'demo-produce', 'demo-grocery', "
-                + "'demo-meat', 'demo-oils', 'demo-drinks') order by slug", java.util.UUID.class)).isEqualTo(six);
-    }
-
-    @Test
-    void deliveryTermsAreVariedAndSomeDistrictsAreNotServed() {
+    void deliveryTermsAreConcreteAndEverySupplierServesEveryDistrict() {
         List<String> kinds = jdbc.queryForList("select distinct z.cost_kind from delivery_zone_terms z join supplier s on s.id = z.supplier_id "
                 + "where s.is_demo", String.class);
-        assertThat(kinds).containsExactlyInAnyOrder("FIXED", "FREE_FROM", "BY_AGREEMENT", "UNKNOWN");
+        assertThat(kinds).containsExactlyInAnyOrder("FIXED", "FREE_FROM");
         List<String> minimums = jdbc.queryForList("select distinct t.min_order_kind from delivery_terms t join supplier s on s.id = t.supplier_id "
                 + "where s.is_demo", String.class);
-        assertThat(minimums).containsExactlyInAnyOrder("NONE", "AMOUNT", "UNKNOWN");
+        assertThat(minimums).containsExactlyInAnyOrder("NONE", "AMOUNT");
+        assertThat(count("select count(*) from delivery_terms t join supplier s on s.id = t.supplier_id where s.is_demo "
+                + "and t.min_order_includes_delivery = 'UNKNOWN'")).isZero();
         List<Integer> zonesPerSupplier = jdbc.queryForList("select count(*)::int from delivery_zone_terms z join supplier s on s.id = z.supplier_id "
                 + "where s.is_demo group by s.id", Integer.class);
-        assertThat(zonesPerSupplier).hasSize(5).anyMatch(zones -> zones < 8).anyMatch(zones -> zones == 8);
+        assertThat(zonesPerSupplier).hasSize(5).allMatch(zones -> zones == 8);
+    }
+
+    /** D-42: nothing a café sees on a card says "unknown": the base is complete. */
+    @Test
+    void theBaseIsCompleteNothingIsUnknown() {
+        String demoOffers = "from offer o join supplier s on s.id = o.supplier_id where s.is_demo";
+        assertThat(count("select count(*) " + demoOffers)).isGreaterThanOrEqualTo(70);
+        assertThat(count("select count(*) " + demoOffers + " and (o.price_amount is null or o.price_amount <= 0 or o.price_updated_at is null "
+                + "or o.price_status <> 'CONFIRMED_BY_SUPPLIER' or o.price_valid_until is not null)")).isZero();
+        assertThat(count("select count(*) " + demoOffers + " and (o.availability <> 'CONFIRMED' or o.availability_updated_at is null)")).isZero();
+        // suppliers: a text, contacts, an address, categories, terms
+        assertThat(count("select count(*) from supplier s where s.is_demo and (s.description_ru is null or s.description_kk is null "
+                + "or jsonb_array_length(s.contacts) = 0 or s.address_street is null or s.address_building is null "
+                + "or not exists (select 1 from supplier_category c where c.supplier_id = s.id) "
+                + "or not exists (select 1 from delivery_terms t where t.supplier_id = s.id))")).isZero();
+        // products: a brand (or none by design), a short description in both languages, a picture, an offer
+        assertThat(count("select count(*) from product p where p.is_demo and not p.archived and (p.description_ru is null "
+                + "or p.description_kk is null or p.image_url is null or p.name_kk is null)")).isZero();
+        assertThat(count("select count(*) from product p where p.is_demo and not p.archived and not exists (select 1 from offer o "
+                + "join supplier s on s.id = o.supplier_id where o.product_id = p.id and o.status = 'PUBLISHED' and s.published_at is not null)"))
+                .isZero();
+        assertThat(count("select count(*) from product p where p.is_demo and p.brand is not null and btrim(p.brand) = ''")).isZero();
+        // a handful of products are sold without a brand on purpose (D-34): null, never a placeholder text
+        assertThat(count("select count(*) from product p where p.is_demo and lower(p.brand) in ('без бренда', 'нет', '-')")).isZero();
+        // the contacts are synthetic
+        assertThat(count("select count(*) from supplier s where s.is_demo and exists (select 1 from jsonb_array_elements(s.contacts) c "
+                + "where (c->>'kind' = 'EMAIL' and c->>'value' not like '%.example') or (c->>'kind' in ('PHONE', 'WHATSAPP') "
+                + "and c->>'value' not like '+77000000%'))")).isZero();
     }
 
     @Test
@@ -147,9 +159,6 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
         assertThat(offers).isGreaterThanOrEqualTo(70);
         assertThat(count("select count(*) from offer where supplier_id in (select id from supplier where is_demo) and status = 'PUBLISHED' and source_kind = 'DEMO' "
                 + "and visibility = 'PUBLIC' and price_import_id is not null")).isEqualTo(offers);
-        // a few prices are unknown («цена по запросу»): they have no amount, no date and say so
-        assertThat(count("select count(*) from offer where supplier_id in (select id from supplier where is_demo) and price_amount is null and price_status = 'UNKNOWN' "
-                + "and price_updated_at is null")).isGreaterThanOrEqualTo(3);
         // packs of different kinds, with prices per pack and per unit; one supplier works in ml and g
         assertThat(count("select count(distinct pack_kind) from offer where supplier_id in (select id from supplier where is_demo)")).isGreaterThanOrEqualTo(4);
         assertThat(count("select count(*) from offer where supplier_id in (select id from supplier where is_demo) and price_per = 'PACK'")).isGreaterThan(0);
@@ -202,39 +211,9 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
                 WORDS, WORDS, WORDS)).isZero();
         assertThat(count("select count(*) from user_account where email = ? and display_name ~* ?", DemoDataLoader.OPERATOR_EMAIL, WORDS))
                 .isZero();
+        assertThat(count("select count(*) from product where is_demo and (description_ru ~* ? or description_kk ~* ?)", WORDS, WORDS)).isZero();
         // and the flag is still there
         assertThat(count("select count(*) from supplier where is_demo and source_kind = 'DEMO'")).isEqualTo(5);
-    }
-
-    /** D-29: a base made before the labels were neutral is renamed in place at the start; a second start changes nothing. */
-    @Test
-    void aBaseMadeBeforeD29IsRenamedInPlace() {
-        String[][] legacy = {{"Фреш Маркет", "ТОО «Фреш Маркет (демо)»"}, {"ОптТорг Алматы", "ТОО «ОптТорг Алматы (демо)»"}};
-        String label = "Демо-данные OptiBuy: вымышленный поставщик, цены выдуманы";
-        for (String[] pair : legacy) {
-            jdbc.update("update supplier set name = ?, legal_name = ?, source_label = ?, "
-                    + "description_ru = description_ru || ' Вымышленный поставщик для демонстрации.', "
-                    + "contacts = replace(contacts::text, '\"label\": \"WhatsApp\"', '\"label\": \"WhatsApp (демо)\"')::jsonb "
-                    + "where is_demo and name = ?", "DEMO · " + pair[0], pair[1], label, pair[0]);
-        }
-        jdbc.update("update delivery_terms set source_label = ?, notes_ru = notes_ru || ' Демо-условия.' where supplier_id in "
-                + "(select id from supplier where is_demo and name like 'DEMO · %')", label);
-        jdbc.update("update offer set source_label = ? where is_demo and supplier_id in (select id from supplier where name like 'DEMO · %')", label);
-        jdbc.update("update product set brand = 'Демо Ферма' where is_demo and brand = 'Ферма Алатау'");
-        jdbc.update("update user_account set display_name = 'Демо-оператор' where email = ?", DemoDataLoader.OPERATOR_EMAIL);
-        assertThat(count("select count(*) from supplier where is_demo and name like 'DEMO · %'")).isEqualTo(2);
-
-        assertThat(loader.load()).isZero();
-
-        assertThat(count("select count(*) from supplier where is_demo")).isEqualTo(5);
-        assertThat(count("select count(*) from supplier where is_demo and name in ('Фреш Маркет', 'ОптТорг Алматы') "
-                + "and legal_name not like '%демо%' and source_label = 'Прайс поставщика' and description_ru not like '%Вымышленный%'"))
-                .isEqualTo(2);
-        noTextOfTheBaseSaysItIsDemo();
-        int products = count("select count(*) from product where is_demo");
-        assertThat(loader.load()).isZero();
-        assertThat(count("select count(*) from product where is_demo")).isEqualTo(products);
-        assertThat(count("select count(*) from supplier where is_demo")).isEqualTo(5);
     }
 
     /** The Maven working directory of the tests is {@code backend/}. */
@@ -262,39 +241,52 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
         Map<String, String> slugs = pictureSlugs();
         // 50 prepared at first; D-35 adds a second brand of sour cream
         assertThat(slugs).hasSize(51);
-        try {
-            loader.applyImages("http://localhost:9000/product-images");
-            for (Map.Entry<String, String> entry : slugs.entrySet()) {
-                assertThat(imageUrl(entry.getKey())).isEqualTo("http://localhost:9000/product-images/" + entry.getValue() + ".webp");
-                assertThat(IMAGES.resolve(entry.getValue() + ".webp")).as("file of %s", entry.getValue()).isRegularFile();
-            }
-            // the same base again changes nothing; another base (Render: a path of the frontend, trailing slash) moves them all
-            assertThat(loader.applyImages("http://localhost:9000/product-images")).isZero();
-            assertThat(loader.applyImages("/product-images/")).isEqualTo(51);
-            assertThat(imageUrl("Молоко 3,2 % 1 л")).isEqualTo("/product-images/milk.webp");
-        } finally {
-            jdbc.update("update product set image_url = null where is_demo");
+        for (Map.Entry<String, String> entry : slugs.entrySet()) {
+            assertThat(imageUrl(entry.getKey())).isEqualTo("/product-images/" + entry.getValue() + ".webp");
+            assertThat(IMAGES.resolve(entry.getValue() + ".webp")).as("file of %s", entry.getValue()).isRegularFile();
         }
     }
 
+    /** D-42: the base is seeded once; whatever the people of the stand changed is theirs after the next start. */
     @Test
-    void anEmptyBaseChangesNothing() {
-        assertThat(loader.applyImages("")).isZero();
-        assertThat(loader.applyImages("  ")).isZero();
-        assertThat(loader.applyImages(null)).isZero();
-        assertThat(count("select count(*) from product where is_demo and image_url is not null")).isZero();
-    }
-
-    @Test
-    void anUrlOfAnotherHostIsNeverOverwritten() {
-        String operatorUrl = "https://cdn.example.com/photos/milk.jpg";
+    void whatTheStandChangedSurvivesTheNextStart() {
+        UUID hidden = jdbc.queryForObject("select id from supplier where is_demo and name = 'Мясной двор'", UUID.class);
+        UUID zoneSupplier = jdbc.queryForObject("select id from supplier where is_demo and name = 'Универсам Опт'", UUID.class);
+        UUID zone = jdbc.queryForObject("select id from delivery_zone where city = 'ALMATY' and name_ru = 'Турксибский район'", UUID.class);
+        UUID milk = jdbc.queryForObject("select id from product where is_demo and name_ru = 'Молоко 3,2 % 1 л'", UUID.class);
+        UUID cheese = jdbc.queryForObject("select id from product where is_demo and name_ru = 'Сыр Гауда 45 %'", UUID.class);
+        UUID offer = jdbc.queryForObject("select id from offer where is_demo and sku = 'FM-001'", UUID.class);
+        String contacts = jdbc.queryForObject("select contacts::text from supplier where id = ?", String.class, zoneSupplier);
+        java.math.BigDecimal price = jdbc.queryForObject("select price_amount from offer where id = ?", java.math.BigDecimal.class, offer);
         try {
-            jdbc.update("update product set image_url = ? where is_demo and name_ru = ?", operatorUrl, "Молоко 3,2 % 1 л");
-            assertThat(loader.applyImages("/product-images")).isEqualTo(50);
-            assertThat(imageUrl("Молоко 3,2 % 1 л")).isEqualTo(operatorUrl);
-            assertThat(imageUrl("Молоко 2,5 % 1 л")).isEqualTo("/product-images/milk.webp");
+            jdbc.update("update supplier set published_at = null where id = ?", hidden);
+            jdbc.update("update supplier set contacts = '[]'::jsonb where id = ?", zoneSupplier);
+            jdbc.update("delete from delivery_zone_terms where supplier_id = ? and zone_id = ?", zoneSupplier, zone);
+            jdbc.update("update product set image_url = '/api/files/replaced/content' where id = ?", milk);
+            jdbc.update("update product set archived = true where id = ?", cheese);
+            jdbc.update("update offer set price_amount = 1234 where id = ?", offer);
+            jdbc.update("update supplier set name = 'Фреш Маркет Плюс' where is_demo and name = 'Фреш Маркет'");
+
+            assertThat(loader.load()).isZero();
+            assertThat(loader.load()).isZero();
+
+            assertThat(count("select count(*) from supplier where id = ? and published_at is null", hidden)).isEqualTo(1);
+            assertThat(count("select jsonb_array_length(contacts) from supplier where id = ?", zoneSupplier)).isZero();
+            assertThat(count("select count(*) from delivery_zone_terms where supplier_id = ? and zone_id = ?", zoneSupplier, zone)).isZero();
+            assertThat(imageUrl("Молоко 3,2 % 1 л")).isEqualTo("/api/files/replaced/content");
+            assertThat(count("select count(*) from product where id = ? and archived", cheese)).isEqualTo(1);
+            assertThat(count("select count(*) from offer where id = ? and price_amount = 1234", offer)).isEqualTo(1);
+            assertThat(count("select count(*) from supplier where is_demo and name = 'Фреш Маркет Плюс'")).isEqualTo(1);
+            assertThat(count("select count(*) from supplier where is_demo")).isEqualTo(5);
         } finally {
-            jdbc.update("update product set image_url = null where is_demo");
+            jdbc.update("update supplier set published_at = now() where id = ?", hidden);
+            jdbc.update("update supplier set name = 'Фреш Маркет' where is_demo and name = 'Фреш Маркет Плюс'");
+            jdbc.update("update product set archived = false where id = ?", cheese);
+            jdbc.update("update product set image_url = '/product-images/milk.webp' where id = ?", milk);
+            jdbc.update("update offer set price_amount = ? where id = ?", price, offer);
+            jdbc.update("update supplier set contacts = ?::jsonb where id = ?", contacts, zoneSupplier);
+            jdbc.update("insert into delivery_zone_terms (id, supplier_id, zone_id, cost_kind, cost_amount, currency, lead_time_days) "
+                    + "values (gen_random_uuid(), ?, ?, 'FIXED', 1500, 'KZT', 1)", zoneSupplier, zone);
         }
     }
 
@@ -343,15 +335,11 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
     }
 
     @Test
-    void everyDemoSupplierHasSyntheticContactsWithOnePreferredAndAnOldBaseGetsThem() {
+    void everyDemoSupplierHasSyntheticContactsWithOnePreferred() {
         assertThat(count("select count(*) from supplier where is_demo and jsonb_array_length(contacts) = 3 "
                 + "and contacts @> '[{\"kind\":\"WHATSAPP\",\"preferred\":true}]'::jsonb")).isEqualTo(5);
         assertThat(count("select count(*) from supplier s where is_demo and exists (select 1 from jsonb_array_elements(contacts) c "
                 + "where c->>'kind' = 'EMAIL' and c->>'value' not like '%.example')")).isZero();
-
-        jdbc.update("update supplier set contacts = '[]'::jsonb where is_demo and name = 'Мясной двор'");
-        assertThat(loader.load()).isZero();
-        assertThat(count("select jsonb_array_length(contacts) from supplier where is_demo and name = 'Мясной двор'")).isEqualTo(3);
     }
 
     // ---------------------------------------------------------------------------------------------- Q-01: coverage
@@ -360,23 +348,12 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
             "Бостандыкский район", "Жетысуский район", "Медеуский район", "Наурызбайский район", "Турксибский район");
 
     @Test
-    void everyDistrictIsServedByAtLeastThreeOfTheFiveSuppliers() {
+    void everyDistrictIsServedByAllFiveSuppliers() {
         for (String district : DISTRICTS) {
             int suppliers = count("select count(distinct t.supplier_id) from delivery_zone_terms t join supplier s on s.id = t.supplier_id "
                     + "join delivery_zone z on z.id = t.zone_id where s.is_demo and z.city = 'ALMATY' and z.name_ru = ?", district);
-            assertThat(suppliers).as(district).isGreaterThanOrEqualTo(3);
+            assertThat(suppliers).as(district).isEqualTo(5);
         }
-    }
-
-    @Test
-    void aBaseMadeBeforeTheCoverageWasWidenedGetsTheMissingZones() {
-        UUID supplier = jdbc.queryForObject("select id from supplier where is_demo and name = 'Универсам Опт'", UUID.class);
-        UUID zone = jdbc.queryForObject("select id from delivery_zone where city = 'ALMATY' and name_ru = 'Турксибский район'", UUID.class);
-        assertThat(jdbc.update("delete from delivery_zone_terms where supplier_id = ? and zone_id = ?", supplier, zone)).isEqualTo(1);
-
-        assertThat(loader.load()).isZero();
-
-        assertThat(count("select count(*) from delivery_zone_terms where supplier_id = ? and zone_id = ?", supplier, zone)).isEqualTo(1);
     }
 
     /**

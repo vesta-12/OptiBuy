@@ -121,6 +121,108 @@ public class ProductModeration {
                 .addValue("now", utc(now)));
     }
 
+    /** What an operator makes ({@code VERIFIED}, no supplier): every text is already checked; {@code attributesJson} is {@code [{"key","value"}]}. */
+    public record NewProduct(UUID id, UUID categoryId, String nameRu, String nameKk, String brand, MeasureUnit baseUnit,
+            String synonyms, String descriptionRu, String descriptionKk, String attributesJson, boolean demo, UUID operator,
+            Instant now) {
+    }
+
+    /** The editable columns of a product, all of them: the service has put the change on top of what was stored. */
+    public record Edit(UUID categoryId, String nameRu, String nameKk, String brand, MeasureUnit baseUnit, String synonyms,
+            String descriptionRu, String descriptionKk, String attributesJson) {
+    }
+
+    /** D-42: the operator's product is {@code VERIFIED} at once, with who and when; the search text is a generated column. */
+    public void insert(NewProduct product) {
+        jdbc.update("""
+                insert into product (id, category_id, name_ru, name_kk, brand, synonyms, base_unit, description_ru, description_kk,
+                                     attributes, review_status, reviewed_at, reviewed_by_user_id, created_by_user_id, updated_by_user_id,
+                                     is_demo, archived, created_at, updated_at, version)
+                values (:id, :category, :nameRu, :nameKk, :brand, :synonyms, :unit, :descriptionRu, :descriptionKk,
+                        cast(:attributes as jsonb), 'VERIFIED', :now, :operator, :operator, :operator, :demo, false, :now, :now, 0)""",
+                new MapSqlParameterSource("id", product.id()).addValue("category", product.categoryId())
+                        .addValue("nameRu", product.nameRu()).addValue("nameKk", product.nameKk()).addValue("brand", product.brand())
+                        .addValue("synonyms", product.synonyms()).addValue("unit", product.baseUnit().name())
+                        .addValue("descriptionRu", product.descriptionRu()).addValue("descriptionKk", product.descriptionKk())
+                        .addValue("attributes", product.attributesJson()).addValue("operator", product.operator())
+                        .addValue("demo", product.demo()).addValue("now", utc(product.now())));
+    }
+
+    /** Writes the editable columns; the version moves. The brand of the offers bound to the product follows (D-34). */
+    public void update(UUID id, Edit edit, UUID operator, Instant now) {
+        jdbc.update("""
+                update product set category_id = :category, name_ru = :nameRu, name_kk = :nameKk, brand = :brand, base_unit = :unit,
+                       synonyms = :synonyms, description_ru = :descriptionRu, description_kk = :descriptionKk,
+                       attributes = cast(:attributes as jsonb), updated_at = :now, updated_by_user_id = :operator, version = version + 1
+                where id = :id""", new MapSqlParameterSource("id", id).addValue("category", edit.categoryId())
+                .addValue("nameRu", edit.nameRu()).addValue("nameKk", edit.nameKk()).addValue("brand", edit.brand())
+                .addValue("unit", edit.baseUnit().name()).addValue("synonyms", edit.synonyms())
+                .addValue("descriptionRu", edit.descriptionRu()).addValue("descriptionKk", edit.descriptionKk())
+                .addValue("attributes", edit.attributesJson()).addValue("operator", operator).addValue("now", utc(now)));
+    }
+
+    /** D-34: an offer bound to a product has the brand of the product. */
+    public int followBrand(UUID productId, String brand, Instant now) {
+        return jdbc.update("""
+                update offer set brand = :brand, updated_at = :now, version = version + 1
+                where product_id = :id and brand is distinct from :brand""",
+                new MapSqlParameterSource("id", productId).addValue("brand", brand).addValue("now", utc(now)));
+    }
+
+    public void setImage(UUID id, String url, UUID operator, Instant now) {
+        jdbc.update("""
+                update product set image_url = :url, updated_at = :now, updated_by_user_id = :operator, version = version + 1
+                where id = :id""", new MapSqlParameterSource("id", id).addValue("url", url).addValue("operator", operator)
+                .addValue("now", utc(now)));
+    }
+
+    public void setArchived(UUID id, boolean archived, UUID operator, Instant now) {
+        jdbc.update("""
+                update product set archived = :archived, updated_at = :now, updated_by_user_id = :operator, version = version + 1
+                where id = :id""", new MapSqlParameterSource("id", id).addValue("archived", archived).addValue("operator", operator)
+                .addValue("now", utc(now)));
+    }
+
+    /** The target of a merge of a real product stops being a test product. */
+    public void clearDemo(UUID id) {
+        jdbc.update("update product set is_demo = false where id = :id", new MapSqlParameterSource("id", id));
+    }
+
+    /** Whether any offer, archived ones too, is bound to the product. */
+    public boolean hasOffers(UUID productId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from offer where product_id = :id)",
+                new MapSqlParameterSource("id", productId), Boolean.class));
+    }
+
+    /**
+     * D-34: a live product of the category with the same name and brand ({@code ProductNames.key} of each), other than
+     * {@code excluded}; the verified one first.
+     */
+    public Optional<UUID> findDuplicate(UUID categoryId, String nameKey, String brandKey, UUID excluded) {
+        return jdbc.query("select p.id from product p where not p.archived and p.category_id = :categoryId and p.id <> :excluded"
+                + " and " + key("p.name_ru") + " = :name and " + key("p.brand") + " = :brand"
+                + " order by (p.review_status = 'VERIFIED') desc, p.created_at asc, p.id asc limit 1",
+                new MapSqlParameterSource("categoryId", categoryId).addValue("name", nameKey).addValue("brand", brandKey)
+                        .addValue("excluded", excluded == null ? new UUID(0, 0) : excluded),
+                (rs, number) -> rs.getObject("id", UUID.class)).stream().findFirst();
+    }
+
+    /** The Russian names of products, for lists of offers. */
+    public Map<UUID, String> names(Collection<UUID> ids) {
+        Map<UUID, String> names = new java.util.HashMap<>();
+        if (!ids.isEmpty()) {
+            jdbc.query("select id, name_ru from product where id in (:ids)", new MapSqlParameterSource("ids", ids),
+                    (java.sql.ResultSet rs) -> {
+                        names.put(rs.getObject("id", UUID.class), rs.getString("name_ru"));
+                    });
+        }
+        return names;
+    }
+
+    private static String key(String column) {
+        return "btrim(regexp_replace(translate(lower(coalesce(" + column + ", '')), 'ё«»\"''“”„‘’`', 'е'), '\\s+', ' ', 'g'))";
+    }
+
     /** The product is archived and points at the one it was merged into; the version moves. */
     public void archiveMerged(UUID id, UUID into, UUID operator, Instant now) {
         jdbc.update("""

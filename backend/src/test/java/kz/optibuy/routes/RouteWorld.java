@@ -561,7 +561,7 @@ public final class RouteWorld {
                 + "values (?, ?, ?, now(), now(), 0)", category, "route-" + category, "Route category " + category);
         UUID product = UUID.randomUUID();
         database.jdbc().update("insert into product (id, category_id, name_ru, base_unit, review_status, created_by_supplier_id, "
-                + "created_at, updated_at, version) values (?, ?, ?, 'KG', 'UNREVIEWED', ?, now(), now(), 0)",
+                + "created_at, updated_at, version) values (?, ?, ?, 'L', 'UNREVIEWED', ?, now(), now(), 0)",
                 product, category, "Route unreviewed " + importToken + " " + product, catalogSupplier());
         return product;
     }
@@ -572,6 +572,130 @@ public final class RouteWorld {
             unreviewedProduct = newUnreviewedProduct();
         }
         return unreviewedProduct;
+    }
+
+    // ------------------------------------------------------------ D-42 catalog: products, offers and suppliers by an operator
+
+    private UUID adminCategory;
+    private UUID adminProduct;
+    private UUID adminSupplier;
+    private UUID adminOffer;
+
+    /** D-42: a category of this world, by SQL, once. */
+    public UUID adminCategory() {
+        if (adminCategory == null) {
+            requireDatabase();
+            adminCategory = UUID.randomUUID();
+            database.jdbc().update("insert into category (id, slug, name_ru, created_at, updated_at, version) "
+                    + "values (?, ?, ?, now(), now(), 0)", adminCategory, "route-" + adminCategory, "Route admin category " + adminCategory);
+        }
+        return adminCategory;
+    }
+
+    private UUID newAdminProduct(boolean archived) {
+        requireDatabase();
+        UUID product = UUID.randomUUID();
+        database.jdbc().update("insert into product (id, category_id, name_ru, base_unit, review_status, archived, created_at, updated_at, version) "
+                + "values (?, ?, ?, 'L', 'VERIFIED', ?, now(), now(), 0)", product, adminCategory(),
+                "Route admin product " + importToken + " " + product, archived);
+        return product;
+    }
+
+    /** D-42: a verified product with the token of the world in its name; once per world. */
+    public UUID adminProduct() {
+        if (adminProduct == null) {
+            adminProduct = newAdminProduct(false);
+        }
+        return adminProduct;
+    }
+
+    /** D-42: an archived product, for the route that restores it. */
+    public UUID archivedAdminProduct() {
+        return newAdminProduct(true);
+    }
+
+    /** D-42: the version of a product as an operator reads it. */
+    public long adminProductVersion(UUID product) {
+        Answer answer = require(operator().call(HttpMethod.GET, "/api/admin/products/" + product, null, Csrf.VALID), 200);
+        return ((Number) JsonPath.read(answer.body(), "$.version")).longValue();
+    }
+
+    /** D-42: a valid body for the creation of a product: a name of its own, no brand by design. */
+    public Map<String, Object> adminProductBody() {
+        java.util.LinkedHashMap<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("name", Map.of("ru", "Route created product " + importToken + " " + UUID.randomUUID()));
+        body.put("categoryId", adminCategory());
+        body.put("brand", null);
+        body.put("baseUnit", "KG");
+        return body;
+    }
+
+    /** D-42: the picture of a product, as a form. */
+    public ApiClient.FilePart adminProductImage() {
+        return new ApiClient.FilePart("file", "route-" + importToken + ".png", "image/png", PNG);
+    }
+
+    private UUID newAdminSupplier(boolean published) {
+        requireDatabase();
+        UUID supplier = UUID.randomUUID();
+        database.jdbc().update("insert into supplier (id, name, verification_status, published_at, source_kind, created_at, updated_at, version) "
+                + "values (?, ?, ?, ?, 'OPERATOR', now(), now(), 0)", supplier, "Route admin supplier " + importToken + " " + supplier,
+                published ? "VERIFIED" : "UNVERIFIED", published ? new java.sql.Timestamp(System.currentTimeMillis()) : null);
+        return supplier;
+    }
+
+    /** D-42: a published supplier with the token of the world in its name; once per world. */
+    public UUID adminSupplier() {
+        if (adminSupplier == null) {
+            adminSupplier = newAdminSupplier(true);
+        }
+        return adminSupplier;
+    }
+
+    /** D-42: a supplier that is not published, for the route that publishes it. */
+    public UUID hiddenAdminSupplier() {
+        return newAdminSupplier(false);
+    }
+
+    /** D-42: the version of a supplier as an operator reads it. */
+    public long adminSupplierVersion(UUID supplier) {
+        Answer answer = require(operator().call(HttpMethod.GET, "/api/admin/suppliers/" + supplier, null, Csrf.VALID), 200);
+        return ((Number) JsonPath.read(answer.body(), "$.version")).longValue();
+    }
+
+    private UUID newAdminOffer(String status) {
+        requireDatabase();
+        UUID offer = UUID.randomUUID();
+        database.jdbc().update("insert into offer (id, supplier_id, product_id, title, pack_kind, pack_inner_count, pack_content_value, "
+                + "pack_content_unit, price_amount, price_currency, price_per, price_status, price_updated_at, availability, status, "
+                + "visibility, source_kind, created_at, updated_at, version) values (?, ?, ?, ?, 'BOX', 1, 1, 'L', 1000, 'KZT', 'PACK', "
+                + "'CONFIRMED_BY_SUPPLIER', now(), 'CONFIRMED', ?, 'PUBLIC', 'SUPPLIER', now(), now(), 0)",
+                offer, adminSupplier(), adminProduct(), "Route admin offer " + importToken + " " + offer, status);
+        return offer;
+    }
+
+    /** D-42: a published public offer with the token of the world in its title; once per world. */
+    public UUID adminOffer() {
+        if (adminOffer == null) {
+            adminOffer = newAdminOffer("PUBLISHED");
+        }
+        return adminOffer;
+    }
+
+    /** D-42: an archived offer, for the route that publishes it. */
+    public UUID archivedAdminOffer() {
+        return newAdminOffer("ARCHIVED");
+    }
+
+    /** D-42: the version of an offer as an operator reads it. */
+    public long adminOfferVersion(UUID offer) {
+        Answer answer = require(operator().call(HttpMethod.GET, "/api/admin/offers/" + offer, null, Csrf.VALID), 200);
+        return ((Number) JsonPath.read(answer.body(), "$.version")).longValue();
+    }
+
+    /** What the lists of the D-42 admin routes must hold, so that finding nothing foreign in them proves something. */
+    public String adminToken() {
+        return importToken;
     }
 
     // ------------------------------------------------------------ D-36 search for a supplier outside the platform

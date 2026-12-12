@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -21,6 +22,14 @@ import org.springframework.transaction.annotation.Transactional;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import kz.optibuy.catalog.ProductNames;
+import kz.optibuy.catalog.persistence.Product.StoredAttribute;
+import kz.optibuy.catalog.persistence.ProductModeration.Edit;
+import kz.optibuy.catalog.persistence.ProductModeration.NewProduct;
+import kz.optibuy.catalog.service.SupplierOffers.AttributeInput;
+import kz.optibuy.files.ProductImages;
+import kz.optibuy.reference.CategoryDirectory;
+import kz.optibuy.reference.CategoryRef;
+import kz.optibuy.staff.StaffJournal;
 import kz.optibuy.catalog.persistence.ProductModeration;
 import kz.optibuy.catalog.persistence.ProductModeration.Filter;
 import kz.optibuy.catalog.persistence.ProductModeration.Found;
@@ -41,8 +50,9 @@ import tools.jackson.databind.json.JsonMapper;
  * queue, "this is a product of its own" ({@code verify}) and "this is that product" ({@code merge}). Every method starts with
  * {@link StaffAccess#requireOperator}: anybody else gets the {@code 404} of a path that is not there.
  * <p>
- * There is no journal of service actions yet ({@code D-26}, {@code D-27}), so none is written; who verified a product and when is
- * on the product itself ({@code reviewedBy}, {@code reviewedAt}, {@code updatedBy}).
+ * D-42 ({@code docs/api/12-platform-admin.md}): the operator also reads, makes, edits, archives and restores products and puts
+ * a picture on them. Every change writes the journal of service actions ({@link StaffJournal}) in the same transaction; who
+ * verified a product and when is also on the product itself ({@code reviewedBy}, {@code reviewedAt}, {@code updatedBy}).
  */
 @Service
 public class AdminProducts {
@@ -50,6 +60,8 @@ public class AdminProducts {
     /** The code of a choice that points at an archived entity ({@code docs/api/08-admin.md}); {@code entity} says which. */
     static final String ARCHIVED_REFERENCE = "ARCHIVED_REFERENCE";
     static final String BRAND_MISMATCH = "BRAND_MISMATCH";
+    static final String UNIT_MISMATCH = "UNIT_MISMATCH";
+    static final String PRODUCT_IN_USE = "PRODUCT_IN_USE";
 
     static final int MAX_QUERY = 200;
 
@@ -87,16 +99,35 @@ public class AdminProducts {
     public record ProductQuery(String text, UUID categoryId, String reviewStatus, String originKind, boolean archived) {
     }
 
+    /** What a new product is made of; {@code brand} {@code null} is "without a brand" (D-34). */
+    public record ProductInput(LocalizedText name, UUID categoryId, String brand, boolean brandGiven, MeasureUnit baseUnit,
+            List<AttributeInput> attributes, Synonyms synonyms, LocalizedText description, boolean demo) {
+    }
+
+    /**
+     * What a PATCH changes: {@code null} is "not sent"; for the brand and the description an empty {@code Optional} is "sent as
+     * null" (no brand, no description).
+     */
+    public record ProductChanges(LocalizedText name, UUID categoryId, Optional<String> brand, MeasureUnit baseUnit,
+            List<AttributeInput> attributes, Synonyms synonyms, Optional<LocalizedText> description) {
+    }
+
     private final StaffAccess staff;
+    private final StaffJournal journal;
     private final ProductModeration products;
+    private final CategoryDirectory categories;
+    private final ProductImages images;
     private final UserNames userNames;
     private final JsonMapper json;
     private final Clock clock;
 
-    AdminProducts(StaffAccess staff, ProductModeration products, UserNames userNames, JsonMapper json,
-            ObjectProvider<Clock> clock) {
+    AdminProducts(StaffAccess staff, StaffJournal journal, ProductModeration products, CategoryDirectory categories,
+            ProductImages images, UserNames userNames, JsonMapper json, ObjectProvider<Clock> clock) {
         this.staff = staff;
+        this.journal = journal;
         this.products = products;
+        this.categories = categories;
+        this.images = images;
         this.userNames = userNames;
         this.json = json;
         this.clock = clock.getIfAvailable(Clock::systemUTC);
@@ -142,6 +173,7 @@ public class AdminProducts {
             return views(List.of(row)).getFirst();
         }
         products.verify(productId, userId, clock.instant());
+        journal.record(userId, "PRODUCT_VERIFIED", "PRODUCT", productId, row.nameRu(), Map.of("from", row.reviewStatus()));
         return view(productId);
     }
 
@@ -156,7 +188,7 @@ public class AdminProducts {
      * @throws FieldValidationException 400 for the same product on both sides and for a missing field
      */
     @Transactional
-    public ProductMergeResult merge(UUID userId, UUID sourceId, UUID intoProductId, Long version) {
+    public ProductMergeResult merge(UUID userId, UUID sourceId, UUID intoProductId, Long version, boolean allowBrandMismatch) {
         staff.requireOperator(userId);
         if (intoProductId == null) {
             throw new FieldValidationException("intoProductId", "VALIDATION.required");
@@ -186,15 +218,270 @@ public class AdminProducts {
             throw archivedReference("PRODUCT");
         }
         VersionCheck.require(version, source.version());
-        // D-34: another brand is another product; the operator verifies it instead
-        if (!ProductNames.key(source.brand()).equals(ProductNames.key(target.brand()))) {
+        // D-34: another brand is another product; the operator verifies it instead, or says so (D-42, allowBrandMismatch)
+        boolean brandsDiffer = !ProductNames.key(source.brand()).equals(ProductNames.key(target.brand()));
+        if (brandsDiffer && !allowBrandMismatch) {
             throw ApiException.conflict(BRAND_MISMATCH, "The products have different brands");
+        }
+        // an offer in pieces cannot be moved to a product in litres, whatever the operator says
+        if (source.baseUnit() != target.baseUnit()) {
+            throw ApiException.conflict(UNIT_MISMATCH, "The products have different base units");
         }
 
         Instant now = clock.instant();
         int moved = products.moveOffers(sourceId, intoProductId, target.brand(), now);
         products.archiveMerged(sourceId, intoProductId, userId, now);
+        // a real product is not a test one because it was merged with one
+        boolean targetStopsBeingDemo = target.demo() && !source.demo();
+        if (targetStopsBeingDemo) {
+            products.clearDemo(intoProductId);
+        }
+        Map<String, Object> details = new java.util.LinkedHashMap<>();
+        details.put("intoProductId", intoProductId);
+        details.put("movedOffers", moved);
+        details.put("origin", source.createdBySupplierId() == null ? "OPERATOR" : "SUPPLIER");
+        details.put("brandMismatchAllowed", brandsDiffer);
+        details.put("targetStoppedBeingDemo", targetStopsBeingDemo);
+        journal.record(userId, "PRODUCT_MERGED", "PRODUCT", sourceId, source.nameRu(), details);
         return new ProductMergeResult(view(sourceId), view(intoProductId), moved);
+    }
+
+
+    /** @throws ApiException 404 for a user who is not an operator and for a product that does not exist */
+    @Transactional(readOnly = true)
+    public AdminProduct get(UUID userId, UUID productId) {
+        staff.requireOperator(userId);
+        return view(productId);
+    }
+
+    /**
+     * A product of the operator: {@code VERIFIED} at once, with no supplier behind it.
+     *
+     * @throws ApiException 404 category; 409 {@code ARCHIVED_REFERENCE} (category), {@code PRODUCT_ALREADY_EXISTS}
+     * @throws FieldValidationException 400
+     */
+    @Transactional
+    public AdminProduct create(UUID userId, ProductInput input) {
+        staff.requireOperator(userId);
+        if (input.categoryId() == null) {
+            throw new FieldValidationException("categoryId", "VALIDATION.required");
+        }
+        CategoryRef category = category(input.categoryId());
+        if (input.name() == null) {
+            throw new FieldValidationException("name", "VALIDATION.required");
+        }
+        String nameRu = SupplierProducts.checkedText("name.ru", input.name().ru(), SupplierProducts.MAX_NAME, true);
+        String nameKk = SupplierProducts.checkedText("name.kk", input.name().kk(), SupplierProducts.MAX_NAME, false);
+        if (!input.brandGiven()) {
+            throw new FieldValidationException("brand", "VALIDATION.required");
+        }
+        String brand = SupplierProducts.checkedBrand(input.brand(), input.brand() == null || input.brand().isBlank());
+        if (input.baseUnit() == null) {
+            throw new FieldValidationException("baseUnit", "VALIDATION.required");
+        }
+        String descriptionRu = input.description() == null ? null
+                : SupplierProducts.checkedText("description.ru", input.description().ru(), SupplierProducts.MAX_DESCRIPTION, false);
+        String descriptionKk = input.description() == null ? null
+                : SupplierProducts.checkedText("description.kk", input.description().kk(), SupplierProducts.MAX_DESCRIPTION, false);
+        List<StoredAttribute> attributes = SupplierProducts.checkedAttributes(input.attributes(), category);
+        String synonyms = storedSynonyms(input.synonyms());
+        products.findDuplicate(category.id(), ProductNames.key(nameRu), ProductNames.key(brand), null).ifPresent(existing -> {
+            throw ApiException.conflict(SupplierProducts.PRODUCT_ALREADY_EXISTS, "The product already exists")
+                    .withProperty("productId", existing);
+        });
+        UUID id = UUID.randomUUID();
+        products.insert(new NewProduct(id, category.id(), nameRu, nameKk, brand, input.baseUnit(), synonyms, descriptionRu,
+                descriptionKk, json.writeValueAsString(attributes), input.demo(), userId, clock.instant()));
+        journal.record(userId, "PRODUCT_CREATED", "PRODUCT", id, nameRu,
+                Map.of("categoryId", category.id(), "baseUnit", input.baseUnit().name(), "branded", brand != null));
+        return view(id);
+    }
+
+    /**
+     * Changes what is sent. The brand of the offers bound to the product follows (D-34); the base unit of a product with
+     * offers does not change.
+     *
+     * @throws ApiException 404; 409 {@code ARCHIVED_REFERENCE}, {@code CONCURRENT_MODIFICATION}, {@code PRODUCT_IN_USE},
+     *         {@code PRODUCT_ALREADY_EXISTS}
+     * @throws FieldValidationException 400
+     */
+    @Transactional
+    public AdminProduct update(UUID userId, UUID productId, ProductChanges changes, Long version) {
+        staff.requireOperator(userId);
+        if (version == null) {
+            throw new FieldValidationException("version", "VALIDATION.required");
+        }
+        Row row = products.lock(List.of(productId)).stream().findFirst().orElseThrow(AdminProducts::notFound);
+        if (row.archived()) {
+            throw archivedReference("PRODUCT");
+        }
+        VersionCheck.require(version, row.version());
+
+        List<String> fields = new ArrayList<>();
+        UUID categoryId = row.categoryId();
+        if (changes.categoryId() != null && !changes.categoryId().equals(row.categoryId())) {
+            categoryId = changes.categoryId();
+            fields.add("categoryId");
+        }
+        CategoryRef category = category(categoryId);
+        String nameRu = row.nameRu();
+        String nameKk = row.nameKk();
+        if (changes.name() != null) {
+            nameRu = SupplierProducts.checkedText("name.ru", changes.name().ru(), SupplierProducts.MAX_NAME, true);
+            nameKk = SupplierProducts.checkedText("name.kk", changes.name().kk(), SupplierProducts.MAX_NAME, false);
+            if (!nameRu.equals(row.nameRu()) || !java.util.Objects.equals(nameKk, row.nameKk())) {
+                fields.add("name");
+            }
+        }
+        String brand = row.brand();
+        if (changes.brand() != null) {
+            String given = changes.brand().orElse(null);
+            brand = SupplierProducts.checkedBrand(given, given == null || given.isBlank());
+            if (!java.util.Objects.equals(brand, row.brand())) {
+                fields.add("brand");
+            }
+        }
+        MeasureUnit unit = row.baseUnit();
+        if (changes.baseUnit() != null && changes.baseUnit() != row.baseUnit()) {
+            if (products.hasOffers(productId)) {
+                throw ApiException.conflict(PRODUCT_IN_USE, "The product has offers: its base unit cannot change");
+            }
+            unit = changes.baseUnit();
+            fields.add("baseUnit");
+        }
+        List<StoredAttribute> attributes;
+        if (changes.attributes() != null) {
+            attributes = SupplierProducts.checkedAttributes(changes.attributes(), category);
+        } else {
+            // the stored ones must still fit the category when it changed
+            attributes = SupplierProducts.checkedAttributes(attributes(row.attributesJson()).stream()
+                    .map(attribute -> new AttributeInput(attribute.key(), attribute.value())).toList(), category);
+        }
+        String attributesJson = json.writeValueAsString(attributes);
+        if (changes.attributes() != null && !attributes(row.attributesJson()).equals(
+                attributes.stream().map(attribute -> new Attribute(attribute.key(), attribute.value())).toList())) {
+            fields.add("attributes");
+        }
+        String synonyms = row.synonyms();
+        if (changes.synonyms() != null) {
+            synonyms = storedSynonyms(changes.synonyms());
+            if (!java.util.Objects.equals(synonyms, row.synonyms())) {
+                fields.add("synonyms");
+            }
+        }
+        String descriptionRu = row.descriptionRu();
+        String descriptionKk = row.descriptionKk();
+        if (changes.description() != null) {
+            LocalizedText text = changes.description().orElse(null);
+            descriptionRu = text == null ? null
+                    : SupplierProducts.checkedText("description.ru", text.ru(), SupplierProducts.MAX_DESCRIPTION, false);
+            descriptionKk = descriptionRu == null ? null
+                    : SupplierProducts.checkedText("description.kk", text.kk(), SupplierProducts.MAX_DESCRIPTION, false);
+            if (!java.util.Objects.equals(descriptionRu, row.descriptionRu()) || !java.util.Objects.equals(descriptionKk, row.descriptionKk())) {
+                fields.add("description");
+            }
+        }
+        boolean identityChanged = fields.contains("categoryId") || fields.contains("name") || fields.contains("brand");
+        if (identityChanged) {
+            String key = ProductNames.key(brand);
+            String name = ProductNames.key(nameRu);
+            UUID cat = category.id();
+            products.findDuplicate(cat, name, key, productId).ifPresent(existing -> {
+                throw ApiException.conflict(SupplierProducts.PRODUCT_ALREADY_EXISTS, "The product already exists")
+                        .withProperty("productId", existing);
+            });
+        }
+        Instant now = clock.instant();
+        products.update(productId, new Edit(category.id(), nameRu, nameKk, brand, unit, synonyms, descriptionRu, descriptionKk,
+                attributesJson), userId, now);
+        Map<String, Object> details = new java.util.LinkedHashMap<>();
+        details.put("fields", fields);
+        if (fields.contains("brand")) {
+            details.put("offersFollowedBrand", products.followBrand(productId, brand, now));
+        }
+        journal.record(userId, "PRODUCT_UPDATED", "PRODUCT", productId, nameRu, details);
+        return view(productId);
+    }
+
+    /**
+     * The picture of the product: stored like a supplier's, readable by any signed-in user (a café too).
+     *
+     * @throws ApiException 404; 409 {@code ARCHIVED_REFERENCE}; 413; 415
+     */
+    @Transactional
+    public AdminProduct setImage(UUID userId, UUID productId, String fileName, byte[] bytes) {
+        staff.requireOperator(userId);
+        Row row = products.lock(List.of(productId)).stream().findFirst().orElseThrow(AdminProducts::notFound);
+        if (row.archived()) {
+            throw archivedReference("PRODUCT");
+        }
+        String url = images.storeStaffImage(userId, fileName, bytes);
+        products.setImage(productId, url, userId, clock.instant());
+        journal.record(userId, "PRODUCT_UPDATED", "PRODUCT", productId, row.nameRu(), Map.of("fields", List.of("image")));
+        return view(productId);
+    }
+
+    /** An archived product answers as it is. */
+    @Transactional
+    public AdminProduct archive(UUID userId, UUID productId) {
+        staff.requireOperator(userId);
+        Row row = products.lock(List.of(productId)).stream().findFirst().orElseThrow(AdminProducts::notFound);
+        if (!row.archived()) {
+            products.setArchived(productId, true, userId, clock.instant());
+            journal.record(userId, "PRODUCT_ARCHIVED", "PRODUCT", productId, row.nameRu(), Map.of("offers", row.offersCount()));
+        }
+        return view(productId);
+    }
+
+    /**
+     * A product that is not archived answers as it is.
+     *
+     * @throws ApiException 409 {@code ARCHIVED_REFERENCE} for a product that was merged into another one
+     */
+    @Transactional
+    public AdminProduct restore(UUID userId, UUID productId) {
+        staff.requireOperator(userId);
+        Row row = products.lock(List.of(productId)).stream().findFirst().orElseThrow(AdminProducts::notFound);
+        if (row.archived()) {
+            if (row.mergedIntoProductId() != null) {
+                throw archivedReference("PRODUCT");
+            }
+            products.setArchived(productId, false, userId, clock.instant());
+            journal.record(userId, "PRODUCT_RESTORED", "PRODUCT", productId, row.nameRu(), Map.of());
+        }
+        return view(productId);
+    }
+
+    private CategoryRef category(UUID categoryId) {
+        CategoryRef category = categories.find(categoryId)
+                .orElseThrow(() -> ApiException.notFound("Category not found").withMessage("NOT_FOUND.category"));
+        if (!categories.selectableIds(Set.of(category.id())).contains(category.id())) {
+            throw archivedReference("CATEGORY");
+        }
+        return category;
+    }
+
+    /** TEMPORARY: the products have one free text of synonyms, so both languages go into it, between semicolons. */
+    private static String storedSynonyms(Synonyms synonyms) {
+        if (synonyms == null) {
+            return null;
+        }
+        List<String> words = new ArrayList<>();
+        for (List<String> list : java.util.Arrays.asList(synonyms.ru(), synonyms.kk())) {
+            if (list != null) {
+                for (String word : list) {
+                    String clean = word == null ? "" : word.strip().replace(';', ',').replaceAll("\\s+", " ");
+                    if (!clean.isEmpty() && !words.contains(clean)) {
+                        words.add(clean);
+                    }
+                }
+            }
+        }
+        String text = String.join("; ", words);
+        if (text.length() > 1000) {
+            throw new FieldValidationException("synonyms", "VALIDATION.tooLong");
+        }
+        return text.isEmpty() ? null : text;
     }
 
     private AdminProduct view(UUID productId) {

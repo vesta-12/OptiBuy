@@ -32,6 +32,8 @@ public final class RouteRegistry {
     private static final String SUPPLIER_PRODUCTS = "/api/organizations/{supplierOrgId}/supplier/products"; // D-32 supplier products
     private static final String FILES = ORGANIZATION + "/files"; // D-32 files
     private static final String ADMIN_PRODUCTS = "/api/admin/products"; // D-32 moderation
+    private static final String ADMIN_SUPPLIERS = "/api/admin/suppliers"; // D-42 catalog
+    private static final String ADMIN_OFFERS = "/api/admin/offers"; // D-42 catalog
     private static final String ADMIN_IMPORTS = "/api/admin/suppliers/{supplierId}/price-imports"; // M-04 import
     private static final String ADMIN_IMPORT = ADMIN_IMPORTS + "/{importId}"; // M-04 import
     private static final String SUPPLIER_MARKS = ORGANIZATION + "/supplier-marks"; // D-35 my suppliers and black list
@@ -257,6 +259,53 @@ public final class RouteRegistry {
             RouteEntry.staff(POST, ADMIN_PRODUCTS + "/{id}/merge", 200,
                     w -> RouteRequest.of(ADMIN_PRODUCTS + "/" + w.newUnreviewedProduct() + "/merge",
                             Map.of("intoProductId", w.catalogProduct(), "version", 0))),
+
+            // ------------------------------------------------------------ D-42 catalog: products, offers and suppliers by an operator
+            // The world of these routes holds an operator and objects with the token of the world in their names; a list is asked
+            // with the token, so that it holds the objects of this check and nothing of other runs.
+            RouteEntry.staff(GET, ADMIN_PRODUCTS + "/{id}", 200, w -> RouteRequest.of(ADMIN_PRODUCTS + "/" + w.adminProduct())),
+            RouteEntry.staff(POST, ADMIN_PRODUCTS, 201, w -> RouteRequest.of(ADMIN_PRODUCTS, w.adminProductBody())),
+            RouteEntry.staff(PATCH, ADMIN_PRODUCTS + "/{id}", 200, w -> {
+                UUID product = w.adminProduct();
+                return RouteRequest.of(ADMIN_PRODUCTS + "/" + product,
+                        Map.of("description", Map.of("ru", "Changed", "kk", "Өзгерді"), "version", w.adminProductVersion(product)));
+            }),
+            RouteEntry.staff(POST, ADMIN_PRODUCTS + "/{id}/image", 200,
+                    w -> RouteRequest.of(ADMIN_PRODUCTS + "/" + w.adminProduct() + "/image", w.adminProductImage())),
+            RouteEntry.staff(POST, ADMIN_PRODUCTS + "/{id}/archive", 200,
+                    w -> RouteRequest.of(ADMIN_PRODUCTS + "/" + w.adminProduct() + "/archive")),
+            RouteEntry.staff(POST, ADMIN_PRODUCTS + "/{id}/restore", 200,
+                    w -> RouteRequest.of(ADMIN_PRODUCTS + "/" + w.archivedAdminProduct() + "/restore")),
+
+            RouteEntry.staff(GET, ADMIN_SUPPLIERS, 200, w -> {
+                w.adminSupplier();
+                return RouteRequest.of(ADMIN_SUPPLIERS + "?q=" + w.adminToken() + "&page=0&size=20&sort=updatedAt,desc");
+            }),
+            RouteEntry.staff(GET, ADMIN_SUPPLIERS + "/{id}", 200, w -> RouteRequest.of(ADMIN_SUPPLIERS + "/" + w.adminSupplier())),
+            RouteEntry.staff(PATCH, ADMIN_SUPPLIERS + "/{id}", 200, w -> {
+                UUID supplier = w.adminSupplier();
+                return RouteRequest.of(ADMIN_SUPPLIERS + "/" + supplier,
+                        Map.of("legalName", "Route legal name", "version", w.adminSupplierVersion(supplier)));
+            }),
+            RouteEntry.staff(POST, ADMIN_SUPPLIERS + "/{id}/publish", 200,
+                    w -> RouteRequest.of(ADMIN_SUPPLIERS + "/" + w.hiddenAdminSupplier() + "/publish")),
+            RouteEntry.staff(POST, ADMIN_SUPPLIERS + "/{id}/hide", 200,
+                    w -> RouteRequest.of(ADMIN_SUPPLIERS + "/" + w.adminSupplier() + "/hide")),
+
+            RouteEntry.staff(GET, ADMIN_OFFERS, 200, w -> {
+                w.adminOffer();
+                return RouteRequest.of(ADMIN_OFFERS + "?q=" + w.adminToken() + "&page=0&size=20&sort=updatedAt,desc");
+            }),
+            RouteEntry.staff(GET, ADMIN_OFFERS + "/{offerId}", 200, w -> RouteRequest.of(ADMIN_OFFERS + "/" + w.adminOffer())),
+            RouteEntry.staff(PATCH, ADMIN_OFFERS + "/{offerId}", 200, w -> {
+                UUID offer = w.adminOffer();
+                return RouteRequest.of(ADMIN_OFFERS + "/" + offer,
+                        Map.of("price", Map.of("amount", "1100.00", "currency", "KZT"), "version", w.adminOfferVersion(offer)));
+            }),
+            RouteEntry.staff(POST, ADMIN_OFFERS + "/{offerId}/archive", 200,
+                    w -> RouteRequest.of(ADMIN_OFFERS + "/" + w.adminOffer() + "/archive")),
+            RouteEntry.staff(POST, ADMIN_OFFERS + "/{offerId}/publish", 200,
+                    w -> RouteRequest.of(ADMIN_OFFERS + "/" + w.archivedAdminOffer() + "/publish")),
 
             // ------------------------------------------------------------ D-35 my suppliers and the black list of a café
             // The marks belong to the café of the path: another café reads and changes only its own (SupplierMarksApiTests). The

@@ -165,7 +165,7 @@ public class SupplierProducts {
      * D-34: the brand is part of the product. It is cleaned (spaces collapsed, quotes around it removed); it is required unless
      * the product is marked unbranded, and "unbranded" with a brand is a contradiction.
      */
-    private static String checkedBrand(String value, boolean unbranded) {
+    static String checkedBrand(String value, boolean unbranded) {
         String brand = ProductNames.cleanBrand(value);
         if (unbranded) {
             if (brand != null) {
@@ -183,7 +183,7 @@ public class SupplierProducts {
     }
 
     /** A text that is stripped, not blank when required, and at most {@code max} long; a blank optional text is nothing. */
-    private static String checkedText(String field, String value, int max, boolean required) {
+    static String checkedText(String field, String value, int max, boolean required) {
         String stripped = value == null ? "" : value.strip();
         if (stripped.isEmpty()) {
             if (required) {
@@ -198,7 +198,7 @@ public class SupplierProducts {
     }
 
     /** Characteristics in the right form and known to the category: a number is a number, an option is one of its options. */
-    private static List<StoredAttribute> checkedAttributes(List<AttributeInput> attributes, CategoryRef category) {
+    static List<StoredAttribute> checkedAttributes(List<AttributeInput> attributes, CategoryRef category) {
         List<StoredAttribute> checked = SupplierOffers.checkedAttributes(attributes);
         for (int i = 0; i < checked.size(); i++) {
             StoredAttribute attribute = checked.get(i);

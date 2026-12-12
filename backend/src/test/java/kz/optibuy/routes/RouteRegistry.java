@@ -31,6 +31,7 @@ public final class RouteRegistry {
     private static final String SUPPLIER_OFFER = SUPPLIER_OFFERS + "/{offerId}"; // M-03 supplier offers
     private static final String SUPPLIER_PRODUCTS = "/api/organizations/{supplierOrgId}/supplier/products"; // D-32 supplier products
     private static final String FILES = ORGANIZATION + "/files"; // D-32 files
+    private static final String ADMIN = "/api/admin"; // D-42 admin panel
     private static final String ADMIN_PRODUCTS = "/api/admin/products"; // D-32 moderation
     private static final String ADMIN_IMPORTS = "/api/admin/suppliers/{supplierId}/price-imports"; // M-04 import
     private static final String ADMIN_IMPORT = ADMIN_IMPORTS + "/{importId}"; // M-04 import
@@ -48,12 +49,21 @@ public final class RouteRegistry {
             RouteEntry.publicRoute(GET, "/api/auth/csrf", 200, w -> RouteRequest.of("/api/auth/csrf")),
             RouteEntry.publicRoute(POST, "/api/auth/register", 201, w -> RouteRequest.of("/api/auth/register",
                     Map.of("email", RouteWorld.uniqueEmail(), "password", RouteWorld.PASSWORD, "displayName", "Route Check"))),
+            // D-42: the form of the landing
+            RouteEntry.publicRoute(POST, "/api/public/applications", 202, w -> RouteRequest.of("/api/public/applications",
+                    Map.of("phone", "8 (701) 123-45-67", "email", RouteWorld.uniqueEmail(), "organizationName", "Route Cafe",
+                            "clientType", "CAFE"))),
             RouteEntry.publicRoute(POST, "/api/auth/login", 200, w -> RouteRequest.of("/api/auth/login",
                     Map.of("email", w.registeredEmail, "password", RouteWorld.PASSWORD))),
             RouteEntry.publicRoute(POST, "/api/auth/logout", 204, w -> RouteRequest.of("/api/auth/logout")).handledByFilter(),
 
             // ------------------------------------------------------------ any logged-in user, own data only
             RouteEntry.authenticated(GET, "/api/auth/me", 200, w -> RouteRequest.of("/api/auth/me")),
+            RouteEntry.authenticated(PATCH, "/api/auth/me", 200, w -> RouteRequest.of("/api/auth/me",
+                    Map.of("displayName", "Renamed " + UUID.randomUUID(), "phone", "+77011234567")))
+                    .withoutVersion("D-42: the own profile, one row of the signed-in user, the last write wins"),
+            RouteEntry.authenticated(POST, "/api/auth/me/password", 204, w -> RouteRequest.of("/api/auth/me/password",
+                    Map.of("currentPassword", RouteWorld.PASSWORD, "newPassword", "another correct horse battery"))),
             RouteEntry.authenticated(PUT, "/api/auth/me/tour", 200, w -> RouteRequest.of("/api/auth/me/tour",
                     Map.of("active", true, "seen", List.of("catalog"))))
                     .withoutVersion("D-31: last write wins, no version"), // own row only
@@ -257,6 +267,55 @@ public final class RouteRegistry {
             RouteEntry.staff(POST, ADMIN_PRODUCTS + "/{id}/merge", 200,
                     w -> RouteRequest.of(ADMIN_PRODUCTS + "/" + w.newUnreviewedProduct() + "/merge",
                             Map.of("intoProductId", w.catalogProduct(), "version", 0))),
+
+            // ------------------------------------------------------------ D-42 applications, accounts, settings and the journal
+            // The world of these routes holds an operator; the applications and accounts are made for the check. An organization is
+            // renamed by staff whoever owns it, so its path variable is not called organizationId (that name means "the caller's").
+            RouteEntry.staff(GET, ADMIN + "/applications", 200, w -> {
+                w.application();
+                return RouteRequest.of(ADMIN + "/applications?status=NEW&q=" + w.token() + "&page=0&size=20&sort=createdAt,desc");
+            }),
+            RouteEntry.staff(GET, ADMIN + "/applications/{applicationId}", 200,
+                    w -> RouteRequest.of(ADMIN + "/applications/" + w.application())),
+            RouteEntry.staff(POST, ADMIN + "/applications/{applicationId}/approve", 201,
+                    w -> RouteRequest.of(ADMIN + "/applications/" + w.newApplication("NEW") + "/approve",
+                            Map.of("email", RouteWorld.uniqueEmail(), "displayName", "Approved " + w.token(),
+                                    "organizationName", "Approved org " + UUID.randomUUID(), "phone", "+77011234567", "version", 0))),
+            RouteEntry.staff(POST, ADMIN + "/applications/{applicationId}/reject", 200,
+                    w -> RouteRequest.of(ADMIN + "/applications/" + w.newApplication("NEW") + "/reject",
+                            Map.of("reason", "not now", "version", 0))),
+            RouteEntry.staff(POST, ADMIN + "/applications/{applicationId}/reopen", 200,
+                    w -> RouteRequest.of(ADMIN + "/applications/" + w.newApplication("REJECTED") + "/reopen", Map.of("version", 0))),
+            RouteEntry.staff(GET, ADMIN + "/accounts", 200, w -> {
+                w.account();
+                return RouteRequest.of(ADMIN + "/accounts?q=" + w.token() + "&page=0&size=20&sort=createdAt,desc");
+            }),
+            RouteEntry.staff(POST, ADMIN + "/accounts", 201, w -> RouteRequest.of(ADMIN + "/accounts",
+                    Map.of("email", RouteWorld.uniqueEmail(), "displayName", "Created " + w.token(), "kind", "SUPPLIER",
+                            "organizationName", "Created org " + UUID.randomUUID()))),
+            RouteEntry.staff(GET, ADMIN + "/accounts/{userId}", 200, w -> RouteRequest.of(ADMIN + "/accounts/" + w.account())),
+            RouteEntry.staff(PATCH, ADMIN + "/accounts/{userId}", 200, w -> {
+                UUID id = w.account();
+                return RouteRequest.of(ADMIN + "/accounts/" + id,
+                        Map.of("displayName", "Edited " + w.token() + " " + UUID.randomUUID(), "version", w.accountVersion(id)));
+            }),
+            RouteEntry.staff(POST, ADMIN + "/accounts/{userId}/block", 200,
+                    w -> RouteRequest.of(ADMIN + "/accounts/" + w.newAccount() + "/block", Map.of("reason", "route"))),
+            RouteEntry.staff(POST, ADMIN + "/accounts/{userId}/unblock", 200,
+                    w -> RouteRequest.of(ADMIN + "/accounts/" + w.blockedAccount() + "/unblock")),
+            RouteEntry.staff(POST, ADMIN + "/accounts/{userId}/reset-password", 200,
+                    w -> RouteRequest.of(ADMIN + "/accounts/" + w.newAccount() + "/reset-password")),
+            RouteEntry.staff(PATCH, ADMIN + "/organizations/{id}", 200, w -> {
+                UUID organization = w.accountOrganization();
+                return RouteRequest.of(ADMIN + "/organizations/" + organization,
+                        Map.of("name", "Renamed org " + UUID.randomUUID(), "version", w.accountOrganizationVersion()));
+            }),
+            RouteEntry.staff(GET, ADMIN + "/settings", 200, w -> RouteRequest.of(ADMIN + "/settings")),
+            RouteEntry.staff(PUT, ADMIN + "/settings", 200, w -> RouteRequest.of(ADMIN + "/settings", w.flippedSettings())),
+            RouteEntry.staff(GET, ADMIN + "/audit-log", 200, w -> {
+                w.account();
+                return RouteRequest.of(ADMIN + "/audit-log?entityType=ACCOUNT&page=0&size=20&sort=at,desc");
+            }),
 
             // ------------------------------------------------------------ D-35 my suppliers and the black list of a café
             // The marks belong to the café of the path: another café reads and changes only its own (SupplierMarksApiTests). The

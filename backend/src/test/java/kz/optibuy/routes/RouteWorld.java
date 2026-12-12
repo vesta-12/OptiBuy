@@ -594,6 +594,84 @@ public final class RouteWorld {
         return sourcingRequest;
     }
 
+    // ------------------------------------------------------------ D-42 applications, accounts and settings of the admin panel
+
+    private UUID adminApplication;
+    private UUID adminAccount;
+
+    /** D-42: an application with the given status, made by SQL (the form of the landing is public and has its own route entry). */
+    public UUID newApplication(String status) {
+        requireDatabase();
+        UUID id = UUID.randomUUID();
+        database.jdbc().update("insert into registration_application (id, phone, email, organization_name, client_type, status, "
+                + "rejection_reason, created_at, handled_at, version) values (?, '+77011234567', ?, ?, 'CAFE', ?, ?, now(), "
+                + ("NEW".equals(status) ? "null" : "now()") + ", 0)", id, uniqueEmail(),
+                "Route app " + importToken + " " + id, status, "REJECTED".equals(status) ? "no reason" : null);
+        return id;
+    }
+
+    /** D-42: one application for the routes that read it; made on first use. */
+    public UUID application() {
+        if (adminApplication == null) {
+            adminApplication = newApplication("NEW");
+        }
+        return adminApplication;
+    }
+
+    /** D-42: a client account made by the operator through the API; its name holds the token of this world. */
+    public UUID newAccount() {
+        Answer made = require(operator().call(HttpMethod.POST, "/api/admin/accounts", Map.of("email", uniqueEmail(),
+                "displayName", "Route account " + importToken + " " + UUID.randomUUID(), "kind", "CAFE",
+                "organizationName", "Route account org " + UUID.randomUUID()), Csrf.VALID), 201);
+        return UUID.fromString(JsonPath.read(made.body(), "$.account.id"));
+    }
+
+    /** D-42: one account for the routes that read or change it; made on first use. */
+    public UUID account() {
+        if (adminAccount == null) {
+            adminAccount = newAccount();
+        }
+        return adminAccount;
+    }
+
+    public long accountVersion(UUID userId) {
+        Answer answer = require(operator().call(HttpMethod.GET, "/api/admin/accounts/" + userId, null, Csrf.VALID), 200);
+        return ((Number) JsonPath.read(answer.body(), "$.version")).longValue();
+    }
+
+    /** D-42: the account is blocked, so that unblocking it changes something. */
+    public UUID blockedAccount() {
+        UUID id = newAccount();
+        require(operator().call(HttpMethod.POST, "/api/admin/accounts/" + id + "/block", Map.of("reason", "route"), Csrf.VALID), 200);
+        return id;
+    }
+
+    /** D-42: the organization of {@link #account()} and its version. */
+    public UUID accountOrganization() {
+        Answer answer = require(operator().call(HttpMethod.GET, "/api/admin/accounts/" + account(), null, Csrf.VALID), 200);
+        return UUID.fromString(JsonPath.read(answer.body(), "$.organizations[0].id"));
+    }
+
+    public long accountOrganizationVersion() {
+        Answer answer = require(operator().call(HttpMethod.GET, "/api/admin/accounts/" + account(), null, Csrf.VALID), 200);
+        return ((Number) JsonPath.read(answer.body(), "$.organizations[0].version")).longValue();
+    }
+
+    /**
+     * D-42: the settings are one row for the whole platform, so the check must leave them as it found them: the row is set to
+     * "hidden" by SQL and the request turns the demo data back on (the default).
+     */
+    public Map<String, Object> flippedSettings() {
+        requireDatabase();
+        database.jdbc().update("update platform_setting set show_demo_data = false, version = version + 1 where id = 1");
+        Answer answer = require(operator().call(HttpMethod.GET, "/api/admin/settings", null, Csrf.VALID), 200);
+        return Map.of("showDemoData", true, "version", ((Number) JsonPath.read(answer.body(), "$.version")).longValue());
+    }
+
+    public String token() {
+        return importToken;
+    }
+
     private static Answer require(Answer answer, int status) {
         if (answer.status() != status) {
             throw new IllegalStateException("Could not set up the test data: expected " + status + ", got " + answer);

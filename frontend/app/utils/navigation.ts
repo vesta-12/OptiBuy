@@ -51,8 +51,8 @@ const CAFE_SECONDARY: NavSeed[] = [
   { to: '/my-suppliers', labelKey: 'shell.nav.mySuppliers', icon: 'bookmark', permission: 'SUPPLIERS_READ', demo: true },
   { to: '/reports', labelKey: 'shell.nav.reports', icon: 'compare', permission: 'REPORTS_READ', demo: true },
   { to: '/org/branches', labelKey: 'shell.nav.branches', icon: 'pin', permission: 'BRANCHES_MANAGE' },
-  { to: '/org/members', labelKey: 'shell.nav.members', icon: 'user', permission: 'MEMBERS_READ', demo: true },
-  { to: '/org/settings', labelKey: 'shell.nav.organization', icon: 'settings', permission: 'ORGANIZATION_UPDATE', demo: true },
+  { to: '/org/members', labelKey: 'shell.nav.members', icon: 'user', permission: 'MEMBERS_READ' },
+  { to: '/org/settings', labelKey: 'shell.nav.organization', icon: 'settings', permission: 'ORGANIZATION_UPDATE' },
 ]
 const SUPPLIER_PRIMARY: NavSeed[] = [
   { to: '/supplier', labelKey: 'shell.nav.overview', icon: 'panel' },
@@ -66,8 +66,8 @@ const SUPPLIER_PRIMARY: NavSeed[] = [
 const SUPPLIER_SECONDARY: NavSeed[] = [
   { to: '/supplier/profile', labelKey: 'shell.nav.profile', icon: 'store', permission: 'PROFILE_MANAGE' },
   { to: '/supplier/verification', labelKey: 'shell.nav.verification', icon: 'shield', permission: 'PROFILE_MANAGE' },
-  { to: '/org/members', labelKey: 'shell.nav.members', icon: 'user', permission: 'MEMBERS_READ', demo: true },
-  { to: '/org/settings', labelKey: 'shell.nav.organization', icon: 'settings', permission: 'ORGANIZATION_UPDATE', demo: true },
+  { to: '/org/members', labelKey: 'shell.nav.members', icon: 'user', permission: 'MEMBERS_READ' },
+  { to: '/org/settings', labelKey: 'shell.nav.organization', icon: 'settings', permission: 'ORGANIZATION_UPDATE' },
 ]
 const ADMIN_PRIMARY: NavSeed[] = [
   { to: '/admin', labelKey: 'shell.nav.overview', icon: 'panel' },

@@ -18,7 +18,6 @@ const groups: Group[] = [
     role: 'CAFE_OWNER',
     screens: [
       { title: 'Вход', path: '/auth/login', states: ['error', 'unverified'] },
-      { title: 'Регистрация', path: '/auth/register' },
       { title: 'Вход по телефону', path: '/auth/phone' },
       { title: 'Завершение регистрации', path: '/auth/complete' },
       { title: 'Подтверждение почты', path: '/auth/verify-email', states: ['success', 'error'] },

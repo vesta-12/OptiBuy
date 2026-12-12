@@ -1,3 +1,4 @@
+import { blockedApiPath, notFoundProblem, parseAppMode } from '../../utils/app-mode'
 import { backendHeaders, DEFAULT_API_MAX_BODY_BYTES, isBoundedBody, payloadTooLarge, readAtMost, requestId } from '../../utils/api-proxy'
 import { coldStartFetch, DEFAULT_API_COLD_START_WAIT_MS, NO_WAIT_HEADER, serviceStarting, wantsNoWait } from '../../utils/cold-start'
 
@@ -30,6 +31,13 @@ export default defineEventHandler(async (event) => {
   // before proxying: the proxy's own error (502 when the backend is down) carries the id too; the backend's answer
   // sets the same value
   setResponseHeader(event, 'x-request-id', id)
+
+  // D-42: the public build has no /api/admin/**, the admin build no /api/public/**: answered here, the backend is not asked.
+  if (blockedApiPath(parseAppMode(useRuntimeConfig(event).public.appMode), event.path)) {
+    setResponseStatus(event, 404)
+    setResponseHeaders(event, { 'content-type': 'application/problem+json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
+    return JSON.stringify(notFoundProblem(event.path, id))
+  }
 
   const waitConfigured = Number(apiColdStartWaitMs ?? DEFAULT_API_COLD_START_WAIT_MS)
   const startingFetch = coldStartFetch(fetch, {

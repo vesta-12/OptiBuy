@@ -76,7 +76,6 @@ const respond = (event: TestEvent, status: number, body: unknown) => {
 describe('useSession', () => {
   let signedIn = false
   let loginBodies: unknown[] = []
-  let registered: unknown[] = []
   let loggedOut = 0
 
   registerEndpoint('/api/auth/csrf', () => ({ headerName: 'X-XSRF-TOKEN', parameterName: '_csrf', token: 'csrf-token' }))
@@ -95,13 +94,6 @@ describe('useSession', () => {
       return cafeOwner
     },
   })
-  registerEndpoint('/api/auth/register', {
-    method: 'POST',
-    handler: async (event: TestEvent) => {
-      registered.push(await event.web.request.json())
-      return respond(event, 201, { id: 'u1', email: 'a@example.test', displayName: 'Айгерим' })
-    },
-  })
   registerEndpoint('/api/auth/logout', {
     method: 'POST',
     handler: (event: TestEvent) => {
@@ -114,7 +106,6 @@ describe('useSession', () => {
   beforeEach(() => {
     signedIn = false
     loginBodies = []
-    registered = []
     loggedOut = 0
     clearNuxtState()
     useCookie('optibuy-active-org').value = null
@@ -144,13 +135,6 @@ describe('useSession', () => {
     const session = useSession()
     await expect(session.login('a@example.test', 'nope')).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS', status: 401, requestId: 'r-login' })
     expect(session.isAuthenticated.value).toBe(false)
-  })
-
-  it('registration creates the account, then signs in with the same credentials', async () => {
-    const session = useSession()
-    await session.register({ email: 'a@example.test', password: 'correct horse battery', displayName: 'Айгерим' })
-    expect(registered).toEqual([{ email: 'a@example.test', password: 'correct horse battery', displayName: 'Айгерим' }])
-    expect(session.isAuthenticated.value).toBe(true)
   })
 
   it('remembers the chosen organization and ignores foreign ids', async () => {

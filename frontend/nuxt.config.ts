@@ -66,6 +66,12 @@ export default defineNuxtConfig({
     // How long the proxy waits for a sleeping backend (Render free plan) before 503 SERVICE_STARTING (NUXT_API_COLD_START_WAIT_MS); 0 = off.
     apiColdStartWaitMs: 20000,
     public: {
+      // D-42: which side this build serves (NUXT_PUBLIC_APP_MODE): 'public' (cafes and suppliers, landing, no /admin),
+      // 'admin' (staff panel only) or 'all' (local stand and tests: everything together).
+      appMode: 'public',
+      // Public address of the site / of the admin panel (NUXT_PUBLIC_SITE_URL, NUXT_PUBLIC_ADMIN_URL); empty = unknown.
+      siteUrl: '',
+      adminUrl: '',
       // Shows /dev/** preview pages in production builds (test stand only): NUXT_PUBLIC_DEV_PAGES=true.
       devPages: false,
       // Q-06: the browser pings this URL (no-cors, every 20 s) while the starting page is shown, to wake a sleeping backend
@@ -77,6 +83,11 @@ export default defineNuxtConfig({
       twogisMapKey: '',
     },
   },
+
+  // D-42: self-registration is closed; the old address leads to the application form on the landing page.
+  routeRules: {
+    '/auth/register': { redirect: { to: '/#apply', statusCode: 302 } },
+  },
   compatibilityDate: '2026-10-01',
 
   // D-41: /offline.html is built at runtime from the app's own tokens, texts and logo (no copies).
@@ -85,6 +96,8 @@ export default defineNuxtConfig({
       { baseName: 'pwa-css', dir: fromRoot('./app/assets/css') },
       { baseName: 'pwa-locales', dir: fromRoot('./i18n/locales') },
       { baseName: 'pwa-brand', dir: fromRoot('./public/brand') },
+      // D-42: the landing page, served as the answer of `/` for a visitor without a session (server/middleware/landing.ts).
+      { baseName: 'landing', dir: fromRoot('./server/assets/landing') },
     ],
   },
 

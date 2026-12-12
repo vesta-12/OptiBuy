@@ -65,14 +65,9 @@ const staffItems = computed<MenuItem[]>(() => {
 const accountItems = computed<MenuItem[]>(() => [
   { type: 'label', id: 'who', label: subtitle.value },
   ...staffItems.value,
-  // Profile and security still run on demo data (D-27): test stand only.
-  ...(demoScreens
-    ? [
-        { id: 'account', label: t('shell.account.profile'), icon: 'user', to: '/account' } as MenuItem,
-        { id: 'security', label: t('shell.account.security'), icon: 'lock', to: '/account/security' } as MenuItem,
-        { type: 'separator', id: 'sep-lang' } as MenuItem,
-      ]
-    : []),
+  { id: 'account', label: t('shell.account.profile'), icon: 'user', to: '/account' },
+  { id: 'security', label: t('shell.account.security'), icon: 'lock', to: '/account/security' },
+  { type: 'separator', id: 'sep-lang' },
   { type: 'label', id: 'lang', label: t('shell.account.language') },
   ...locales.value.map((option): MenuItem => ({
     id: `lang-${option.code}`,
@@ -118,7 +113,8 @@ const signOut = async () => {
   }
   session.clearDemo()
   branchStore.reset()
-  await navigateTo('/auth/login', { replace: true })
+  // D-42: a full page load, so the next screen is the landing page (the admin build: the sign-in page).
+  await navigateTo(useRuntimeConfig().public.appMode === 'admin' ? '/auth/login' : '/welcome', { external: true, replace: true })
 }
 
 // The nav badge counts the lines of the cart of the current branch.

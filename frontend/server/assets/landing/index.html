@@ -16,6 +16,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./apply.css">
   <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
@@ -72,6 +73,7 @@
           <li><a href="#research">Исследование</a></li>
           <li><a href="#investors">Инвесторам</a></li>
           <li><a href="#faq">FAQ</a></li>
+          <li><a class="nav-login" href="/auth/login">Войти</a></li>
         </ul>
       </nav>
     </div>
@@ -93,12 +95,12 @@
             <li class="chip">Web + PWA</li>
           </ul>
           <div class="cta-row reveal" style="--i:4">
-            <a class="btn btn-primary" href="https://optibuy-frontend.onrender.com" target="_blank" rel="noopener"><span>Открыть демо</span>
+            <button type="button" class="btn btn-primary" data-apply><span>Оставить заявку</span>
               <svg class="arrow" aria-hidden="true" width="18" height="18"><use href="#i-arrow"/></svg>
-            </a>
+            </button>
             <a class="text-link" href="#how">Как это работает</a>
           </div>
-          <p class="note reveal" style="--i:5">Демо на бесплатном сервере: первое открытие — до минуты</p>
+          <p class="note reveal" style="--i:5">Заявки рассматриваем вручную: мы свяжемся с вами и откроем доступ</p>
         </div>
 
         <div class="stage hero-stage reveal reveal-scale" style="--i:2">
@@ -303,10 +305,10 @@
         </div>
 
         <div class="cta-center reveal">
-          <a class="btn btn-primary" href="https://optibuy-frontend.onrender.com" target="_blank" rel="noopener"><span>Открыть демо</span>
+          <button type="button" class="btn btn-primary" data-apply><span>Оставить заявку</span>
             <svg class="arrow" aria-hidden="true" width="18" height="18"><use href="#i-arrow"/></svg>
-          </a>
-          <p class="note">Откроется демо-версия с примерами данных</p>
+          </button>
+          <p class="note">Мы свяжемся с вами и откроем доступ к пилоту</p>
         </div>
       </div>
     </section>
@@ -614,7 +616,7 @@
           <li class="inv-card reveal" style="--i:2">
             <span class="inv-num">03</span>
             <h3>Стадия</h3>
-            <p>Работающий MVP и демо-стенд. Бесплатный пилот в Алматы. Команда из четырёх человек. Ищем пилотные кафе и поставщиков, партнёров и инвесторов.</p>
+            <p>Работающий MVP. Бесплатный пилот в Алматы. Команда из четырёх человек. Ищем пилотные кафе и поставщиков, партнёров и инвесторов.</p>
           </li>
         </ul>
 
@@ -726,7 +728,7 @@
           </details>
                     <details data-group="pilot">
             <summary><span>Как попасть в пилот?</span><svg aria-hidden="true" width="20" height="20"><use href="#i-down"/></svg></summary>
-            <p>Пилот открыт для кафе и поставщиков в Алматы. Сначала можно открыть демо и посмотреть путь закупки.</p>
+            <p>Пилот открыт для кафе и поставщиков в Алматы. Оставьте заявку: мы свяжемся с вами и откроем доступ.</p>
             <p class="contact" hidden>Заявка на пилот: <a href="#" data-contact hidden>написать команде</a></p>
           </details>
         </div>
@@ -741,11 +743,11 @@
           <div class="final-copy">
             <p class="badge-pilot badge-on-brand"><span class="pulse-dot" aria-hidden="true"></span>Пилот открыт</p>
             <h2 id="final-title">Бесплатный пилот для кафе и поставщиков в Алматы</h2>
-            <p>Откройте демо и пройдите путь от списка до готовых запросов поставщикам.</p>
-            <a class="btn btn-pear" href="https://optibuy-frontend.onrender.com" target="_blank" rel="noopener"><span>Открыть демо</span>
+            <p>Оставьте заявку: мы свяжемся с вами, откроем доступ и поможем пройти путь от списка до готовых запросов поставщикам.</p>
+            <button type="button" class="btn btn-pear" data-apply><span>Оставить заявку</span>
               <svg class="arrow" aria-hidden="true" width="18" height="18"><use href="#i-arrow"/></svg>
-            </a>
-            <p class="note note-on-brand">Демо на бесплатном сервере: первое открытие — до минуты</p>
+            </button>
+            <p class="note note-on-brand">Заявки рассматриваем вручную: мы свяжемся с вами</p>
             <p class="contact contact-on-brand" hidden>Заявка на пилот: <a href="#" data-contact hidden>написать команде</a></p>
           </div>
           <div class="final-phone show-lg" aria-hidden="true">
@@ -778,5 +780,6 @@
   </footer>
 
   <script src="./script.js" defer></script>
+  <script src="./apply.js" defer></script>
 </body>
 </html>

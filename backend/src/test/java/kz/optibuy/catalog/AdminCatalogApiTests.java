@@ -226,6 +226,9 @@ class AdminCatalogApiTests extends CatalogApiTestSupport {
         jdbc.update("update product set is_demo = true where id in (?, ?)", demoSource, demoTarget);
         post("/api/admin/products/" + demoSource + "/merge", Map.of("intoProductId", demoTarget, "version", 0)).andExpect(status().isOk());
         assertThat(jdbc.queryForObject("select is_demo from product where id = ?", Boolean.class, demoTarget)).isTrue();
+
+        // the database is shared: no demo row stays for the test of the demo base
+        jdbc.update("update product set is_demo = false where id in (?, ?)", demoSource, demoTarget);
     }
 
     @Test

@@ -39,6 +39,9 @@ class ShowDemoDataApiTests extends CartTestSupport {
     @AfterEach
     void putTheSettingBack() {
         jdbc.update("update platform_setting set show_demo_data = true where id = 1");
+        // the database is shared: no demo row stays for the test of the demo base
+        jdbc.update("update product set is_demo = false where name_ru like ?", "%" + token + "%");
+        jdbc.update("update supplier set is_demo = false where id = ?", demoSupplier);
     }
 
     private void showDemoData(boolean show) {
@@ -47,6 +50,11 @@ class ShowDemoDataApiTests extends CartTestSupport {
 
     private ResultActions catalog(String tail) throws Exception {
         return owner.client().get("/api/organizations/" + org + "/catalog" + tail);
+    }
+
+    /** The ids that the search finds. It forgives typos, so products of other tests with a similar token may be there too. */
+    private List<String> found() throws Exception {
+        return JsonPath.read(body(catalog("/products?q=" + token).andExpect(status().isOk())), "$.items[*].id");
     }
 
     private UUID demoProduct(String name) {
@@ -60,11 +68,11 @@ class ShowDemoDataApiTests extends CartTestSupport {
         UUID product = demoProduct("Пирожное");
         bottle(demoSupplier, product, "500");
 
-        catalog("/products?q=" + token).andExpect(status().isOk()).andExpect(jsonPath("$.items", hasSize(1)));
+        assertThat(found()).contains(product.toString());
         catalog("/products/" + product).andExpect(status().isOk());
 
         showDemoData(false);
-        catalog("/products?q=" + token).andExpect(status().isOk()).andExpect(jsonPath("$.items", hasSize(0)));
+        assertThat(found()).doesNotContain(product.toString());
         catalog("/products/" + product).andExpect(status().isNotFound());
 
         showDemoData(true);
@@ -79,7 +87,7 @@ class ShowDemoDataApiTests extends CartTestSupport {
 
         showDemoData(false);
 
-        catalog("/products?q=" + token).andExpect(status().isOk()).andExpect(jsonPath("$.items", hasSize(1)));
+        assertThat(found()).contains(product.toString());
         catalog("/products/" + product).andExpect(status().isOk());
         String offers = body(catalog("/products/" + product + "/offers").andExpect(status().isOk()));
         assertThat((List<String>) JsonPath.read(offers, "$.items[*].id")).containsExactly(real.toString());

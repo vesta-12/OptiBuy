@@ -175,7 +175,7 @@ class DemoHistoryTests extends IntegrationTestSupport {
         assertThat(count("select count(*) from sub_order_event where at >= now()")).isZero();
         assertThat(count("select count(*) from purchase where cart_started_at >= created_at and organization_id in (" + DEMO_CAFES + ")"))
                 .isZero();
-        assertThat(count("select count(*) from analytics_supplier_daily where day > current_date")).isZero();
+        assertThat(count("select count(*) from analytics_supplier_daily where day > (now() at time zone 'Asia/Almaty')::date")).isZero();
         assertThat(count("select count(*) from cart where created_at >= now() or updated_at >= now()")).isZero();
     }
 }

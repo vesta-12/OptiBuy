@@ -37,7 +37,7 @@
 
   function field(id, label, input) {
     return el('div', { 'class': 'apply-field' }, [
-      el('label', { 'for': id, text: label }), input, el('p', { 'class': 'apply-error', id: id + '-err', 'data-err': id })
+      el('label', { 'for': id, text: label }), input, el('p', { 'class': 'apply-error', id: id + '-err', 'data-err': input.name })
     ]);
   }
 

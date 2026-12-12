@@ -86,6 +86,11 @@ export default defineNuxtConfig({
 
   // D-42: self-registration is closed; the old address leads to the application form on the landing page.
   routeRules: {
+    // Files of the landing have no hash in their names: the browser must ask whether they changed.
+    '/landing/script.js': { headers: { 'cache-control': 'no-cache' } },
+    '/landing/styles.css': { headers: { 'cache-control': 'no-cache' } },
+    '/landing/apply.js': { headers: { 'cache-control': 'no-cache' } },
+    '/landing/apply.css': { headers: { 'cache-control': 'no-cache' } },
     '/auth/register': { redirect: { to: '/#apply', statusCode: 302 } },
   },
   compatibilityDate: '2026-10-01',

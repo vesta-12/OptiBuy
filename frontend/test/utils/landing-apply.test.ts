@@ -29,6 +29,27 @@ describe('landing application popup', () => {
     phone.dispatchEvent(new Event('input'))
     expect(phone.value).toBe('+7 701 123 45 67')
   })
+
+  it.each(['7011234567', '87011234567', '77011234567'])('keeps every digit of %s typed one by one', (typed) => {
+    const phone = document.querySelector<HTMLInputElement>('#apply-phone')!
+    phone.value = ''
+    phone.dispatchEvent(new Event('focus'))
+    for (const digit of typed) {
+      phone.value += digit
+      phone.dispatchEvent(new Event('input'))
+    }
+    expect(phone.value).toBe('+7 701 123 45 67')
+  })
+
+  it('takes a pasted number without the code and clears an untouched code', () => {
+    const phone = document.querySelector<HTMLInputElement>('#apply-phone')!
+    phone.value = '777 123 45 67'
+    phone.dispatchEvent(new Event('input'))
+    expect(phone.value).toBe('+7 777 123 45 67')
+    phone.value = '+7 '
+    phone.dispatchEvent(new Event('blur'))
+    expect(phone.value).toBe('')
+  })
 })
 
 describe('landing navigation script', () => {

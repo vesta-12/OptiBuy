@@ -47,12 +47,17 @@
     return el('input', attrs);
   }
 
-  /* +7 700 000 00 00 from anything: 8…, +7…, 7…, pasted with spaces or dashes. */
+  /* +7 700 000 00 00 from anything: 8…, +7…, 7…, 701… (no code), pasted with spaces or dashes. */
   function formatPhone(raw) {
-    var digits = String(raw).replace(/\D/g, '');
+    var text = String(raw);
+    var digits = text.replace(/\D/g, '');
     if (!digits) return '';
-    if (digits.charAt(0) === '8') digits = '7' + digits.slice(1);
+    if (text.indexOf('+') === -1 && digits.length === 10) digits = '7' + digits;
+    else if (digits.charAt(0) === '8') digits = '7' + digits.slice(1);
     else if (digits.charAt(0) !== '7') digits = '7' + digits;
+    /* the field already shows +7, and the person types 8 701… or 7 701… after it */
+    if (digits.charAt(1) === '8') digits = '7' + digits.slice(2);
+    else if (digits.length === 12 && digits.slice(0, 3) === '777') digits = digits.slice(1);
     digits = digits.slice(0, 11);
     var d = digits.slice(1);
     var out = '+7';
@@ -102,6 +107,9 @@
     dialog.addEventListener('close', onClose);
     dialog.addEventListener('cancel', function (event) { if (sending) event.preventDefault(); });
     phone.addEventListener('input', function () { phone.value = formatPhone(phone.value); });
+    /* the code is shown before typing, so the first 7 of 701… is never taken for it */
+    phone.addEventListener('focus', function () { if (!phone.value) phone.value = '+7 '; });
+    phone.addEventListener('blur', function () { if (phoneDigits(phone.value).length < 2) phone.value = ''; });
     form.addEventListener('submit', onSubmit);
   }
 
@@ -136,7 +144,7 @@
   function validate(values) {
     var errors = {};
     var digits = phoneDigits(values.phone);
-    if (!/^7\d{10}$/.test(digits)) errors.phone = TEXT.phoneBad;
+    if (!/^7[67]\d{9}$/.test(digits)) errors.phone = TEXT.phoneBad;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(values.email) || values.email.length > 254) errors.email = TEXT.emailBad;
     if (!values.organizationName || values.organizationName.length > 200) errors.organizationName = TEXT.orgBad;
     if (values.clientType !== 'CAFE' && values.clientType !== 'SUPPLIER') errors.clientType = TEXT.typeBad;

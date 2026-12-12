@@ -4,7 +4,7 @@ import {
   queryString, telHref, unitsDiffer, whatsappHref,
 } from '../../app/utils/admin-api'
 import { sameBrand } from '../../app/utils/product-name'
-import { ALL, auditActionLabel, filterValue, triState } from '../../app/utils/admin-view'
+import { ALL, auditActionLabel, auditFieldsLabel, filterValue, triState } from '../../app/utils/admin-view'
 
 type Call = [string, { method?: string, body?: unknown }?]
 const setup = () => {
@@ -136,5 +136,13 @@ describe('journal action names', () => {
     expect(auditActionLabel('SETTINGS_UPDATED', t, te)).toBe('Настройки')
     expect(auditActionLabel('PRODUCT_MERGED', t, te)).toBe('Товар: объединён')
     expect(auditActionLabel('WHATEVER_HAPPENED', t, te)).toBe('WHATEVER_HAPPENED')
+  })
+
+  it('names the changed fields of a journal entry and leaves the service details out', () => {
+    const t = (key: string): string => (key === 'admin.audit.fields.price' ? 'Цена' : key)
+    const te = (key: string): boolean => key === 'admin.audit.fields.price'
+    expect(auditFieldsLabel({ fields: ['price', 'other'], movedOffers: 2 }, t, te)).toBe('Цена, other')
+    expect(auditFieldsLabel({ kind: 'CAFE' }, t, te)).toBe('')
+    expect(auditFieldsLabel(null, t, te)).toBe('')
   })
 })

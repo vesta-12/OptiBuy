@@ -634,25 +634,50 @@
         "SETTINGS": "Настройки"
       },
       "verbs": {
-        "CREATED": "создан",
-        "UPDATED": "изменён",
-        "APPROVED": "одобрена",
-        "REJECTED": "отклонена",
-        "REOPENED": "возвращена в новые",
-        "BLOCKED": "заблокирован",
-        "UNBLOCKED": "разблокирован",
-        "PASSWORD_RESET": "пароль сброшен",
-        "ARCHIVED": "архивирован",
-        "RESTORED": "восстановлен",
-        "MERGED": "объединён",
-        "VERIFIED": "проверен",
-        "PUBLISHED": "опубликован",
-        "HIDDEN": "скрыт",
-        "IMAGE_UPLOADED": "загружено фото",
-        "RENAMED": "переименована"
+        "CREATED": "создание",
+        "UPDATED": "изменение",
+        "APPROVED": "одобрение",
+        "REJECTED": "отклонение",
+        "REOPENED": "возврат в новые",
+        "BLOCKED": "блокировка",
+        "UNBLOCKED": "разблокировка",
+        "PASSWORD_RESET": "сброс пароля",
+        "ARCHIVED": "в архив",
+        "RESTORED": "возврат из архива",
+        "MERGED": "объединение",
+        "VERIFIED": "проверка",
+        "PUBLISHED": "публикация",
+        "HIDDEN": "скрытие",
+        "IMAGE_UPLOADED": "загрузка фото",
+        "RENAMED": "переименование"
       },
       "actions": {
-        "SETTINGS_UPDATED": "Изменены настройки платформы"
+        "SETTINGS_UPDATED": "Изменены настройки платформы",
+        "STAFF_ROLE_GRANTED": "Выданы права администратора"
+      },
+      "fields": {
+        "password": "Пароль",
+        "name": "Название",
+        "title": "Название",
+        "organizationName": "Организация",
+        "displayName": "Имя",
+        "email": "E-mail",
+        "phone": "Телефон",
+        "categoryId": "Категория",
+        "categoryIds": "Категории",
+        "brand": "Бренд",
+        "baseUnit": "Единица",
+        "attributes": "Характеристики",
+        "synonyms": "Синонимы",
+        "description": "Описание",
+        "image": "Фото",
+        "price": "Цена",
+        "availability": "Наличие",
+        "productId": "Товар",
+        "legalName": "Юр. название",
+        "bin": "БИН",
+        "contacts": "Контакты",
+        "address": "Адрес"
       }
     }
   }

@@ -652,7 +652,32 @@
         "RENAMED": "атауы өзгертілді"
       },
       "actions": {
-        "SETTINGS_UPDATED": "Платформа баптаулары өзгертілді"
+        "SETTINGS_UPDATED": "Платформа баптаулары өзгертілді",
+        "STAFF_ROLE_GRANTED": "Әкімші құқығы берілді"
+      },
+      "fields": {
+        "password": "Құпиясөз",
+        "name": "Атауы",
+        "title": "Атауы",
+        "organizationName": "Ұйым",
+        "displayName": "Аты",
+        "email": "E-mail",
+        "phone": "Телефон",
+        "categoryId": "Санат",
+        "categoryIds": "Санаттар",
+        "brand": "Бренд",
+        "baseUnit": "Өлшем бірлігі",
+        "attributes": "Сипаттамалар",
+        "synonyms": "Синонимдер",
+        "description": "Сипаттама",
+        "image": "Фото",
+        "price": "Баға",
+        "availability": "Қолжетімділік",
+        "productId": "Тауар",
+        "legalName": "Заңды атауы",
+        "bin": "БСН",
+        "contacts": "Байланыстар",
+        "address": "Мекенжай"
       }
     }
   }

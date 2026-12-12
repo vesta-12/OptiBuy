@@ -12,15 +12,15 @@ import org.springframework.stereotype.Component;
 
 /**
  * D-42: the first administrator comes from the environment ({@code ADMIN_EMAIL}, {@code ADMIN_PASSWORD}). It runs at every
- * start, in any profile, and acts only if both are set and nobody is staff yet. After the demo seeding ({@code @Order(200)}),
- * so that the demo operator counts as staff. The password is never logged; one that breaks the rule of passwords is refused
+ * start, in any profile, and acts only if both are set and nobody is staff yet. Before the demo seeding, which
+ * takes minutes on a small server: the administrator can sign in as soon as the application answers. The password is never logged; one that breaks the rule of passwords is refused
  * with a clear line in the log, without an administrator and without stopping the application.
  */
 @Component
 @Order(AdminBootstrap.ORDER)
 class AdminBootstrap implements ApplicationRunner {
 
-    static final int ORDER = 200;
+    static final int ORDER = 50;
     static final int MIN_LENGTH = 12;
     static final int MAX_BYTES = 72;
 

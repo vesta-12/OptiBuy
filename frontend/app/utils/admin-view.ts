@@ -30,3 +30,11 @@ export const auditActionLabel = (action: string, t: (key: string) => string, te:
   }
   return action
 }
+
+/** The changed fields of a journal entry by their human names; the service details (ids, flags) are left out. */
+export const auditFieldsLabel = (details: Record<string, unknown> | null, t: (key: string) => string, te: (key: string) => boolean): string =>
+  ['fields', 'requisites', 'profile']
+    .flatMap(key => (Array.isArray(details?.[key]) ? details[key] as unknown[] : []))
+    .map(String)
+    .map(field => (te(`admin.audit.fields.${field}`) ? t(`admin.audit.fields.${field}`) : field))
+    .join(', ')

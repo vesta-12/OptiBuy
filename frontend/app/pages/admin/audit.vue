@@ -27,7 +27,7 @@ const columns = computed(() => [
   { key: 'details', label: t('admin.audit.columns.details') },
 ])
 const entityName = (type: string): string => (te(`admin.audit.entities.${type}`) ? t(`admin.audit.entities.${type}`) : type)
-const detailsText = (details: Record<string, unknown>): string => Object.keys(details ?? {}).join(', ')
+const detailsText = (details: Record<string, unknown>): string => auditFieldsLabel(details, t, te)
 </script>
 
 <template>

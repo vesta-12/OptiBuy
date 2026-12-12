@@ -132,7 +132,7 @@
   window.addEventListener('resize', onScroll);
   onScroll();
 
-  var navLinks = $$('.nav a');
+  var navLinks = $$('.nav a[href^="#"]');
   if (hasIO && navLinks.length) {
     var map = {};
     navLinks.forEach(function (a) { map[a.getAttribute('href')] = a; });

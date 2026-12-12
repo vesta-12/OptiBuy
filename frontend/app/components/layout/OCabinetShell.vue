@@ -27,7 +27,22 @@ const tourControl = useTourControl()
 
 // Screens that still run on demo data are listed on the test stand only (D-27).
 const demoScreens = session.demoEnabled
-const nav = computed(() => cabinetNav(props.kind, t, session.can, demoScreens, { '/cart': cart.linesCount.value }))
+// The badge of «Заявки» is the number of new applications (a list total, size 1); a failed load shows no badge.
+const adminApi = useAdminApi()
+const newApplications = ref(0)
+const loadApplications = async () => {
+  if (props.kind !== 'STAFF' || realSession.me.value?.staffRole !== 'OPERATOR') {
+    return
+  }
+  try {
+    newApplications.value = (await adminApi.applications.list({ status: 'NEW', size: 1 })).totalElements
+  }
+  catch {
+    newApplications.value = 0
+  }
+}
+watch(() => route.path, () => void loadApplications())
+const nav = computed(() => cabinetNav(props.kind, t, session.can, demoScreens, { '/cart': cart.linesCount.value, '/admin/applications': newApplications.value }))
 const secondaryLabel = computed(() => (props.kind === 'STAFF' ? t('shell.nav.serviceGroup') : t('shell.nav.organizationGroup')))
 
 const branchId = computed({
@@ -119,6 +134,7 @@ const signOut = async () => {
 
 // The nav badge counts the lines of the cart of the current branch.
 onMounted(() => {
+  void loadApplications()
   if (props.kind === 'CAFE') {
     cart.load().catch(() => undefined)
   }

@@ -15,14 +15,15 @@
       "documents": "Құжаттар",
       "profile": "Компания профилі",
       "verification": "Растау",
-      "adminCatalog": "Каталог",
+      "adminCatalog": "Тауарлар",
       "adminSuppliers": "Жеткізушілер",
-      "adminVerifications": "Өтінімдер",
-      "adminDocuments": "Құжаттар",
-      "adminMatching": "Сәйкестендірулер",
       "adminAudit": "Әрекеттер журналы",
       "more": "Тағы",
-      "analytics": "Статистика"
+      "analytics": "Статистика",
+      "adminApplications": "Өтінімдер",
+      "adminAccounts": "Аккаунттар",
+      "adminOffers": "Ұсыныстар",
+      "adminSettings": "Баптаулар"
     },
     "branch": {
       "choose": "Қайда жеткізу",

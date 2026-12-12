@@ -25,6 +25,10 @@ export type AdminProduct = {
   reviewedBy: UserRef | null
   mergedIntoProductId: Uuid | null
   offersCount: number
+  /** docs/api/08-admin.md: the attribute values of the category, synonyms and the description (the card editor). */
+  attributes?: { key: string, value: string }[]
+  synonyms?: { ru: string[], kk: string[] }
+  description?: LocalizedText | null
   createdAt: string
   updatedAt: string
   version: number

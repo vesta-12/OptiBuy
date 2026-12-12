@@ -54,6 +54,10 @@ services:
       SMS_ENABLED: "false"
       # Q-03 (profile demo only): one password for the three demo accounts (cafe@, supplier@, operator@optibuy.local); empty = none.
       DEMO_ACCOUNTS_PASSWORD: ${DEMO_ACCOUNTS_PASSWORD:-}
+      # D-42: closed registration (true = local development only) and the first administrator (both set = made at start-up)
+      REGISTRATION_OPEN: ${REGISTRATION_OPEN:-false}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       DEMO_HISTORY_ENABLED: ${DEMO_HISTORY_ENABLED:-false}
       # D-30 (profile demo only): where the browser loads the pictures of the prepared catalog from: the public bucket of MinIO below.
       # On a hosted stand without S3 (Render) it is /product-images (static files of the frontend), set in the service's Environment.

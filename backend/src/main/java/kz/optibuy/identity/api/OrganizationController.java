@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import kz.optibuy.identity.AuthenticatedUser;
 import kz.optibuy.identity.service.OrganizationService;
+import kz.optibuy.identity.service.RegistrationPolicy;
 import kz.optibuy.shared.api.PageResponse;
 
 @RestController
@@ -25,14 +26,17 @@ import kz.optibuy.shared.api.PageResponse;
 class OrganizationController {
 
     private final OrganizationService organizations;
+    private final RegistrationPolicy registration;
 
-    OrganizationController(OrganizationService organizations) {
+    OrganizationController(OrganizationService organizations, RegistrationPolicy registration) {
         this.organizations = organizations;
+        this.registration = registration;
     }
 
     @PostMapping
     ResponseEntity<OrganizationResponse> create(@AuthenticationPrincipal AuthenticatedUser user,
             @Valid @RequestBody CreateOrganizationRequest body) {
+        registration.requireOpen(); // D-42
         OrganizationResponse created = OrganizationResponse
                 .from(organizations.create(user.id(), body.name(), body.type()));
         return ResponseEntity.created(URI.create("/api/organizations/" + created.id())).body(created);

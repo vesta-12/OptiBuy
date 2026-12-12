@@ -52,9 +52,34 @@ class ContractShapeTests extends IntegrationTestSupport {
     private static final String ORG_SUPPLIER = "/api/organizations/{supplierOrgId}/supplier";
 
     /** Routes of the registry without a scenario, with the reason. Empty: every route is compared. */
-    static final Map<RouteKey, String> EXEMPT_ROUTES = Map.of(
-            new RouteKey(HttpMethod.GET, "/api/files/{fileId}/content"),
-            "D-32: the answer is the bytes of a picture with its own Content-Type, not JSON; FilesApiTests reads its headers and bytes");
+    /** D-42: the contract 12-platform-admin.md has no fixtures yet; PlatformAdminApiTests and the route registry check these routes. */
+    private static final String D42 = "D-42: no fixture in docs/api/fixtures yet (12-platform-admin.md is described by types); PlatformAdminApiTests reads the answers";
+
+    static final Map<RouteKey, String> EXEMPT_ROUTES = exempt();
+
+    private static Map<RouteKey, String> exempt() {
+        Map<RouteKey, String> routes = new java.util.HashMap<>();
+        routes.put(new RouteKey(HttpMethod.GET, "/api/files/{fileId}/content"),
+                "D-32: the answer is the bytes of a picture with its own Content-Type, not JSON; FilesApiTests reads its headers and bytes");
+        routes.put(new RouteKey(HttpMethod.PATCH, "/api/auth/me"), D42);
+        routes.put(new RouteKey(HttpMethod.GET, "/api/admin/applications"), D42);
+        routes.put(new RouteKey(HttpMethod.GET, "/api/admin/applications/{applicationId}"), D42);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/applications/{applicationId}/approve"), D42);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/applications/{applicationId}/reject"), D42);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/applications/{applicationId}/reopen"), D42);
+        routes.put(new RouteKey(HttpMethod.GET, "/api/admin/accounts"), D42);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/accounts"), D42);
+        routes.put(new RouteKey(HttpMethod.GET, "/api/admin/accounts/{userId}"), D42);
+        routes.put(new RouteKey(HttpMethod.PATCH, "/api/admin/accounts/{userId}"), D42);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/accounts/{userId}/block"), D42);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/accounts/{userId}/unblock"), D42);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/accounts/{userId}/reset-password"), D42);
+        routes.put(new RouteKey(HttpMethod.PATCH, "/api/admin/organizations/{id}"), D42);
+        routes.put(new RouteKey(HttpMethod.GET, "/api/admin/settings"), D42);
+        routes.put(new RouteKey(HttpMethod.PUT, "/api/admin/settings"), D42);
+        routes.put(new RouteKey(HttpMethod.GET, "/api/admin/audit-log"), D42);
+        return Map.copyOf(routes);
+    }
 
     @FunctionalInterface
     interface Request {
@@ -117,6 +142,15 @@ class ContractShapeTests extends IntegrationTestSupport {
                         "/api/auth/register", t -> t.newClient().post("/api/auth/register",
                                 Map.of("email", uniqueEmail("shape-register"), "password", PASSWORD,
                                         "displayName", "Shape Register"))),
+                // D-42: `POST /api/public/applications` -> `202` without a body (12-platform-admin.md)
+                bodyless("identity/application-submit", "POST /api/public/applications", 202, HttpMethod.POST,
+                        "/api/public/applications", t -> t.newClient().post("/api/public/applications",
+                                Map.of("phone", "+77011234567", "email", uniqueEmail("shape-application"),
+                                        "organizationName", "Shape Cafe", "clientType", "CAFE"))),
+                // D-42: `POST /api/auth/me/password` -> `204`
+                bodyless("identity/me-password", "POST /api/auth/me/password", 204, HttpMethod.POST, "/api/auth/me/password",
+                        t -> t.registerAndLogin("shape-password").client().post("/api/auth/me/password",
+                                Map.of("currentPassword", PASSWORD, "newPassword", "another correct horse battery"))),
                 // contract: `POST /api/auth/logout` -> `204`
                 bodyless("identity/auth-logout", "POST /api/auth/logout", 204, HttpMethod.POST, "/api/auth/logout",
                         t -> t.registerAndLogin("shape-logout").client().post("/api/auth/logout", null)),

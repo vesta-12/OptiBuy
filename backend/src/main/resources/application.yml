@@ -108,6 +108,13 @@ optibuy:
     cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:}
     # B0-08 (D-22): any request body except multipart; a larger one gets 413 PAYLOAD_TOO_LARGE.
     max-body-size: ${MAX_REQUEST_BODY_SIZE:1MB}
+  # D-42: registration is closed; accounts are made by staff from applications. true only in tests and local development.
+  registration:
+    open: ${REGISTRATION_OPEN:false}
+  # D-42: the first administrator, made at start-up if both are set and nobody is staff yet. Never logged.
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
   # B0-07. The retention of 24 hours is a proposal waiting for the team's approval (B0-07.md).
   # Q-03 (profile demo only): one password for the three accounts of a hosted demo stand; empty = no accounts are made.
   demo:
@@ -158,6 +165,17 @@ optibuy:
       auth-register-ip:
         limit: ${RATE_LIMIT_REGISTER_IP_LIMIT:10}
         window: ${RATE_LIMIT_REGISTER_IP_WINDOW:PT1H}
+      # D-42: the form of the landing
+      applications-ip:
+        limit: ${RATE_LIMIT_APPLICATIONS_IP_LIMIT:30}
+        window: ${RATE_LIMIT_APPLICATIONS_IP_WINDOW:PT1H}
+      applications-email:
+        limit: ${RATE_LIMIT_APPLICATIONS_EMAIL_LIMIT:5}
+        window: ${RATE_LIMIT_APPLICATIONS_EMAIL_WINDOW:P1D}
+      # D-42: change of the own password; the subject is the user id
+      auth-password-user:
+        limit: ${RATE_LIMIT_PASSWORD_LIMIT:10}
+        window: ${RATE_LIMIT_PASSWORD_WINDOW:PT1H}
       # D-36: the sources of the supplier search are paid; the subject is the id of the organization
       sourcing-search-org:
         limit: ${RATE_LIMIT_SOURCING_LIMIT:20}

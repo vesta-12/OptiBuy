@@ -40,9 +40,9 @@ services:
       # M-04: "demo" loads the invented demo base (suppliers, products, prices); empty = no demo data. Never in production.
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
       RATE_LIMIT_SECRET: ${RATE_LIMIT_SECRET:?set RATE_LIMIT_SECRET in .env}
-      # B0-08: only the Nuxt proxy's fixed address may name the client in X-Forwarded-For. The host port
+      # B0-08: only the fixed addresses of the two Nuxt proxies (the site and the admin panel) may name the client in X-Forwarded-For. The host port
       # (127.0.0.1:8080) arrives from the network gateway, which is not trusted.
-      TRUSTED_PROXIES: 172.30.0.10
+      TRUSTED_PROXIES: 172.30.0.10,172.30.0.11
       # B0-09: the outbound queue. Mail goes to Mailpit, which keeps it locally (UI: http://127.0.0.1:8025).
       OUTBOUND_KEYS: ${OUTBOUND_KEYS:?set OUTBOUND_KEYS in .env}
       OUTBOUND_ACTIVE_KEY: ${OUTBOUND_ACTIVE_KEY:?set OUTBOUND_ACTIVE_KEY in .env}
@@ -52,7 +52,7 @@ services:
       SPRING_MAIL_PORT: "1025"
       # No SMS provider is integrated (D-23); true would stop the start.
       SMS_ENABLED: "false"
-      # Q-03 (profile demo only): one password for the three demo accounts (cafe@, supplier@, operator@optibuy.local); empty = none.
+      # Q-03 (profile demo only): one password for the demo accounts (cafe@, cafe2@, supplier@, supplier2@optibuy.local); empty = none.
       DEMO_ACCOUNTS_PASSWORD: ${DEMO_ACCOUNTS_PASSWORD:-}
       # D-42: closed registration (true = local development only) and the first administrator (both set = made at start-up)
       REGISTRATION_OPEN: ${REGISTRATION_OPEN:-false}
@@ -157,6 +157,10 @@ services:
     environment:
       NUXT_API_PROXY_TARGET: http://backend:8080
       NUXT_PUBLIC_DEV_PAGES: ${NUXT_PUBLIC_DEV_PAGES:-false}
+      # D-42: the public side; the admin panel is the service below
+      NUXT_PUBLIC_APP_MODE: public
+      NUXT_PUBLIC_SITE_URL: http://localhost:${FRONTEND_PORT:-3000}
+      NUXT_PUBLIC_ADMIN_URL: http://localhost:${ADMIN_PORT:-3002}
     depends_on:
       backend:
         condition: service_healthy
@@ -165,6 +169,24 @@ services:
         ipv4_address: 172.30.0.10
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+
+  # D-42: the admin panel: the same image in the admin mode, on its own address, with the same backend.
+  admin:
+    build: ./frontend
+    environment:
+      NUXT_API_PROXY_TARGET: http://backend:8080
+      NUXT_PUBLIC_DEV_PAGES: "false"
+      NUXT_PUBLIC_APP_MODE: admin
+      NUXT_PUBLIC_SITE_URL: http://localhost:${FRONTEND_PORT:-3000}
+      NUXT_PUBLIC_ADMIN_URL: http://localhost:${ADMIN_PORT:-3002}
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      stand:
+        ipv4_address: 172.30.0.11
+    ports:
+      - "127.0.0.1:${ADMIN_PORT:-3002}:3000"
 
 # A fixed subnet, so that the proxy has a known address the backend can trust (TRUSTED_PROXIES).
 networks:

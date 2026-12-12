@@ -6,6 +6,7 @@ import java.util.List;
 
 import jakarta.servlet.ServletContext;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -43,6 +44,12 @@ class RouteAccessRealHttpTests {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    /** The check of PUT /api/admin/settings hides the test data for callers who may not change it back; the row is shared by all tests. */
+    @AfterEach
+    void showTestDataAgain() {
+        jdbc.update("update platform_setting set show_demo_data = true where id = 1 and not show_demo_data");
+    }
 
     @Autowired
     ServletContext servletContext;

@@ -55,6 +55,8 @@ class ContractShapeTests extends IntegrationTestSupport {
     /** D-42: the contract 12-platform-admin.md has no fixtures yet; PlatformAdminApiTests and the route registry check these routes. */
     private static final String D42 = "D-42: no fixture in docs/api/fixtures yet (12-platform-admin.md is described by types); PlatformAdminApiTests reads the answers";
 
+    private static final String D42_CATALOG = "D-42 catalog: no fixture of docs/api/fixtures yet; AdminCatalogApiTests and the route registry check the behaviour";
+
     static final Map<RouteKey, String> EXEMPT_ROUTES = exempt();
 
     private static Map<RouteKey, String> exempt() {
@@ -78,6 +80,22 @@ class ContractShapeTests extends IntegrationTestSupport {
         routes.put(new RouteKey(HttpMethod.GET, "/api/admin/settings"), D42);
         routes.put(new RouteKey(HttpMethod.PUT, "/api/admin/settings"), D42);
         routes.put(new RouteKey(HttpMethod.GET, "/api/admin/audit-log"), D42);
+        routes.put(new RouteKey(HttpMethod.GET, "/api/admin/products/{id}"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/products"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.PATCH, "/api/admin/products/{id}"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/products/{id}/image"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/products/{id}/archive"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/products/{id}/restore"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.GET, "/api/admin/suppliers"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.GET, "/api/admin/suppliers/{id}"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.PATCH, "/api/admin/suppliers/{id}"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/suppliers/{id}/publish"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/suppliers/{id}/hide"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.GET, "/api/admin/offers"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.GET, "/api/admin/offers/{offerId}"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.PATCH, "/api/admin/offers/{offerId}"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/offers/{offerId}/archive"), D42_CATALOG);
+        routes.put(new RouteKey(HttpMethod.POST, "/api/admin/offers/{offerId}/publish"), D42_CATALOG);
         return Map.copyOf(routes);
     }
 
@@ -1198,7 +1216,7 @@ class ContractShapeTests extends IntegrationTestSupport {
     private UUID insertVerifiedProduct(UUID category, String name) {
         UUID id = UUID.randomUUID();
         jdbc.update("insert into product (id, category_id, name_ru, base_unit, created_at, updated_at, version) "
-                + "values (?, ?, ?, 'KG', now(), now(), 0)", id, category, name);
+                + "values (?, ?, ?, 'L', now(), now(), 0)", id, category, name);
         return id;
     }
 

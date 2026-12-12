@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import kz.optibuy.shared.measure.MeasureUnit;
+import kz.optibuy.staff.PlatformSettings;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -31,10 +32,23 @@ public class ProductSearch {
 
     private final NamedParameterJdbcTemplate jdbc;
     private final JsonMapper json;
+    private final PlatformSettings settings;
 
-    ProductSearch(NamedParameterJdbcTemplate jdbc, JsonMapper json) {
+    ProductSearch(NamedParameterJdbcTemplate jdbc, JsonMapper json, PlatformSettings settings) {
         this.jdbc = jdbc;
         this.json = json;
+        this.settings = settings;
+    }
+
+    /**
+     * D-42: with the test data switched off, a test product is shown only when a supplier that cafés may see (the caller's
+     * published, not test, suppliers) has a visible offer on it. {@code null} when the test data is shown.
+     */
+    private String demoProductsRule(MapSqlParameterSource params, UUID organizationId, Set<UUID> suppliers) {
+        if (settings.showDemoData()) {
+            return null;
+        }
+        return "(not p.is_demo or " + (suppliers.isEmpty() ? "false" : visibleOfferExists(params, organizationId, suppliers)) + ")";
     }
 
     public enum Order { RELEVANCE, NAME_ASC, NAME_DESC }
@@ -81,9 +95,11 @@ public class ProductSearch {
         }
         MapSqlParameterSource params = new MapSqlParameterSource().addValue("categoryId", categoryId)
                 .addValue("baseUnit", baseUnit.name()).addValue("excluded", excludedProductId);
+        String demoRule = demoProductsRule(params, organizationId, suppliers);
         return jdbc.query("select p.id from product p where not p.archived and p.review_status = 'VERIFIED'"
                 + " and p.category_id = :categoryId and p.base_unit = :baseUnit and p.id <> :excluded and "
-                + visibleOfferExists(params, organizationId, suppliers) + " order by p.id", params,
+                + visibleOfferExists(params, organizationId, suppliers) + (demoRule == null ? "" : " and " + demoRule)
+                + " order by p.id", params,
                 (row, number) -> row.getObject("id", UUID.class));
     }
 
@@ -91,6 +107,10 @@ public class ProductSearch {
         List<String> conditions = new ArrayList<>();
         conditions.add("not p.archived");
         conditions.add("p.review_status = 'VERIFIED'");
+        String demoRule = demoProductsRule(params, filter.organizationId(), filter.publishedSuppliers());
+        if (demoRule != null) {
+            conditions.add(demoRule);
+        }
         if (filter.productId() != null) {
             params.addValue("productId", filter.productId());
             conditions.add("p.id = :productId");

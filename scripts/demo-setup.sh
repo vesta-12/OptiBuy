@@ -11,6 +11,9 @@
 # script (git-ignored, mode 600) so that a second run reuses the accounts instead of registering again
 # (registration is limited to 10 per hour per address). Delete the file only together with the accounts.
 #
+# D-42: registration is closed by default, so this script needs REGISTRATION_OPEN=true in .env of the local stand. Without it use
+# DEMO_ACCOUNTS_PASSWORD (two cafes and two suppliers) and ADMIN_EMAIL / ADMIN_PASSWORD, made by the backend at start-up.
+#
 # Usage:   scripts/demo-setup.sh
 # Env:     BASE_URL   stand address (default http://localhost:3000)
 #          COMPOSE    how to call compose (default "docker compose"); for a second stand: "docker compose -p q02"
@@ -86,6 +89,9 @@ ensure_user() {
   pw="$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-16)Aa1"
   printf '{"email":"%s","password":"%s","displayName":"%s"}' "$email" "$pw" "$name" > "$WORK/reg.json"
   call "$jar" POST /api/auth/register "$WORK/reg.json"
+  if grep -q REGISTRATION_CLOSED "$WORK/out"; then
+    die "registration is closed (D-42): set REGISTRATION_OPEN=true in .env for this local stand, or use DEMO_ACCOUNTS_PASSWORD and ADMIN_EMAIL / ADMIN_PASSWORD"
+  fi
   [ "$STATUS" = 201 ] || die "registration of $email failed: HTTP $STATUS $(cat "$WORK/out") (the limit is 10 per hour per address)"
   remember "$email" "$pw"
   login "$jar" "$email" "$pw" || die "sign-in after registration failed for $email"

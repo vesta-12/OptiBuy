@@ -149,7 +149,7 @@ const decline = async () => {
           :description="t('auth.invite.typeMismatchBody')"
         >
           <template #actions>
-            <OButton to="/auth/register">
+            <OButton href="/#apply">
               {{ t('auth.invite.createOther') }}
             </OButton>
           </template>
@@ -234,7 +234,7 @@ const decline = async () => {
             {{ t('auth.invite.signIn') }}
           </OButton>
           <OButton
-            to="/auth/register"
+            href="/#apply"
             variant="secondary"
             block
           >

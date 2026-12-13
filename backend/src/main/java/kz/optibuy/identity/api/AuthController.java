@@ -4,6 +4,7 @@ import java.util.Objects;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
@@ -20,6 +21,7 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.DeferredCsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,6 +33,7 @@ import kz.optibuy.identity.AuthenticatedUser;
 import kz.optibuy.identity.persistence.UserAccount;
 import kz.optibuy.identity.service.AccountService;
 import kz.optibuy.identity.service.OrganizationService;
+import kz.optibuy.identity.service.RegistrationPolicy;
 import kz.optibuy.identity.service.TourService;
 import kz.optibuy.shared.api.ApiException;
 import kz.optibuy.shared.ratelimit.ClientAddress;
@@ -67,12 +70,16 @@ class AuthController {
     private final RateLimiter.Policy loginByAddress;
     private final RateLimiter.Policy loginByEmail;
     private final RateLimiter.Policy registerByAddress;
+    private final RateLimiter.Policy passwordByUser;
+    private final RegistrationPolicy registration;
     private final SecurityContextHolderStrategy securityContextHolderStrategy =
             SecurityContextHolder.getContextHolderStrategy();
 
     AuthController(AccountService accounts, OrganizationService organizations,
             StaffAccess staffAccess, TourService tours, AuthenticationManager authenticationManager, SessionAuthenticationStrategy sessionAuthenticationStrategy,
-            SecurityContextRepository securityContextRepository, RateLimiter rateLimiter, ClientAddress clientAddress) {
+            SecurityContextRepository securityContextRepository, RateLimiter rateLimiter, ClientAddress clientAddress,
+            RegistrationPolicy registration) {
+        this.registration = registration;
         this.accounts = accounts;
         this.organizations = organizations;
         this.staffAccess = staffAccess;
@@ -85,6 +92,7 @@ class AuthController {
         this.loginByAddress = rateLimiter.policy("auth-login-ip");
         this.loginByEmail = rateLimiter.policy("auth-login-email");
         this.registerByAddress = rateLimiter.policy("auth-register-ip");
+        this.passwordByUser = rateLimiter.policy("auth-password-user");
     }
 
     /**
@@ -103,6 +111,7 @@ class AuthController {
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     UserResponse register(@Valid @RequestBody RegisterRequest body, HttpServletRequest request) {
+        registration.requireOpen();
         rateLimiter.acquire(registerByAddress.subject(clientAddress.of(request)));
         return UserResponse.from(accounts.register(body.email(), body.password(), body.displayName()));
     }
@@ -120,18 +129,38 @@ class AuthController {
             // unknown e-mail and wrong password are deliberately indistinguishable
             throw ApiException.invalidCredentials();
         }
+        AuthenticatedUser principal = (AuthenticatedUser) authentication.getPrincipal();
+        // D-42: only a correct password reaches this point, so a wrong one never learns that the account is blocked
+        accounts.signedIn(principal.id());
         sessionAuthenticationStrategy.onAuthentication(authentication, request, response);
         SecurityContext context = securityContextHolderStrategy.createEmptyContext();
         context.setAuthentication(authentication);
         securityContextHolderStrategy.setContext(context);
         securityContextRepository.saveContext(context, request, response);
-        return me((AuthenticatedUser) authentication.getPrincipal());
+        return me(principal);
     }
 
     @GetMapping("/me")
     MeResponse me(@AuthenticationPrincipal AuthenticatedUser user) {
-        return MeResponse.of(user, organizations.allForUser(user.id()),
+        return MeResponse.of(accounts.get(user.id()), organizations.allForUser(user.id()),
                 staffAccess.roleOf(user.id()).orElse(null), TourStateDto.from(tours.of(user.id())));
+    }
+
+    /** D-42: {@code null} leaves a field; an empty phone clears it. */
+    @PatchMapping("/me")
+    MeResponse updateMe(@AuthenticationPrincipal AuthenticatedUser user, @Valid @RequestBody UpdateMeRequest body) {
+        accounts.updateProfile(user.id(), body.displayName(), body.phone());
+        return me(user);
+    }
+
+    /** D-42: the other sessions of the user end, this one stays. */
+    @PostMapping("/me/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void changePassword(@AuthenticationPrincipal AuthenticatedUser user, @Valid @RequestBody ChangePasswordRequest body,
+            HttpServletRequest request) {
+        rateLimiter.acquire(passwordByUser.subject(user.id().toString()));
+        HttpSession session = request.getSession(false);
+        accounts.changePassword(user.id(), body.currentPassword(), body.newPassword(), session == null ? null : session.getId());
     }
 
     /** D-31: replaces the onboarding tour state of the current user; the last write wins. */

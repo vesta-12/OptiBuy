@@ -28,6 +28,10 @@ export type Me = {
   id: Uuid
   displayName: string
   email: string | null
+  phone?: string | null
+  /** D-42: the account has a temporary password and must change it before anything else. */
+  mustChangePassword?: boolean
+  locale?: 'ru' | 'kk'
   staffRole: StaffRole | null
   accountType?: OrganizationType
   memberships: Membership[]

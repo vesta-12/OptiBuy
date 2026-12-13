@@ -204,6 +204,8 @@ class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
+                        // D-42: the form of the landing; CSRF stays on, the rate limits are in the controller
+                        .requestMatchers(HttpMethod.POST, "/api/public/applications").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().denyAll());
         return http.build();

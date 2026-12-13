@@ -1,218 +1,127 @@
 <script setup lang="ts">
-import { useForm, useSelector } from '@tanstack/vue-form'
+import { useForm } from '@tanstack/vue-form'
 import { z } from 'zod'
-import {
-  demoInvitations,
-  demoMembers,
-  demoOrgBranches,
-  roleRights,
-  rolesFor,
-  type BranchScope,
-  type DemoInvitation,
-  type DemoMember,
-  type MembershipRole,
-} from '~/mocks/org'
-import { useDemoSession } from '~/mocks/session'
-import { useDemoViewState } from '~/mocks/state'
-import type { MenuItem } from '~/utils/menu'
+import { toApiError } from '~/utils/api-client'
+import type { Page } from '~/utils/api-types-catalog'
+import type { MembershipRole } from '~/utils/api-types'
 
 /**
- * F-ORG-05, F-ORG-06, F-ORG-07 · D-14, K-5. People of the organization: members and invitations.
- * MEMBERS_READ sees the list; MEMBERS_MANAGE also changes roles, removes people and invites. PURCHASER and ANALYST
- * have neither (least privilege) and get «Нет доступа». The last owner cannot be removed or demoted (LAST_OWNER);
- * an ADMIN neither assigns nor removes owners. A role can be limited to chosen branches (cafe, PURCHASER/ANALYST).
- * Preview: `?state=loading|empty|error`; switch the demo role to see the read-only and no-access views.
+ * F-ORG-05, F-ORG-07 · D-14, D-42. People of the organization on the real API:
+ * `GET/POST /api/organizations/{id}/members`, `DELETE …/members/{membershipId}`.
+ * Adding takes an e-mail of an EXISTING account (invitations by link are not built yet) and a role. MEMBERS_READ sees
+ * the list, MEMBERS_MANAGE adds and removes; an ADMIN neither assigns nor removes owners and the last owner stays
+ * (the server answers LAST_OWNER / ROLE_NOT_ALLOWED). Role changes and branch limits are not offered here.
  */
+type Member = {
+  membershipId: string
+  userId: string
+  displayName: string
+  email: string | null
+  phone: string | null
+  role: MembershipRole
+  joinedAt: string
+}
+
 const { t } = useI18n()
 useHead({ title: () => t('org.members.meta') })
 
+const api = useApi()
+const session = useSession()
 const { toast } = useToast()
-const session = useDemoSession()
-const viewState = useDemoViewState()
+const { handle } = useErrorHandling()
+const validation = useIdentityValidation()
 
+const organizationId = computed(() => session.activeMembership.value?.organizationId ?? null)
 const kind = computed(() => (session.kind.value === 'SUPPLIER' ? 'SUPPLIER' : 'CAFE'))
 const canRead = computed(() => session.can('MEMBERS_READ'))
 const canManage = computed(() => session.can('MEMBERS_MANAGE'))
-const viewerIsOwner = computed(() => session.role.value.endsWith('_OWNER'))
+const viewerIsOwner = computed(() => session.activeMembership.value?.role === 'OWNER')
 
-const members = ref<DemoMember[]>([])
-const invitations = ref<DemoInvitation[]>([])
-watch(kind, (value) => {
-  members.value = demoMembers[value].map(item => ({ ...item }))
-  invitations.value = demoInvitations[value].map(item => ({ ...item }))
-}, { immediate: true })
+const members = ref<Member[]>([])
+const loading = ref(true)
+const failed = ref(false)
 
-const shownMembers = computed(() => (viewState.value === 'empty' ? members.value.filter(item => item.isMe) : members.value))
-const shownInvitations = computed(() => (viewState.value === 'empty' ? [] : invitations.value))
+const load = async (): Promise<void> => {
+  if (!organizationId.value || !canRead.value) {
+    loading.value = false
+    return
+  }
+  loading.value = true
+  failed.value = false
+  try {
+    const page = await api<Page<Member>>(`/api/organizations/${organizationId.value}/members`, { query: { size: 100, sort: 'joinedAt,asc' } })
+    members.value = page.items
+  }
+  catch {
+    failed.value = true
+  }
+  finally {
+    loading.value = false
+  }
+}
+onMounted(load)
+
+const isMe = (member: Member) => member.userId === session.me.value?.id
 const ownerCount = computed(() => members.value.filter(item => item.role === 'OWNER').length)
-const isLastOwner = (member: DemoMember) => member.role === 'OWNER' && ownerCount.value <= 1
+const canRemove = (member: Member) =>
+  canManage.value && !isMe(member) && (viewerIsOwner.value || member.role !== 'OWNER') && !(member.role === 'OWNER' && ownerCount.value <= 1)
 
-const tab = ref('members')
-const tabs = computed(() => [
-  { value: 'members', label: t('org.members.tabMembers'), count: shownMembers.value.length },
-  ...(canManage.value ? [{ value: 'invitations', label: t('org.members.tabInvitations'), count: shownInvitations.value.length }] : []),
-])
+/* ------------------------------------------------------------------ add */
 
-const mockSent = () => toast({ title: t('org.mock.title'), description: t('org.mock.notSent'), tone: 'info' })
-
-/* ------------------------------------------------------------------ display helpers */
-
-const branchNames = (ids: string[]) => ids
-  .map(id => demoOrgBranches.find(branch => branch.id === id)?.name)
-  .filter(Boolean)
-  .join(', ')
-const scopeText = (scope: BranchScope) => (scope.all ? t('org.members.allBranches') : branchNames(scope.branchIds))
-const contactOf = (item: { email: string | null, phone: string | null }) => [item.email, item.phone].filter(Boolean).join(' · ')
-const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
-
-/** «Что может» / «чего не может» for a role, from the permission matrix. */
-const roleDescription = (role: MembershipRole): string => {
-  const rights = roleRights(kind.value, role)
-  const parts = [t(`org.roleSummary.${kind.value}.${role}`)]
-  if (rights.can.length) {
-    parts.push(t('org.members.canList', { list: rights.can.map(key => lowerFirst(t(`org.rights.${key}`))).join(', ') }))
-  }
-  if (rights.cannot.length) {
-    parts.push(t('org.members.cannotList', { list: rights.cannot.map(key => lowerFirst(t(`org.rights.${key}`))).join(', ') }))
-  }
-  return parts.join(' ')
-}
-
-type RowMode = 'self' | 'manage' | 'none'
-const rowMode = (member: DemoMember): RowMode => {
-  if (member.isMe) {
-    return 'self'
-  }
-  // An ADMIN neither assigns nor removes owners.
-  return canManage.value && (viewerIsOwner.value || member.role !== 'OWNER') ? 'manage' : 'none'
-}
-
-const menuItems = (member: DemoMember): MenuItem[] => [
-  { id: 'edit', label: t('org.members.menuEdit'), icon: 'settings', onSelect: () => openEdit(member) },
-  {
-    id: 'remove',
-    label: t('org.members.remove'),
-    icon: 'trash',
-    danger: true,
-    disabled: isLastOwner(member),
-    hint: isLastOwner(member) ? t('org.members.lastOwner') : undefined,
-    onSelect: () => {
-      removeTarget.value = member
-    },
-  },
-]
-
-const columns = computed(() => [
-  { key: 'member', label: t('org.members.columns.member') },
-  { key: 'role', label: t('org.members.columns.role') },
-  ...(kind.value === 'CAFE' ? [{ key: 'scope', label: t('org.members.columns.scope') }] : []),
-  { key: 'joined', label: t('org.members.columns.joined') },
-  ...(canManage.value ? [{ key: 'actions', label: t('org.members.columns.actions'), align: 'end' as const }] : []),
-])
-
-/* ------------------------------------------------------------------ invite / edit dialog */
-
-type DialogMode = 'invite' | 'edit'
-const dialogOpen = ref(false)
-const dialogMode = ref<DialogMode>('invite')
-const editingId = ref<string | null>(null)
-const editingMember = computed(() => members.value.find(item => item.membershipId === editingId.value) ?? null)
-
-const roleOptions = computed(() => rolesFor(kind.value)
-  .filter(role => viewerIsOwner.value || role !== 'OWNER')
-  .map(role => ({ value: role, label: t(`org.roles.${role}`), description: roleDescription(role) })))
-const scopeOptions = computed(() => [
-  { value: 'all', label: t('org.members.scope.all') },
-  { value: 'selected', label: t('org.members.scope.selected') },
-])
-const activeBranches = demoOrgBranches.filter(branch => !branch.archived)
+const addOpen = ref(false)
+const roleOptions = computed(() => {
+  const roles: MembershipRole[] = kind.value === 'CAFE'
+    ? ['ADMIN', 'PURCHASER', 'ANALYST']
+    : ['ADMIN', 'CATALOG_MANAGER', 'ANALYST']
+  return (viewerIsOwner.value ? (['OWNER', ...roles] as MembershipRole[]) : roles)
+    .map(role => ({ value: role, label: t(`org.roles.${role}`), description: t(`org.roleSummary.${kind.value}.${role}`) }))
+})
 
 const schema = z.object({
-  contact: z.string().trim().refine(
-    value => dialogMode.value === 'edit' || (value !== '' && (z.email().safeParse(value).success || isKazakhstanPhone(value))),
-    t('org.members.errors.contact'),
-  ),
+  email: validation.email(),
   role: z.string().min(1, t('auth.errors.roleRequired')),
-  scopeMode: z.enum(['all', 'selected']),
-  branchIds: z.array(z.string()),
-}).refine(value => !(value.scopeMode === 'selected' && value.branchIds.length === 0), {
-  path: ['branchIds'],
-  message: t('org.members.errors.branches'),
 })
-
 const form = useForm({
-  defaultValues: { contact: '', role: 'PURCHASER', scopeMode: 'all', branchIds: [] as string[] },
+  defaultValues: { email: '', role: kind.value === 'CAFE' ? 'PURCHASER' : 'CATALOG_MANAGER' },
   validators: { onBlur: schema, onSubmit: schema },
   canSubmitWhenInvalid: true,
-  onSubmit: ({ value }) => {
-    const role = value.role as MembershipRole
-    // Branch scope only matters for roles that work with purchases.
-    const limited = kind.value === 'CAFE' && (role === 'PURCHASER' || role === 'ANALYST') && value.scopeMode === 'selected'
-    const scope: BranchScope = limited ? { all: false, branchIds: value.branchIds } : { all: true }
-
-    if (dialogMode.value === 'edit' && editingMember.value) {
-      const target = editingMember.value
-      if (isLastOwner(target) && role !== 'OWNER') {
-        applyServerErrors(form, { status: 409, code: 'LAST_OWNER', errors: [{ field: 'role', message: t('org.members.lastOwnerError') }] })
+  onSubmit: async ({ value }) => {
+    try {
+      const added = await api<Member>(`/api/organizations/${organizationId.value}/members`, {
+        method: 'POST',
+        body: { email: value.email.trim(), role: value.role },
+      })
+      members.value = [...members.value, added]
+      addOpen.value = false
+      toast({ title: t('org.members.added'), tone: 'success' })
+    }
+    catch (error) {
+      const code = toApiError(error).code
+      if (code === 'ALREADY_MEMBER') {
+        applyServerErrors(form, { status: 409, code, errors: [{ field: 'email', message: t('org.members.alreadyMember') }] })
         return
       }
-      mockSent()
-      members.value = members.value.map(item => item.membershipId === target.membershipId ? { ...item, role, branchScope: scope } : item)
-      dialogOpen.value = false
-      return
+      if (code === 'NOT_FOUND' || code === 'USER_NOT_FOUND') {
+        applyServerErrors(form, { status: 404, code, errors: [{ field: 'email', message: t('org.members.noSuchAccount') }] })
+        return
+      }
+      handle(error, {
+        form,
+        title: t('org.members.addFailed'),
+        messages: { ROLE_NOT_ALLOWED: t('org.members.roleNotAllowed') },
+      })
     }
-
-    const contact = value.contact.trim()
-    const isEmail = contact.includes('@')
-    if (members.value.some(item => item.email?.toLowerCase() === contact.toLowerCase())) {
-      applyServerErrors(form, { status: 409, code: 'ALREADY_MEMBER', errors: [{ field: 'contact', message: t('org.members.alreadyMember') }] })
-      return
-    }
-    mockSent()
-    invitations.value = [...invitations.value, {
-      id: `inv-demo-${invitations.value.length + 1}`,
-      email: isEmail ? contact : null,
-      phone: isEmail ? null : contact,
-      role,
-      branchScope: scope,
-      invitedBy: session.me.value.displayName,
-      createdAt: '2026-11-03T12:00:00Z',
-      expiresAt: '2026-11-10T12:00:00Z',
-    }]
-    dialogOpen.value = false
-    tab.value = 'invitations'
   },
 })
+watch(addOpen, (open) => {
+  if (!open) {
+    form.reset()
+  }
+})
 
-const formRole = useSelector(form.store, state => state.values.role)
-const formScopeMode = useSelector(form.store, state => state.values.scopeMode)
-const scopeApplies = computed(() => kind.value === 'CAFE' && (formRole.value === 'PURCHASER' || formRole.value === 'ANALYST'))
+/* ------------------------------------------------------------------ remove */
 
-const openInvite = () => {
-  dialogMode.value = 'invite'
-  editingId.value = null
-  form.reset({ contact: '', role: kind.value === 'CAFE' ? 'PURCHASER' : 'CATALOG_MANAGER', scopeMode: 'all', branchIds: [] })
-  dialogOpen.value = true
-}
-const openEdit = (member: DemoMember) => {
-  dialogMode.value = 'edit'
-  editingId.value = member.membershipId
-  form.reset({
-    contact: '',
-    role: member.role,
-    scopeMode: member.branchScope.all ? 'all' : 'selected',
-    branchIds: member.branchScope.all ? [] : [...member.branchScope.branchIds],
-  })
-  dialogOpen.value = true
-}
-const toggleBranch = (current: unknown, id: string): string[] => {
-  const list = Array.isArray(current) ? (current as string[]) : []
-  return list.includes(id) ? list.filter(item => item !== id) : [...list, id]
-}
-
-/* ------------------------------------------------------------------ remove / leave / revoke */
-
-const removeTarget = ref<DemoMember | null>(null)
+const removeTarget = ref<Member | null>(null)
 const removeOpen = computed({
   get: () => removeTarget.value !== null,
   set: (value) => {
@@ -221,31 +130,28 @@ const removeOpen = computed({
     }
   },
 })
-const confirmRemove = () => {
+const removing = ref(false)
+const confirmRemove = async () => {
   const target = removeTarget.value
-  if (!target || isLastOwner(target)) {
+  if (!target) {
     return
   }
-  mockSent()
-  members.value = members.value.filter(item => item.membershipId !== target.membershipId)
-  removeTarget.value = null
-}
-
-const me = computed(() => members.value.find(item => item.isMe) ?? null)
-const leaveOpen = ref(false)
-const confirmLeave = async () => {
-  if (!me.value || isLastOwner(me.value)) {
-    return
+  removing.value = true
+  try {
+    await api(`/api/organizations/${organizationId.value}/members/${target.membershipId}`, { method: 'DELETE' })
+    members.value = members.value.filter(item => item.membershipId !== target.membershipId)
+    removeTarget.value = null
+    toast({ title: t('org.members.removed'), tone: 'success' })
   }
-  mockSent()
-  leaveOpen.value = false
-  await navigateTo('/onboarding')
-}
-
-const revoke = (invitation: DemoInvitation) => {
-  mockSent()
-  invitations.value = invitations.value.filter(item => item.id !== invitation.id)
-  toast({ title: t('org.members.revoked'), tone: 'success' })
+  catch (error) {
+    handle(error, {
+      title: t('org.members.removeFailed'),
+      messages: { LAST_OWNER: t('org.members.lastOwnerError'), ROLE_NOT_ALLOWED: t('org.members.roleNotAllowed') },
+    })
+  }
+  finally {
+    removing.value = false
+  }
 }
 </script>
 
@@ -256,43 +162,33 @@ const revoke = (invitation: DemoInvitation) => {
       :description="canRead ? (canManage ? t('org.members.description') : t('org.members.descriptionReadOnly')) : undefined"
     >
       <template
-        v-if="canManage && viewState === 'ready'"
+        v-if="canManage"
         #actions
       >
-        <div class="hidden md:block">
-          <OButton
-            icon-left="plus"
-            @click="openInvite"
-          >
-            {{ t('org.members.invite') }}
-          </OButton>
-        </div>
+        <OButton
+          icon-left="plus"
+          @click="addOpen = true"
+        >
+          {{ t('org.members.add') }}
+        </OButton>
       </template>
     </OPageHeader>
 
-    <!-- No MEMBERS_READ -->
-    <OCard
+    <OEmptyState
       v-if="!canRead"
-      padding="lg"
+      icon="lock"
+      :title="t('org.members.noAccessTitle')"
+      :description="t('org.members.noAccessBody')"
     >
-      <OEmptyState
-        icon="lock"
-        :title="t('org.members.noAccessTitle')"
-        :description="t('org.members.noAccessBody')"
-      >
-        <template #actions>
-          <OButton
-            :to="kind === 'SUPPLIER' ? '/supplier' : '/'"
-            variant="secondary"
-          >
-            {{ t('org.members.toHome') }}
-          </OButton>
-        </template>
-      </OEmptyState>
-    </OCard>
+      <template #actions>
+        <OButton to="/">
+          {{ t('org.members.toHome') }}
+        </OButton>
+      </template>
+    </OEmptyState>
 
     <OAlert
-      v-else-if="viewState === 'error'"
+      v-else-if="failed"
       tone="error"
       :title="t('org.error.title')"
     >
@@ -302,7 +198,7 @@ const revoke = (invitation: DemoInvitation) => {
           size="sm"
           variant="secondary"
           icon-left="refresh"
-          to="/org/members"
+          @click="load"
         >
           {{ t('org.error.retry') }}
         </OButton>
@@ -310,8 +206,8 @@ const revoke = (invitation: DemoInvitation) => {
     </OAlert>
 
     <div
-      v-else-if="viewState === 'loading'"
-      class="grid gap-3"
+      v-else-if="loading"
+      class="grid max-w-3xl gap-3"
       aria-busy="true"
     >
       <OSpinner
@@ -319,7 +215,7 @@ const revoke = (invitation: DemoInvitation) => {
         :label="t('org.loading')"
       />
       <OSkeleton
-        v-for="n in 4"
+        v-for="n in 3"
         :key="n"
         shape="block"
         height="4.5rem"
@@ -328,318 +224,67 @@ const revoke = (invitation: DemoInvitation) => {
 
     <div
       v-else
-      class="flex flex-col gap-6"
+      class="grid max-w-3xl gap-4"
     >
       <OAlert
-        v-if="!canManage"
+        v-if="canManage"
         tone="info"
-        icon="lock"
+        :title="t('org.members.existingOnlyTitle')"
       >
-        {{ t('org.members.readOnly') }}
+        {{ t('org.members.existingOnlyBody') }}
       </OAlert>
-
-      <OTabs
-        v-model="tab"
-        :items="tabs"
-        :label="t('org.members.tabsLabel')"
+      <ul
+        class="divide-y divide-line overflow-hidden rounded-component border border-line bg-surface"
+        :aria-label="t('org.members.tableCaption')"
       >
-        <!-- Members -->
-        <template #panel-members>
-          <div class="flex flex-col gap-4">
-            <OAlert
-              v-if="viewState === 'empty'"
-              tone="info"
-              :title="t('org.members.aloneTitle')"
-            >
-              {{ t('org.members.aloneBody') }}
-              <template
-                v-if="canManage"
-                #actions
+        <li
+          v-for="member in members"
+          :key="member.membershipId"
+          class="flex flex-wrap items-center gap-x-4 gap-y-2 p-4"
+        >
+          <OAvatar :name="member.displayName" />
+          <div class="min-w-0 flex-1 basis-48">
+            <p class="truncate font-medium text-ink">
+              {{ member.displayName }}
+              <OBadge
+                v-if="isMe(member)"
+                tone="info"
+                size="sm"
               >
-                <OButton
-                  size="sm"
-                  icon-left="plus"
-                  @click="openInvite"
-                >
-                  {{ t('org.members.invite') }}
-                </OButton>
-              </template>
-            </OAlert>
-
-            <!-- Desktop: table -->
-            <div class="hidden @3xl:block">
-              <OTable
-                :columns="columns"
-                :rows="shownMembers"
-                :row-key="(row: DemoMember) => row.membershipId"
-                :caption="t('org.members.tableCaption')"
-              >
-                <template #cell-member="{ row }">
-                  <div class="flex items-center gap-3">
-                    <OAvatar :name="row.displayName" />
-                    <div class="min-w-0">
-                      <p class="font-medium text-ink">
-                        {{ row.displayName }}
-                        <OBadge
-                          v-if="row.isMe"
-                          size="sm"
-                          tone="info"
-                          class="ml-1 align-middle"
-                        >
-                          {{ t('org.members.you') }}
-                        </OBadge>
-                      </p>
-                      <p class="max-w-56 text-xs wrap-break-word text-muted">
-                        {{ contactOf(row) }}
-                      </p>
-                    </div>
-                  </div>
-                </template>
-                <template #cell-role="{ row }">
-                  <p class="font-medium text-ink">
-                    {{ t(`org.roles.${row.role}`) }}
-                  </p>
-                  <p
-                    v-if="isLastOwner(row)"
-                    class="mt-0.5 text-xs text-muted"
-                  >
-                    {{ t('org.members.lastOwner') }}
-                  </p>
-                </template>
-                <template #cell-scope="{ row }">
-                  <span class="block max-w-44 text-ink">{{ scopeText(row.branchScope) }}</span>
-                </template>
-                <template #cell-joined="{ row }">
-                  <span class="block max-w-40 text-ink">{{ formatDate(row.joinedAt) }}</span>
-                </template>
-                <template #cell-actions="{ row }">
-                  <div class="flex justify-end gap-2">
-                    <ODropdownMenu
-                      v-if="rowMode(row) === 'manage'"
-                      :items="menuItems(row)"
-                      :label="t('org.members.menuLabel', { name: row.displayName })"
-                    >
-                      <template #trigger>
-                        <OButton
-                          size="sm"
-                          variant="secondary"
-                          icon-right="down"
-                          :aria-label="t('org.members.menuLabel', { name: row.displayName })"
-                        >
-                          {{ t('org.members.actions') }}
-                        </OButton>
-                      </template>
-                    </ODropdownMenu>
-                    <OButton
-                      v-if="rowMode(row) === 'self'"
-                      size="sm"
-                      variant="ghost"
-                      :aria-label="t('org.members.leaveLabel')"
-                      @click="leaveOpen = true"
-                    >
-                      {{ t('org.members.leave') }}
-                    </OButton>
-                  </div>
-                </template>
-              </OTable>
-            </div>
-
-            <!-- Mobile: cards -->
-            <ul
-              class="grid gap-3 @3xl:hidden"
-              :aria-label="t('org.members.tableCaption')"
-            >
-              <li
-                v-for="member in shownMembers"
-                :key="member.membershipId"
-              >
-                <OCard>
-                  <div class="flex items-start gap-3">
-                    <OAvatar
-                      :name="member.displayName"
-                      size="lg"
-                    />
-                    <div class="min-w-0 flex-1">
-                      <h3 class="text-base font-semibold wrap-break-word text-ink">
-                        {{ member.displayName }}
-                        <OBadge
-                          v-if="member.isMe"
-                          size="sm"
-                          tone="info"
-                          class="ml-1 align-middle"
-                        >
-                          {{ t('org.members.you') }}
-                        </OBadge>
-                      </h3>
-                      <p class="text-xs wrap-break-word text-muted">
-                        {{ contactOf(member) }}
-                      </p>
-                    </div>
-                  </div>
-                  <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
-                    <dt class="text-muted">
-                      {{ t('org.members.columns.role') }}
-                    </dt>
-                    <dd class="text-ink">
-                      {{ t(`org.roles.${member.role}`) }}
-                      <span
-                        v-if="isLastOwner(member)"
-                        class="block text-xs text-muted"
-                      >{{ t('org.members.lastOwner') }}</span>
-                    </dd>
-                    <template v-if="kind === 'CAFE'">
-                      <dt class="text-muted">
-                        {{ t('org.members.columns.scope') }}
-                      </dt>
-                      <dd class="text-ink">
-                        {{ scopeText(member.branchScope) }}
-                      </dd>
-                    </template>
-                    <dt class="text-muted">
-                      {{ t('org.members.columns.joined') }}
-                    </dt>
-                    <dd class="text-ink">
-                      {{ formatDate(member.joinedAt) }}
-                    </dd>
-                  </dl>
-                  <template
-                    v-if="rowMode(member) !== 'none'"
-                    #footer
-                  >
-                    <template v-if="rowMode(member) === 'manage'">
-                      <OButton
-                        size="sm"
-                        variant="secondary"
-                        :aria-label="t('org.members.editLabel', { name: member.displayName })"
-                        @click="openEdit(member)"
-                      >
-                        {{ t('org.members.edit') }}
-                      </OButton>
-                      <OButton
-                        size="sm"
-                        variant="ghost"
-                        class="ml-auto"
-                        :disabled="isLastOwner(member)"
-                        :aria-label="t('org.members.removeLabel', { name: member.displayName })"
-                        @click="removeTarget = member"
-                      >
-                        {{ t('org.members.remove') }}
-                      </OButton>
-                    </template>
-                    <OButton
-                      v-else
-                      size="sm"
-                      variant="ghost"
-                      :aria-label="t('org.members.leaveLabel')"
-                      @click="leaveOpen = true"
-                    >
-                      {{ t('org.members.leave') }}
-                    </OButton>
-                  </template>
-                </OCard>
-              </li>
-            </ul>
+                {{ t('org.members.you') }}
+              </OBadge>
+            </p>
+            <p class="truncate text-xs text-muted">
+              {{ [member.email, member.phone].filter(Boolean).join(' · ') }}
+            </p>
           </div>
-        </template>
-
-        <!-- Invitations -->
-        <template #panel-invitations>
-          <OCard
-            v-if="shownInvitations.length === 0"
-            padding="lg"
+          <OBadge>{{ t(`org.roles.${member.role}`) }}</OBadge>
+          <OButton
+            v-if="canRemove(member)"
+            variant="danger"
+            size="sm"
+            :aria-label="t('org.members.removeLabel', { name: member.displayName })"
+            @click="removeTarget = member"
           >
-            <OEmptyState
-              icon="mail"
-              :title="t('org.members.invitationsEmptyTitle')"
-              :description="t('org.members.invitationsEmptyBody')"
-            >
-              <template #actions>
-                <OButton
-                  icon-left="plus"
-                  @click="openInvite"
-                >
-                  {{ t('org.members.invite') }}
-                </OButton>
-              </template>
-            </OEmptyState>
-          </OCard>
-          <ul
-            v-else
-            class="grid gap-3"
-            :aria-label="t('org.members.tabInvitations')"
-          >
-            <li
-              v-for="invitation in shownInvitations"
-              :key="invitation.id"
-            >
-              <OCard>
-                <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
-                  <span class="grid size-10 shrink-0 place-items-center rounded-control bg-mint text-action">
-                    <OIcon
-                      :name="invitation.email ? 'mail' : 'phone'"
-                      :size="20"
-                    />
-                  </span>
-                  <div class="min-w-0 flex-1 basis-56">
-                    <h3 class="truncate text-base font-semibold text-ink">
-                      {{ invitation.email ?? invitation.phone }}
-                    </h3>
-                    <p class="text-xs text-muted">
-                      {{ t(`org.roles.${invitation.role}`) }}<template v-if="kind === 'CAFE'">
-                        · {{ scopeText(invitation.branchScope) }}
-                      </template>
-                    </p>
-                    <p class="mt-0.5 text-xs text-muted">
-                      {{ t('org.members.invitedBy', { name: invitation.invitedBy }) }} · {{ t('org.members.expires', { date: formatDate(invitation.expiresAt) }) }}
-                    </p>
-                  </div>
-                  <OButton
-                    variant="ghost"
-                    size="sm"
-                    :aria-label="t('org.members.revokeLabel', { contact: invitation.email ?? invitation.phone ?? '' })"
-                    @click="revoke(invitation)"
-                  >
-                    {{ t('org.members.revoke') }}
-                  </OButton>
-                </div>
-              </OCard>
-            </li>
-          </ul>
-        </template>
-      </OTabs>
+            {{ t('org.members.remove') }}
+          </OButton>
+        </li>
+      </ul>
     </div>
 
-    <OMobileAction v-if="canRead && canManage && viewState === 'ready'">
-      <OButton
-        block
-        icon-left="plus"
-        @click="openInvite"
-      >
-        {{ t('org.members.invite') }}
-      </OButton>
-    </OMobileAction>
-
-    <!-- Invite / change role -->
     <ODialog
-      v-model:open="dialogOpen"
-      size="lg"
-      :title="dialogMode === 'invite' ? t('org.members.dialog.inviteTitle') : t('org.members.dialog.editTitle', { name: editingMember?.displayName ?? '' })"
-      :description="dialogMode === 'invite' ? t('org.members.dialog.inviteDescription') : t('org.members.dialog.editDescription')"
+      v-model:open="addOpen"
+      :title="t('org.members.dialog.addTitle')"
+      :description="t('org.members.dialog.addDescription')"
     >
       <OForm :form="form">
-        <OAlert
-          v-if="dialogMode === 'edit' && editingMember && isLastOwner(editingMember)"
-          tone="warn"
-          :title="t('org.members.lastOwnerTitle')"
-        >
-          {{ t('org.members.lastOwnerBody') }}
-        </OAlert>
         <OFormInput
-          v-if="dialogMode === 'invite'"
-          name="contact"
-          :label="t('org.members.dialog.contact')"
-          :hint="t('org.members.dialog.contactHint')"
+          name="email"
+          type="email"
+          :label="t('org.members.dialog.email')"
+          :hint="t('org.members.dialog.emailHint')"
           autocomplete="off"
+          inputmode="email"
           autocapitalize="none"
           spellcheck="false"
           required
@@ -650,46 +295,18 @@ const revoke = (invitation: DemoInvitation) => {
           :options="roleOptions"
           required
         />
-        <template v-if="scopeApplies">
-          <OFormRadioGroup
-            name="scopeMode"
-            :label="t('org.members.dialog.scope')"
-            :hint="t('org.members.dialog.scopeHint')"
-            :options="scopeOptions"
-            orientation="horizontal"
-          />
-          <OFormField
-            v-if="formScopeMode === 'selected'"
-            v-slot="field"
-            name="branchIds"
-            :label="t('org.members.dialog.branches')"
-            fieldset
-          >
-            <div class="flex flex-col gap-3 rounded-field border border-line bg-canvas p-4">
-              <OCheckbox
-                v-for="branch in activeBranches"
-                :key="branch.id"
-                :label="branch.name"
-                :model-value="Array.isArray(field.value) && field.value.includes(branch.id)"
-                @update:model-value="field.setValue(toggleBranch(field.value, branch.id))"
-                @blur="field.onBlur"
-              />
-            </div>
-          </OFormField>
-        </template>
         <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <OButton
             variant="secondary"
-            @click="dialogOpen = false"
+            @click="addOpen = false"
           >
             {{ t('org.cancel') }}
           </OButton>
-          <OFormSubmit>{{ dialogMode === 'invite' ? t('org.members.dialog.sendInvite') : t('org.members.dialog.save') }}</OFormSubmit>
+          <OFormSubmit>{{ t('org.members.dialog.add') }}</OFormSubmit>
         </div>
       </OForm>
     </ODialog>
 
-    <!-- Remove -->
     <ODialog
       v-model:open="removeOpen"
       size="sm"
@@ -705,42 +322,11 @@ const revoke = (invitation: DemoInvitation) => {
         </OButton>
         <OButton
           variant="danger"
+          :loading="removing"
           @click="confirmRemove"
         >
           {{ t('org.members.removeDialog.confirm') }}
         </OButton>
-      </div>
-    </ODialog>
-
-    <!-- Leave -->
-    <ODialog
-      v-model:open="leaveOpen"
-      :title="t('org.members.leaveDialog.title', { org: session.organization.value.name })"
-      :description="t('org.members.leaveDialog.description')"
-    >
-      <div class="flex flex-col gap-4">
-        <OAlert
-          v-if="me && isLastOwner(me)"
-          tone="warn"
-          :title="t('org.members.lastOwnerTitle')"
-        >
-          {{ t('org.members.leaveDialog.lastOwnerBody') }}
-        </OAlert>
-        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <OButton
-            variant="secondary"
-            @click="leaveOpen = false"
-          >
-            {{ t('org.cancel') }}
-          </OButton>
-          <OButton
-            variant="danger"
-            :disabled="Boolean(me && isLastOwner(me))"
-            @click="confirmLeave"
-          >
-            {{ t('org.members.leaveDialog.confirm') }}
-          </OButton>
-        </div>
       </div>
     </ODialog>
   </div>

@@ -33,7 +33,7 @@ const currentPath = computed(() => props.activePath ?? route.path)
     <nav
       data-tour="nav"
       :aria-label="$t('overlays.navPrimary')"
-      class="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto"
+      class="flex min-h-0 flex-1 flex-col gap-6 overflow-x-hidden overflow-y-auto"
     >
       <ul class="grid gap-1.5">
         <li

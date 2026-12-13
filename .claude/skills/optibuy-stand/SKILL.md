@@ -5,7 +5,7 @@ description: Поднять, пересобрать, проверить или �
 
 # Локальный стенд OptiBuy
 
-Стенд = `compose.yaml` в корне: `postgres` (18-alpine) → `backend` (Spring Boot, ждёт healthy БД) → `frontend` (Nuxt prod-сборка, ждёт healthy backend). Рядом `minio` (локальное S3, `D-30`) и одноразовый `minio-init`. Порты слушают только `127.0.0.1`.
+Стенд = `compose.yaml` в корне: `postgres` (18-alpine) → `backend` (Spring Boot, ждёт healthy БД) → `frontend` (сайт, порт 3000) и `admin` (админ-панель, порт 3002, `ADMIN_PORT`): одна Nuxt prod-сборка в двух режимах `NUXT_PUBLIC_APP_MODE` (`D-42`), обе ждут healthy backend. Рядом `minio` (локальное S3, `D-30`) и одноразовый `minio-init`. Порты слушают только `127.0.0.1`.
 
 ## Поднять / пересобрать
 
@@ -29,6 +29,8 @@ description: Поднять, пересобрать, проверить или �
 - `curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/organizations` → 401 (доступ закрыт без сессии)
 - Actuator наружу не опубликован: `curl http://localhost:8080/actuator/health` не должен отдавать статус.
 - Открыть в браузерной панели: `preview_start` с именем `stand` из `.claude/launch.json` (http://localhost:3000).
+
+Регистрация закрыта (`D-42`): первый администратор создаётся при старте из `ADMIN_EMAIL`/`ADMIN_PASSWORD`, тестовые кафе и поставщики — из `DEMO_ACCOUNTS_PASSWORD` (профиль `demo`). Сценарий ниже и `scripts/demo-setup.sh` требуют `REGISTRATION_OPEN=true` в `.env`.
 
 Полный сценарий через прокси (регистрация → вход → организация → me → выход): получить cookie `XSRF-TOKEN` через `GET /api/auth/csrf`, затем слать JSON с заголовком `X-XSRF-TOKEN` и cookie-jar (`curl -b jar -c jar`). Ожидание: 201 → 200 → 201 → 200 (членство OWNER) → 204 → `me` 401. После входа токен перевыпускается — перечитать его из jar.
 

@@ -199,7 +199,7 @@ public class CatalogSuppliers {
     }
 
     private SupplierCard published(UUID supplierId) {
-        return suppliers.find(supplierId).filter(SupplierCard::published)
+        return suppliers.findVisibleToCafes(supplierId)
                 .orElseThrow(() -> ApiException.notFound("Supplier not found").withMessage("NOT_FOUND.supplier"));
     }
 

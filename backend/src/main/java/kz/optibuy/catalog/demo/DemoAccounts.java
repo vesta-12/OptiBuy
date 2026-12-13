@@ -21,17 +21,22 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Q-03: the three accounts of the hosted demo stand (a café, a supplier, an operator), made at start-up from the environment.
+ * Q-03: the accounts of the hosted demo stand (two cafés and two suppliers), made at start-up from the environment.
  * <p>
  * A hosted stand (Render, free plan) has no shell and no write SQL, so {@code scripts/demo-setup.sh} cannot be used there. When
  * {@code DEMO_ACCOUNTS_PASSWORD} ({@code optibuy.demo.accounts.password}) is set, this runner makes, after the base data of
  * {@link DemoDataLoader}, the accounts below with that one password, hashed by the application's {@link PasswordEncoder}. Empty or
  * absent: it does nothing. The profile {@code demo} only; never in the tests' default context and never in production.
+ * There is no operator here (D-42): the administrator of a stand comes from {@code ADMIN_EMAIL} and {@code ADMIN_PASSWORD}.
  * <p>
- * Idempotent: an account that exists is kept, and only its password hash is written again when the environment value changed
- * (an unchanged value is not re-hashed). The password is never logged. The rows go in SQL, like the base data: the owner modules
- * have no write contract for this (a seed, not a feature, D-27). The supplier's profile and offers carry the internal flags
+ * <b>Seeded once (D-42).</b> An account is made only when its user does not exist, with everything that belongs to it. An
+ * account that exists is never touched again: no password rewrite, no new verification, no zones, offers or contacts put back
+ * after the user removed them. The password is never logged. The rows go in SQL, like the base data: the owner modules have no
+ * write contract for this (a seed, not a feature, D-27). The supplier's profile and offers carry the internal flags
  * {@code is_demo} / {@code DEMO} so that they are found and removed before a real pilot; nothing visible says so (D-29).
+ * <p>
+ * {@code supplier@} runs "ТОО «Алма Продукт»", a supplier of its own; {@code supplier2@} is the owner of an organization that
+ * manages the demo supplier "Фреш Маркет" of {@link DemoDataLoader}, so its cabinet has the whole catalog of that supplier.
  */
 @Component
 @Profile("demo")
@@ -43,10 +48,16 @@ public class DemoAccounts implements ApplicationRunner {
 
     public static final String CAFE_EMAIL = "cafe@optibuy.local";
     public static final String SUPPLIER_EMAIL = "supplier@optibuy.local";
-    public static final String OPERATOR_EMAIL = "operator@optibuy.local";
+    public static final String CAFE2_EMAIL = "cafe2@optibuy.local";
+    public static final String SUPPLIER2_EMAIL = "supplier2@optibuy.local";
 
     static final String CAFE_ORGANIZATION = "Кафе «Самал»";
+    static final String CAFE2_ORGANIZATION = "Кофейня «Арома»";
     static final String SUPPLIER_ORGANIZATION = "ТОО «Алма Продукт»";
+    static final String SUPPLIER2_ORGANIZATION = "ТОО «Фреш Маркет»";
+    /** The demo supplier of {@link DemoDataLoader} that the organization of {@code supplier2@} manages. */
+    static final String MANAGED_SUPPLIER = "Фреш Маркет";
+    private static final String BRANCH2_DISTRICT = "Бостандыкский район";
     private static final String BRANCH_DISTRICT = "Алмалинский район";
 
     private static final Logger log = LoggerFactory.getLogger(DemoAccounts.class);
@@ -67,7 +78,11 @@ public class DemoAccounts implements ApplicationRunner {
             new Zone("Алмалинский район", "FIXED", 2000, null, null, 1, "{MON,TUE,WED,THU,FRI,SAT}", "16:00"),
             new Zone("Бостандыкский район", "FIXED", 2500, null, null, 1, "{MON,TUE,WED,THU,FRI,SAT}", "16:00"),
             new Zone("Ауэзовский район", "FREE_FROM", null, 25000, 2500, 2, "{TUE,THU,SAT}", "15:00"),
-            new Zone("Медеуский район", "FREE_FROM", null, 30000, 3000, 2, "{MON,WED,FRI}", "15:00"));
+            new Zone("Медеуский район", "FREE_FROM", null, 30000, 3000, 2, "{MON,WED,FRI}", "15:00"),
+            new Zone("Алатауский район", "FIXED", 3000, null, null, 2, "{TUE,THU,SAT}", "15:00"),
+            new Zone("Жетысуский район", "FIXED", 3000, null, null, 2, "{MON,WED,FRI}", "15:00"),
+            new Zone("Наурызбайский район", "FREE_FROM", null, 35000, 3500, 2, "{TUE,THU,SAT}", "15:00"),
+            new Zone("Турксибский район", "FIXED", 3000, null, null, 2, "{MON,WED,FRI}", "15:00"));
 
     /** An offer: article, the product (by name), pack kind, packs inside, content of one, its unit, price per pack. */
     private record Offer(String sku, String product, String packKind, int inner, String content, String unit, int price) {
@@ -100,9 +115,9 @@ public class DemoAccounts implements ApplicationRunner {
     }
 
     /**
-     * Makes the accounts that are missing and writes the password hash again where the password changed.
+     * Makes the accounts whose user is missing. An account that exists is not touched.
      *
-     * @param plainPassword the password of all three accounts; {@code null} or blank does nothing
+     * @param plainPassword the password of the accounts that are made; {@code null} or blank does nothing
      * @return whether the accounts were ensured
      */
     public boolean ensure(String plainPassword) {
@@ -111,46 +126,37 @@ public class DemoAccounts implements ApplicationRunner {
         }
         transaction.executeWithoutResult(status -> {
             Instant now = Instant.now();
-            ensureCafe(plainPassword, now);
+            ensureCafe(CAFE_EMAIL, "Айгерим", CAFE_ORGANIZATION, BRANCH_DISTRICT, "Кафе «Самал» на Жибек Жолы", "ул. Жибек Жолы", "50",
+                    "+77000000001", plainPassword, now);
+            ensureCafe(CAFE2_EMAIL, "Данара", CAFE2_ORGANIZATION, BRANCH2_DISTRICT, "Кофейня «Арома» на Аль-Фараби", "пр. Аль-Фараби", "19",
+                    "+77000000002", plainPassword, now);
             ensureSupplier(plainPassword, now);
-            ensureOperator(plainPassword, now);
+            ensureManagingSupplier(plainPassword, now);
         });
-        log.info("Accounts for the hosted stand are in place: {}, {}, {}", CAFE_EMAIL, SUPPLIER_EMAIL, OPERATOR_EMAIL);
+        log.info("Accounts for the hosted stand are in place: {}, {}, {}, {}", CAFE_EMAIL, CAFE2_EMAIL, SUPPLIER_EMAIL, SUPPLIER2_EMAIL);
         return true;
     }
 
     // ------------------------------------------------------------------------------------------------- users
 
-    private UUID ensureUser(String email, String displayName, String plainPassword, Instant now) {
-        Timestamp stamp = Timestamp.from(now);
-        List<Map<String, Object>> found = jdbc.queryForList("select id, password_hash from user_account where email = :email",
-                Map.of("email", email));
-        if (found.isEmpty()) {
-            UUID id = UUID.randomUUID();
-            jdbc.update("""
-                    insert into user_account (id, email, password_hash, display_name, created_at, updated_at, version)
-                    values (:id, :email, :hash, :name, :now, :now, 0)""",
-                    new MapSqlParameterSource("id", id).addValue("email", email).addValue("hash", passwordEncoder.encode(plainPassword))
-                            .addValue("name", displayName).addValue("now", stamp));
-            return id;
+    /** The new user, or {@code null} when the e-mail has a user already: such an account is never touched (D-42). */
+    private UUID createUser(String email, String displayName, String plainPassword, Instant now) {
+        boolean exists = Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from user_account where email = :email)",
+                Map.of("email", email), Boolean.class));
+        if (exists) {
+            return null;
         }
-        UUID id = (UUID) found.getFirst().get("id");
-        if (!passwordEncoder.matches(plainPassword, (String) found.getFirst().get("password_hash"))) {
-            jdbc.update("update user_account set password_hash = :hash, updated_at = :now, version = version + 1 where id = :id",
-                    new MapSqlParameterSource("id", id).addValue("hash", passwordEncoder.encode(plainPassword)).addValue("now", stamp));
-        }
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                insert into user_account (id, email, password_hash, display_name, created_at, updated_at, version)
+                values (:id, :email, :hash, :name, :now, :now, 0)""",
+                new MapSqlParameterSource("id", id).addValue("email", email).addValue("hash", passwordEncoder.encode(plainPassword))
+                        .addValue("name", displayName).addValue("now", Timestamp.from(now)));
         return id;
     }
 
-    /** The organization of the type that the user belongs to, made (with the user as its OWNER) when there is none. */
-    private UUID ensureOrganization(UUID user, String name, String type, Instant now) {
-        List<UUID> found = jdbc.queryForList("""
-                select o.id from organization o join organization_membership m on m.organization_id = o.id
-                where m.user_id = :user and o.type = :type order by o.created_at""",
-                Map.of("user", user, "type", type), UUID.class);
-        if (!found.isEmpty()) {
-            return found.getFirst();
-        }
+    /** A new organization of the type, with the user as its OWNER. */
+    private UUID createOrganization(UUID user, String name, String type, Instant now) {
         UUID id = UUID.randomUUID();
         Timestamp stamp = Timestamp.from(now);
         jdbc.update("insert into organization (id, name, type, created_at, updated_at, version) values (:id, :name, :type, :now, :now, 0)",
@@ -170,18 +176,16 @@ public class DemoAccounts implements ApplicationRunner {
 
     // ------------------------------------------------------------------------------------------------- the café
 
-    private void ensureCafe(String plainPassword, Instant now) {
-        UUID user = ensureUser(CAFE_EMAIL, "Айгерим", plainPassword, now);
-        UUID organization = ensureOrganization(user, CAFE_ORGANIZATION, "CAFE", now);
-        boolean hasBranch = Boolean.TRUE.equals(jdbc.queryForObject(
-                "select exists(select 1 from branch where organization_id = :organization and not archived)",
-                Map.of("organization", organization), Boolean.class));
-        if (hasBranch) {
+    private void ensureCafe(String email, String userName, String organizationName, String district, String branchName, String street,
+            String building, String phone, String plainPassword, Instant now) {
+        UUID user = createUser(email, userName, plainPassword, now);
+        if (user == null) {
             return;
         }
-        UUID zone = zoneId(BRANCH_DISTRICT);
+        UUID organization = createOrganization(user, organizationName, "CAFE", now);
+        UUID zone = zoneId(district);
         if (zone == null) {
-            log.warn("The café of the hosted stand has no branch: the zone {} is not in the base", BRANCH_DISTRICT);
+            log.warn("The café {} of the hosted stand has no branch: the zone {} is not in the base", email, district);
             return;
         }
         jdbc.update("""
@@ -189,47 +193,32 @@ public class DemoAccounts implements ApplicationRunner {
                     is_default, archived, created_at, updated_at, version)
                 values (:id, :organization, :name, 'ALMATY', :street, :building, :zone, :contact, :phone, true, false, :now, :now, 0)""",
                 new MapSqlParameterSource("id", UUID.randomUUID()).addValue("organization", organization)
-                        .addValue("name", "Кафе «Самал» на Жибек Жолы").addValue("street", "ул. Жибек Жолы").addValue("building", "50")
-                        .addValue("zone", zone).addValue("contact", "Айгерим").addValue("phone", "+77000000001")
+                        .addValue("name", branchName).addValue("street", street).addValue("building", building)
+                        .addValue("zone", zone).addValue("contact", userName).addValue("phone", phone)
                         .addValue("now", Timestamp.from(now)));
     }
 
     // ------------------------------------------------------------------------------------------------- the supplier
 
     private void ensureSupplier(String plainPassword, Instant now) {
-        UUID user = ensureUser(SUPPLIER_EMAIL, "Ержан", plainPassword, now);
-        UUID organization = ensureOrganization(user, SUPPLIER_ORGANIZATION, "SUPPLIER", now);
-        Timestamp stamp = Timestamp.from(now);
-
-        List<UUID> found = jdbc.queryForList("select id from supplier where organization_id = :organization",
-                Map.of("organization", organization), UUID.class);
-        UUID supplier;
-        if (found.isEmpty()) {
-            supplier = UUID.randomUUID();
-            jdbc.update("""
-                    insert into supplier (id, organization_id, name, legal_name, description_ru, description_kk, contacts,
-                        verification_status, published_at, source_kind, is_demo, created_at, updated_at, version)
-                    values (:id, :organization, :name, :name, :ru, :kk, cast(:contacts as jsonb), 'VERIFIED', :now, 'SUPPLIER', true,
-                        :now, :now, 0)""",
-                    new MapSqlParameterSource("id", supplier).addValue("organization", organization).addValue("name", SUPPLIER_ORGANIZATION)
-                            .addValue("ru", "Молочные продукты, овощи, бакалея и масла для кафе и ресторанов.")
-                            .addValue("kk", "Кафелер мен мейрамханаларға арналған сүт өнімдері, көкөністер, бакалея және майлар.")
-                            .addValue("contacts", CONTACTS).addValue("now", stamp));
-        } else {
-            supplier = found.getFirst();
-            // a profile that was made without the publication gets it; contacts that someone filled in are left alone
-            jdbc.update("""
-                    update supplier set verification_status = 'VERIFIED', published_at = coalesce(published_at, :now), updated_at = :now
-                    where id = :id and (verification_status <> 'VERIFIED' or published_at is null)""",
-                    Map.of("id", supplier, "now", stamp));
-            jdbc.update("update supplier set contacts = cast(:contacts as jsonb) where id = :id and contacts = '[]'::jsonb",
-                    Map.of("id", supplier, "contacts", CONTACTS));
+        UUID user = createUser(SUPPLIER_EMAIL, "Ержан", plainPassword, now);
+        if (user == null) {
+            return;
         }
-        // D-37: an invented address in Almaty (a real street, an invented building); an address that someone filled in is left alone
+        UUID organization = createOrganization(user, SUPPLIER_ORGANIZATION, "SUPPLIER", now);
+        Timestamp stamp = Timestamp.from(now);
+        UUID supplier = UUID.randomUUID();
+        // D-37: an invented address in Almaty (a real street, an invented building)
         jdbc.update("""
-                update supplier set address_city = 'ALMATY', address_street = 'пр. Абая', address_building = '150',
-                    address_comment = 'Склад во дворе, въезд со стороны ул. Тулебаева', address_lat = 43.238900, address_lng = 76.910700
-                where id = :id and address_street is null""", Map.of("id", supplier));
+                insert into supplier (id, organization_id, name, legal_name, description_ru, description_kk, contacts,
+                    verification_status, published_at, source_kind, is_demo, address_city, address_street, address_building,
+                    address_comment, address_lat, address_lng, created_at, updated_at, version)
+                values (:id, :organization, :name, :name, :ru, :kk, cast(:contacts as jsonb), 'VERIFIED', :now, 'SUPPLIER', true,
+                    'ALMATY', 'пр. Абая', '150', 'Склад во дворе, въезд со стороны ул. Тулебаева', 43.238900, 76.910700, :now, :now, 0)""",
+                new MapSqlParameterSource("id", supplier).addValue("organization", organization).addValue("name", SUPPLIER_ORGANIZATION)
+                        .addValue("ru", "Молочные продукты, овощи, бакалея и масла для кафе и ресторанов.")
+                        .addValue("kk", "Кафелер мен мейрамханаларға арналған сүт өнімдері, көкөністер, бакалея және майлар.")
+                        .addValue("contacts", CONTACTS).addValue("now", stamp));
         for (String slug : SUPPLIER_CATEGORIES) {
             jdbc.update("""
                     insert into supplier_category (supplier_id, category_id) select :supplier, id from category where slug = :slug
@@ -237,6 +226,27 @@ public class DemoAccounts implements ApplicationRunner {
         }
         ensureDeliveryTerms(supplier, stamp);
         ensureOffers(supplier, stamp);
+    }
+
+    /**
+     * {@code supplier2@}: the owner of an organization that manages the demo supplier "Фреш Маркет". The profile, the terms and the
+     * offers are the ones of the base; only the link to the organization is made, and only when nobody manages the supplier yet.
+     */
+    private void ensureManagingSupplier(String plainPassword, Instant now) {
+        UUID user = createUser(SUPPLIER2_EMAIL, "Асель", plainPassword, now);
+        if (user == null) {
+            return;
+        }
+        UUID organization = createOrganization(user, SUPPLIER2_ORGANIZATION, "SUPPLIER", now);
+        int linked = jdbc.update("""
+                update supplier set organization_id = :organization, updated_at = :now
+                where is_demo and name = :name and organization_id is null""",
+                new MapSqlParameterSource("organization", organization).addValue("name", MANAGED_SUPPLIER)
+                        .addValue("now", Timestamp.from(now)));
+        if (linked == 0) {
+            log.warn("The supplier {} of the hosted stand is not in the base or is managed already: {} manages nothing", MANAGED_SUPPLIER,
+                    SUPPLIER2_EMAIL);
+        }
     }
 
     private void ensureDeliveryTerms(UUID supplier, Timestamp stamp) {
@@ -292,13 +302,5 @@ public class DemoAccounts implements ApplicationRunner {
                             .addValue("inner", offer.inner()).addValue("content", offer.content()).addValue("unit", offer.unit())
                             .addValue("price", offer.price()).addValue("label", DemoDataLoader.SOURCE_LABEL).addValue("now", stamp));
         }
-    }
-
-    // ------------------------------------------------------------------------------------------------- the operator
-
-    private void ensureOperator(String plainPassword, Instant now) {
-        UUID user = ensureUser(OPERATOR_EMAIL, DemoDataLoader.OPERATOR_NAME, plainPassword, now);
-        jdbc.update("insert into staff_member (user_id, role, created_at) values (:id, 'OPERATOR', :now) on conflict (user_id) do nothing",
-                new MapSqlParameterSource("id", user).addValue("now", Timestamp.from(now)));
     }
 }

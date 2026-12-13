@@ -62,8 +62,11 @@ describe('isNavItemActive', () => {
 describe('cabinetNav without demo screens', () => {
   it('hides screens that still run on demo data', () => {
     const everything = () => true
-    expect(cabinetNav('CAFE', t, everything, false).secondary.map(item => item.to)).toEqual(['/org/branches'])
-    expect(cabinetNav('STAFF', t, everything, false).primary.map(item => item.to)).toEqual(['/admin', '/admin/moderation', '/admin/imports'])
-    expect(cabinetNav('STAFF', t, everything, false).secondary).toEqual([])
+    expect(cabinetNav('CAFE', t, everything, false).secondary.map(item => item.to)).toEqual(['/org/branches', '/org/members', '/org/settings'])
+    expect(cabinetNav('STAFF', t, everything, false).primary.map(item => item.to)).toEqual([
+      '/admin', '/admin/applications', '/admin/accounts', '/admin/suppliers', '/admin/catalog', '/admin/offers', '/admin/moderation', '/admin/imports',
+    ])
+    expect(cabinetNav('STAFF', t, everything, false).secondary.map(item => item.to)).toEqual(['/admin/audit', '/admin/settings'])
+    expect(cabinetNav('STAFF', t, everything, false, { '/admin/applications': 3 }).primary[1]!.badge).toBe(3)
   })
 })

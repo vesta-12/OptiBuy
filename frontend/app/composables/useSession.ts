@@ -14,8 +14,6 @@ import {
   type AccountKind,
 } from '~/utils/session'
 
-export type RegisterInput = { email: string, password: string, displayName: string }
-
 export const useSession = () => {
   const api = useApi()
   const serviceStarting = useServiceStarting()
@@ -95,12 +93,6 @@ export const useSession = () => {
     return signedIn
   }
 
-  /** The backend creates the account only (201); the user is signed in right away with the same credentials. */
-  const register = async (input: RegisterInput): Promise<Me> => {
-    await api('/api/auth/register', { method: 'POST', body: input })
-    return login(input.email, input.password)
-  }
-
   const logout = async (): Promise<void> => {
     // D-40: queued statistics leave while the session still lives (and are then emptied).
     await flushAnalyticsForLogout()
@@ -121,6 +113,6 @@ export const useSession = () => {
 
   return {
     me, loaded, starting: serviceStarting.starting, isAuthenticated, memberships, activeMembership, kind, permissions, homePath,
-    can, load, refresh, login, register, logout, selectOrganization,
+    can, load, refresh, login, logout, selectOrganization,
   }
 }

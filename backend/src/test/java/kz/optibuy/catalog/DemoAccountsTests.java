@@ -37,7 +37,8 @@ import kz.optibuy.catalog.demo.DemoDataLoader;
 class DemoAccountsTests extends IntegrationTestSupport {
 
     static final String HOSTED_PASSWORD = "hosted stand password 1";
-    private static final String[] EMAILS = {DemoAccounts.CAFE_EMAIL, DemoAccounts.SUPPLIER_EMAIL, DemoAccounts.OPERATOR_EMAIL};
+    private static final String[] EMAILS = {DemoAccounts.CAFE_EMAIL, DemoAccounts.CAFE2_EMAIL, DemoAccounts.SUPPLIER_EMAIL,
+            DemoAccounts.SUPPLIER2_EMAIL};
 
     @Autowired
     DemoAccounts accounts;
@@ -78,6 +79,9 @@ class DemoAccountsTests extends IntegrationTestSupport {
         List<UUID> organizations = jdbc.queryForList("select organization_id from organization_membership where user_id in (" + users + ")",
                 UUID.class);
         for (UUID organization : organizations) {
+            // the supplier of the base that the organization of supplier2@ managed goes back to nobody; the others are deleted
+            jdbc.update("update supplier set organization_id = null where organization_id = ? and name = ?", organization,
+                    DemoAccounts_MANAGED);
             String suppliers = "select id from supplier where organization_id = ?";
             jdbc.update("delete from purchase where organization_id = ?", organization);
             jdbc.update("delete from calculation where organization_id = ?", organization);
@@ -93,12 +97,12 @@ class DemoAccountsTests extends IntegrationTestSupport {
             jdbc.update("delete from organization_membership where organization_id = ?", organization);
             jdbc.update("delete from organization where id = ?", organization);
         }
-        jdbc.update("delete from staff_member where user_id in (" + users + ")");
         jdbc.update("delete from user_account where email in ('" + String.join("', '", EMAILS) + "')");
     }
 
     private static final String DemoAccounts_CAFE = "Кафе «Самал»";
     private static final String DemoAccounts_SUPPLIER = "ТОО «Алма Продукт»";
+    private static final String DemoAccounts_MANAGED = "Фреш Маркет";
 
     private int count(String sql, Object... args) {
         return jdbc.queryForObject(sql, Integer.class, args);
@@ -116,28 +120,54 @@ class DemoAccountsTests extends IntegrationTestSupport {
     }
 
     @Test
-    void theThreeAccountsAreMadeAndCanSignIn() throws Exception {
+    void theFourAccountsAreMadeAndCanSignInAndThereIsNoOperator() throws Exception {
         assertThat(accounts.ensure(HOSTED_PASSWORD)).isTrue();
 
         for (String email : EMAILS) {
             login(email, HOSTED_PASSWORD);
         }
-        assertThat(count("select count(*) from user_account where email in (?, ?, ?)", (Object[]) EMAILS)).isEqualTo(3);
+        assertThat(count("select count(*) from user_account where email in (?, ?, ?, ?)", (Object[]) EMAILS)).isEqualTo(4);
+        assertThat(count("select count(*) from user_account where email = 'operator@optibuy.local'")).isZero();
+        assertThat(count("select count(*) from staff_member s join user_account u on u.id = s.user_id where u.email in (?, ?, ?, ?)",
+                (Object[]) EMAILS)).isZero();
         assertThat(jdbc.queryForObject("select display_name from user_account where email = ?", String.class, DemoAccounts.CAFE_EMAIL))
                 .isEqualTo("Айгерим");
         assertThat(jdbc.queryForObject("select display_name from user_account where email = ?", String.class, DemoAccounts.SUPPLIER_EMAIL))
                 .isEqualTo("Ержан");
-        assertThat(jdbc.queryForObject("select display_name from user_account where email = ?", String.class, DemoAccounts.OPERATOR_EMAIL))
-                .isEqualTo("Оператор OptiBuy");
-        // the operator has no organization, the others own one
-        assertThat(count("select count(*) from staff_member s join user_account u on u.id = s.user_id where u.email = ? and s.role = 'OPERATOR'",
-                DemoAccounts.OPERATOR_EMAIL)).isEqualTo(1);
-        assertThat(count("select count(*) from organization_membership m join user_account u on u.id = m.user_id where u.email = ?",
-                DemoAccounts.OPERATOR_EMAIL)).isZero();
         assertThat(count("select count(*) from organization_membership m join user_account u on u.id = m.user_id "
                 + "join organization o on o.id = m.organization_id where m.role = 'OWNER' and ((u.email = ? and o.type = 'CAFE' and o.name = ?) "
                 + "or (u.email = ? and o.type = 'SUPPLIER' and o.name = ?))", DemoAccounts.CAFE_EMAIL, DemoAccounts_CAFE,
                 DemoAccounts.SUPPLIER_EMAIL, DemoAccounts_SUPPLIER)).isEqualTo(2);
+    }
+
+    @Test
+    void theSecondCafeIsAnotherOrganizationWithABranchInAnotherDistrict() throws Exception {
+        accounts.ensure(HOSTED_PASSWORD);
+        UUID first = organizationOf(DemoAccounts.CAFE_EMAIL);
+        UUID second = organizationOf(DemoAccounts.CAFE2_EMAIL);
+
+        assertThat(second).isNotEqualTo(first);
+        login(DemoAccounts.CAFE2_EMAIL, HOSTED_PASSWORD).get("/api/organizations/" + second + "/branches").andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].isDefault").value(true));
+        assertThat(count("select count(distinct b.delivery_zone_id) from branch b where b.organization_id in (?, ?)", first, second))
+                .isEqualTo(2);
+        // the first café has no access to the second
+        login(DemoAccounts.CAFE_EMAIL, HOSTED_PASSWORD).get("/api/organizations/" + second + "/branches").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void theSecondSupplierManagesFreshMarketWithItsWholeCatalog() throws Exception {
+        accounts.ensure(HOSTED_PASSWORD);
+        UUID organization = organizationOf(DemoAccounts.SUPPLIER2_EMAIL);
+
+        assertThat(count("select count(*) from supplier where organization_id = ? and name = ? and is_demo", organization, DemoAccounts_MANAGED))
+                .isEqualTo(1);
+        assertThat(count("select count(*) from organization_membership where organization_id = ? and role = 'OWNER'", organization)).isEqualTo(1);
+        login(DemoAccounts.SUPPLIER2_EMAIL, HOSTED_PASSWORD).get("/api/organizations/" + organization + "/supplier/offers?size=100")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements", greaterThanOrEqualTo(20)));
+        // the first supplier does not see it
+        login(DemoAccounts.SUPPLIER_EMAIL, HOSTED_PASSWORD).get("/api/organizations/" + organization + "/supplier/offers")
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -164,7 +194,7 @@ class DemoAccountsTests extends IntegrationTestSupport {
         assertThat(count("select count(*) from supplier where organization_id = ? and verification_status = 'VERIFIED' "
                 + "and published_at is not null and is_demo and jsonb_array_length(contacts) between 2 and 3", supplierOrg)).isEqualTo(1);
         assertThat(count("select count(*) from delivery_zone_terms t join supplier s on s.id = t.supplier_id where s.organization_id = ?",
-                supplierOrg)).isEqualTo(4);
+                supplierOrg)).isEqualTo(8);
         assertThat(count("select count(*) from offer o join supplier s on s.id = o.supplier_id where s.organization_id = ? "
                 + "and o.status = 'PUBLISHED' and o.visibility = 'PUBLIC' and o.is_demo and o.source_kind = 'DEMO' "
                 + "and o.product_id is not null", supplierOrg)).isBetween(3, 8);
@@ -185,19 +215,6 @@ class DemoAccountsTests extends IntegrationTestSupport {
     }
 
     @Test
-    void theOperatorReachesThePriceImportsOfAnUnmanagedSupplier() throws Exception {
-        accounts.ensure(HOSTED_PASSWORD);
-        UUID unmanaged = jdbc.queryForObject("select id from supplier where is_demo and organization_id is null order by name limit 1",
-                UUID.class);
-
-        login(DemoAccounts.OPERATOR_EMAIL, HOSTED_PASSWORD).get("/api/admin/suppliers/" + unmanaged + "/price-imports")
-                .andExpect(status().isOk());
-        // the café is not an operator: the admin area does not exist for it
-        login(DemoAccounts.CAFE_EMAIL, HOSTED_PASSWORD).get("/api/admin/suppliers/" + unmanaged + "/price-imports")
-                .andExpect(status().isNotFound());
-    }
-
-    @Test
     void aSecondRunChangesNothing() throws Exception {
         accounts.ensure(HOSTED_PASSWORD);
         String before = snapshot();
@@ -212,16 +229,15 @@ class DemoAccountsTests extends IntegrationTestSupport {
     }
 
     private String snapshot() {
-        return count("select count(*) from user_account where email in (?, ?, ?)", (Object[]) EMAILS) + "/"
+        return count("select count(*) from user_account where email in (?, ?, ?, ?)", (Object[]) EMAILS) + "/"
                 + count("select count(*) from organization where name in (?, ?)", DemoAccounts_CAFE, DemoAccounts_SUPPLIER) + "/"
-                + count("select count(*) from organization_membership where user_id in (select id from user_account where email in (?, ?, ?))",
+                + count("select count(*) from organization_membership where user_id in (select id from user_account where email in (?, ?, ?, ?))",
                         (Object[]) EMAILS)
                 + "/" + count("select count(*) from branch b join organization o on o.id = b.organization_id where o.name = ?", DemoAccounts_CAFE)
                 + "/" + count("select count(*) from offer o join supplier s on s.id = o.supplier_id where s.name = ?", DemoAccounts_SUPPLIER)
                 + "/" + count("select count(*) from delivery_zone_terms t join supplier s on s.id = t.supplier_id where s.name = ?", DemoAccounts_SUPPLIER)
                 + "/" + count("select count(*) from supplier where name = ?", DemoAccounts_SUPPLIER)
-                + "/" + count("select count(*) from staff_member where user_id in (select id from user_account where email = ?)",
-                        DemoAccounts.OPERATOR_EMAIL);
+                + "/" + count("select count(*) from supplier where organization_id is not null and is_demo");
     }
 
     /**
@@ -255,19 +271,41 @@ class DemoAccountsTests extends IntegrationTestSupport {
         assertThat((List<?>) JsonPath.read(preview, "$.blockedOfferIds")).isEmpty();
     }
 
+    /** D-42: an account that exists is never touched again; what its owner changed is theirs. */
     @Test
-    void aChangedPasswordIsHashedAgain() throws Exception {
+    void anExistingAccountIsNeverTouchedAgain() throws Exception {
         accounts.ensure(HOSTED_PASSWORD);
-        String before = snapshot();
-        String changed = "another hosted password 2";
+        UUID supplierOrg = organizationOf(DemoAccounts.SUPPLIER_EMAIL);
+        UUID cafe = organizationOf(DemoAccounts.CAFE_EMAIL);
+        UUID managing = organizationOf(DemoAccounts.SUPPLIER2_EMAIL);
+        String hash = jdbc.queryForObject("select password_hash from user_account where email = ?", String.class, DemoAccounts.CAFE_EMAIL);
+        jdbc.update("update user_account set display_name = 'Новое имя' where email = ?", DemoAccounts.CAFE_EMAIL);
+        jdbc.update("update supplier set published_at = null where organization_id = ?", supplierOrg);
+        jdbc.update("update supplier set contacts = '[]'::jsonb where organization_id = ?", supplierOrg);
+        jdbc.update("delete from delivery_zone_terms where supplier_id in (select id from supplier where organization_id = ?)", supplierOrg);
+        jdbc.update("delete from offer where supplier_id in (select id from supplier where organization_id = ?) and sku = 'AP-001'", supplierOrg);
+        jdbc.update("update branch set name = 'Переименован' where organization_id = ?", cafe);
+        jdbc.update("update supplier set organization_id = null where organization_id = ?", managing);
+        int offers = count("select count(*) from offer o join supplier s on s.id = o.supplier_id where s.organization_id = ?", supplierOrg);
 
-        accounts.ensure(changed);
+        // another password and a second start: the first accounts keep what they have
+        accounts.ensure("another hosted password 2");
 
-        for (String email : EMAILS) {
-            login(email, changed);
-            newClient().post("/api/auth/login", Map.of("email", email, "password", HOSTED_PASSWORD)).andExpect(status().isUnauthorized());
-        }
-        assertThat(snapshot()).isEqualTo(before);
+        assertThat(jdbc.queryForObject("select password_hash from user_account where email = ?", String.class, DemoAccounts.CAFE_EMAIL))
+                .isEqualTo(hash);
+        login(DemoAccounts.CAFE_EMAIL, HOSTED_PASSWORD);
+        newClient().post("/api/auth/login", Map.of("email", DemoAccounts.CAFE_EMAIL, "password", "another hosted password 2"))
+                .andExpect(status().isUnauthorized());
+        assertThat(jdbc.queryForObject("select display_name from user_account where email = ?", String.class, DemoAccounts.CAFE_EMAIL))
+                .isEqualTo("Новое имя");
+        assertThat(count("select count(*) from supplier where organization_id = ? and published_at is null", supplierOrg)).isEqualTo(1);
+        assertThat(count("select count(*) from supplier where organization_id = ? and jsonb_array_length(contacts) = 0", supplierOrg)).isEqualTo(1);
+        assertThat(count("select count(*) from delivery_zone_terms t join supplier s on s.id = t.supplier_id where s.organization_id = ?",
+                supplierOrg)).isZero();
+        assertThat(count("select count(*) from offer o join supplier s on s.id = o.supplier_id where s.organization_id = ?", supplierOrg))
+                .isEqualTo(offers);
+        assertThat(count("select count(*) from branch where organization_id = ? and name = 'Переименован'", cafe)).isEqualTo(1);
+        assertThat(count("select count(*) from supplier where organization_id = ? and is_demo", managing)).isZero();
     }
 
     @Test
@@ -276,7 +314,7 @@ class DemoAccountsTests extends IntegrationTestSupport {
         assertThat(accounts.ensure("")).isFalse();
         assertThat(accounts.ensure("   ")).isFalse();
 
-        assertThat(count("select count(*) from user_account where email in (?, ?, ?)", (Object[]) EMAILS)).isZero();
+        assertThat(count("select count(*) from user_account where email in (?, ?, ?, ?)", (Object[]) EMAILS)).isZero();
         assertThat(count("select count(*) from organization where name in (?, ?)", DemoAccounts_CAFE, DemoAccounts_SUPPLIER)).isZero();
     }
 }

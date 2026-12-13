@@ -331,6 +331,10 @@ public class Offer {
         return priceImportId;
     }
 
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
     public long getVersion() {
         return version == null ? 0 : version;
     }

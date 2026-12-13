@@ -49,3 +49,11 @@ describe('buildServiceWorker', () => {
     expect(afterRouting).not.toContain('text/html')
   })
 })
+
+describe('swStrategy and the landing (D-42)', () => {
+  it('never stores the landing page or any HTML: navigations go to the network', () => {
+    expect(swStrategy('/', 'GET', 'navigate', true)).toBe('navigate')
+    expect(swStrategy('/welcome', 'GET', 'navigate', true)).toBe('navigate')
+    expect(swStrategy('/landing/styles.css', 'GET', 'no-cors', true)).toBe('network')
+  })
+})

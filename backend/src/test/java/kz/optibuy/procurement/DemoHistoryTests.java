@@ -36,7 +36,7 @@ class DemoHistoryTests extends IntegrationTestSupport {
     static final String HOSTED_PASSWORD = "hosted history password 1";
     private static final String CAFE = "cafe@optibuy.local";
     private static final String SUPPLIER = "supplier@optibuy.local";
-    private static final List<String> USERS = List.of(CAFE, SUPPLIER, "operator@optibuy.local", "demo-cafe-1@optibuy.local",
+    private static final List<String> USERS = List.of(CAFE, SUPPLIER, "cafe2@optibuy.local", "supplier2@optibuy.local", "demo-cafe-1@optibuy.local",
             "demo-cafe-2@optibuy.local", "demo-cafe-3@optibuy.local", "demo-cafe-4@optibuy.local");
 
     /** The organizations of the demo cafés: other tests of the shared database make purchases of their own. */
@@ -91,6 +91,8 @@ class DemoHistoryTests extends IntegrationTestSupport {
         }
         // the purchases and carts of every café are gone before any supplier, offer or branch goes
         for (UUID organization : organizations) {
+            // supplier2@ manages a supplier of the base: it goes back to nobody and is removed with the base below
+            jdbc.update("update supplier set organization_id = null where organization_id = ? and is_demo", organization);
             String suppliers = "select id from supplier where organization_id = ?";
             jdbc.update("delete from offer where supplier_id in (" + suppliers + ")", organization);
             jdbc.update("delete from delivery_zone_terms where supplier_id in (" + suppliers + ")", organization);
@@ -173,7 +175,7 @@ class DemoHistoryTests extends IntegrationTestSupport {
         assertThat(count("select count(*) from sub_order_event where at >= now()")).isZero();
         assertThat(count("select count(*) from purchase where cart_started_at >= created_at and organization_id in (" + DEMO_CAFES + ")"))
                 .isZero();
-        assertThat(count("select count(*) from analytics_supplier_daily where day > current_date")).isZero();
+        assertThat(count("select count(*) from analytics_supplier_daily where day > (now() at time zone 'Asia/Almaty')::date")).isZero();
         assertThat(count("select count(*) from cart where created_at >= now() or updated_at >= now()")).isZero();
     }
 }

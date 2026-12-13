@@ -22,7 +22,8 @@ public class StoredFile {
     @Id
     private UUID id;
 
-    @Column(name = "organization_id", nullable = false, updatable = false)
+    /** {@code null} for a picture that the platform staff uploaded (D-42). */
+    @Column(name = "organization_id", updatable = false)
     private UUID organizationId;
 
     @Enumerated(EnumType.STRING)

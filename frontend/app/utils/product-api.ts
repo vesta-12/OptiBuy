@@ -81,8 +81,11 @@ export const createAdminProductApi = (request: Requester) => ({
   verify: (productId: string): Promise<AdminProduct> =>
     request<AdminProduct>(`/api/admin/products/${productId}/verify`, { method: 'POST' }),
   /** `version` is the version of the SOURCE product (the one that disappears). */
-  merge: (productId: string, intoProductId: string, version: number): Promise<ProductMergeResult> =>
-    request<ProductMergeResult>(`/api/admin/products/${productId}/merge`, { method: 'POST', body: { intoProductId, version } }),
+  merge: (productId: string, intoProductId: string, version: number, allowBrandMismatch = false): Promise<ProductMergeResult> =>
+    request<ProductMergeResult>(`/api/admin/products/${productId}/merge`, {
+      method: 'POST',
+      body: allowBrandMismatch ? { intoProductId, version, allowBrandMismatch: true } : { intoProductId, version },
+    }),
 })
 
 export type AdminProductApi = ReturnType<typeof createAdminProductApi>

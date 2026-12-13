@@ -3,6 +3,7 @@ import { useForm } from '@tanstack/vue-form'
 import { z } from 'zod'
 import { useDemoRole } from '~/mocks/session'
 import { toApiError } from '~/utils/api-client'
+import { parseAppMode } from '~/utils/app-mode'
 import { homePathFor, safeRedirect } from '~/utils/session'
 
 /**
@@ -20,9 +21,14 @@ const session = useSession()
 const branches = useBranches()
 const demo = useDemoRole()
 const { handle } = useErrorHandling()
+const config = useRuntimeConfig()
+// D-42: the admin build has its own heading and no application link; the public build refuses staff accounts.
+const appMode = parseAppMode(config.public.appMode)
+const isAdminSide = appMode === 'admin'
+const adminUrl = String(config.public.adminUrl || '')
 const validation = useIdentityValidation()
 
-type LoginProblem = 'invalid' | 'rate' | null
+type LoginProblem = 'invalid' | 'rate' | 'blocked' | 'staff' | null
 const problem = ref<LoginProblem>(null)
 const showPassword = ref(false)
 
@@ -41,6 +47,12 @@ const form = useForm({
     try {
       demo.set(null)
       const me = await session.login(value.email.trim(), value.password)
+      if (appMode === 'public' && me.staffRole) {
+        // Staff sign in on the admin address: tell them where, and end the session made here.
+        await session.logout().catch(() => undefined)
+        problem.value = 'staff'
+        return
+      }
       const kind = me.memberships.length ? session.kind.value : me.staffRole ? 'STAFF' : null
       if (kind === 'CAFE') {
         await branches.load(true).catch(() => undefined)
@@ -54,6 +66,9 @@ const form = useForm({
       const failure = toApiError(error)
       if (failure.code === 'INVALID_CREDENTIALS') {
         problem.value = 'invalid'
+      }
+      else if (failure.code === 'ACCOUNT_BLOCKED') {
+        problem.value = 'blocked'
       }
       else if (failure.code === 'RATE_LIMITED') {
         problem.value = 'rate'
@@ -69,8 +84,8 @@ const form = useForm({
 <template>
   <div>
     <OPageHeader
-      :title="t('auth.login.title')"
-      :description="t('auth.login.description')"
+      :title="isAdminSide ? t('auth.login.adminTitle') : t('auth.login.title')"
+      :description="isAdminSide ? t('auth.login.adminDescription') : t('auth.login.description')"
     />
 
     <div class="flex flex-col gap-6">
@@ -80,6 +95,32 @@ const form = useForm({
         :title="t('auth.login.invalid.title')"
       >
         {{ t('auth.login.invalid.body') }}
+      </OAlert>
+      <OAlert
+        v-else-if="problem === 'blocked'"
+        tone="error"
+        :title="t('auth.login.blocked.title')"
+      >
+        {{ t('auth.login.blocked.body') }}
+      </OAlert>
+      <OAlert
+        v-else-if="problem === 'staff'"
+        tone="warn"
+        :title="t('auth.login.staff.title')"
+      >
+        {{ t('auth.login.staff.body') }}
+        <template
+          v-if="adminUrl"
+          #actions
+        >
+          <OButton
+            size="sm"
+            variant="secondary"
+            :href="adminUrl"
+          >
+            {{ t('auth.login.staff.open') }}
+          </OButton>
+        </template>
       </OAlert>
       <OAlert
         v-else-if="problem === 'rate'"
@@ -133,14 +174,17 @@ const form = useForm({
         </OFormSubmit>
       </OForm>
 
-      <p class="text-center text-sm text-muted">
+      <p
+        v-if="!isAdminSide"
+        class="text-center text-sm text-muted"
+      >
         {{ t('auth.login.noAccount') }}
-        <NuxtLink
-          to="/auth/register"
+        <a
+          href="/#apply"
           class="font-semibold text-action hover:underline"
         >
           {{ t('auth.login.createAccount') }}
-        </NuxtLink>
+        </a>
       </p>
     </div>
   </div>

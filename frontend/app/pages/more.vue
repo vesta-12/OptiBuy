@@ -22,12 +22,10 @@ const groups = computed(() => [
   {
     id: 'account',
     title: t('shell.more.account'),
-    items: session.demoEnabled
-      ? [
-          { to: '/account', label: t('shell.account.profile'), icon: 'user' as const },
-          { to: '/account/security', label: t('shell.account.security'), icon: 'lock' as const },
-        ]
-      : [],
+    items: [
+      { to: '/account', label: t('shell.account.profile'), icon: 'user' as const },
+      { to: '/account/security', label: t('shell.account.security'), icon: 'lock' as const },
+    ],
   },
 ].filter(group => group.items.length > 0))
 </script>

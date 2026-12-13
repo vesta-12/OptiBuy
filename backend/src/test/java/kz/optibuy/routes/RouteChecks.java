@@ -269,7 +269,7 @@ public final class RouteChecks {
         }
         String sort = query.getFirst("sort");
         boolean firstPage = "0".equals(query.getFirst("page"));
-        boolean newestFirst = sort != null && sort.matches("(?i)[a-zA-Z]+At,desc");
+        boolean newestFirst = sort != null && sort.matches("(?i)([a-zA-Z]+At|at),desc");
         if (!firstPage || !newestFirst) {
             throw new AssertionError(entry + ": a list in a fixture must ask for page 0 and sort by a date, newest first, "
                     + "or the objects of this check are not on its page: " + request.uri());

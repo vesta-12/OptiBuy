@@ -18,7 +18,6 @@ const groups: Group[] = [
     role: 'CAFE_OWNER',
     screens: [
       { title: 'Вход', path: '/auth/login', states: ['error', 'unverified'] },
-      { title: 'Регистрация', path: '/auth/register' },
       { title: 'Вход по телефону', path: '/auth/phone' },
       { title: 'Завершение регистрации', path: '/auth/complete' },
       { title: 'Подтверждение почты', path: '/auth/verify-email', states: ['success', 'error'] },
@@ -96,14 +95,15 @@ const groups: Group[] = [
     role: 'OPERATOR',
     screens: [
       { title: 'Обзор', path: '/admin', states: LIST_STATES },
-      { title: 'Каталог', path: '/admin/catalog', states: LIST_STATES },
+      { title: 'Заявки', path: '/admin/applications', states: LIST_STATES },
+      { title: 'Аккаунты', path: '/admin/accounts', states: LIST_STATES },
       { title: 'Поставщики', path: '/admin/suppliers', states: LIST_STATES },
-      { title: 'Заявки', path: '/admin/verifications', states: LIST_STATES },
-      { title: 'Проверка документов', path: '/admin/documents', states: LIST_STATES },
-      { title: 'Сопоставления', path: '/admin/matching', states: LIST_STATES },
+      { title: 'Товары', path: '/admin/catalog', states: LIST_STATES },
+      { title: 'Предложения', path: '/admin/offers', states: LIST_STATES },
       { title: 'Модерация товаров', path: '/admin/moderation', states: LIST_STATES },
       { title: 'Импорты', path: '/admin/imports', states: LIST_STATES },
       { title: 'Журнал действий', path: '/admin/audit', states: LIST_STATES },
+      { title: 'Настройки', path: '/admin/settings', states: LIST_STATES },
     ],
   },
 ]

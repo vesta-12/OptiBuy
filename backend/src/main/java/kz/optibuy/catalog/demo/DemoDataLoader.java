@@ -41,14 +41,18 @@ import kz.optibuy.catalog.service.PriceImports.PriceImportView;
  * neutral, and the flag is only in the database and in the API's {@code isDemo}.
  * <p>
  * What it makes: 19 categories (ru/kk; the first six with characteristics), the 8 districts of Almaty as delivery zones, 50 products, a
- * demo operator (a user that nobody can sign in as), 5 suppliers that nobody manages and their terms of delivery. The
+ * demo operator (a user that nobody can sign in as, with the staff role only while the price lists are imported), 5 suppliers that nobody manages and their terms of delivery. The
  * offers are <em>not</em> inserted: each supplier's price list (a CSV in {@code resources/demo}) goes through the same
  * import as a real one ({@link PriceImports}): read, judged row by row, a price that is missing accepted as «цена по
  * запросу», then published. So the demo also tests the import.
  * <p>
- * Idempotent: it does nothing when demo suppliers exist (found by {@code is_demo} and the fixed id of each supplier, or by
- * the name of a base made before D-29), and an import that was left unfinished is not repeated for a supplier that already
- * has one. A base made before D-29 gets its visible labels renamed in place at the start ({@link #renameLegacyLabels()}). The inserts go in SQL because the owner modules have no write contract for them: this
+ * <b>Seeded once (D-42).</b> The base is made when there is no demo supplier, and then it belongs to the people who use the stand:
+ * a supplier that an administrator hid, a product that was archived or given another picture, a price that was edited, a zone
+ * that was removed all stay as they are after a restart. Nothing is topped up, renamed or confirmed again. The only thing a
+ * later start can do is finish a price list that was never imported for a supplier (a start that was interrupted). The base is
+ * complete: every offer has a price and "в наличии", every supplier has concrete terms of delivery in all eight districts and a
+ * minimum order, every product has a description, a picture and an offer, and a brand unless it is sold unbranded (D-34: no brand
+ * is the explicit "without a brand"). The inserts go in SQL because the owner modules have no write contract for them: this
  * is a seed, not a feature (D-27).
  */
 @Component
@@ -62,13 +66,7 @@ public class DemoDataLoader implements ApplicationRunner {
     public static final String OPERATOR_EMAIL = "demo-operator@optibuy.local";
     /** The label every demo record shows as its source: neutral, a viewer cannot tell it from a supplier's own price list. */
     static final String SOURCE_LABEL = "Прайс поставщика";
-    /** What bases made before D-29 carry; renamed to {@link #SOURCE_LABEL} at the start. */
-    static final String LEGACY_SOURCE_LABEL = "Демо-данные OptiBuy: вымышленный поставщик, цены выдуманы";
-    static final String PRODUCT_BRAND = "Ферма Алатау";
-    static final String LEGACY_PRODUCT_BRAND = "Демо Ферма";
     static final String OPERATOR_NAME = "Оператор OptiBuy";
-    static final String LEGACY_OPERATOR_NAME = "Демо-оператор";
-    private static final String LEGACY_NAME_PREFIX = "DEMO · ";
 
     /** A syntactically valid bcrypt hash of a password that nobody knows: the account cannot be signed in to. */
     private static final String NO_PASSWORD = "{bcrypt}$2a$10$Xq7.DemoOperatorNoSignInXu4k9ZPwB3rYtQeLmN8vCs2HdFgJ1";
@@ -151,26 +149,28 @@ public class DemoDataLoader implements ApplicationRunner {
             new DemoSupplier(supplierId(2), "ОптТорг Алматы", "ТОО «ОптТорг Алматы»",
                     "Бакалея, масла и соусы оптом.",
                     "Көтерме бакалея, майлар мен тұздықтар.",
-                    List.of("demo-grocery", "demo-oils", "demo-drinks"), "opt-torg.csv", "NONE", null, "UNKNOWN",
+                    List.of("demo-grocery", "demo-oils", "demo-drinks"), "opt-torg.csv", "NONE", null, "NO",
                     "Бесплатно от суммы заказа, ниже — платная доставка.",
                     "Тапсырыс сомасынан бастап тегін, одан төмен — ақылы жеткізу.",
-                    everywhere("FREE_FROM", null, 30000, 3000, 2, "{TUE,THU,SAT}", "15:00", 0, 1, 2, 3, 5, 6, 7)),
-            // delivery by agreement, the minimum order is not known; the price lists are in small packs (ml and g)
+                    everywhere("FREE_FROM", null, 30000, 3000, 2, "{TUE,THU,SAT}", "15:00", 0, 1, 2, 3, 4, 5, 6, 7)),
+            // a fixed fee in some districts, free from a threshold in the others, a small minimum order; small packs (ml and g)
             new DemoSupplier(supplierId(3), "Гастро Сервис", "ТОО «Гастро Сервис»",
                     "Соусы, масла и напитки в малой фасовке.",
                     "Шағын қаптамадағы тұздықтар, майлар және сусындар.",
-                    List.of("demo-oils", "demo-drinks", "demo-dairy", "demo-grocery"), "gastro-service.csv", "UNKNOWN", null,
-                    "UNKNOWN", "Условия доставки согласуются с менеджером.",
-                    "Жеткізу шарттары менеджермен келісіледі.",
-                    everywhere("BY_AGREEMENT", null, null, null, null, null, null, 1, 2, 3, 4, 5, 6)),
-            // delivery cost not known, a big minimum order
+                    List.of("demo-oils", "demo-drinks", "demo-dairy", "demo-grocery"), "gastro-service.csv", "AMOUNT", 10000,
+                    "NO", "Заказ до 15:00 — доставка на следующий день, с понедельника по субботу.",
+                    "Сағат 15:00-ге дейін тапсырыс берсеңіз, келесі күні жеткізеді, дүйсенбіден сенбіге дейін.",
+                    concat(everywhere("FIXED", 2000, null, null, 1, "{MON,TUE,WED,THU,FRI,SAT}", "15:00", 0, 1, 2, 3),
+                            everywhere("FREE_FROM", null, 25000, 2500, 1, "{MON,TUE,WED,THU,FRI,SAT}", "15:00", 4, 5, 6, 7))),
+            // a fixed fee in four districts, free from a big threshold in four, a big minimum order
             new DemoSupplier(supplierId(4), "Мясной двор", "ИП «Мясной двор»",
                     "Мясо, птица и яйца.",
                     "Ет, құс еті және жұмыртқа.",
                     List.of("demo-meat", "demo-dairy"), "meat-yard.csv", "AMOUNT", 50000, "YES",
-                    "Стоимость доставки не указана поставщиком.",
-                    "Жеткізу құнын жеткізуші көрсетпеген.",
-                    everywhere("UNKNOWN", null, null, null, 1, null, null, 0, 1, 2, 3, 4, 5, 6, 7)),
+                    "Доставка охлаждённым транспортом, заказ до 14:00.",
+                    "Салқындатылған көлікпен жеткізеді, тапсырыс сағат 14:00-ге дейін.",
+                    concat(everywhere("FIXED", 3500, null, null, 1, "{MON,TUE,WED,THU,FRI,SAT}", "14:00", 0, 1, 2, 3),
+                            everywhere("FREE_FROM", null, 60000, 4000, 1, "{MON,TUE,WED,THU,FRI,SAT}", "14:00", 4, 5, 6, 7))),
             // a fixed fee in four districts, free from a threshold in four
             new DemoSupplier(supplierId(5), "Универсам Опт", "ТОО «Универсам Опт»",
                     "Широкий ассортимент для кафе.",
@@ -220,34 +220,60 @@ public class DemoDataLoader implements ApplicationRunner {
     }
 
     /**
-     * Makes the demo base if it is not there; finishes the price lists that were not imported yet.
+     * Makes the demo base if it is not there. When it is, nothing is touched (D-42: the base is seeded once); only a price list
+     * that was never imported for a supplier is imported, which finishes a start that was interrupted.
      *
      * @return how many price lists this call imported (0 when the base was complete already)
      */
     public int load() {
-        renameLegacyLabels();
-        UUID operator = ensureBase();
-        topUpProducts();
-        topUpZoneCoverage();
-        applyImages(imageBaseUrl);
+        boolean fresh = !baseExists();
+        UUID operator = null;
         int imported = 0;
+        if (fresh) {
+            operator = ensureBase();
+        }
+        List<UUID> pending = new ArrayList<>();
+        Map<UUID, DemoSupplier> plan = new LinkedHashMap<>();
         for (UUID supplierId : jdbc.queryForList("select id from supplier where is_demo order by name", Map.<String, Object>of(), UUID.class)) {
             String name = jdbc.queryForObject("select name from supplier where id = :id", Map.of("id", supplierId), String.class);
             boolean has = Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from price_import where supplier_id = :id)",
                     Map.of("id", supplierId), Boolean.class));
             DemoSupplier demo = SUPPLIERS.stream().filter(candidate -> candidate.name().equals(name)).findFirst().orElse(null);
             if (!has && demo != null) {
-                importPriceList(operator, supplierId, demo);
-                imported++;
+                pending.add(supplierId);
+                plan.put(supplierId, demo);
             }
         }
-        topUpOffers();
-        confirmAvailability();
-        markSoldByWeight();
-        if (imported > 0) {
-            log.info("Demo data loaded: {} price lists imported. All of it is made up.", imported);
+        if (pending.isEmpty()) {
+            return 0;
         }
+        if (operator == null) {
+            operator = transaction.execute(status -> ensureOperator());
+        }
+        UUID importer = operator;
+        // the importer is staff only while the price lists go through the import (D-42: the administrator of the stand comes from the environment)
+        transaction.executeWithoutResult(status -> grantStaff(importer));
+        try {
+            for (UUID supplierId : pending) {
+                importPriceList(importer, supplierId, plan.get(supplierId));
+                imported++;
+            }
+        } finally {
+            transaction.executeWithoutResult(status -> jdbc.update("delete from staff_member where user_id = :id", Map.of("id", importer)));
+        }
+        if (fresh) {
+            topUpOffers();
+            markSoldByWeight();
+        }
+        log.info("Demo data loaded: {} price lists imported. All of it is made up.", imported);
         return imported;
+    }
+
+    private boolean baseExists() {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "select exists(select 1 from supplier where is_demo and (id in (:ids) or name in (:names)))",
+                Map.of("ids", SUPPLIERS.stream().map(DemoSupplier::id).toList(),
+                        "names", SUPPLIERS.stream().map(DemoSupplier::name).toList()), Boolean.class));
     }
 
     /** An offer added after the price lists: supplier (by name), article, product (by name), pack, price per pack. */
@@ -261,8 +287,8 @@ public class DemoDataLoader implements ApplicationRunner {
      * not touched, so this does nothing on a base that has them.
      */
     private static final List<ExtraOffer> EXTRA_OFFERS = List.of(
-            new ExtraOffer("Универсам Опт", "UO-101", "Масло оливковое 500 мл", null, "BOX", 12, "500", "ML", "короб 12 x 500 мл", 36000),
-            new ExtraOffer("ОптТорг Алматы", "OT-101", "Масло оливковое 500 мл", null, "BOX", 20, "500", "ML", "короб 20 x 500 мл", 58000),
+            new ExtraOffer("Универсам Опт", "UO-101", "Масло оливковое 500 мл", "Солнечный дом", "BOX", 12, "500", "ML", "короб 12 x 500 мл", 36000),
+            new ExtraOffer("ОптТорг Алматы", "OT-101", "Масло оливковое 500 мл", "Солнечный дом", "BOX", 20, "500", "ML", "короб 20 x 500 мл", 58000),
             // D-35: the same milk in two pack sizes (12 and 6 litres a box) at two suppliers, to show the choice of a pack and an extra volume
             new ExtraOffer("ОптТорг Алматы", "OT-102", "Молоко 3,2 % 1 л", "Ферма Алатау", "BOX", 6, "1", "L", "короб 6 x 1 л", 5200),
             // D-35: sour cream of a second brand (similar products, "alternatives" of the optimizer), different packs and prices
@@ -301,55 +327,6 @@ public class DemoDataLoader implements ApplicationRunner {
     }
 
     /**
-     * D-35: the products of {@code products.csv} that a base made earlier lacks (a second brand of sour cream, for the
-     * similar products), by name and brand. A fresh base has them all already, so this does nothing there.
-     */
-    private void topUpProducts() {
-        transaction.executeWithoutResult(status -> {
-            Timestamp now = Timestamp.from(Instant.now());
-            for (String line : resource("products.csv").lines().skip(1).filter(row -> !row.isBlank()).toList()) {
-                String[] cells = line.split(";", -1);
-                int inserted = jdbc.update("""
-                        insert into product (id, category_id, name_ru, name_kk, brand, base_unit, attributes, review_status, is_demo,
-                            archived, created_at, updated_at, version)
-                        select :id, c.id, :ru, :kk, :brand, :unit, cast(:attributes as jsonb), 'VERIFIED', true, false, :now, :now, 0
-                        from category c
-                        where c.slug = :category
-                            and not exists (select 1 from product where is_demo and name_ru = :ru
-                                and brand is not distinct from cast(:brand as varchar))""",
-                        new MapSqlParameterSource("id", UUID.randomUUID()).addValue("category", cells[0])
-                                .addValue("ru", cells[1]).addValue("kk", blankToNull(cells[2])).addValue("brand", blankToNull(cells[3]))
-                                .addValue("unit", cells[4]).addValue("attributes", attributesJson(cells[5])).addValue("now", now));
-                if (inserted > 0) {
-                    log.info("Demo data: product {} added", cells[1]);
-                }
-            }
-        });
-    }
-
-    /** The suppliers whose price lists say nothing about availability, and whose offers a café should be able to count on. */
-    private static final List<String> STOCKED_SUPPLIERS = List.of("Фреш Маркет", "ОптТорг Алматы", "Универсам Опт");
-
-    /**
-     * Q-04: the offers of the three suppliers with known delivery and minimum order that were imported without a stock figure
-     * get «в наличии», so that a usual basket has a confirmed total. An offer that someone has edited (it has an availability
-     * date) or whose price is «по запросу» is left alone; the other two suppliers stay unknown on purpose, to show what an
-     * unconfirmed total looks like.
-     */
-    private void confirmAvailability() {
-        transaction.executeWithoutResult(status -> {
-            int confirmed = jdbc.update("""
-                    update offer set availability = 'CONFIRMED', availability_updated_at = price_updated_at
-                    where is_demo and availability = 'UNKNOWN' and availability_updated_at is null and price_amount is not null
-                        and price_updated_at is not null and supplier_id in (select id from supplier where is_demo and name in (:names))""",
-                    Map.of("names", STOCKED_SUPPLIERS));
-            if (confirmed > 0) {
-                log.info("Demo data: availability confirmed on {} offers", confirmed);
-            }
-        });
-    }
-
-    /**
      * D-33: vegetables, fruit and meat are sold by weight (step 0.5 kg, minimum 1 kg). A price per bag or box is first turned
      * into a price per kg (the bag of 30 kg at 5 700 is 190 per kg), because a café counts kilograms here. Only demo offers
      * of the two categories; run again it changes nothing.
@@ -380,38 +357,15 @@ public class DemoDataLoader implements ApplicationRunner {
     private UUID ensureBase() {
         return transaction.execute(status -> {
             UUID operator = ensureOperator();
-            boolean exists = Boolean.TRUE.equals(jdbc.queryForObject(
-                    "select exists(select 1 from supplier where is_demo and (id in (:ids) or name in (:names)))",
-                    Map.of("ids", SUPPLIERS.stream().map(DemoSupplier::id).toList(),
-                            "names", SUPPLIERS.stream().map(DemoSupplier::name).toList()), Boolean.class));
-            // every start: a base made before D-32 gets the new categories too (nothing is inserted twice: slug is unique)
-            Map<String, UUID> categories = insertCategories(Instant.now());
-            if (!exists) {
-                Instant now = Instant.now();
-                List<UUID> zones = insertZones(now);
-                insertProducts(categories, now);
-                for (DemoSupplier supplier : SUPPLIERS) {
-                    insertSupplier(supplier, categories, zones, now);
-                }
+            Instant now = Instant.now();
+            Map<String, UUID> categories = insertCategories(now);
+            List<UUID> zones = insertZones(now);
+            insertProducts(categories, now);
+            for (DemoSupplier supplier : SUPPLIERS) {
+                insertSupplier(supplier, categories, zones, now);
             }
-            ensureAddresses();
             return operator;
         });
-    }
-
-    /** Every start: a base made before D-37 gets the addresses too; an address that exists is left alone. */
-    private void ensureAddresses() {
-        for (Map.Entry<String, DemoAddress> entry : ADDRESSES.entrySet()) {
-            DemoAddress address = entry.getValue();
-            jdbc.update("""
-                    update supplier set address_city = 'ALMATY', address_street = :street, address_building = :building,
-                        address_unit = :unit, address_comment = :comment, address_lat = cast(:lat as numeric),
-                        address_lng = cast(:lng as numeric)
-                    where is_demo and organization_id is null and name = :name and address_street is null""",
-                    new MapSqlParameterSource("name", entry.getKey()).addValue("street", address.street())
-                            .addValue("building", address.building()).addValue("unit", address.unit())
-                            .addValue("comment", address.comment()).addValue("lat", address.lat()).addValue("lng", address.lng()));
-        }
     }
 
     private UUID ensureOperator() {
@@ -422,10 +376,12 @@ public class DemoDataLoader implements ApplicationRunner {
                 new MapSqlParameterSource("id", UUID.randomUUID()).addValue("email", OPERATOR_EMAIL).addValue("hash", NO_PASSWORD)
                         .addValue("name", OPERATOR_NAME)
                         .addValue("now", Timestamp.from(now)));
-        UUID id = jdbc.queryForObject("select id from user_account where email = :email", Map.of("email", OPERATOR_EMAIL), UUID.class);
+        return jdbc.queryForObject("select id from user_account where email = :email", Map.of("email", OPERATOR_EMAIL), UUID.class);
+    }
+
+    private void grantStaff(UUID user) {
         jdbc.update("insert into staff_member (user_id, role, created_at) values (:id, 'OPERATOR', :now) on conflict (user_id) do nothing",
-                new MapSqlParameterSource("id", id).addValue("now", Timestamp.from(now)));
-        return id;
+                new MapSqlParameterSource("id", user).addValue("now", Timestamp.from(Instant.now())));
     }
 
     private Map<String, UUID> insertCategories(Instant now) {
@@ -458,63 +414,32 @@ public class DemoDataLoader implements ApplicationRunner {
         return ids;
     }
 
-    /** {@code products.csv}: category slug; Russian name; Kazakh name; brand; base unit; characteristics as {@code key=value;…}; picture slug (see {@link #applyImages}). */
+    /**
+     * {@code products.csv}: category slug; Russian name; Kazakh name; brand (empty: sold unbranded, D-34); base unit;
+     * characteristics as {@code key=value;…}; picture slug; Russian and Kazakh description. The picture is
+     * {@code <base>/<slug>.webp}, the base being {@code optibuy.demo.image-base-url} or the folder of the frontend.
+     */
     private void insertProducts(Map<String, UUID> categories, Instant now) {
+        String base = imageBaseUrl.isEmpty() ? "/" + IMAGE_FOLDER : imageBaseUrl.replaceAll("/+$", "");
         List<String> lines = resource("products.csv").lines().skip(1).filter(line -> !line.isBlank()).toList();
         for (String line : lines) {
             String[] cells = line.split(";", -1);
             jdbc.update("""
-                    insert into product (id, category_id, name_ru, name_kk, brand, base_unit, attributes, review_status, is_demo,
-                        archived, created_at, updated_at, version)
-                    values (:id, :category, :ru, :kk, :brand, :unit, cast(:attributes as jsonb), 'VERIFIED', true, false, :now, :now, 0)""",
+                    insert into product (id, category_id, name_ru, name_kk, brand, base_unit, attributes, description_ru, description_kk,
+                        image_url, review_status, is_demo, archived, created_at, updated_at, version)
+                    values (:id, :category, :ru, :kk, :brand, :unit, cast(:attributes as jsonb), :descriptionRu, :descriptionKk,
+                        :image, 'VERIFIED', true, false, :now, :now, 0)""",
                     new MapSqlParameterSource("id", UUID.randomUUID()).addValue("category", categories.get(cells[0]))
                             .addValue("ru", cells[1]).addValue("kk", blankToNull(cells[2])).addValue("brand", blankToNull(cells[3]))
                             .addValue("unit", cells[4]).addValue("attributes", attributesJson(cells[5]))
+                            .addValue("descriptionRu", blankToNull(cells[7])).addValue("descriptionKk", blankToNull(cells[8]))
+                            .addValue("image", base + "/" + cells[6].strip() + ".webp")
                             .addValue("now", Timestamp.from(now)));
         }
     }
 
     /** The folder (a bucket in MinIO, a folder of the frontend's {@code public/}) that holds the pictures: part of every URL made here. */
     static final String IMAGE_FOLDER = "product-images";
-
-    /**
-     * Product pictures (D-30, local test and presentation only): sets {@code product.image_url} of every demo product to
-     * {@code <base>/<slug>.webp}, the slug being the last column of {@code products.csv}. It also moves a base made earlier:
-     * a product whose URL is empty or already ends in {@code /product-images/<slug>.webp} (the URL of an older base) gets the
-     * new one; any other URL (an operator's, on another host) is never overwritten. An empty base changes nothing.
-     *
-     * @param baseUrl the address the browser loads the pictures from, without the file name (an absolute URL of MinIO or a
-     *                path of the frontend such as {@code /product-images}); empty = leave {@code image_url} as it is
-     * @return how many products were changed
-     */
-    public int applyImages(String baseUrl) {
-        String base = baseUrl == null ? "" : baseUrl.strip();
-        while (base.endsWith("/")) {
-            base = base.substring(0, base.length() - 1);
-        }
-        if (base.isEmpty()) {
-            return 0;
-        }
-        int changed = 0;
-        for (String line : resource("products.csv").lines().skip(1).filter(row -> !row.isBlank()).toList()) {
-            String[] cells = line.split(";", -1);
-            if (cells.length < 7 || cells[6].isBlank()) {
-                continue;
-            }
-            String slug = cells[6].strip();
-            changed += jdbc.update("""
-                    update product set image_url = :url, updated_at = :now
-                    where is_demo and name_ru = :ru and image_url is distinct from :url
-                        and (image_url is null or image_url like :older)""",
-                    new MapSqlParameterSource("url", base + "/" + slug + ".webp").addValue("ru", cells[1])
-                            .addValue("older", "%/" + IMAGE_FOLDER + "/" + slug + ".webp")
-                            .addValue("now", Timestamp.from(Instant.now())));
-        }
-        if (changed > 0) {
-            log.info("Demo data: {} product pictures point to {}", changed, base);
-        }
-        return changed;
-    }
 
     private static String attributesJson(String text) {
         if (text.isBlank()) {
@@ -533,12 +458,17 @@ public class DemoDataLoader implements ApplicationRunner {
         Timestamp stamp = Timestamp.from(now);
         jdbc.update("""
                 insert into supplier (id, name, legal_name, description_ru, description_kk, verification_status, published_at,
-                    source_kind, source_label, is_demo, contacts, created_at, updated_at, version)
-                values (:id, :name, :legal, :ru, :kk, 'VERIFIED', :now, 'DEMO', :label, true, cast(:contacts as jsonb), :now, :now, 0)""",
+                    source_kind, source_label, is_demo, contacts, address_city, address_street, address_building, address_unit,
+                    address_comment, address_lat, address_lng, created_at, updated_at, version)
+                values (:id, :name, :legal, :ru, :kk, 'VERIFIED', :now, 'DEMO', :label, true, cast(:contacts as jsonb), 'ALMATY',
+                    :street, :building, :unit, :comment, cast(:lat as numeric), cast(:lng as numeric), :now, :now, 0)""",
                 new MapSqlParameterSource("id", id).addValue("name", supplier.name()).addValue("legal", supplier.legalName())
                         .addValue("ru", supplier.descriptionRu()).addValue("kk", supplier.descriptionKk())
                         .addValue("label", SOURCE_LABEL).addValue("now", stamp)
-                        .addValue("contacts", contactsJson(SUPPLIERS.indexOf(supplier) + 1)));
+                        .addValue("contacts", contactsJson(SUPPLIERS.indexOf(supplier) + 1))
+                        .addValue("street", ADDRESSES.get(supplier.name()).street()).addValue("building", ADDRESSES.get(supplier.name()).building())
+                        .addValue("unit", ADDRESSES.get(supplier.name()).unit()).addValue("comment", ADDRESSES.get(supplier.name()).comment())
+                        .addValue("lat", ADDRESSES.get(supplier.name()).lat()).addValue("lng", ADDRESSES.get(supplier.name()).lng()));
         for (String slug : supplier.categories()) {
             jdbc.update("insert into supplier_category (supplier_id, category_id) values (:supplier, :category)",
                     Map.of("supplier", id, "category", categories.get(slug)));
@@ -574,88 +504,6 @@ public class DemoDataLoader implements ApplicationRunner {
                         .addValue("kind", zone.kind()).addValue("cost", zone.cost()).addValue("threshold", zone.threshold())
                         .addValue("otherwise", zone.otherwise()).addValue("currency", money ? "KZT" : null)
                         .addValue("lead", zone.leadDays()).addValue("days", zone.days()).addValue("cutoff", zone.cutoff()));
-    }
-
-    /**
-     * D-29: a base made before the data stopped saying what it is gets its visible texts renamed in place: «DEMO · …»
-     * suppliers, the «(демо)» legal names, the notes, the source labels, the brand, the operator's name and the contacts' labels.
-     * Each step is guarded by what the old text was, so a text that someone edited is never overwritten, and a base that is
-     * already renamed is not touched (idempotent). {@code is_demo} and {@code source_kind = 'DEMO'} stay: they are how the data is found.
-     */
-    private void renameLegacyLabels() {
-        transaction.executeWithoutResult(status -> {
-            for (DemoSupplier demo : SUPPLIERS) {
-                String legacyName = LEGACY_NAME_PREFIX + demo.name();
-                MapSqlParameterSource params = new MapSqlParameterSource("old", legacyName).addValue("name", demo.name())
-                        .addValue("legal", demo.legalName()).addValue("ru", demo.descriptionRu()).addValue("kk", demo.descriptionKk())
-                        .addValue("notesRu", demo.notesRu()).addValue("notesKk", demo.notesKk())
-                        .addValue("legacyNotesRu", demo.notesRu() + " Демо-условия.").addValue("legacyNotesKk", demo.notesKk() + " Демо шарттар.")
-                        .addValue("label", SOURCE_LABEL).addValue("legacyLabel", LEGACY_SOURCE_LABEL);
-                jdbc.update("""
-                        update supplier set name = :name, legal_name = :legal, description_ru = :ru, description_kk = :kk
-                        where is_demo and name = :old""", params);
-                jdbc.update("""
-                        update delivery_terms set notes_ru = :notesRu where notes_ru = :legacyNotesRu
-                            and supplier_id in (select id from supplier where is_demo and name = :name)""", params);
-                jdbc.update("""
-                        update delivery_terms set notes_kk = :notesKk where notes_kk = :legacyNotesKk
-                            and supplier_id in (select id from supplier where is_demo and name = :name)""", params);
-            }
-            jdbc.update("update supplier set source_label = :label where is_demo and source_label = :legacy",
-                    Map.of("label", SOURCE_LABEL, "legacy", LEGACY_SOURCE_LABEL));
-            jdbc.update("update delivery_terms set source_label = :label where source_label = :legacy",
-                    Map.of("label", SOURCE_LABEL, "legacy", LEGACY_SOURCE_LABEL));
-            jdbc.update("update offer set source_label = :label where is_demo and source_label = :legacy",
-                    Map.of("label", SOURCE_LABEL, "legacy", LEGACY_SOURCE_LABEL));
-            jdbc.update("update product set brand = :brand where is_demo and brand = :legacy",
-                    Map.of("brand", PRODUCT_BRAND, "legacy", LEGACY_PRODUCT_BRAND));
-            jdbc.update("update user_account set display_name = :name where email = :email and display_name = :legacy",
-                    Map.of("name", OPERATOR_NAME, "email", OPERATOR_EMAIL, "legacy", LEGACY_OPERATOR_NAME));
-            // the contacts of a demo supplier that still carry the old «(демо)» labels are written again with the neutral ones
-            for (DemoSupplier demo : SUPPLIERS) {
-                jdbc.update("""
-                        update supplier set contacts = cast(:contacts as jsonb)
-                        where is_demo and name = :name and (contacts::text like '%(демо)%' or contacts::text like '%demo%')""",
-                        Map.of("contacts", contactsJson(SUPPLIERS.indexOf(demo) + 1), "name", demo.name()));
-            }
-        });
-    }
-
-    /**
-     * Q-01: a base made before the coverage was widened (at least 3 of the 5 suppliers serve every district) gets the zones
-     * it lacks. A zone a supplier already has a row for is never touched, so this does nothing on a base that is complete.
-     */
-    private void topUpZoneCoverage() {
-        transaction.executeWithoutResult(status -> {
-            Map<Integer, UUID> zones = new LinkedHashMap<>();
-            for (int i = 0; i < DISTRICTS_RU.size(); i++) {
-                List<UUID> found = jdbc.queryForList("select id from delivery_zone where city = 'ALMATY' and name_ru = :ru",
-                        Map.of("ru", DISTRICTS_RU.get(i)), UUID.class);
-                if (!found.isEmpty()) {
-                    zones.put(i, found.getFirst());
-                }
-            }
-            for (DemoSupplier demo : SUPPLIERS) {
-                // a base made before the demo had contacts gets them; contacts that someone filled in are left alone
-                jdbc.update("update supplier set contacts = cast(:contacts as jsonb) where is_demo and name = :name and contacts = '[]'::jsonb",
-                        Map.of("contacts", contactsJson(SUPPLIERS.indexOf(demo) + 1), "name", demo.name()));
-                List<UUID> ids = jdbc.queryForList("select id from supplier where is_demo and name = :name",
-                        Map.of("name", demo.name()), UUID.class);
-                if (ids.isEmpty()) {
-                    continue;
-                }
-                for (ZoneTerms zone : demo.zones()) {
-                    UUID zoneId = zones.get(zone.district());
-                    boolean has = zoneId == null || Boolean.TRUE.equals(jdbc.queryForObject(
-                            "select exists(select 1 from delivery_zone_terms where supplier_id = :supplier and zone_id = :zone)",
-                            Map.of("supplier", ids.getFirst(), "zone", zoneId), Boolean.class));
-                    if (!has) {
-                        insertZoneTerms(ids.getFirst(), zoneId, zone);
-                        log.info("Demo data: {} now serves {}", demo.name(), DISTRICTS_RU.get(zone.district()));
-                    }
-                }
-            }
-        });
     }
 
     // ------------------------------------------------------------------------------------------------- the offers

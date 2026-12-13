@@ -41,8 +41,6 @@ describe('guardDecision', () => {
     expect(decide({ path: '/reports' })).toEqual({ redirect: { path: '/soon', query: { from: '/reports' } } })
     expect(decide({ path: '/reports', fullPath: '/reports', authenticated: false, kind: null }))
       .toEqual({ redirect: { path: '/auth/login', query: { redirect: '/reports' } } })
-    expect(decide({ path: '/admin/audit', kind: 'STAFF', isStaff: true }))
-      .toEqual({ redirect: { path: '/soon', query: { from: '/admin/audit' } } })
     expect(decide({ path: '/invite/abc', authenticated: false, kind: null }))
       .toEqual({ redirect: { path: '/soon', query: { from: '/invite/abc' } } })
   })

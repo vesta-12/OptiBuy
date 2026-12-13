@@ -247,6 +247,31 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
         }
     }
 
+    /** V020 gives a base that was seeded earlier the pictures of its own, and leaves a replaced picture alone. */
+    @Test
+    void theMigrationOfThePicturesRepairsAnOlderBaseOnly() throws IOException {
+        String sql;
+        try (var in = DemoDataLoaderTests.class.getResourceAsStream("/db/migration/V020__demo_product_pictures.sql")) {
+            sql = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        try {
+            jdbc.update("update product set image_url = 'http://localhost:9000/product-images/milk.webp' where is_demo and name_ru = 'Молоко 3,2 % 1 л'");
+            jdbc.update("update product set image_url = '/api/files/replaced/content' where is_demo and name_ru = 'Молоко 2,5 % 1 л'");
+            jdbc.update("update product set image_url = '/product-images/sour-cream.webp' where is_demo and name_ru = 'Сметана 20 % 350 г'");
+
+            jdbc.execute(sql);
+
+            assertThat(imageUrl("Молоко 3,2 % 1 л")).isEqualTo("http://localhost:9000/product-images/milk-3-2.webp");
+            assertThat(imageUrl("Молоко 2,5 % 1 л")).isEqualTo("/api/files/replaced/content");
+            assertThat(imageUrl("Молоко 1,5 % 1 л")).isEqualTo("/product-images/milk.webp");
+            assertThat(imageUrl("Сметана 20 % 350 г")).isEqualTo("/product-images/sour-cream-350.webp");
+            assertThat(imageUrl("Сметана 20 % 400 г")).isEqualTo("/product-images/sour-cream.webp");
+        } finally {
+            jdbc.update("update product set image_url = '/product-images/milk-3-2.webp' where is_demo and name_ru = 'Молоко 3,2 % 1 л'");
+            jdbc.update("update product set image_url = '/product-images/milk-2-5.webp' where is_demo and name_ru = 'Молоко 2,5 % 1 л'");
+        }
+    }
+
     /** D-42: the base is seeded once; whatever the people of the stand changed is theirs after the next start. */
     @Test
     void whatTheStandChangedSurvivesTheNextStart() {
@@ -282,7 +307,7 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
             jdbc.update("update supplier set published_at = now() where id = ?", hidden);
             jdbc.update("update supplier set name = 'Фреш Маркет' where is_demo and name = 'Фреш Маркет Плюс'");
             jdbc.update("update product set archived = false where id = ?", cheese);
-            jdbc.update("update product set image_url = '/product-images/milk.webp' where id = ?", milk);
+            jdbc.update("update product set image_url = '/product-images/milk-3-2.webp' where id = ?", milk);
             jdbc.update("update offer set price_amount = ? where id = ?", price, offer);
             jdbc.update("update supplier set contacts = ?::jsonb where id = ?", contacts, zoneSupplier);
             jdbc.update("insert into delivery_zone_terms (id, supplier_id, zone_id, cost_kind, cost_amount, currency, lead_time_days) "

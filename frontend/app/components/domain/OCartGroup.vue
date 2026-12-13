@@ -102,7 +102,7 @@ const onQuantity = (line: CartLine, quantity: number): void => {
             :src="line.product.imageUrl"
             alt=""
             loading="lazy"
-            class="size-full object-contain"
+            class="size-full object-cover"
           >
           <OIcon
             v-else

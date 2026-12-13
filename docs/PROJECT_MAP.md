@@ -48,7 +48,7 @@
 | `frontend/public/product-images/` (+ `SOURCES.md`), `compose.yaml` (`minio`, `minio-init`), `DemoDataLoader.applyImages`, `products.csv` (колонка `image`) | **D-30:** картинки товаров готового каталога (WebP, свободные лицензии). Локально — публичный бакет `product-images` в MinIO, адрес из `DEMO_IMAGE_BASE_URL`; на Render — статика фронтенда, `DEMO_IMAGE_BASE_URL=/product-images`. Только для теста и показа. |
 | `frontend/server/utils/cold-start.ts`, `app/utils/service-starting.ts`, `app/components/domain/OServiceStarting.vue` | **Q-05…Q-07:** ожидание спящего бэкенда на бесплатном Render — прокси повторяет безопасные запросы до 20 с (502/503/504 и 429 без problem+json от края Render; свой 429 бэкенда проходит как есть; один зонд на origin — single-flight `sharedWake`, остальные ждут его), SSR не ждёт, браузер будит бэкенд (`NUXT_PUBLIC_BACKEND_WAKE_URL`) и показывает экран «Сервис запускается» с таймером |
 | `frontend/app/composables/useTour.ts`, `app/utils/tours.ts`, `app/utils/tour-state.ts`, `app/assets/css/tour.css`, `i18n/locales/*/tour.json` | **D-31:** тур для новых пользователей на driver.js — шаги по якорям `data-tour` на страницах кафе и поставщика, «Пропустить все подсказки», перезапуск из меню аккаунта; состояние на сервере (`user_tour`, `V008`, `Me.tour`, `PUT /api/auth/me/tour`, `identity/service/TourService`) |
-| Стенд показа | https://optibuy-frontend.onrender.com — Render, снимок `main` в `ZxZxZ143/optibuy-demo` (там же `render.yaml`); аккаунты из `DEMO_ACCOUNTS_PASSWORD` (`Q-03`); сводка — `docs/development/MVP_7DAY_PLAN.md` §8 |
+| Стенд показа | https://optibuy-frontend.onrender.com, админка https://optibuy-admin-021v.onrender.com — Render + Neon, снимок `main` в `ZxZxZ143/optibuy-demo` (там же `render.yaml`); аккаунты из `DEMO_ACCOUNTS_PASSWORD` (`Q-03`); сводка — `docs/development/MVP_7DAY_PLAN.md` §8 |
 | `docs/SKILLS_MAP.md`, `.claude/skills/` | Скиллы и процедуры |
 | `AGENTS.md`, `CLAUDE.md` | Правила для AI-агентов |
 
@@ -56,7 +56,7 @@
 | Путь | Что |
 |---|---|
 | `app/pages/admin/**`, `app/utils/admin-api.ts`, `api-types-admin-platform.ts`, `app/composables/useAdmin*.ts`, `useOperatorGuard.ts` | **`D-42`:** админ-панель: сводка, заявки, аккаунты, поставщики, каталог (правка, фото, слияние), предложения, импорт, настройки, журнал |
-| `server/assets/landing/index.html`, `public/landing/{script.js,apply.js,styles.css,apply.css}` | **`D-42`:** лендинг и попап «Оставить заявку» (`POST /api/public/applications`) |
+| `server/assets/landing/index.html`, `public/landing/{script.js,apply.js,styles.css,apply.css}` | **`D-42`:** лендинг и попап «Оставить заявку» (`POST /api/public/applications`). **`D-43`:** цифры исследования, пилотов и прогноза — прямо в `index.html`, `data-count` только анимирует их |
 | `app/assets/css/tokens.css`, `main.css` | Цвета светлой/тёмной темы; Tailwind `@theme` (радиусы C, тени, шрифты, длительности); палитра Tailwind отключена |
 | `app/components/ui/` | OAccordion, OAlert, OAvatar, OBadge, OButton, OCard, OCheckbox, OChip, ODescriptionList, ODialog, ODropdownMenu, OEmptyState, OFieldShell, OFileUpload, OIcon, OInput, OLogo, OPagination, OPopover, OProgress, OQuantityInput, ORadioGroup, OSearchField, OSegmented, OSelect, OSheet, OSkeleton, OSpinner, OStatCard, OStatusTile, OStepper, OSwitch, OTable, OTabs, OTextarea, OToaster, OTooltip |
 | `app/components/form/` | OForm, OFormField, OFormInput, OFormTextarea, OFormSelect, OFormCheckbox, OFormSwitch, OFormRadioGroup, OFormQuantity, OFormSubmit (TanStack Form + Zod) |

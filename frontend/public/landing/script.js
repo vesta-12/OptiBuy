@@ -16,72 +16,41 @@
 
   root.classList.add('js-ready');
 
-  /* ---------- 1. Research data -> counters, bars, quotes ---------- */
-  var data = null;
-  try { data = JSON.parse(document.getElementById('research-data').textContent); } catch (e) { data = null; }
-  var get = function (path) {
-    return path.split('.').reduce(function (o, k) { return o == null ? o : o[k]; }, data);
-  };
-  var counters = [];
-
-  if (data) {
-    if (data.demo === false) { $$('.pill-demo').forEach(function (el) { el.hidden = true; }); }
-
-    $$('[data-stat]').forEach(function (el) {
-      var v = get(el.getAttribute('data-stat'));
-      if (v == null) return;
-      var vals = Array.isArray(v) ? v : [v];
-      el.textContent = vals.join('–');
-      counters.push({ el: el, vals: vals });
-    });
-
-    $$('[data-bar]').forEach(function (el) {
-      var v = get(el.getAttribute('data-bar'));
-      var of = el.getAttribute('data-of');
-      if (typeof v !== 'number') return;
-      if (of) { var d = get(of); if (typeof d === 'number' && d > 0) v = v / d * 100; }
-      el.style.setProperty('--v', String(Math.round(v)));
-    });
-
-    var qBox = $('#quotes');
-    if (qBox && Array.isArray(data.quotes) && data.quotes.length) {
-      qBox.textContent = '';
-      data.quotes.forEach(function (q, i) {
-        var li = document.createElement('li');
-        li.className = 'quote reveal';
-        li.style.setProperty('--i', String(i));
-        var p = document.createElement('p');
-        p.textContent = '«' + q.text + '»';
-        var f = document.createElement('footer');
-        f.textContent = q.who;
-        li.appendChild(p); li.appendChild(f);
-        qBox.appendChild(li);
-      });
-    }
-  }
-
+  /* ---------- 1. Counters: the numbers live in the HTML ([data-count]), here they only run up ---------- */
   var ease = function (t) { return 1 - Math.pow(1 - t, 3); };
-  function runCounter(c) {
-    if (c.done) return; c.done = true;
+  // every number of the text ("20–40", "5 987", "5,7×") goes from 0 to its value; signs and separators stay
+  function countText(text, k) {
+    return text.replace(/\d+(?:[ \u00a0]\d{3})*(?:,\d+)?/g, function (m) {
+      var dec = (m.split(',')[1] || '').length;
+      var n = parseFloat(m.replace(/[ \u00a0]/g, '').replace(',', '.')) * k;
+      var parts = n.toFixed(dec).split('.');
+      parts[0] = parts[0].replace(/\B(?=(\d{3})+$)/g, '\u00a0');
+      return parts.join(',');
+    });
+  }
+  function runCounter(el, text) {
     var start = null, dur = 1500;
     function step(ts) {
       if (start === null) start = ts;
-      var t = Math.min(1, (ts - start) / dur), k = ease(t);
-      c.el.textContent = c.vals.map(function (n) { return Math.round(n * k); }).join('–');
+      var t = Math.min(1, (ts - start) / dur);
+      el.textContent = t < 1 ? countText(text, ease(t)) : text;
       if (t < 1) requestAnimationFrame(step);
     }
     requestAnimationFrame(step);
   }
-  if (!reduced && hasIO && counters.length) {
-    counters.forEach(function (c) { c.el.textContent = c.vals.map(function () { return '0'; }).join('–'); });
+  if (!reduced && hasIO) {
     var cio = new IntersectionObserver(function (es) {
       es.forEach(function (e) {
         if (!e.isIntersecting) return;
         cio.unobserve(e.target);
-        counters.forEach(function (c) { if (c.el === e.target) runCounter(c); });
+        runCounter(e.target, e.target.getAttribute('data-count'));
       });
     }, { threshold: 0.6 });
-    counters.forEach(function (c) { cio.observe(c.el); });
+    $$('[data-count]').forEach(function (el) {
+      el.setAttribute('data-count', el.textContent);
+      el.textContent = countText(el.textContent, 0);
+      cio.observe(el);
+    });
   }
 
   /* ---------- 2. Reveal on scroll ---------- */

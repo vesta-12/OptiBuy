@@ -183,7 +183,7 @@ class OptimizerScenariosTests {
     }
 
     @Test
-    void fewerDeliveriesTakesFewerSuppliersEvenWhenDearer() {
+    void fewerDeliveriesTakesFewerSuppliers() {
         Scenario s = new Scenario();
         UUID a = s.supplier(fixed("500"), noMinimum());
         UUID b = s.supplier(fixed("500"), noMinimum());
@@ -198,6 +198,81 @@ class OptimizerScenariosTests {
         assertThat(fewer.deliveriesCount()).isEqualTo(1);
         assertThat(fewer.totals().total()).isEqualTo(money("2800.00"));
         assertThat(second).isNotNull();
+    }
+
+    // ------------------------------------------------------------------------------------------------ not dearer than the cart (D-44)
+
+    @Test
+    void aPlanDearerThanTheCartIsNotOffered() {
+        Scenario s = new Scenario();
+        UUID a = s.supplier(fixed("500"), noMinimum());
+        UUID b = s.supplier(fixed("500"), noMinimum());
+        UUID known = s.supplier(fixed("500"), noMinimum());
+        UUID first = s.line(a, "100", 1, 10);
+        UUID second = s.line(b, "100", 1, 10);
+        // one delivery instead of two, but 10 x 300 + 10 x 100 + 500 = 4500 against 3000; the café's own supplier is dearer too
+        s.offer(first, b, "300", 1);
+        s.offer(first, known, "900", 1);
+        s.offer(second, known, "900", 1);
+        s.mine.add(known);
+
+        OptimizerResult result = s.solve();
+
+        assertThat(plan(result, Kind.AS_IS).totals().total()).isEqualTo(money("3000.00"));
+        assertThat(plan(result, Kind.MY_SUPPLIERS)).isNull();
+        assertThat(result.plans()).filteredOn(Plan::feasible)
+                .allSatisfy(plan -> assertThat(plan.totals().total()).isEqualTo(money("3000.00")));
+        assertThat(result.recommended()).isEqualTo(Kind.AS_IS);
+    }
+
+    @Test
+    void fewerDeliveriesIsSoughtWithinTheTotalOfTheCart() {
+        Scenario s = new Scenario();
+        UUID a = s.supplier(fixed("500"), noMinimum());
+        UUID b = s.supplier(fixed("500"), noMinimum());
+        UUID c = s.supplier(fixed("500"), noMinimum());
+        s.line(a, "100", 1, 10);
+        UUID second = s.line(b, "100", 1, 10);
+        UUID third = s.line(c, "100", 1, 10);
+        // all at one supplier is dearer than the cart (4500); two suppliers are not
+        s.offer(second, a, "120", 1);
+        s.offer(third, a, "900", 1);
+
+        Plan fewer = plan(s.solve(), Kind.FEWER_DELIVERIES);
+
+        assertThat(suppliersOf(fewer)).containsExactlyInAnyOrder(a, c);
+        assertThat(fewer.totals().total()).isEqualTo(money("4200.00"));
+        assertThat(fewer.differenceFromAsIs()).isEqualTo(money("-300.00"));
+    }
+
+    @Test
+    void aCartBelowTheMinimumOrderIsNotAnsweredWithADearerPlan() {
+        Scenario s = new Scenario();
+        UUID strict = s.supplier(fixed("0"), minimum("20000"));
+        UUID other = s.supplier(fixed("500"), noMinimum());
+        UUID line = s.line(strict, "100", 1, 10);
+        s.offer(line, other, "150", 1);
+
+        OptimizerResult result = s.solve();
+
+        assertThat(result.plans()).extracting(Plan::kind).doesNotContain(Kind.CHEAPEST, Kind.FEWER_DELIVERIES);
+        assertThat(plan(result, Kind.AS_IS).parts().getFirst().minimumOrder().met()).isEqualTo(Tri.NO);
+    }
+
+    @Test
+    void aCartWithAnUnknownTotalKeepsItsPlans() {
+        Scenario s = new Scenario();
+        UUID unclear = s.supplier(new DeliveryRule.Unknown(), noMinimum());
+        UUID mine = s.supplier(fixed("500"), noMinimum());
+        UUID line = s.line(unclear, "100", 1, 10);
+        s.offer(line, mine, "150", 1);
+        s.mine.add(mine);
+
+        Plan my = plan(s.solve(), Kind.MY_SUPPLIERS);
+
+        // nobody knows what the delivery of the cart costs: the plan cannot be called dearer
+        assertThat(my.totals().total()).isEqualTo(money("2000.00"));
+        assertThat(my.differenceFromAsIs()).isNull();
     }
 
     // ------------------------------------------------------------------------------------------------ minimum order
@@ -267,7 +342,7 @@ class OptimizerScenariosTests {
         Scenario s = new Scenario();
         UUID gone = s.supplier(fixed("0"), noMinimum());
         UUID boxes = s.supplier(fixed("500"), noMinimum());
-        UUID line = s.line(gone, "100", 1, 20);
+        UUID line = s.line(gone, "200", 1, 20);
         s.offer(line, boxes, "1200", 12);
         s.offer(line, boxes, "700", 6);
         s.blocked.add(gone);
@@ -307,7 +382,7 @@ class OptimizerScenariosTests {
         Scenario s = new Scenario();
         UUID gone = s.supplier(fixed("0"), noMinimum());
         UUID boxes = s.supplier(fixed("500"), noMinimum());
-        UUID line = s.line(gone, "100", 1, 24);
+        UUID line = s.line(gone, "200", 1, 24);
         s.offer(line, boxes, "1200", 12);
         s.blocked.add(gone);
 
@@ -464,7 +539,9 @@ class OptimizerScenariosTests {
         Scenario s = new Scenario();
         UUID cheap = s.supplier(fixed("100"), noMinimum());
         UUID mine = s.supplier(fixed("900"), noMinimum());
-        UUID line = s.line(cheap, "100", 1, 10);
+        UUID inCart = s.supplier(fixed("900"), noMinimum());
+        UUID line = s.line(inCart, "300", 1, 10);
+        s.offer(line, cheap, "100", 1);
         s.offer(line, mine, "200", 1);
 
         assertThat(plan(s.solve(), Kind.MY_SUPPLIERS).feasible()).isFalse();

@@ -215,7 +215,7 @@ class PickupAndAddressApiTests extends CartTestSupport {
         // the mill sells the same milk; the plan with fewer deliveries moves the milk there and the mill delivers
         UUID milk = product("Общее молоко");
         UUID cartMilk = bottle(dairy, milk, "500");
-        bottle(mill, milk, "520");
+        bottle(mill, milk, "480");
         put(cartMilk, "4").andExpect(status().isOk());
         put(flourAtMill, "2").andExpect(status().isOk());
         setPickup(dairy, true).andExpect(status().isOk());

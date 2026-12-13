@@ -102,8 +102,10 @@ final class Chooser {
 
     /**
      * @param enforceMinimum false only to find out whether the minimum orders are what makes a cart infeasible
+     * @param costLimit the highest known total allowed, in tiyn (D-44); null for no limit
      */
-    static Outcome choose(List<Pool> pools, Map<UUID, SupplierRules> rulesBySupplier, Kind kind, boolean enforceMinimum) {
+    static Outcome choose(List<Pool> pools, Map<UUID, SupplierRules> rulesBySupplier, Kind kind, boolean enforceMinimum,
+            Long costLimit) {
         CpModel model = new CpModel();
         List<List<Pick>> picks = new ArrayList<>();
         Map<UUID, List<Pick>> bySupplier = new TreeMap<>();
@@ -198,6 +200,9 @@ final class Chooser {
         }
         LinearExpr cost = total.build();
         LinearExpr count = suppliersUsed.build();
+        if (costLimit != null) {
+            model.addLessOrEqual(cost, costLimit);
+        }
         List<LinearArgument> objectives = kind == Kind.FEWER_DELIVERIES
                 ? List.of(count, cost, replaced.build(), position.build())
                 : List.of(cost, count, replaced.build(), position.build());

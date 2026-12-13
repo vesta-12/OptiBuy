@@ -83,7 +83,7 @@ class CartCalculator {
         }
     }
 
-    /** {@code result} has all four plans when the snapshot was made with options, else only the plan as in the cart. */
+    /** {@code result} has the plans of D-35 (without those dearer than the cart, D-44) when the snapshot was made with options, else only the plan as in the cart. */
     record Snapshot(List<LineData> lines, OptimizerResult result, Map<UUID, CartOffer> offers, Map<UUID, SupplierCard> suppliers,
             Map<UUID, SupplierRules> rules, String fingerprint, List<UUID> blockedOfferIds, Set<UUID> pickupAvailable,
             Set<UUID> pickupApplied) {

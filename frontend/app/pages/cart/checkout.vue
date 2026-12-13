@@ -2,7 +2,7 @@
 import { isApiError, toApiError } from '~/utils/api-client'
 import type { CheckoutPreview, PlanKind } from '~/utils/api-types-procurement'
 import { defaultDeliveryDate, isDeliveryDateValid, planByKind } from '~/utils/cart-view'
-import { buildOptions, isChoosable, pickPlan, staleReason } from '~/utils/checkout-view'
+import { buildOptions, isChoosable, pickPlan, PLAN_KINDS, staleReason } from '~/utils/checkout-view'
 import { buildAddressBody, mapAddressError, noAddresses, type AddressErrorTarget } from '~/utils/delivery-address'
 
 /**
@@ -56,6 +56,8 @@ const stale = computed(() => staleReason({
 }))
 
 const plans = computed(() => preview.value?.plans ?? [])
+// D-44: the server leaves out the plans that cost more than the cart
+const dearerHidden = computed(() => plans.value.length > 0 && plans.value.length < PLAN_KINDS.length)
 const blocked = computed(() => (preview.value?.blockedOfferIds.length ?? 0) > 0)
 // after `preview` and `blocked`: the tour's watcher runs at once and reads them
 useTour('checkout', { ready: () => preview.value !== null && !blocked.value })
@@ -357,6 +359,12 @@ const showAddressErrors = (error: ReturnType<typeof toApiError>): boolean => {
             @select="choosePlan(plan.kind)"
           />
         </div>
+        <p
+          v-if="dearerHidden"
+          class="text-sm text-muted"
+        >
+          {{ $t('checkout.dearerHidden') }}
+        </p>
       </section>
 
       <OCheckoutAddress

@@ -34,7 +34,7 @@ import kz.optibuy.shared.money.Money;
  * The optimizer of the checkout (D-35). The plan as in the cart takes the lines exactly as they are. The other three
  * ({@code CHEAPEST}, {@code FEWER_DELIVERIES}, {@code MY_SUPPLIERS}) are chosen by the CP-SAT model of {@link Chooser} among the
  * admissible offers of {@link Pools}; when there is no admissible combination the plan is infeasible and says, for every line it
- * cannot cover, why.
+ * cannot cover, why. A plan that costs more than the cart as it is is never offered (D-44): it is left out of the result.
  */
 public final class OptimizerEngine {
 
@@ -52,9 +52,22 @@ public final class OptimizerEngine {
         plans.add(asIs);
         List<Kind> notProven = new ArrayList<>();
         for (Kind kind : SOLVED) {
-            plans.add(input.lines().isEmpty() ? withKind(asIs, kind) : solved(kind, input, asIs, notProven));
+            Plan plan = input.lines().isEmpty() ? withKind(asIs, kind) : solved(kind, input, asIs, notProven);
+            if (!dearerThanCart(plan, asIs)) {
+                plans.add(plan);
+            }
         }
+        notProven.removeIf(kind -> plans.stream().noneMatch(plan -> plan.kind() == kind));
         return new OptimizerResult(List.copyOf(plans), recommended(plans), List.copyOf(notProven));
+    }
+
+    /**
+     * D-44: what is known of the plan already exceeds the known total of the cart. When the total of the cart is not known, nothing
+     * can be said and the plan stays (an unknown amount is never taken for zero).
+     */
+    private static boolean dearerThanCart(Plan plan, Plan asIs) {
+        Money cart = asIs.totals().total();
+        return plan.feasible() && cart != null && known(plan).compareTo(cart) > 0;
     }
 
     private static Plan asIsPlan(OptimizerInput input) {
@@ -79,13 +92,29 @@ public final class OptimizerEngine {
         if (pools.stream().anyMatch(pool -> pool.admissible().isEmpty())) {
             return Assembler.infeasible(kind, excluded(input, pools, Set.of()), unmetWithoutOptions(pools));
         }
-        Chooser.Outcome outcome = Chooser.choose(pools, rules, kind, true);
+        Chooser.Outcome outcome = Chooser.choose(pools, rules, kind, true, null);
+        if (!outcome.feasible()) {
+            if (!outcome.proven()) {
+                notProven.add(kind);
+            }
+            return Assembler.infeasible(kind, excluded(input, pools, Set.of()), unmetByMinimum(input, pools));
+        }
+        Plan plan = chosenPlan(kind, input, asIs, pools, outcome);
+        if (kind == Kind.FEWER_DELIVERIES && dearerThanCart(plan, asIs)) {
+            // the fewest suppliers cost more than the cart: the fewest among the plans that do not (the other kinds minimise the total)
+            Chooser.Outcome within = Chooser.choose(pools, rules, kind, true, Pools.tiyn(asIs.totals().total()));
+            if (within.feasible()) {
+                outcome = within;
+                plan = chosenPlan(kind, input, asIs, pools, outcome);
+            }
+        }
         if (!outcome.proven()) {
             notProven.add(kind);
         }
-        if (!outcome.feasible()) {
-            return Assembler.infeasible(kind, excluded(input, pools, Set.of()), unmetByMinimum(input, pools));
-        }
+        return plan;
+    }
+
+    private static Plan chosenPlan(Kind kind, OptimizerInput input, Plan asIs, List<Pool> pools, Chooser.Outcome outcome) {
         List<Option> chosen = new ArrayList<>();
         for (int i = 0; i < pools.size(); i++) {
             chosen.add(pools.get(i).admissible().get(outcome.choice()[i]));
@@ -126,7 +155,7 @@ public final class OptimizerEngine {
         if (!unmet.isEmpty()) {
             return unmet;
         }
-        Chooser.Outcome relaxed = Chooser.choose(pools, input.suppliers(), Kind.CHEAPEST, false);
+        Chooser.Outcome relaxed = Chooser.choose(pools, input.suppliers(), Kind.CHEAPEST, false, null);
         if (relaxed.feasible()) {
             List<Option> chosen = new ArrayList<>();
             for (int i = 0; i < pools.size(); i++) {

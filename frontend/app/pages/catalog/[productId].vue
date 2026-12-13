@@ -144,7 +144,7 @@ const offersError = computed(() => offers.error.value)
       >
         <div class="grid gap-6 @3xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
           <figure class="m-0">
-            <div class="grid aspect-4/3 w-full place-items-center overflow-hidden rounded-screen-card bg-mint text-action">
+            <div class="grid aspect-video w-full place-items-center overflow-hidden rounded-screen-card bg-mint text-action">
               <img
                 v-if="detail.imageUrl"
                 :src="detail.imageUrl"

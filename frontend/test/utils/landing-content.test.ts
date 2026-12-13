@@ -15,6 +15,7 @@ describe('landing content (D-43)', () => {
   it('keeps the marks of a goal and of a forecast', () => {
     const section = (id: string) => html.slice(html.indexOf(`id="${id}"`), html.indexOf('</section>', html.indexOf(`id="${id}"`)))
     expect(section('research')).toContain('Цель пилота')
+    expect(section('research')).toMatch(/Поиск нового поставщика<\/h3><span class="r-meta">Оценка/)
     expect(section('investors')).toContain('Прогноз')
     expect(html.slice(html.indexOf('class="proof-grid"'), html.indexOf('id="why"'))).toContain('Цель пилота')
   })

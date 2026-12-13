@@ -690,6 +690,8 @@ cd backend && ./mvnw -B test -Dtest='Route*Tests,OrganizationVersionTests'
 
 **Объяснения.** `PlanPart.why`: `AS_IN_CART` (все строки части как в корзине), `ONLY_OPTION` (у каждой строки одно допустимое предложение), `CHEAPEST_FOR_LINES` (каждая строка у самого дешёвого допустимого предложения), `SAVES_DELIVERY` (дороже по строке ради доставки или минимума), `MY_SUPPLIER`. `change` строки: `ALTERNATIVE`, затем `SUPPLIER`, затем `PACK`. `confirmed` = итог известен и нет уточнений, кроме `AVAILABILITY_UNKNOWN` (неизвестное наличие сумму не меняет). `recommended` — допустимый план с наименьшим подтверждённым итогом; подтверждённых нет — наименьший известный итог среди допустимых; при равенстве первый в порядке `AS_IS`, `CHEAPEST`, …
 
+**Дороже корзины не предлагаем (D-44).** `OptimizerEngine` убирает из результата план, чья известная сумма больше известного итога `AS_IS`; для `FEWER_DELIVERIES` сначала повторяет поиск с верхней границей суммы (`costLimit` в `Chooser`). Итог `AS_IS` неизвестен — план остаётся.
+
 **procurement.** `cart_line.locked` и `purchase.options` (`V013`); `PUT …/cart/lines/{offerId}` принимает `{quantity, locked?}`; `POST …/cart/checkout-preview` — необязательное тело `CheckoutOptions`; `checkout` — `{plan, options, fingerprint, desiredDeliveryDate}`, план строится заново с теми же `options`, недопустимый — `409 PLAN_NOT_AVAILABLE`. Отпечаток включает строки (цена, наличие, `locked`), условия, отметки поставщиков и все планы. Закупка хранит `plan` (`AS_IS|CHEAPEST|FEWER_DELIVERIES|MY_SUPPLIERS|LEGACY`), `options` и снимки строк с `need`, `purchased`, `overbuy`, `change`.
 
 ## Модуль `sourcing` — поиск поставщика вне платформы (D-36)

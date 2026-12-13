@@ -13,7 +13,8 @@ import kz.optibuy.shared.money.Money;
 
 /**
  * The plans of the optimizer (D-35), in the order of the contract: {@code AS_IS}, {@code CHEAPEST}, {@code FEWER_DELIVERIES},
- * {@code MY_SUPPLIERS}; all four are always there (a plan may be infeasible). {@code recommended}: the feasible plan with the
+ * {@code MY_SUPPLIERS}. {@code AS_IS} is always there; another plan may be infeasible, and is missing when it would cost more than
+ * {@code AS_IS} (D-44). {@code recommended}: the feasible plan with the
  * lowest confirmed total, or null. {@code notProvenOptimal}: plans whose search hit the time limit with the best plan found;
  * the caller writes it to the log.
  */

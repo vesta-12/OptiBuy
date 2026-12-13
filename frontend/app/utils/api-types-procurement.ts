@@ -106,7 +106,7 @@ export type Cart = {
 
 // ---------------------------------------------------------------- checkout
 
-/** D-35: the four plans the optimizer calculates; the server always returns all of them (a plan may be infeasible). */
+/** D-35: the four plans the optimizer calculates; `AS_IS` is always returned, another plan may be infeasible or, when dearer than the cart, missing (D-44). */
 export type PlanKind = 'AS_IS' | 'CHEAPEST' | 'FEWER_DELIVERIES' | 'MY_SUPPLIERS'
 
 /** Conditions of the calculation, set on the checkout screen. */

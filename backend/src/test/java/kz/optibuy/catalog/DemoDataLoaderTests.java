@@ -272,6 +272,21 @@ class DemoDataLoaderTests extends IntegrationTestSupport {
         }
     }
 
+    /** V021: the same for the 5 l oil; the 1 l oil keeps the picture they shared. */
+    @Test
+    void theMigrationOfTheOilPictureTouchesTheFiveLitreBottleOnly() throws IOException {
+        String sql;
+        try (var in = DemoDataLoaderTests.class.getResourceAsStream("/db/migration/V021__demo_sunflower_oil_picture.sql")) {
+            sql = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        jdbc.update("update product set image_url = '/product-images/sunflower-oil.webp' where is_demo and name_ru = 'Масло подсолнечное рафинированное 5 л'");
+
+        jdbc.execute(sql);
+
+        assertThat(imageUrl("Масло подсолнечное рафинированное 5 л")).isEqualTo("/product-images/sunflower-oil-5l.webp");
+        assertThat(imageUrl("Масло подсолнечное рафинированное 1 л")).isEqualTo("/product-images/sunflower-oil.webp");
+    }
+
     /** D-42: the base is seeded once; whatever the people of the stand changed is theirs after the next start. */
     @Test
     void whatTheStandChangedSurvivesTheNextStart() {
